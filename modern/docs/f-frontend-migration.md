@@ -69,3 +69,6 @@ GitHub repo 實查 public；不提交圖片本體或公開再散布。現行 dev
 ## F9 — C 版場景商品投影及 F7 測試範圍修復
 實讀 main/main-empty/main-full 與 shop-c.css SHA256 5a90890e5a0a4ae3ef4e2ea3caffada1dbb4e53c4ebddd590eba276e9651b82b。先落地 C 版 304×192 場景殼、倉庫入口、商品層及文字替代。以 s.shop.showcase、stock、itemCatalog 投影真商品；只對原有合法 shelf target 開啟商品明細，原 ID 1..79 映射 image/item-no-N.png，不重排。同商品多架保留架位與實價；無效、售罄、缺 catalog 不顯示。不引入示範顧客、金幣公式、垃圾、NPC 事件或假交易；目前資料層只寫安全 dataset，不請求未開放圖片。圖層實際 raster/render、頭像/職業、事件與 D 正式靜態資源接線仍待。
 F7 靜態測試在 F8 後誤將後續 CSS display 納入禁止清單；以明確 palette end marker 限定原有測試意圖，不刪斷言。F5 市場既有 VM 兩案、F8 兩案已用遠端實際程式的 V8 受控執行通過；F7 初次 1/2（測試範圍缺陷），本批修正後待重驗。非完整 Node/Perl/HTTP/browser。
+
+## F10 — C 版倉庫熱區與既有版面契約調和
+F9 遠端實際程式及測試用 V8 受控 8/8（F5 2、F7 2、F8 2、F9 2）。另檢查 B40 原版版面測試發現舊「店內不得有任何 data-go-tab」與使用者新增主要視覺來源 main.html 的 C 場景倉庫熱區明確衝突。調整該一處契約為：只允許 C scene 內唯一 stock 熱區；其餘重複 in-shop navigation 仍禁止，並要求熱區存在且恰一個。不改交易或原斷言其他範圍。此為依新增視覺依據有意變更既有呈現契約，不是為掩蓋功能紅燈。CI 待驗。
