@@ -11,7 +11,7 @@ export function reviewStreetShopLists(sources){
   }
   const r=Object.freeze({committable:false});reviews.add(r);return r;
 }
-function paginate(page,lines,count){
+export function paginateStreetSource(page,lines,count){
   const max=Math.trunc((count-1)/lines)||0;
   page=Math.min(max,Math.max(0,page));
   const start=page*lines,end=Math.min(count-1,start+lines-1);
@@ -64,12 +64,12 @@ export function projectStreetShopList({reviewed,mode,shops,catalog,viewerId,gues
     return {...row,buy};
   };
   if(mode==='product'){
-    const info=paginate(page,mobile?5:25,all.length);
+    const info=paginateStreetSource(page,mobile?5:25,all.length);
     all.sort((a,b)=>a.sort-b.sort); // original equal-price ordering, stable same-shop slot order
     return {pageInfo:info,itemOptions,shopOptions,rows:all.slice(info[1],info[2]+1).map(x=>withLink(x.row,info[0])),committable:false};
   }
   const index=ds?shops.findIndex(s=>s.id===ds):-1;
   if(ds&&index<0)fail('unresolved shop selection');
-  const info=ds?[0,index,index,0,0,0]:paginate(page,5,shops.length);
+  const info=ds?[0,index,index,0,0,0]:paginateStreetSource(page,5,shops.length);
   return {pageInfo:info,itemOptions,shopOptions,groups:groups.slice(info[1],info[2]+1).filter(s=>s.status).map(({status,rows,...s})=>({...s,rows:rows.map(r=>withLink(r,info[0]))})),committable:false};
 }
