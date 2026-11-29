@@ -6,12 +6,14 @@
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
 import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword} from './r4-owner-credential-record.mjs';
-import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
+import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
+import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
+import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {AccountPublicationUncertainError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -19,9 +21,11 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(streetModule.reviewedAccountPasswordChange!==true||!isStableOwnerSessionAuthority(passwordChange.sessions))fail();
     reviewOriginalAccountPasswordChange(passwordChange);
   }
+  if(ownerLogin!==null&&(streetModule.reviewedOwnerLogin!==true||typeof ownerLogin.readClientContext!=='function'))fail();
+  const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
   const initial=saveStore.loadCommittedAccountState();
   let ownerCredentials=validateCommittedOwnerCredentials({world:initial.world,records:initial.ownerCredentials});
-  const ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only login may replace it in a later reviewed command
+  let ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only reviewed login replaces it
   let generation=initial.generation,proof=initial.careerProof;
   let busy=false,pending=null,fenced=null;
   const policy={streetModule,createInitialWorld:historyPolicy.createInitialWorld,
@@ -32,7 +36,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
          encodeMemorySnapshot(after)!==pending.afterWire)fail();
       // The core CAS has already checked the exact source successor. Disk
       // publication is synchronous and can only precede the in-memory swap.
-      const saved=saveStore.save(after,{expectedGeneration:generation,careerProof:pending.proof,ownerCredentials:pending.credentials,ownerDirectory});
+      const saved=saveStore.save(after,{expectedGeneration:generation,careerProof:pending.proof,ownerCredentials:pending.credentials,ownerDirectory:pending.directory});
       pending.durable=true;
       if(saved.generation!==generation+1||saved.revision!==after.revision)
         throw new AccountPublicationUncertainError(generation+1,after.revision);
@@ -51,20 +55,20 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     busy=true;
     try{
       const before=repository.read();
-      if(command?.kind==='change-owner-password'&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      if(['change-owner-password','owner-login'].includes(command?.kind)&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
       if(!proposal.ok)return proposal;
       // No implicit registration, rename, close or expiry transition until
       // the private credential successor is included by a reviewed command.
-      let nextCredentials;
-      try{nextCredentials=validateCommittedOwnerCredentials({world:proposal.world,records:transition?.records??ownerCredentials});}
+      let nextCredentials,nextDirectory;
+      try{nextCredentials=validateCommittedOwnerCredentials({world:proposal.world,records:transition?.records??ownerCredentials});nextDirectory=validateOwnerDirectory(transition?.directory??ownerDirectory);}
       catch{return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});}
       let nextProof;
       try{
         nextProof=appendReviewedWorldHistory({proof,before,command,result:proposal,
           ...policy,continuation:{...policy,checkpointStore,generation}});
       }catch{return Object.freeze({ok:false,code:'HISTORY_REJECTED',world:before,details:null});}
-      pending={command,beforeWire:encodeMemorySnapshot(before),afterWire:encodeMemorySnapshot(proposal.world),proof:nextProof,credentials:nextCredentials,generation:generation+1,revision:proposal.world.revision,durable:false};
+      pending={command,beforeWire:encodeMemorySnapshot(before),afterWire:encodeMemorySnapshot(proposal.world),proof:nextProof,credentials:nextCredentials,directory:nextDirectory,generation:generation+1,revision:proposal.world.revision,durable:false};
       const result=repository.compareAndSwap({expectedRevision:command.expectedRevision,nextWorld:proposal.world,command,
         advanceSeconds:proposal.world.nowSeconds-before.nowSeconds});
       if(!result.ok){
@@ -72,10 +76,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
         return result;
       }
       if(!pending.durable)throw new AccountPublicationUncertainError(generation+1,proposal.world.revision);
-      proof=nextProof;generation++;ownerCredentials=nextCredentials;
+      proof=nextProof;generation++;ownerCredentials=nextCredentials;ownerDirectory=nextDirectory;
       // No await or request processing between durable CAS and revocation.
       // On an unexpected revocation failure, the entire authority is fenced.
-      if(transition&&transition.revoke()!==true)
+      if(transition?.revoke&&transition.revoke()!==true)
         throw new AccountPublicationUncertainError(pending.generation,pending.revision);
       return Object.freeze({ok:true,code:'COMMITTED',world:result.world,details:proposal.details});
     }catch(error){
@@ -121,5 +125,20 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
     return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{})});
+  // A one-use synchronous ticket exists only inside the session authority's
+  // post-KDF, revision-checked callback. No request body can construct it.
+  function publishAuthenticatedLogin(ticket){
+    assertAvailable();
+    if(!loginReview||!isVerifiedOwnerLoginTicket(ticket))return deny('OWNER_LOGIN_DENIED');
+    const current=read();
+    if(encodeMemorySnapshot(current)!==encodeMemorySnapshot(ticket.world))return deny('REVISION_CONFLICT');
+    const actor=ticket.binding;
+    if(!ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_LOGIN_DENIED');
+    let planned;
+    try{planned=planPrivateOwnerLogin({reviewed:loginReview,world:current,ownerDirectory,actor,client:ownerLogin.readClientContext(ticket.request)});}
+    catch{return deny('OWNER_LOGIN_DENIED');}
+    if(!planned.ok)return deny(planned.code);
+    return commitInternal({kind:'owner-login',expectedRevision:current.revision,shopId:actor.shopId},{directory:planned.ownerDirectory});
+  }
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{})});
 }

@@ -65,6 +65,15 @@ export function createIndependentDiskProjection({sources,sort,street}){
     return true;
   }
   function finalize({before,command,applied,logRows=[]}){
+    // Frozen main.cgi does not DataWrite on normal password login. Only the
+    // private authenticated index changes; no play/backup/log file rewrite.
+    if(command.kind==='owner-login'){
+      if(street.reviewedOwnerLogin!==true||!same(applied.shops,before.shops)||
+         (applied.market!==undefined&&!same(applied.market,before.market))||
+         (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
+         applied.receipt.action!=='owner-login')fail('source login is read-only game state');
+      return {...applied,market:before.market,period:before.period};
+    }
     const now=applied.nowSeconds??before.nowSeconds;
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
