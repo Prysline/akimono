@@ -1,4 +1,4 @@
-"""Verify the pinned preview and optionally extract raster assets outside the repository."""
+"""Verify the pinned GPT preview and extract its raster assets without changing IDs."""
 import argparse
 import hashlib
 import json
@@ -71,20 +71,43 @@ def inspect(archive):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
-    parser.add_argument('--private-output', type=Path, help='new directory outside the repository; never commit extracted images')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--private-output', type=Path, help='new directory outside the repository')
+    mode.add_argument('--repo-output', action='store_true', help='import the approved pinned GPT rasters into modern/local-ui/assets')
     args = parser.parse_args()
     assets = inspect(args.archive)
-    if args.private_output:
+    repo = Path(__file__).resolve().parents[2]
+    if args.repo_output:
+        parent = repo / 'modern' / 'local-ui'
+        if parent.resolve() != parent or not parent.is_dir():
+            raise ValueError('invalid local-ui directory')
+        output = parent / 'assets'
+    elif args.private_output:
         output = args.private_output.resolve()
-        repo = Path(__file__).resolve().parents[2]
         if output.is_relative_to(repo):
-            raise ValueError('output must be outside repository')
-        output.mkdir(mode=0o700, parents=False, exist_ok=False)
-        for name, data in assets.items():
+            raise ValueError('private output must be outside repository')
+    else:
+        output = None
+    if output is not None:
+        output.mkdir(mode=0o755 if args.repo_output else 0o700, parents=False, exist_ok=False)
+        for name, data in sorted(assets.items()):
             target = output.joinpath(*PurePosixPath(name).parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open('xb') as stream:
                 stream.write(data)
+        if args.repo_output:
+            manifest = {
+                'sourceArchiveSha256': PIN,
+                'provenance': 'User-confirmed GPT-generated web images, approved for this project',
+                'assets': {
+                    name: {'sha256': digest(data), 'width': dimensions(data, name)[0],
+                           'height': dimensions(data, name)[1]}
+                    for name, data in sorted(assets.items())
+                },
+            }
+            with (output / 'manifest.json').open('x', encoding='utf-8') as stream:
+                json.dump(manifest, stream, ensure_ascii=False, indent=2)
+                stream.write('\n')
     print(f'PIN verified: 275 inventory images, 18 scene images, 3 root images; {len(assets)} raster files; 64 page records')
 
 
