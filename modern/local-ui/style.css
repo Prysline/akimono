@@ -317,3 +317,53 @@ footer{margin-top:12px;font-size:10px}
 
 #library-list{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #library-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+
+/* F7: 050330 supplied preview-assets/market/theme.css palette.
+ * Presentation only: retain existing DOM, compact frame, responsive scroll,
+ * player/developer visibility, focus and server-backed controls. */
+:root{
+  color:#302D28;background:#E3DBCD;
+  --link:#4D5B42;--line:#a99d8e;--row:#F0E9DB;
+  --highlight:#E3DBCD;--note:#ECE3D4;
+}
+.site-heading{border-bottom-color:#a99d8e}
+.site-heading h1,.town-name,.location-line,.menu-sub .sub-caption{color:#302D28}
+.heading-top,.help-text,.page-intro,.muted,.local-note,#save-status,footer{color:#665d50}
+.menu-main button:hover:not(:disabled),.menu-sub button:hover:not(:disabled),
+.text-link:hover:not(:disabled){color:#A65E4D}
+.menu-main button.selected,.menu-sub button.selected{
+  background:#4D5B42;color:#f2eadd
+}
+.menu-main button.selected:hover:not(:disabled),.menu-sub button.selected:hover:not(:disabled){
+  color:#fff4d7
+}
+.section{background:#F0E9DB;border-color:#a99d8e}
+.section-title{background:#E3DBCD;color:#302D28;border-bottom-color:#a99d8e}
+.section-title::before,.sub-title::before{color:#4D5B42}
+.setup summary{background:#E3DBCD;color:#302D28}
+table{background:#b8ad9d}
+td,th{color:#302D28}
+tbody tr:nth-child(even)>td{background:#ECE3D4}
+thead th,.status-table th,.shop-info-table th,.shop-turnover-table th,
+#tab-shop .shelf-table th,.shelf-table th,.item-detail-table th,
+.balance-table th,.warehouse-table th,.game-columns th{
+  background:#4D5B42;color:#f2eadd
+}
+.status-table strong{color:#302D28}
+input,select,textarea{background:#f0eadf;color:#302D28;border-color:#93897b}
+button.primary,button.secondary,.disabled-feature button{
+  color:#f2eadd;background:#4D5B42;border-color:#3D4835;box-shadow:none
+}
+button.primary:hover:not(:disabled),button.secondary:hover:not(:disabled){
+  color:#302D28;background:#ECE3D4
+}
+button:disabled{color:#665d50!important;background-color:#E3DBCD}
+.menu-main button:disabled,.menu-sub button:disabled{background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,
+summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline-offset:2px}
+.shop-icon-cell{background:#F0E9DB}
+.portrait-placeholder{background:#ECE3D4;color:#665d50;border-color:#a99d8e}
+.feedback{border-left-color:#4D5B42}
+.feedback.error{border-left-color:#A65E4D}
+.feedback.error p{color:#874438}
+.save-details,footer{border-top-color:#a99d8e}

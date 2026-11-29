@@ -59,3 +59,6 @@ F1 46061544570/job140716742570 checkout 159bcc2e3f1efaa40b8f9883df807b10a2d52a39
 使用者附件原件 SHA256 與 #7259259868 完全一致；實際 Pillow 解碼與清冊 SHA/尺寸 275/275、65 HTML（64 coverage + catalog）、79 商品 32×32、25 頭像 48×48、10 職業圖；C scene 18 PNG（12 characters、4 props、2 scene）、根部 logo/bg/mark 3 raster。清冊 SHA256 a856b690539a438d7cc97d8c103f0e20d0c8176fb0c2e6db21cf54f1ddb5e84b；coverage SHA256 3b02a46ed0d76758c62ccb97b1a95fc2c6c7aa28441e6247593471402be0f98c。
 新增 modern/scripts/f-import-ui-assets.py（Python3.11+，標準函式庫），預設只查核，--private-output 指定 repo 外的新目錄才解出 296 raster；固定 ZIP hash、路徑白名單、拒絕重複 member、清冊尺寸/hash、原檔名、拒絕 repo 內輸出及覆寫，不解 HTML/JS/CSS、無交易。實際使用附件執行成功、私用輸出 296 files、錯 ZIP／repo 內目錄／既有輸出均拒絕。原檔名 item-no-N/kaoN/job*.gif 保留；頭像與職業的後端合法 ID 仍由 D，不以檔名推定授權。
 GitHub repo 實查 public；不提交圖片本體或公開再散布。現行 dev-local 靜態服務精確 map 只提供 HTML/JS/CSS，F 不擅改 D HTTP；私用素材路徑尚未由正式 server 提供，之後需 D 協調唯讀白名單和授權。此階段不是正式素材已顯示。
+
+## F7 — 050330 共用配色第一批
+實讀 ZIP preview-assets/market/theme.css SHA256 b122a4563ae5d06b99302ad43b7cbd9d72a247796d0bfd806964a8e80a1d0964；採用 #E3DBCD 底、#302D28 字、#4D5B42 深橄欖、#F0E9DB 表格、#ECE3D4 偶列、#b8ad9d 表格底、#a99d8e 邊線及原來源輸入/焦點色。只在既有 style.css 末尾覆寫配色，保留 DOM、五分類導航、640px responsive frame、隱藏/開發工具、API 與交易，未引入外部資源。選中/停用按鈕與錯誤色為對現有語意的同色系適配，不重做整頁。新增 Node 靜態契約測試，CI/實際瀏覽器視覺比較待驗；非首頁或 C 店內完成。後續 F8 首頁/場景 DOM、私用素材接線待 D 靜態服務介面協調，不可載入離線 JS/示範狀態。
