@@ -104,7 +104,7 @@ export function projectGuildMemberForms({review,handler,mode,street,actor,shops=
   for(const row of rows){
     if(row.guild!==actor.guild)continue;
     const name=row.id===1?'(宅配便のお知らせ)':lookup.get(row.town)?.find(s=>s.id===row.id)?.name??'(不明)';
-    view.entries.push({no:row.no,town:row.town,id:row.id,guild:row.guild,shopName:name,townName:names.get(row.town)??'',expiresAt:row.tm,remainingSeconds:row.tm-now,remainingLabel:'あと'+remainingLabel(row.tm-now)});
+    view.entries.push({no:row.no,town:row.town,id:row.id,guild:row.guild,shopName:name,townName:names.get(row.town)??'',expiresAt:row.tm,remainingSeconds:row.tm-now,remainingLabel:remainingLabel(row.tm-now)});
   }
   view.forms.push(form('gd-m',[...fields,hidden('edit','new'),submit('入団を許可する')],{title:'入団許可',selectionHint:'いずれか１つ',entryHeaders:['店名','所属街','有効期限']}));
   return view;

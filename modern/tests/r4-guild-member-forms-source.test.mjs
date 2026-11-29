@@ -35,7 +35,8 @@ function compare(patch={}){
     if(f.message)assert.ok(want.html.includes(f.message),f.message);
     if(f.confirmationLabel)assert.ok(want.html.includes(f.confirmationLabel));
   }
-  let pos=0;for(const e of got.entries){const needle='|'+e.shopName+'|'+e.townName+'|'+e.remainingLabel;const next=want.html.indexOf(needle,pos);assert.ok(next>=pos,needle);pos=next+needle.length;}
+  let pos=0;for(const e of got.entries){// gd-m interpolates $TDあと as a single undefined Perl variable, so no cell marker or prefix is emitted.
+  const needle='|'+e.shopName+'|'+e.townName+e.remainingLabel;const next=want.html.indexOf(needle,pos);assert.ok(next>=pos,needle);pos=next+needle.length;}
   assert.equal(JSON.stringify(input),before);return got;
 }
 test('gd-e leave default, confirmation, battle form suppression and nonmember rejection',()=>{
@@ -61,7 +62,7 @@ test('gd-m invitations: actor and street matching, expiration equality, order an
 });
 test('gd-m staff list exact expiry labels, first duplicate name, missing file and selected options',()=>{
   const v=compare({handler:'gd-m',mode:'submit',selections:{std:3}});
-  assert.deepEqual(v.entries.map(e=>e.remainingLabel),['あと00秒','あと59秒','あと1分','あと1時間01分','あと3日']);
+  assert.deepEqual(v.entries.map(e=>e.remainingLabel),['00秒','59秒','1分','1時間01分','3日']);
   assert.deepEqual(v.entries.map(e=>e.shopName),['二店','(宅配便のお知らせ)','(不明)','(不明)','One']);
   assert.equal(v.forms[0].fields[0].options.filter(o=>o.selected).length,2);
   assert.equal(v.forms[0].fields[3].options[1].disabled,true);
