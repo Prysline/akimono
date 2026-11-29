@@ -75,7 +75,10 @@ for(const mode of ['registration','discard','sweep'])test(mode==='sweep'?'D69 st
    assert.equal(n.trush,prior.trush+discarded.details.garbageAdded);assert.equal(after.market.wholesale[62],1);
    assert.equal(streetModule.readReviewedLifecycleHeader(after).nextid,101);
    assert.equal(streetModule.readReviewedLifecycleHeader(after).blockip,header.blockip);
-   assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith([after.nowSeconds,0,1,discarded.details.originalMessage].join('\t')+'\n'));
+   assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith([after.nowSeconds,0,100,discarded.details.originalMessage].join('\t')+'\n'));
+   // Frozen log.cgi::ReadLog only includes rows for the real ID or zero.
+   const ownerRows=after.period.disk.live['log0.cgi'].bytes.split('\n').filter(row=>/^\d+\t\d+\t(100|0)\t/.test(row));
+   assert.ok(ownerRows.includes([after.nowSeconds,0,100,discarded.details.originalMessage].join('\t')));
    assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
    assert.equal(publisher.discardOwnerItem({request,body:discardBody}).code,'REVISION_CONFLICT');
  }else assert.equal(publisher.discardOwnerItem,undefined);
