@@ -41,6 +41,12 @@ function syncStatusVisibility(){
   $('status-summary').hidden=!snapshot?.shop||
     currentTab==='shop'||currentTab==='balance';
 }
+function syncStreetHome(){
+  // A missing shop is a local UI condition, not an authenticated street session.
+  const visible=!snapshot?.shop&&currentTab==='shop';
+  $('street-home').hidden=!visible;
+  $('tab-shop').hidden=!snapshot?.shop||currentTab!=='shop';
+}
 function updateNavigation(){
   $('market-result-actions').hidden=true;
   for(const group of groups){
@@ -72,6 +78,7 @@ function updateNavigation(){
   text('menu-location',groupNames[currentGroup]+
     (currentTab===null?' > 尚未開放':' > '+tabNames[currentTab]));
   syncStatusVisibility();
+  syncStreetHome();
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
@@ -691,6 +698,7 @@ function showState(s){
   renderItemInfo(s);
   if(currentTab==='use')renderUseDetail(s);
   syncStatusVisibility();
+  syncStreetHome();
 }
 function showMarketResultActions(data){
   // buy-s.cgi offers stock / continue shopping only after a committed purchase.

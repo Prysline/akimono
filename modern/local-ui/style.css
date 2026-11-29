@@ -367,3 +367,15 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .feedback.error{border-left-color:#A65E4D}
 .feedback.error p{color:#874438}
 .save-details,footer{border-top-color:#a99d8e}
+
+/* F8 street entrance: reference index.html / theme.css home-brand geometry.
+ * The logo is text until the authorized same-origin raster service exists. */
+.street-home{text-align:center}
+.street-home h2{font-size:18px;margin:3px 0 8px;color:#302D28}
+.street-home-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;font-size:13px}
+.street-home-brand{display:flex;align-items:center;justify-content:center;gap:14px;width:min(100%,543px);min-height:120px;margin:10px auto;flex-wrap:wrap}
+.street-home-logo-fallback{display:grid;place-items:center;min-width:120px;min-height:92px;font-weight:bold;color:#4D5B42;border:1px solid #a99d8e}
+.street-home-entry{max-width:100%;text-align:left}
+.street-home-entry h3{font-size:14px;margin:0;color:#4D5B42}
+.street-home-entry p{margin:5px 0}
+.street-home-pending{color:#665d50}

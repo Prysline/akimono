@@ -62,3 +62,6 @@ GitHub repo 實查 public；不提交圖片本體或公開再散布。現行 dev
 
 ## F7 — 050330 共用配色第一批
 實讀 ZIP preview-assets/market/theme.css SHA256 b122a4563ae5d06b99302ad43b7cbd9d72a247796d0bfd806964a8e80a1d0964；採用 #E3DBCD 底、#302D28 字、#4D5B42 深橄欖、#F0E9DB 表格、#ECE3D4 偶列、#b8ad9d 表格底、#a99d8e 邊線及原來源輸入/焦點色。只在既有 style.css 末尾覆寫配色，保留 DOM、五分類導航、640px responsive frame、隱藏/開發工具、API 與交易，未引入外部資源。選中/停用按鈕與錯誤色為對現有語意的同色系適配，不重做整頁。新增 Node 靜態契約測試，CI/實際瀏覽器視覺比較待驗；非首頁或 C 店內完成。後續 F8 首頁/場景 DOM、私用素材接線待 D 靜態服務介面協調，不可載入離線 JS/示範狀態。
+
+## F8 — 首頁獨立殼層（候選、待正式 API）
+實讀 ZIP index.html/home coverage，保留品牌、街道（風景/新聞/圖書館）、開店區、前五排名順序及 543px/120px home-brand source geometry。無 shop 且自店首頁才顯示街道入口，有 shop 即恢復店內，library/其他頁不重疊。圖書館走既有 data-go-tab；正式帳號/剩餘名額/排行/風景/新聞不造 API 或資料，標待接線；原本本機初始化、開店、存讀檔入口仍保留。Logo 未載入而使用文字替代，不把離線表單、cookie 或示範排名複製進 runtime。新增 VM 可見性與 DOM 契約測試；未執行真瀏覽器。此為首頁可獨立施工部分，不是正式帳號或排名已整合。
