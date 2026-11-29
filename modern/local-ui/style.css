@@ -391,3 +391,9 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .shop-c-frame .shop-c-items{position:absolute;left:10px;right:10px;top:89px;display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
 .shop-c-frame .shop-c-items>*{max-width:100%;font-size:12px;overflow-wrap:anywhere}
 .shop-c-frame .shop-c-empty{position:absolute;left:0;right:0;top:89px;text-align:center;margin:0;color:#665d50}
+
+/* F11 source sweep form, compact original layout. */
+.sweep-form{justify-content:center;align-items:center;gap:5px;margin:12px auto}
+.sweep-form label{flex-direction:row;align-items:center}
+#sweep-status{text-align:center}
+#sweep-result .sub-title{text-align:center}

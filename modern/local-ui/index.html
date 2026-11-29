@@ -25,7 +25,7 @@
         <span class="subgroup" data-subgroup="self">
           <button type="button" data-tab="shop" class="selected" aria-current="page">［店內］</button>
           <button type="button" data-tab="stock">［倉庫］</button>
-          <button type="button" disabled title="尚未實作">［掃除］</button>
+          <button type="button" data-tab="sweep" id="sweep-tab" disabled title="待伺服器清掃投影">［掃除］</button>
           <button type="button" data-tab="balance">［收支］</button>
           <button type="button" disabled title="尚未實作">［手續］</button>
         </span>
@@ -327,6 +327,30 @@
       </tbody></table>
       <p id="use-result-message" class="use-result-message" role="status"></p>
       <div class="back-row"><button type="button" class="text-link" id="result-back-to-item">［返回商品明細］</button></div>
+    </section>
+
+    <section id="tab-sweep" class="section pane" hidden>
+      <h2 class="section-title">● 打掃</h2>
+      <p id="sweep-status" class="help-text" role="status">清掃尚未接線。</p>
+      <form id="sweep-form" class="inline-form sweep-form" hidden>
+        <label>● 指定時間：
+          <select id="sweep-hours"><option value="0">請選擇</option></select>
+        </label>
+        <span>小時，或者是</span>
+        <label><input id="sweep-custom" type="number" min="1" step="1" aria-label="自訂清掃時數"></label>
+        <span>小時</span>
+        <button type="submit" class="primary">進行清掃</button>
+      </form>
+      <section id="sweep-result" hidden aria-label="清掃報告">
+        <h3 class="sub-title">● 清掃報告</h3>
+        <table class="item-detail-table"><tbody>
+          <tr><th scope="row">預定所需時間</th><td id="sweep-effective">—</td></tr>
+          <tr><th scope="row">實際耗時</th><td id="sweep-spent">—</td></tr>
+          <tr><th scope="row">原有垃圾</th><td id="sweep-before">—</td></tr>
+          <tr><th scope="row">清除垃圾</th><td id="sweep-removed">—</td></tr>
+          <tr><th scope="row">剩餘垃圾</th><td id="sweep-after">—</td></tr>
+        </tbody></table>
+      </section>
     </section>
 
     <section id="tab-balance" class="section pane" hidden>

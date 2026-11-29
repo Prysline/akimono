@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',
-  balance:'收支',library:'圖書館',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -151,6 +151,13 @@ toggle.addEventListener('click',()=>{
   const enabled=document.body.classList.toggle('dev-mode');
   toggle.setAttribute('aria-pressed',String(enabled));
   toggle.textContent='開發工具：'+(enabled?'開':'關');
+});
+$('sweep-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  $('sweep-result').hidden=true;
+  const payload=sweepPayload(snapshot,$('sweep-hours').value,$('sweep-custom').value);
+  if(!payload){feedback('請指定有效的清掃時數',null,true);return;}
+  call('/api/sweep',payload,'清掃',showSweepReport);
 });
 $('shop-c-items').addEventListener('click',event=>{
   const button=event.target.closest('button[data-scene-shelf]');
@@ -541,10 +548,59 @@ function renderMarketOffers(s){
     marketBody.append(tr);
   }
 }
+// D58/D74 reviewed sweep projection. No browser calculation of rules or effects.
+function sweepView(s){
+  const v=s?.sweep;
+  if(!s?.shop||!v||!Number.isSafeInteger(v.garbageKg)||v.garbageKg<0||
+     !Number.isSafeInteger(v.estimatedHours)||v.estimatedHours<0||
+     !Number.isSafeInteger(v.availableHours)||v.availableHours<0||
+     typeof v.canSweep!=='boolean'||!Array.isArray(v.options))return null;
+  const options=v.options.filter(o=>Number.isSafeInteger(o?.hours)&&o.hours>0&&typeof o.label==='string');
+  return {garbageKg:v.garbageKg,estimatedHours:v.estimatedHours,availableHours:v.availableHours,
+    canSweep:v.canSweep,options};
+}
+function sweepPayload(s,preset,custom){
+  if(sweepView(s)?.canSweep!==true||!Number.isSafeInteger(s?.world?.revision))return null;
+  const requestedHours=Number(custom.trim()!==''?custom:preset);
+  if(!Number.isSafeInteger(requestedHours)||requestedHours<1)return null;
+  return {expectedRevision:s.world.revision,requestedHours};
+}
+function renderSweep(s){
+  const v=sweepView(s),tab=$('sweep-tab'),form=$('sweep-form'),select=$('sweep-hours');
+  tab.disabled=!v;
+  tab.title=v?'':'待伺服器清掃投影';
+  $('sweep-result').hidden=true;
+  form.hidden=v?.canSweep!==true;
+  select.replaceChildren();
+  const placeholder=document.createElement('option');
+  placeholder.value='0';placeholder.textContent='請選擇';select.append(placeholder);
+  $('sweep-custom').value='';
+  if(!v){text('sweep-status','清掃尚未接線。');return;}
+  for(const row of v.options){
+    const option=document.createElement('option');
+    option.value=String(row.hours);option.textContent=row.label;select.append(option);
+  }
+  const description=v.garbageKg===0?'清潔人員：目前沒有明顯垃圾。':
+    '清潔人員：目前有相當於 '+number(v.garbageKg)+' kg 的垃圾。大概需要 '+number(v.estimatedHours)+' 小時才可以全部打掃完。';
+  text('sweep-status',description+(v.garbageKg>0&&v.availableHours===0?' 行動時間不足。':''));
+}
+function showSweepReport(data){
+  const receipt=data?.details;
+  if(data?.ok!==true||receipt?.source!=='r4-frozen-sweep-s.v1'||currentTab!=='sweep')return;
+  const values=[receipt.effectiveHours,receipt.timeSpentSeconds,receipt.garbageBeforeKg,receipt.garbageRemovedKg,receipt.garbageAfterKg];
+  if(!values.every(v=>Number.isSafeInteger(v)&&v>=0))return;
+  text('sweep-effective',number(values[0])+' 小時');
+  text('sweep-spent',conciseTimeText(values[1]));
+  text('sweep-before',number(values[2])+' kg');
+  text('sweep-removed',number(values[3])+' kg');
+  text('sweep-after',number(values[4])+' kg');
+  $('sweep-result').hidden=false;
+}
 function showState(s){
   snapshot=s;
   renderOwnerHelp(s);
   renderShopScene(s);
+  renderSweep(s);
   const w=s.world,shop=s.shop,offers=s.marketOffers??[];
   const catalog=s.itemCatalog??[];
   text('world-id',w?.worldId??'尚未建立');

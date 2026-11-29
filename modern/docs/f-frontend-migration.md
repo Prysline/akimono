@@ -72,3 +72,8 @@ F7 靜態測試在 F8 後誤將後續 CSS display 納入禁止清單；以明確
 
 ## F10 — C 版倉庫熱區與既有版面契約調和
 F9 遠端實際程式及測試用 V8 受控 8/8（F5 2、F7 2、F8 2、F9 2）。另檢查 B40 原版版面測試發現舊「店內不得有任何 data-go-tab」與使用者新增主要視覺來源 main.html 的 C 場景倉庫熱區明確衝突。調整該一處契約為：只允許 C scene 內唯一 stock 熱區；其餘重複 in-shop navigation 仍禁止，並要求熱區存在且恰一個。不改交易或原斷言其他範圍。此為依新增視覺依據有意變更既有呈現契約，不是為掩蓋功能紅燈。CI 待驗。
+
+## F11 — 清掃頁來源及 D58/D74 現有 local HTTP 契約候選
+實讀附件 sweep.html、D74 frozen core-sweep.cgi 720d950c288c44b2ac664193a7c9e96c5a2b18d0、core-sweep-s.cgi cecf6b31bfb231ca4b98b37082076171b1e9577c、original-r4-sweep.mjs、dev-local GET state.sweep／POST /api/sweep、D58 HTTP 測試。前端只呈現 D projection garbageKg/estimatedHours/availableHours/canSweep/options，未接或無 shop 停用入口；原始 preset＋自訂時數，僅正整數與 revision，送 requestedHours/expectedRevision，未自訂上限或清掃公式，伺服器裁切。成功才用原 receipt source r4-frozen-sweep-s.v1 的實際時數/垃圾量顯示報告。不建立 stable account HTTP，不改 D 後端或本機 F50 API；F branch 舊 base 不提供 sweep，合併候選需 D 收錄驗證，不能宣告已串接正式帳號。新增受控 projection、CAS payload、拒絕與 receipt 測試，CI/真 browser 待。
+F10 既有 local-original-ui-layout 實讀遠端 21/21 受控 V8 靜態斷言通過。F6 script 本機 git hash-object 97752966a0c115c40d6c7f7c6c640866c09ae2c9 等於遠端 blob，296 檔私用輸出實跑。
+最新跨窗核對：A43 f365dc7222774b54235976901f94ab2ce9059d9f tree428084eba95dd38fe7500a7b9563a99cb323faa0（C #7235934992 記錄 full1610/1610 Perl2778/2778）；B 34e911aaef09cb3d39ff8ce371685282941ab4a9 tree d29dd955b465732fe77c07db6ce3b9d703b763cd，最新 hometown/church；C83 3cba667f7f252a3047609f1e2f88c58bb80565fc tree9582e3b33e5b21316933fc7d5c3387f19c78f56a；D74 fe524215212dcb21ad82a2c3119b041530f202af tree d1cc74b17f9468a5ea169980b10c0dcfe01f0632。讀 D #7259354350，D68–70 exact green、D71–74 CI 待驗，stable account HTTP 尚未開通。上述其他窗 CI 是其交接摘要非 F 重跑。F 不改別窗。
