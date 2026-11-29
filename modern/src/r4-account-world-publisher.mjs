@@ -58,7 +58,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     busy=true;
     try{
       const before=repository.read();
-      if(['change-owner-password','owner-login','register-owner'].includes(command?.kind)&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
+          (streetModule.reviewedAccountRegistration===true&&command?.kind==='discard-item'))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
       if(!proposal.ok)return proposal;
       // No implicit registration, rename, close or expiry transition until
@@ -128,6 +129,24 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
     return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
   }
+  // Narrow stable-ID gameplay entrance. No client identity, world, draws or
+  // generic command forwarding. Replay uses the same source command, not a session token.
+  function discardOwnerItem({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedDiscard!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','itemId','count'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||
+       !Number.isSafeInteger(body.itemId)||body.itemId<1||body.itemId>79||!Number.isSafeInteger(body.count)||body.count<1)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'discard-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,count:body.count},{});
+  }
   // A one-use synchronous ticket exists only inside the session authority's
   // post-KDF, revision-checked callback. No request body can construct it.
   function publishAuthenticatedLogin(ticket){
@@ -163,5 +182,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{})}:{})});
 }

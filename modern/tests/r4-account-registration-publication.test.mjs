@@ -17,12 +17,12 @@ import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 
-test('D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+for(const stableDiscard of [false,true])test(stableDiscard?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
  const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
- const opts={...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource};
+ const opts={...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{})};
  const streetModule=createStandardStreetModule(opts);
  assert.equal(streetModule.capabilities.includes('open-shop'),false);assert.equal(streetModule.capabilities.includes('market-buy'),false);
  const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
@@ -59,9 +59,28 @@ test('D67 registration uses source nextid100, private KDF and directory gates, d
  assert.ok(!JSON.stringify([w,recovered.careerProof,result]).includes('old_pw')&&!JSON.stringify([w,recovered.careerProof]).includes(client.ip));
  const request=await sessions.issue({credentials:{ownerName:'owner',password:'old_pw'}});
  assert.equal(sessions.resolveAuthenticatedActor({request,world:publisher.read()}).shopId,100);
- const changed=await publisher.changePassword({request,body:{expectedRevision:3,password:'new_pw',confirmation:'new_pw'}});
+ if(stableDiscard){
+   const before=publisher.read(),prior=before.shops[0],discardBody={expectedRevision:before.revision,itemId:63,count:9};
+   assert.equal(streetModule.listDiscardOffers(before).find(x=>x.itemId===63).owned,1);
+   assert.equal(publisher.commit({kind:'discard-item',shopId:100,...discardBody}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+   assert.equal(publisher.discardOwnerItem({body:discardBody}).code,'OWNER_SESSION_DENIED');
+   assert.equal(publisher.discardOwnerItem({request,body:{...discardBody,shopId:1}}).code,'BAD_REQUEST');
+   assert.equal(publisher.discardOwnerItem({request,body:{...discardBody,expectedRevision:2}}).code,'REVISION_CONFLICT');
+   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(before));
+   const discarded=publisher.discardOwnerItem({request,body:discardBody});assert.equal(discarded.ok,true,JSON.stringify(discarded.details));
+   const after=discarded.world,n=after.shops[0];assert.equal(n.id,100);assert.equal(n.item[62],0);
+   assert.equal(discarded.details.shopId,100);assert.equal(discarded.details.discardedCount,1);assert.equal(discarded.details.timeSpentSeconds,0);
+   assert.equal(n.time,prior.time);assert.equal(n.money,prior.money);assert.equal(after.nowSeconds,before.nowSeconds);
+   assert.equal(n.trush,prior.trush+discarded.details.garbageAdded);assert.equal(after.market.wholesale[62],1);
+   assert.equal(streetModule.readReviewedLifecycleHeader(after).nextid,101);
+   assert.equal(streetModule.readReviewedLifecycleHeader(after).blockip,header.blockip);
+   assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith([after.nowSeconds,0,1,discarded.details.originalMessage].join('\t')+'\n'));
+   assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
+   assert.equal(publisher.discardOwnerItem({request,body:discardBody}).code,'REVISION_CONFLICT');
+ }else assert.equal(publisher.discardOwnerItem,undefined);
+ const changed=await publisher.changePassword({request,body:{expectedRevision:stableDiscard?4:3,password:'new_pw',confirmation:'new_pw'}});
  assert.equal(changed.ok,true,JSON.stringify(changed.details));assert.equal(changed.world.shops[0].id,100);
  assert.throws(()=>sessions.resolveAuthenticatedActor({request,world:publisher.read()}),/session denied/);
- assert.equal(openStore().loadCommittedAccountState().generation,4);
+ assert.equal(openStore().loadCommittedAccountState().generation,stableDiscard?5:4);
  assert.equal(streetModule.readReviewedLifecycleHeader(publisher.read()).nextid,101);
 });

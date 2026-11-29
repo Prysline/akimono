@@ -8,7 +8,8 @@ const pins={formSource:'714e623b9fd1f40ce7c51b89503d2a801330f1bb',submitSource:'
 const reviews=new WeakSet();
 const fail=s=>{throw new RangeError('R4 original discard: '+s)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-export function reviewOriginalDiscard(sources){
+export function reviewOriginalDiscard(sources,{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable shop review');
   for(const [k,sha] of Object.entries(pins)){
     const s=sources[k];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('frozen source drift '+k);
@@ -19,12 +20,13 @@ export function reviewOriginalDiscard(sources){
     if(!meta||typeof meta.name!=='string'||typeof meta.scaleRaw!=='string'||!Number.isFinite(limit?.wslimit))fail('source ITEM metadata');
     return Object.freeze({...row,name:meta.name,scale:meta.scaleRaw,wslimit:limit.wslimit});
   });
-  const reviewed=Object.freeze({items:Object.freeze(items)});reviews.add(reviewed);return reviewed;
+  const reviewed=Object.freeze({items:Object.freeze(items),...(stableSingleSource?{stableSingleSource:true}:{})});reviews.add(reviewed);return reviewed;
 }
+const validShopId=(reviewed,id)=>reviewed.stableSingleSource===true?Number.isSafeInteger(id)&&id>=100:id===1;
 export function listOriginalDiscardOffers({reviewed,world}){
   if(!reviews.has(reviewed))fail('source review required');
   const shop=world?.shops?.length===1?world.shops[0]:null;
-  if(shop?.status!==1||shop.id!==1)return [];
+  if(shop?.status!==1||!validShopId(reviewed,shop.id))return [];
   return reviewed.items.filter(item=>safe(shop.item?.[item.id-1])&&shop.item[item.id-1]>0&&!item.flag.includes('t')).map(item=>{
     const owned=shop.item[item.id-1],human=item.flag.includes('h'),options=[];
     let prior=0;
@@ -37,11 +39,11 @@ export function listOriginalDiscardOffers({reviewed,world}){
   });
 }
 export function projectOriginalDiscard({reviewed,world,command}){
-  if(!reviews.has(reviewed)||command.kind!=='discard-item'||command.shopId!==1||world.shops?.length!==1||
+  if(!reviews.has(reviewed)||command.kind!=='discard-item'||!validShopId(reviewed,command.shopId)||world.shops?.length!==1||
      !Number.isSafeInteger(command.itemId)||command.itemId<1||command.itemId>79||!safe(command.count)||!command.count||
      !validateSourceSparseMarket(world.market))fail('independent source discard command');
   const shop=world.shops[0],i=command.itemId-1,item=reviewed.items[i];
-  if(shop.id!==1||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild)||item.flag.includes('t')||
+  if(shop.id!==command.shopId||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild)||item.flag.includes('t')||
      !safe(shop.item?.[i])||shop.item[i]===0||!safe(shop.trush??0))fail('source discard gate');
   const count=Math.min(command.count,shop.item[i]),human=item.flag.includes('h');
   const next={...shop,item:[...shop.item],lastlogin:world.nowSeconds};

@@ -114,7 +114,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
     if(command.kind==='register-owner')newRows.unshift([now,1,0,shops[0].shopname+'開設新商店了。'].join('\t')+'\n');
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
-      if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==1||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
+      if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
       newRows.unshift([now,0,1,applied.receipt.originalMessage].join('\t')+'\n');
     }
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';

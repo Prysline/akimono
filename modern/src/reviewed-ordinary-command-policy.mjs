@@ -7,6 +7,8 @@ export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
+    if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
+      exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1);
     return ['owner-login','change-owner-password'].includes(c.kind)&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&
       (c.kind==='owner-login'?street.reviewedOwnerLogin===true:street.reviewedAccountPasswordChange===true);
   }
