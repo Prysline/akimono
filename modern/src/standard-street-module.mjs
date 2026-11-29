@@ -2,6 +2,7 @@ import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './
 import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {reviewOriginalOwnerLogin,projectOriginalOwnerLoginCommand} from './original-r4-owner-login.mjs';
+import {reviewOriginalRegistrationCommand,projectOriginalRegistrationCommand} from './original-r4-account-registration-command.mjs';
 import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-buy-detail.mjs';
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
@@ -196,6 +197,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   enableReviewedDiscard=false,enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
+  enableReviewedAccountRegistration=false,originalNameSource=null,
   enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
@@ -212,7 +214,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const loginReview=enableReviewedOwnerLogin?reviewOriginalOwnerLogin({mainSource:originalLoginMainSource,configSource:originalConfigSource,readSource:originalDataReadSource,itemDsl,newSource:originalNewSource,loginSource:originalLoginSource,ipSource:originalIpSource,membershipSource:originalMembershipSource}):null;
   const passwordChangeReview=enableReviewedAccountPasswordChange?reviewOriginalAccountPasswordChange({membershipSource:originalMembershipSource,readSource:originalDataReadSource,itemDsl}):null;
   const sweepReview=enableReviewedSweep?reviewOriginalSweep({formSource:originalSweepFormSource,submitSource:originalSweepSubmitSource,stockViewSource:originalStockViewSource,calcSource:originalBuyCalcSource,itemSource:originalBuyItemSource,itemDsl,compilerSource:originalCompilerSource,configSource:originalConfigSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,customSource:originalCustomSource}):null;
-  const r4Sources={itemDsl,rebelDsl,compilerSource:originalCompilerSource,turnSource:originalTurnSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,detailSource:originalDetailSource,periodSource:originalPeriodSource,configSource:originalConfigSource,adminSource:originalAdminInitSource,originalAddItemSource:originalUseSource,newSource:originalNewSource,customSource:originalCustomSource,logSource:originalLogSource,showcaseSource:originalShowcaseSource,buySubmitSource:originalBuySource,wholeSource:originalWholeSource,coreLocaleSource,localLocaleSource,localeLoaderSource};
+  const r4Sources={membershipSource:originalMembershipSource,itemDsl,rebelDsl,compilerSource:originalCompilerSource,turnSource:originalTurnSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,detailSource:originalDetailSource,periodSource:originalPeriodSource,configSource:originalConfigSource,adminSource:originalAdminInitSource,originalAddItemSource:originalUseSource,newSource:originalNewSource,customSource:originalCustomSource,logSource:originalLogSource,showcaseSource:originalShowcaseSource,buySubmitSource:originalBuySource,wholeSource:originalWholeSource,coreLocaleSource,localLocaleSource,localeLoaderSource};
+  if(typeof enableReviewedAccountRegistration!=='boolean'||enableReviewedAccountRegistration&&(!enableReviewedOwnerLogin||!enableReviewedAccountPasswordChange||!enableReviewedCrossPeriod))bad('registration requires stable account lifecycle review');
+  const registrationReview=enableReviewedAccountRegistration?reviewOriginalRegistrationCommand({...r4Sources,membershipSource:originalMembershipSource,loginSource:originalLoginSource,ipSource:originalIpSource,nameSource:originalNameSource}):null;
   const ordinaryEventReview=enableReviewedNormalTime?reviewR4PreEventItemOverlay(r4Sources):null;
   const knownOrdinaryEvents=world=>ordinaryEventReview!==null&&validateR4OrdinaryEventContext({reviewed:ordinaryEventReview,world:enableReviewedCrossPeriod?independentCandidateWorld(world):world,candidateSettled:enableReviewedCrossPeriod});
   const model=loadStandardStreetModel(itemDsl,rebelDsl);
@@ -723,6 +727,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const base=Object.freeze({
     id:STANDARD_STREET_ID,
     capabilities:Object.freeze([...actions,
+      ...(registrationReview?['register-owner']:[]),
       ...(sweepReview?['sweep-shop']:[]),
       ...(passwordChangeReview?['change-owner-password']:[]),
       ...(loginReview?['owner-login']:[]),
@@ -791,6 +796,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     }}:{}),
     ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),
     ...(loginReview?{reviewedOwnerLogin:true}:{}),
+    ...(registrationReview?{reviewedAccountRegistration:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
     ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),
@@ -981,6 +987,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     },
     apply({world,command}){
       if(world.streetId!==STANDARD_STREET_ID)bad('street mismatch');
+      if(command.kind==='register-owner'&&registrationReview)return projectOriginalRegistrationCommand({reviewed:registrationReview,world,command});
       if(command.kind==='owner-login'&&loginReview)return projectOriginalOwnerLoginCommand({reviewed:loginReview,world,command});
       if(command.kind==='change-owner-password'&&passwordChangeReview)
         return projectOriginalAccountPasswordChange({reviewed:passwordChangeReview,world,command});

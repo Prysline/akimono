@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
+import {reviewR4LifecycleHeader,projectR4LifecycleHeader} from './original-r4-lifecycle-header.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
 import {reviewBackupDisk} from './original-r4-backup-disk.mjs';
 import {reviewPeriodLog,projectCrossPeriodLogRows,projectReviewedEventLogRows} from './original-r4-period-log-disk.mjs';
@@ -28,23 +29,32 @@ export function independentCandidateWorld(world){
 function sha1(s){return typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null}
 export function createIndependentDiskProjection({sources,sort,street}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
-  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true}),
+  const stableAccount=street.reviewedAccountRegistration===true;
+  const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
+  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
   const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.
-  const reviewedLocale=street.marketBuy?.reviewedVoucher?reviewOriginalCommerceLocale(sources):null;
+  const reviewedLocale=street.marketBuy?.reviewedVoucher||stableAccount?reviewOriginalCommerceLocale(sources):null;
   // Frozen new.cgi emits PushLog after FUNCNEW unless NOLOG is set.
   // The exact reviewed Standard Street DSL only comments out that option.
   if(reviewedLocale&&(sha1(sources.itemDsl)!=='7a18185e98b32aee82ca1ce30d6f3c395157dbcb'||
     !sources.newSource.includes('PushLog(1,0,l("%1が新装開店しました。",$Q{sname})) if !$DEFINE_FUNCNEW || !$DEFINE_FUNCNEW_NOLOG;')))
     fail('frozen new-shop announcement source');
-  const buyLog=reviewedLocale?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale}):null;
-  const showcaseLog=reviewedLocale?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale}):null;
-  function wire(world){
+  const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale}):null;
+  const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale}):null;
+  const initialHeader={nextid:100,blockip:''};
+  function sourceHeader(world){
+    const p=parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});
+    if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
+    return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip};
+  }
+  function wire(world,header=null){
     if(!world.market||world.period.eventState===null)fail('known source market and events required');
-    return serializePeriodPlay({...codec,world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:100,blockip:'',taxRate:0,
+    const h=stableAccount?(header??sourceHeader(world)):initialHeader;
+    return serializePeriodPlay({...codec,world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:0,
       state:world.period.town,town:{},events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
   }
   const entry=(bytes,mtime)=>({bytes,mtime});
@@ -90,11 +100,18 @@ export function createIndependentDiskProjection({sources,sort,street}){
       return projectOriginalSoloSort({shop:next,reviewed:sort}).shop;
     });
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
-    const play=wire(after),old=before.period.disk;
+    const old=before.period.disk;
+    let header=stableAccount&&old?sourceHeader(before):initialHeader;
+    if(command.kind==='register-owner'){
+      if(!stableAccount||!old||before.shops.length||shops.length!==1||shops[0].id!==header.nextid||shops[0].remoteaddr!==command.sourceIpToken)fail('source registration header');
+      header=projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:now,operation:'register',registrationIp:command.sourceIpToken}).canonicalReloadHeader;
+    }
+    const play=wire(after,header);
     const newRows=[...logRows];
     // Local ordinary operation messages are explicit adapter logs, not a
     // claim of historical locale / original login / CGI formatting parity.
     // Source locale is enabled only in the same staged commerce mode.
+    if(command.kind==='register-owner')newRows.unshift([now,1,0,shops[0].shopname+'開設新商店了。'].join('\t')+'\n');
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
       if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==1||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');

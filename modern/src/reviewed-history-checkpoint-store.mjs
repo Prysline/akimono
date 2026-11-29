@@ -191,5 +191,9 @@ export function createReviewedHistoryCheckpointStore({directory:saveDirectory,so
     if(typeof record.checkpointAuth!=='string'||record.checkpointAuth.length!==64||
        !equalMac(record.checkpointAuth,accountRecordAuth(record)))fail('account save authentication failed');
   }
-  const store=Object.freeze({sealVerified,openPrefix,verifyChain,recordAuth,verifyRecord,accountRecordAuth,verifyAccountRecord});authenticatedStores.add(store);return store;
+  function accountAddressToken({worldId,streetId,ip}){
+    if([worldId,streetId,ip].some(s=>typeof s!=='string'||!s||s.length>256||/[\t\r\n\0]/.test(s)))fail('trusted address context');
+    return 'ip-'+hmac(key(false),FORMAT+'/account-address.v1',[worldId,streetId,ip]);
+  }
+  const store=Object.freeze({sealVerified,openPrefix,verifyChain,recordAuth,verifyRecord,accountRecordAuth,verifyAccountRecord,accountAddressToken});authenticatedStores.add(store);return store;
 }

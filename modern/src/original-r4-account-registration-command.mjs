@@ -1,0 +1,74 @@
+/** Source registration admission and deterministic public command.
+ * Actual password/KDF and private login index are owned by the durable
+ * publisher. The wire uses a keyed address equality token, not raw IP.
+ * Only the independent zero-to-one shop scope is authorized here. */
+import {createHash} from 'node:crypto';
+import {reviewRegistrationState,projectRegistrationState} from './original-r4-registration-state.mjs';
+import {reviewOriginalRegistrationLookup,projectOriginalRegistrationLookup,reviewLifecycleDirectorySources,projectLifecycleDirectory} from './original-r4-lifecycle-directory.mjs';
+import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
+import {reviewTownFiles} from './original-r4-town-files.mjs';
+import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
+import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
+const reviews=new WeakMap(),fail=()=>{throw new RangeError('R4 account registration: reviewed authority required');};
+const token=s=>typeof s==='string'&&/^ip-[a-f0-9]{64}$/.test(s);
+const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
+const exact=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;});
+export function reviewOriginalRegistrationCommand(sources){
+ const config=sources?.configSource;
+ if(typeof config!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(config)+'\0').update(config).digest('hex')!=='87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'||
+    !/\$NEW_SHOP_ADMIN\s*=\s*0;/.test(config)||!/\$NEW_SHOP_BLOCKIP\s*=\s*1;/.test(config)||
+    !/\$NEW_OTHERTOWN_BLOCK\s*=\s*0;/.test(config)||!/\$MAX_USER\s*=\s*50;/.test(config)||
+    !/\$NEW_SHOP_KEYWORD\s*=\s*'';/.test(config))fail();
+ const forbidden=config.match(/@NG_SHOP_NAME\s*=\s*qw\(([^)]+)\);/)?.[1].trim().split(/\s+/);
+ if(!forbidden?.length)fail();
+ const state=reviewRegistrationState({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource,compiler:sources.compilerSource,detail:sources.detailSource,dsl:sources.itemDsl,rebel:sources.rebelDsl});
+ const lookup=reviewOriginalRegistrationLookup({newShop:sources.newSource,name:sources.nameSource});
+ const directory=reviewLifecycleDirectorySources({newShop:sources.newSource,login:sources.loginSource,ip:sources.ipSource,membership:sources.membershipSource});
+ const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
+ const review=Object.freeze({});reviews.set(review,{state,lookup,directory,codec,forbidden});return review;
+}
+function names(r,ownerName,shopName){
+ return typeof ownerName==='string'&&typeof shopName==='string'&&ownerName!==''&&ownerName!=='0'&&ownerName!=='soldoutadmin'&&
+  [...ownerName].length<=12&&[...shopName].length>=4&&[...shopName].length<=20&&
+  !/[,:;\t\r\n<>&\0\uD800-\uDFFF]/u.test(ownerName+shopName)&&
+  !r.forbidden.some(x=>ownerName.includes(x)||shopName.includes(x));
+}
+function header(r,world){
+ const parsed=parsePeriodPlay({...r.codec,bytes:world.period?.disk?.live?.['play.cgi']?.bytes});
+ if(parsed.lasttime!==world.nowSeconds||parsed.nextid<100||parsed.blockip!==''&&!token(parsed.blockip))fail();
+ return {lasttime:parsed.lasttime,nextid:parsed.nextid,blockip:parsed.blockip};
+}
+export function isRegistrationCommand(command){
+ return exact(command,['kind','expectedRevision','shopId','ownerName','shopName','icon','sourceIpToken'])&&
+  command.kind==='register-owner'&&Number.isSafeInteger(command.expectedRevision)&&command.expectedRevision>=1&&
+  Number.isSafeInteger(command.shopId)&&command.shopId>=100&&Number.isSafeInteger(command.icon)&&command.icon>=0&&
+  typeof command.ownerName==='string'&&typeof command.shopName==='string'&&token(command.sourceIpToken);
+}
+export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken}){
+ const r=reviews.get(reviewed);if(!r||!token(sourceIpToken))fail();
+ const deny=code=>({ok:false,code});
+ if(!exact(body,['expectedRevision','ownerName','shopName','icon','password','confirmation'])||
+    !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision!==world.revision||
+    !Number.isSafeInteger(body.icon)||body.icon<0)return deny('BAD_REQUEST');
+ const {ownerName,shopName,icon,password,confirmation}=body;
+ if(!names(r,ownerName,shopName)||typeof password!=='string'||!/^[-A-Za-z0-9_]{1,12}$/.test(password)||password==='0'||password===ownerName||password!==confirmation)return deny('REGISTRATION_REJECTED');
+ const h=header(r,world),records=validateOwnerDirectory(ownerDirectory),credentials=validateCommittedOwnerCredentials({world,records:ownerCredentials});
+ const gate=projectLifecycleDirectory({review:r.directory,kind:'registration',activeOwnerNames:world.shops.map(s=>s.name),records,sourceIP:sourceIp,blockIP:h.blockip,blockEnabled:false});
+ if(!gate.allowedBySourceIpGate||h.blockip===sourceIpToken)return deny('REGISTRATION_IP_DENIED');
+ // All modern KDF records are nonempty, matching frozen PASSWORD_CRYPT=1
+ // truthiness for source $name2pass. The shop name uses the stale LOGIN index.
+ if(credentials.some(c=>c.binding.ownerName===ownerName))return deny('OWNER_NAME_EXISTS');
+ const lookup=projectOriginalRegistrationLookup({review:r.lookup,kind:'double-name',currentTown:'street',otherDir:[],files:{street:records.map(x=>({ip:x.ip,shopName:x.shopName}))},otherTownBlockEnabled:false,value:shopName});
+ if(lookup.matchCount)return deny('SHOP_NAME_EXISTS');
+ if(world.shops.length!==0)return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
+ return {ok:true,command:{kind:'register-owner',expectedRevision:world.revision,shopId:h.nextid,ownerName,shopName,icon,sourceIpToken}};
+}
+export function projectOriginalRegistrationCommand({reviewed,world,command}){
+ const r=reviews.get(reviewed);
+ if(!r||!isRegistrationCommand(command)||command.expectedRevision!==world.revision||world.shops.length!==0||!names(r,command.ownerName,command.shopName))fail();
+ const h=header(r,world);
+ if(command.shopId!==h.nextid||h.blockip===command.sourceIpToken)fail();
+ const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:world.nowSeconds,identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
+ const {moneystock,...shop}=projected.shop; // runtime-only original scalar
+ return {shops:[shop],receipt:{action:'register-owner',shopId:shop.id}};
+}

@@ -5,15 +5,16 @@
  * The owning server must exclusively own this store and publisher. */
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
-import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword} from './r4-owner-credential-record.mjs';
+import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord} from './r4-owner-credential-record.mjs';
 import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
+import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from './original-r4-account-registration-command.mjs';
 import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {AccountPublicationUncertainError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -23,6 +24,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   if(ownerLogin!==null&&(streetModule.reviewedOwnerLogin!==true||typeof ownerLogin.readClientContext!=='function'))fail();
   const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
+  if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
+  const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
   const initial=saveStore.loadCommittedAccountState();
   let ownerCredentials=validateCommittedOwnerCredentials({world:initial.world,records:initial.ownerCredentials});
   let ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only reviewed login replaces it
@@ -55,7 +58,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     busy=true;
     try{
       const before=repository.read();
-      if(['change-owner-password','owner-login'].includes(command?.kind)&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      if(['change-owner-password','owner-login','register-owner'].includes(command?.kind)&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
       if(!proposal.ok)return proposal;
       // No implicit registration, rename, close or expiry transition until
@@ -140,5 +143,25 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!planned.ok)return deny(planned.code);
     return commitInternal({kind:'owner-login',expectedRevision:current.revision,shopId:actor.shopId},{directory:planned.ownerDirectory});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{})});
+  async function registerOwner({request,body}={}){
+    assertAvailable();
+    if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const before=readCommittedSnapshot();
+    if(body?.expectedRevision!==before.world.revision)return deny('REVISION_CONFLICT');
+    let sourceIp,sourceIpToken,planned;
+    try{
+      sourceIp=ownerLogin.readClientContext(request).ip;
+      sourceIpToken=checkpointStore.accountAddressToken({worldId:before.world.worldId,streetId:before.world.streetId,ip:sourceIp});
+      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken});
+    }catch{return deny('REGISTRATION_REJECTED');}
+    if(!planned.ok)return deny(planned.code);
+    const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
+    let record;
+    try{record=await createOwnerCredentialRecord({newSource:registration.newSource,binding,password:body.password});}
+    catch{return deny('REGISTRATION_REJECTED');}
+    const current=readCommittedSnapshot();
+    if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
+    return commitInternal(command,{records:[...current.ownerCredentials,record]});
+  }
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner}:{})});
 }

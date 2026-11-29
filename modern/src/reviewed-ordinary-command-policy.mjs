@@ -1,9 +1,16 @@
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
+import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 export function isReviewedOrdinaryCommand(c,street){
-  if(!c||typeof c!=='object'||Array.isArray(c)||c.shopId!==1||!int(c.expectedRevision))return false;
+  if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
+  if(street.reviewedAccountRegistration===true){
+    if(c.kind==='register-owner')return isRegistrationCommand(c);
+    return ['owner-login','change-owner-password'].includes(c.kind)&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&
+      (c.kind==='owner-login'?street.reviewedOwnerLogin===true:street.reviewedAccountPasswordChange===true);
+  }
+  if(c.shopId!==1)return false;
   const common='kind,expectedRevision,shopId,';
   switch(c.kind){
     case 'open-shop':return exact(c,common+'ownerName,shopName')&&typeof c.ownerName==='string'&&typeof c.shopName==='string';
