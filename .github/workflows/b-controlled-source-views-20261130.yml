@@ -1,0 +1,23 @@
+name: B controlled source view differential
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  source-views:
+    if: github.event.pull_request.head.ref == 'work/r4-on-p3-baseline-20261125' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and controlled source tests
+        working-directory: modern
+        run: |
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --test tests/r4-guild-member-forms-source.test.mjs tests/r4-guild-personnel-source.test.mjs tests/r4-guild-entry-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/r4-request-board-source.test.mjs
