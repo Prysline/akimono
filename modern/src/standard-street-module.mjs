@@ -1,4 +1,5 @@
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-buy-detail.mjs';
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
@@ -190,7 +191,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
   originalMarketSurveySource=null,originalItemDetailViewSource=null,originalShowcaseViewSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,
-  enableReviewedSweep=false,
+  originalDiscardFormSource=null,originalDiscardSubmitSource=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
 }){
@@ -214,6 +216,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     bad('original MaxMoney declaration changed; review direct price cap');
   const catalog=structuralCatalog(itemDsl,rebelDsl,model);
   const giftMap=compileReviewedGiftMapUse({itemDsl,rebelDsl,model});
+  if(typeof enableReviewedDiscard!=='boolean'||enableReviewedDiscard&&!enableReviewedNormalTime)bad('discard requires reviewed normal time');
+  const reviewedDiscard=enableReviewedDiscard?reviewOriginalDiscard({...r4Sources,formSource:originalDiscardFormSource,submitSource:originalDiscardSubmitSource,calcSource:originalBuyCalcSource,catalog,limits:giftMap.limits}):null;
   const sources=[originalAdminInitSource,originalDataReadSource,originalDataWriteSource];
   if(sources.some(x=>x!==null)&&sources.some(x=>x===null))
     bad('incomplete frozen original bootstrap sources');
@@ -764,6 +768,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       });
     },
     ...(sweepReview?{reviewedSweep:true,describeSweep:world=>describeOriginalSweep({reviewed:sweepReview,world})}:{}),
+    ...(reviewedDiscard?{reviewedDiscard:true,listDiscardOffers:world=>listOriginalDiscardOffers({reviewed:reviewedDiscard,world})}:{}),
     ...(warehouseReview?{describeWarehouse(world){
       const items=commerceReadItems(world);if(!items)return null;
       // The read overlay is derived from the existing source ITEM review;
@@ -1100,6 +1105,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         integer(command.shopId,'shopId',1);
         integer(command.itemId,'itemId',1);
         integer(command.count,'count',1);
+        if(reviewedDiscard)return projectOriginalDiscard({reviewed:reviewedDiscard,world,command});
         const idx=world.shops.findIndex(s=>s.id===command.shopId);
         if(idx<0)bad('unknown shop');
         const shop=world.shops[idx];

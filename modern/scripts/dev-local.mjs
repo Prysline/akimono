@@ -84,6 +84,7 @@ const reviewedSettlementMenu=reviewOriginalSettlementMenu({menuSource:await read
 const originalIncMainSource=await readPinnedSource('modern/tests/original-perl/core-inc-main.cgi');
 const reviewedOwnerClock=reviewOriginalOwnerClock({reviewed:reviewedSettlementMenu,incMainSource:originalIncMainSource,infoSource:await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi')});
 const reviewedOwnerHelp=reviewOriginalOwnerHelp(originalIncMainSource);
+const [originalDiscardFormSource,originalDiscardSubmitSource]=reviewedMarketCommerce?await Promise.all(['modern/tests/original-perl/core-inc-item-throw.cgi','modern/tests/original-perl/core-item-t.cgi'].map(readPinnedSource)):[null,null];
 const originalBalanceViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-balance.cgi'):null;
 const originalInfoViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi'):null;
 const streetModule=createStandardStreetModule({
@@ -98,6 +99,7 @@ const streetModule=createStandardStreetModule({
   enableReviewedNormalTime:true,enableReviewedCrossPeriod:reviewedCrossPeriod,enableReviewedMarketCommerce:reviewedMarketCommerce,
   enableReviewedSweep:reviewedMarketCommerce,originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,
   originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,originalBalanceViewSource,originalInfoViewSource,
+  enableReviewedDiscard:reviewedMarketCommerce,originalDiscardFormSource,originalDiscardSubmitSource,
   expectedNativeInterpreter:runtimeEnvironment.interpreter,
 });
 if(!['initialize-source-market','open-shop',
@@ -142,7 +144,7 @@ const checkpointRuntime=fingerprintReviewedCheckpointRuntime({
       originalTurnSource,originalWholeSource,originalConfigSource,originalCompilerSource,originalBuySource,
       originalBuyItemSource,originalBuyCalcSource,originalMarketSource,originalItemSource,originalDetailSource,
       originalPeriodSource,originalUseSource,originalItemHelperSource,originalNewSource,originalCustomSource,originalLogSource,
-       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,'D58-reviewed-sweep.v1',originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,'D62-reviewed-read-views.v1',originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,'D63-reviewed-balance.v1',originalBalanceViewSource,originalInfoViewSource]:[])],
+       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,'D58-reviewed-sweep.v1',originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,'D62-reviewed-read-views.v1',originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,'D63-reviewed-balance.v1',originalBalanceViewSource,originalInfoViewSource,'D64-reviewed-discard.v1',originalDiscardFormSource,originalDiscardSubmitSource]:[])],
 });
 if(checkpointRuntime.interpreter!==runtimeEnvironment.interpreter)
   throw Error('AKIMONO_PERL_FINGERPRINT: native interpreter changed during startup');
@@ -210,6 +212,7 @@ function state(){
     ...(streetModule.describeWarehouse?{warehouse:streetModule.describeWarehouse(world)}:{}),
     ...(streetModule.describeShowcase?{showcaseView:streetModule.describeShowcase(world)}:{}),
     ...(streetModule.describeBalance?{balance:streetModule.describeBalance(world)}:{}),
+    ...(streetModule.listDiscardOffers?{discardOffers:streetModule.listDiscardOffers(world)}:{}),
     // Product names for owned inventory must not disappear when source
     // wholesale stock is sold out; catalog is not the market's offers.
     itemCatalog:(streetModule.marketBuyRegistry?.entries??[])
@@ -540,7 +543,7 @@ async function api(req,res,url){
     case '/api/discard': {
       if(!repo)return send(res,409,{ok:false,
         error:'請先初始化世界',state:state()});
-      if(Object.keys(body).sort().join(',')!=='count,expectedRevision,itemId')
+      if(!exactKeys(body,'count,expectedRevision,itemId'))
         throw Error('丟棄僅接受 itemId、count、expectedRevision');
       result=commit({kind:'discard-item',
         expectedRevision:ensureRevision(body),shopId:1,
