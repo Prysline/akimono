@@ -83,3 +83,6 @@ F10 既有 local-original-ui-layout 實讀遠端 21/21 受控 V8 靜態斷言通
 
 ## F13 — 正式同源圖片載入候選（不改 D HTTP）
 實讀附件 index.html logo.gif、main.html 及 preview-assets/shop-c/scene/shop-c.css；新增固定 /assets 路徑 logo、C background/counter、實際展示架商品 1..79 的 16px icon。只允許三固定檔名與合法 item ID，不接受任意 URL；載入成功才隱藏文字替代，失敗保持可操作。保留實價/架位與既有倉庫熱區；顧客、店主、職業、金幣、垃圾未以假資料補齊。F12 本機實際匯入 296/296、Pillow 解碼與清冊驗證通過，錯 ZIP/既有目錄拒絕；另產生可 git apply 的 binary patch。遠端未含圖片本體，D 靜態服務未接，故 F13 仍為 UI 候選，未宣告完整場景或 HTTP。新增受控 image load/error/白名單契約測試。
+
+## F14 — C 版固定圖層與店家資訊排列
+實讀同一 pin ZIP main-empty/main/main-full：c-s0 店員為三狀態固定裝飾、mailbox/newspaper/c-s11 固定入口，非玩家身分或顧客事件。按原 shop-c.css 304×192+29px 邊、clerk133/54、stock247/18 47×52、mail309/bottom1、news52/35、dwarf211/35、items74/89；店員位於櫃檯後，店家資料與場景並列、窄畫面局部橫捲不壓縮素材。三未接入口保持 disabled，倉庫唯一實際導覽；背景載入後才隱藏倉庫文字，仍有 aria-label/focus。動態顧客/金幣/垃圾未造資料。新增受控2/2；非真實 HTTP/browser。附件 patch SHA256 476a524b1e5134515ed817980cd835e6475df83ddc448b3050a9c3661efeb2d5 本窗重新 git apply，296/296 與 ZIP 原 bytes 及 manifest SHA256 一致。遠端仍 0 raster；git DNS 不通，未作二進位提交。F8 raw46287308986/job141422761409 actual c2abe13：JS1503/1504，F7 palette 範圍唯一失敗，F9 已修；F9 raw46287469267/job141423268915 actual deaa498：JS1505/1506，舊版 layout 不允許 C stock hotspot 唯一失敗，F10 已修；兩批未跑 Perl。待 F10+ 完整 CI 證實。

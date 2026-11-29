@@ -185,6 +185,10 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
     path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
+    ['preview-assets/shop-c/characters/c-s0.png',
+      'preview-assets/shop-c/characters/c-s11.png',
+      'preview-assets/shop-c/props/mailbox.png',
+      'preview-assets/shop-c/props/newspaper.png'].includes(path)||
     /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path);
   if(!allowed)return null;
   const img=document.createElement('img');
@@ -206,11 +210,30 @@ function initSourceArtwork(){
   const onLoad=()=>{if(++ready===2)$('shop-c-image-status').hidden=true;};
   const frame=$('shop-c-frame');
   mountSourceRaster(frame,'preview-assets/shop-c/scene/shop-c-background.png',{
-    className:'shop-c-background',onLoad
+    className:'shop-c-background',onLoad:()=>{
+      onLoad();const stock=frame.querySelector?.('.shop-c-stock');
+      stock?.classList.add('has-source-background');
+    }
   });
   mountSourceRaster(frame,'preview-assets/shop-c/scene/shop-c-counter-front.png',{
     className:'shop-c-counter',onLoad
   });
+}
+// Fixed decorative art from all three C preview states; not a player/NPC identity.
+// Mail, news and parcel controls stay disabled until D supplies their real routes.
+function initSourceSceneFixtures(){
+  mountSourceRaster($('shop-c-clerk'),'preview-assets/shop-c/characters/c-s0.png',{
+    className:'shop-c-fixture-image',alt:''
+  });
+  for(const [id,path] of [
+    ['shop-c-mail','preview-assets/shop-c/props/mailbox.png'],
+    ['shop-c-news','preview-assets/shop-c/props/newspaper.png'],
+    ['shop-c-dwarf','preview-assets/shop-c/characters/c-s11.png']
+  ]){
+    const button=$(id);
+    mountSourceRaster(button,path,{className:'shop-c-fixture-image',alt:'',
+      onLoad:()=>{button.classList.add('has-source-fixture');}});
+  }
 }
 function sourceShelfItemTarget(s,shelf){
   const shop=s?.shop;
@@ -1137,4 +1160,5 @@ async function refresh(){
   finally{stateLoading=false;}
 }
 initSourceArtwork();
+initSourceSceneFixtures();
 selectTab(currentTab);refresh();

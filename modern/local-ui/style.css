@@ -415,3 +415,26 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
   flex:0 0 16px;width:16px;height:16px;padding:0;border:0;background:none
 }
 .shop-c-item-image{display:block;width:16px;height:16px;object-fit:contain}
+
+/* F14: original C scene positions (304x192 + 29px mailbox margin).
+ * Preserve source pixel geometry on narrow screens using local horizontal scroll. */
+.shop-c-overview{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.shop-c-overview-info{min-width:0;max-width:100%}
+.shop-c-view{width:333px;max-width:100%;min-width:0;margin:10px 0}
+.shop-c-scroll{overflow-x:auto;padding:1px 29px 1px 1px}
+.shop-c-frame{width:304px;min-width:304px;height:192px;min-height:192px;margin:0}
+.shop-c-frame .shop-c-clerk{position:absolute;left:133px;top:54px;z-index:1;pointer-events:none}
+.shop-c-frame .shop-c-counter{z-index:2}
+.shop-c-frame .shop-c-stock{left:247px;right:auto;top:18px;width:47px;height:52px;min-height:0;z-index:3}
+.shop-c-stock>button{width:100%;height:100%;padding:0}
+.shop-c-stock.has-source-background>button{border:0;background:none}
+.shop-c-stock.has-source-background>button>span,
+.shop-c-fixture.has-source-fixture>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.shop-c-frame .shop-c-fixture{position:absolute;z-index:3;padding:0;border:0;background:none;font-size:10px;line-height:1.2}
+.shop-c-frame .shop-c-fixture:disabled{opacity:1}
+.shop-c-mail{left:309px;bottom:1px;width:21px;overflow:visible}
+.shop-c-news{left:52px;top:35px;width:24px}
+.shop-c-dwarf{left:211px;top:35px;width:32px}
+.shop-c-fixture-image{display:block;max-width:none}
+.shop-c-frame .shop-c-items{left:74px;top:89px;width:156px;z-index:3}
+.shop-c-frame .shop-c-empty{z-index:3}
