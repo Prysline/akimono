@@ -44,7 +44,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
     !sources.newSource.includes('PushLog(1,0,l("%1が新装開店しました。",$Q{sname})) if !$DEFINE_FUNCNEW || !$DEFINE_FUNCNEW_NOLOG;')))
     fail('frozen new-shop announcement source');
   const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
-  const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale}):null;
+  const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
   const initialHeader={nextid:100,blockip:''};
   function sourceHeader(world){
     const p=parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});

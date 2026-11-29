@@ -59,7 +59,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{
       const before=repository.read();
       if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
-          (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+          (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy','edit-showcase'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
       if(!proposal.ok)return proposal;
       // No implicit registration, rename, close or expiry transition until
@@ -179,6 +179,23 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return commitInternal({kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
       requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice},{});
   }
+  function editOwnerShowcase({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedStableShowcase!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','shelf','itemId','per','priceOverride'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.shelf<0||body.shelf>7||
+       body.itemId<0||body.itemId>79||body.per<1||body.per>200||body.priceOverride<0||body.priceOverride>999999999)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
+      itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
+  }
   // A one-use synchronous ticket exists only inside the session authority's
   // post-KDF, revision-checked callback. No request body can construct it.
   function publishAuthenticatedLogin(ticket){
@@ -214,5 +231,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{})}:{})});
 }
