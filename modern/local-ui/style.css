@@ -438,3 +438,7 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .shop-c-fixture-image{display:block;max-width:none}
 .shop-c-frame .shop-c-items{left:74px;top:89px;width:156px;z-index:3}
 .shop-c-frame .shop-c-empty{z-index:3}
+
+/* F15: stock, showcase, market and item detail use the preview's 16px icons
+ * beside the existing text. Hidden/failed rasters never reserve layout space. */
+.source-item-icon{display:inline-block;width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:3px}

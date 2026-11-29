@@ -201,6 +201,16 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   img.src='/assets/'+path;
   return img;
 }
+// Decorative product icons use the same frozen 1..79 item IDs as the scene.
+// The name always stays visible, including on a failed image request.
+function prependSourceItemIcon(parent,itemId){
+  if(!Number.isSafeInteger(itemId)||itemId<1||itemId>79)return null;
+  const img=mountSourceRaster(parent,'image/item-no-'+itemId+'.png',{
+    className:'source-item-icon',alt:''
+  });
+  if(img)parent.prepend(img);
+  return img;
+}
 function initSourceArtwork(){
   mountSourceRaster($('street-home-art'),'logo.gif',{
     className:'street-home-logo',alt:'標準街店面',
@@ -343,6 +353,7 @@ function renderItemInfo(s){
   const item=catalogItem(s,selectedItemId);
   const shop=s.shop;
   text('item-detail-name',item?.name??'請從倉庫選擇商品');
+  if(item)prependSourceItemIcon($('item-detail-name'),item.itemId);
   text('item-detail-owned',shop&&item?number(shop.item[item.itemId-1]):'—');
   text('item-detail-price',item?.basePrice===null||!item?'—':money(item.basePrice));
   text('item-detail-type',item?.type??'—');
@@ -559,6 +570,7 @@ function renderMarketOffers(s){
       return td;
     };
     const product=cell(offer.name);
+    prependSourceItemIcon(product,offer.itemId);
     if(offer.detail){
       const d=offer.detail,details=document.createElement('details'),summary=document.createElement('summary');
       summary.textContent='進貨明細';details.append(summary);
@@ -741,7 +753,8 @@ function showState(s){
       const link=document.createElement('button');link.type='button';link.className='text-link item-link';
       link.dataset.shelfIndex=String(index);link.dataset.shelfAction='detail';
       link.textContent=productCell.textContent;productCell.textContent='';productCell.append(link);
-    }
+      if(info)prependSourceItemIcon(link,itemId);
+    }else if(hasItem&&info)prependSourceItemIcon(productCell,itemId);
     cell(hasItem?money(shop.price[index]):'—');
     cell(hasItem?money(info?.basePrice):'—');
     cell(hasItem?number(shop.item[itemId-1]):'—');
@@ -829,6 +842,7 @@ function showState(s){
     link.type='button';link.className='text-link item-link';
     link.dataset.openItem=String(item.itemId);
     link.textContent=item.name;
+    prependSourceItemIcon(link,item.itemId);
     td.append(link);tr.append(td);
   };
   const storage=entries.filter(item=>item.flagRaw.includes('s'));
