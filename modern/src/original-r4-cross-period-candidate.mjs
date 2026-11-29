@@ -2,7 +2,7 @@
  * native hash mutation lineage; one server tape spans both source slices.
  * The B50 disk tail/commit is NOT yet included. Never publish as WorldState.
  */
-import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate,projectR4PostSettlementPreEventCandidate,validateP3Inventory} from './original-b41-playable-sale.mjs';
+import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate,projectR4PostSettlementPreEventCandidate,validateP3Inventory,hasReviewedMarketDemandCarry} from './original-b41-playable-sale.mjs';
 import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {projectR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
 import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE} from './original-r4-multi-event-order-fixture.mjs';
@@ -45,6 +45,9 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
   validateR4PreEventPeriod({reviewed:reviewedDataRead,period:world.period,activeOrder:initialHash.initialOrder,candidateSettled});
   const overlay=projectR4PreEventItemOverlay({reviewed:reviewedDataRead,world,activeOrder:initialHash.initialOrder,saleReview:street.reviewedB41,plusReview:street.reviewedAllPlus,candidateSettled});
   const steps=[],slices=[];let cursor=world,hash=initialHash,used=0,settlement=null;
+  // Original inc-turn loads ITEM once per command; successful slices add
+  // to buypeoplebase. Never retain it in lineage, WorldState, or the wire.
+  let sourceDemandBase=hasReviewedMarketDemandCarry(street.reviewedB41)?{}:null;
   for(const [i,part] of plan.effectiveSlices.entries()){
     const args={world:cursor,minutes,shopId:1,reviewed:street.reviewedB41,
       reviewedAllPlus:street.reviewedAllPlus,compiled:street.reviewedGiftMapUse,
@@ -52,6 +55,7 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
       reviewedB61Sword:street.reviewedB61Sword,reviewedB62Map:street.reviewedB62Map,
       reviewedB63Map:street.reviewedB63Map,reviewedNayuta:street.reviewedNayuta,
       reviewedPeriod,candidateSettled,r4ReviewedSort:reviewedR4.sort,
+      ...(sourceDemandBase===null?{}:{sourceDemandBaseBefore:sourceDemandBase}),
       r4DataRead:{reviewed:reviewedDataRead,activeOrder:initialHash.initialOrder}};
     const project=!plan.crossesSettlement?projectR4PostSettlementPreEventCandidate:i===0?projectR4BoundaryPreEventCandidate:
       a=>projectR4ResidualPreEventCandidate({...a,originWorld:world});
@@ -66,6 +70,11 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
     }
     if(!pre||pre.receipt.totalDraws!==samples.length||pre.nowSeconds!==cursor.nowSeconds+part.timespanSeconds)
       fail('exact source slice and draw accounting');
+    // Draw-prefix probes must not mutate the prior slice's carry.
+    if(sourceDemandBase!==null){
+      if(!Object.isFrozen(pre.sourceDemandBase)||!pre.sourceDemandBase)fail('missing source demand carry');
+      sourceDemandBase=pre.sourceDemandBase;
+    }
     used+=samples.length;
     if(part.dateupdate===1){settlement=pre.settlement;if(!settlement?.shop)fail('missing source settlement');}
     let finalHash=null;

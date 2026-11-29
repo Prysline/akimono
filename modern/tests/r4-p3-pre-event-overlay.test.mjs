@@ -726,3 +726,37 @@ test('D24 read-only full ITEM projection uses source POP overlay without expandi
   world.period.eventState={rebel:world.nowSeconds+1000};
   assert.throws(()=>projectR4CommerceReadItems(input),/reviewed read-only ITEM context/);
 });
+
+
+test('D70 A42 reviewed market crossing retains source demand within command only',async()=>{
+  const originalShowcaseSource=await readPerl('sc-s.cgi');
+  const marketStreet=createStandardStreetModule({...source,originalShowcaseSource,enableReviewedMarketCommerce:true});
+  const {repository}=fresh(true),world=structuredClone(repository.read());
+  world.nowSeconds=1025980;world.period.eventState={};
+  Object.assign(world.shops[0],{pass:'',comment:'',remoteaddr:'',dignity:0,rankingcount:0,
+    profitstock:0,taxmode:0,drmoney:0,trush:0,guild:'',blocklogin:'',nocheckip:'',
+    job:'weapon',exp:{14:20,37:200},user:{},money:100000,
+    itemtoday:{},itemyesterday:{},saletoday:0,taxtoday:0,
+    showcasecount:1,showcase:[40],price:[1200]});
+  world.shops[0].item[39]=100;
+  const before=JSON.stringify(world);
+  const input={world,minutes:1,street:marketStreet,reviewedR4,reviewedDataRead,
+    reviewedHash:hashReview,reviewedEvents:eventReview,reviewedPeriod:reviewedTaxPeriod};
+  const got=projectR4CrossPeriodCandidate(input);
+  assert.equal(got.committable,false);assert.equal(got.worldStateWritten,false);
+  assert.deepEqual(got.evidence.slices.map(s=>[s.dateupdate,s.spanSeconds]),[[1,20],[0,40]]);
+  assert.deepEqual(got.evidence.slices.map(s=>s.preEvent.sourceDemandBase),[{40:1},{40:2}]);
+  assert.ok(got.evidence.slices.every(s=>Object.isFrozen(s.preEvent.sourceDemandBase)&&s.shop.item[39]>0));
+  assert.equal(JSON.stringify(world),before);
+  assert.deepEqual(projectR4CrossPeriodCandidate(input),got);
+  const next=continueR4CrossPeriodCandidate({previous:got,minutes:1});
+  assert.deepEqual(next.evidence.slices[0].preEvent.sourceDemandBase,{40:1});
+  assert.deepEqual(continueR4CrossPeriodCandidate({previous:got,minutes:1}),next);
+  for(const candidate of [got,next]){
+    const {shops,market,period}=candidate;
+    assert.ok(!JSON.stringify({shops,market,period}).includes('sourceDemandBase'));
+    assert.ok(candidate.evidence.slices.every(s=>!Object.hasOwn(s.preEvent.receipt,'sourceDemandBase')));
+  }
+  const legacy=projectR4CrossPeriodCandidate({...input,street});
+  assert.ok(legacy.evidence.slices.every(s=>!Object.hasOwn(s.preEvent,'sourceDemandBase')));
+});

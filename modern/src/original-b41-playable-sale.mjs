@@ -239,14 +239,19 @@ export function reviewB41Sale({reviewedNatural,reviewedBuy,reviewedAllPlus,
   return result;
 }
 
+// Only a source-reviewed market ITEM context may enable A42 carry.
+export function hasReviewedMarketDemandCarry(reviewed){return marketToolTimeReviews.has(reviewed);}
+
 function projectSourcePreEventSaleSlice({
   world,reviewed,reviewedAllPlus,compiled,shopId,minutes,randomDraws,
   reviewedB59Iron=null,reviewedB60Happy=null,
   reviewedB61Sword=null,reviewedB62Map=null,reviewedB63Map=null,
   reviewedEventTimeSlice=false,r4ReviewedSort=null,
   p3InventoryStage=false,reviewedNayuta=null,
-  r4DataRead=null,
+  r4DataRead=null,sourceDemandBaseBefore=null,
 },boundary=null){
+  if(sourceDemandBaseBefore!==null&&(!boundary||!hasReviewedMarketDemandCarry(reviewed)))
+    bad('command-local demand carry requires reviewed market boundary');
   if(reviewed?.source!==B41_SOURCE||reviewedAllPlus?.source!==ALL_PLUS_SOURCE)
     bad('source review missing');
   safe(shopId,'shopId',1);
@@ -419,6 +424,7 @@ function projectSourcePreEventSaleSlice({
     upkeepCosts,
     spanSeconds:span,randomDraws:randomDraws.slice(0,121),popularOverride,
     ...(boundary===null?{}:{population:world.period.dtPeople}),
+    ...(sourceDemandBaseBefore===null?{}:{sourceDemandBaseBefore}),
   });
   const sold=natural.sold;
   const naturalDraws=natural.drawsUsed;
@@ -484,6 +490,7 @@ function projectSourcePreEventSaleSlice({
   });
   return {
     shops:plus.shops,market:plus.market,nowSeconds:nextTime,
+    ...(natural.sourceDemandBase===undefined?{}:{sourceDemandBase:natural.sourceDemandBase}),
     ...(boundary===null?{}:{settlement,...(settlement?{periodLogInput:{shop:newShop,town:world.period.town}}:{})}),
     // R3 only projects the pre-EVENT source stages. Do not write period:
     // the consumer must choose the original EVENT stage (R4) or explicitly
