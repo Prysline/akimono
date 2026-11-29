@@ -53,3 +53,9 @@ export function projectGuildEntry({reviewed,street,actor,definitions,townOrder,e
   }else fail('unknown entry command');
   return {actor:next,entryText:writeRows(rows),logCalls,publication,committable:false,worldStateWritten:false};
 }
+
+// Read-only gd-m view shares the same canonical entry parser as the transaction.
+export function readActiveGuildEntryRows({reviewed,entryText,now}){
+  if(!reviews.has(reviewed)||!id(now))fail('reviewed entry read required');
+  return readRows(entryText).filter(r=>r.tm>=now);
+}
