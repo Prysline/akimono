@@ -36,3 +36,21 @@ test('guild hall rejects source drift, inactive or forged actor and duplicate gu
   assert.throws(()=>reviewGuildHall({...sources,hall:sources.hall+'\n'}));
   for(const patch of [{review:{}},{actorId:99},{guest:true},{guilds:[...base.guilds,base.guilds[0]]},{page:0.1}])assert.throws(()=>projectGuildHall({...base,review,...patch}));
 });
+
+test('C74-GUILD-01: own missing detail autovivifies in inc-gd before ranking, without snapshot writes',()=>{
+  const guilds=[guild('a',100,null),guild('b',90),guild('c',80)];
+  const member=compare({actorId:1,guilds});
+  assert.deepEqual(member.rows.map(r=>[r.code,r.rank]),[['a',1],['b',2],['c',3]]);
+  assert.deepEqual(member.repairNeededCodes,[]);
+  assert.equal(member.rows[0].member,''); assert.equal(member.rows[0].comment,''); assert.equal(member.rows[0].homepage,false);
+  assert.equal(member.menu.some(m=>m.route==='gd-f'),false);
+  const outsider=compare({actorId:4,guilds});
+  assert.deepEqual(outsider.rows.map(r=>[r.code,r.rank]),[['b',1],['c',2]]);
+  assert.deepEqual(outsider.repairNeededCodes,['a']);
+  const guest=compare({guest:true,actorId:null,guilds});
+  assert.deepEqual(guest.repairNeededCodes,['a']);
+  const both=compare({actorId:1,guilds:[...guilds,guild('d',110,null)]});
+  assert.deepEqual(both.repairNeededCodes,['d']);
+  assert.deepEqual(both.rows.map(r=>[r.code,r.rank]),[['a',1],['b',2],['c',3]]);
+  assert.equal(guilds[0].detail,null);
+});

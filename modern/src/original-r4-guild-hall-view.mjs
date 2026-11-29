@@ -57,10 +57,13 @@ export function projectGuildHall({ review, street, guest, actorId = null, shops,
   const pageInfo = [page, start, end, (page + 1) * size < count ? page + 1 : 0, page > 0 ? page - 1 : -1, max];
   const rows = [], repairNeededCodes = []; let rank = start + 1;
   for (const g of ordered.slice(start, end + 1)) {
-    if (g.detail === null) { repairNeededCodes.push(g.code); continue; }
+    // inc-gd dereferences the actor's detail before GuildRanking, autovivifying an empty hash.
+    // Preserve the read-order effect locally, without changing the snapshot or persisting it.
+    const detail = g.detail ?? (actor?.guild === g.code ? { member: '', comment: '', url: '' } : null);
+    if (detail === null) { repairNeededCodes.push(g.code); continue; }
     rows.push({ rank: rank++, code: g.code, name: g.name, dominion: g.code === dominion, money: g.money, deficit: g.money < 0,
       attackWidth: bar(g.atk), defenseWidth: bar(g.def), income: g.income, outgo: g.outgo, dealPercent: g.dealrate / 10, feePercent: g.feerate / 10,
-      member: g.detail.member, memberCount: counts.get(g.code) ?? 0, homepage: perlTrue(g.detail.url), comment: g.detail.comment });
+      member: detail.member, memberCount: counts.get(g.code) ?? 0, homepage: perlTrue(detail.url), comment: detail.comment });
   }
   return { committable: false, mode, menu, actorShopName: null, guildName: mode === 'headquarters' ? own.name : null,
     battleSeconds: battleEnd ? battleEnd - lastTime : null, pageInfo, rows, repairNeededCodes, commandsVisible: mode === 'headquarters' };
