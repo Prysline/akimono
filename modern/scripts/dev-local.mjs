@@ -84,6 +84,8 @@ const reviewedSettlementMenu=reviewOriginalSettlementMenu({menuSource:await read
 const originalIncMainSource=await readPinnedSource('modern/tests/original-perl/core-inc-main.cgi');
 const reviewedOwnerClock=reviewOriginalOwnerClock({reviewed:reviewedSettlementMenu,incMainSource:originalIncMainSource,infoSource:await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi')});
 const reviewedOwnerHelp=reviewOriginalOwnerHelp(originalIncMainSource);
+const originalBalanceViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-balance.cgi'):null;
+const originalInfoViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi'):null;
 const streetModule=createStandardStreetModule({
   itemDsl,rebelDsl,originalAdminInitSource,originalDataReadSource,
   originalDataWriteSource,originalTurnSource,originalWholeSource,
@@ -95,7 +97,7 @@ const streetModule=createStandardStreetModule({
   coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,
   enableReviewedNormalTime:true,enableReviewedCrossPeriod:reviewedCrossPeriod,enableReviewedMarketCommerce:reviewedMarketCommerce,
   enableReviewedSweep:reviewedMarketCommerce,originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,
-  originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,
+  originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,originalBalanceViewSource,originalInfoViewSource,
   expectedNativeInterpreter:runtimeEnvironment.interpreter,
 });
 if(!['initialize-source-market','open-shop',
@@ -140,7 +142,7 @@ const checkpointRuntime=fingerprintReviewedCheckpointRuntime({
       originalTurnSource,originalWholeSource,originalConfigSource,originalCompilerSource,originalBuySource,
       originalBuyItemSource,originalBuyCalcSource,originalMarketSource,originalItemSource,originalDetailSource,
       originalPeriodSource,originalUseSource,originalItemHelperSource,originalNewSource,originalCustomSource,originalLogSource,
-       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,'D58-reviewed-sweep.v1',originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,'D62-reviewed-read-views.v1',originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource]:[])],
+       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,'D58-reviewed-sweep.v1',originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,'D62-reviewed-read-views.v1',originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,'D63-reviewed-balance.v1',originalBalanceViewSource,originalInfoViewSource]:[])],
 });
 if(checkpointRuntime.interpreter!==runtimeEnvironment.interpreter)
   throw Error('AKIMONO_PERL_FINGERPRINT: native interpreter changed during startup');
@@ -207,6 +209,7 @@ function state(){
     marketPageRows:streetModule.marketPageRows??null,
     ...(streetModule.describeWarehouse?{warehouse:streetModule.describeWarehouse(world)}:{}),
     ...(streetModule.describeShowcase?{showcaseView:streetModule.describeShowcase(world)}:{}),
+    ...(streetModule.describeBalance?{balance:streetModule.describeBalance(world)}:{}),
     // Product names for owned inventory must not disappear when source
     // wholesale stock is sold out; catalog is not the market's offers.
     itemCatalog:(streetModule.marketBuyRegistry?.entries??[])

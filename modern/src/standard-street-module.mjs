@@ -3,6 +3,7 @@ import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange
 import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-buy-detail.mjs';
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
+import {reviewOriginalBalanceView,describeOriginalBalance} from './original-r4-balance-view.mjs';
 import {reviewOriginalWarehouse,describeOriginalWarehouse} from './original-r4-warehouse-view.mjs';
 import {reviewOriginalShowcaseView,describeOriginalShowcase} from './original-r4-showcase-view.mjs';
 import {reviewOriginalWholesaleVoucher,runReviewedWholesaleVoucher} from './original-r4-wholesale-voucher.mjs';
@@ -188,6 +189,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   coreLocaleSource=null,localLocaleSource=null,localeLoaderSource=null,
   originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
   originalMarketSurveySource=null,originalItemDetailViewSource=null,originalShowcaseViewSource=null,
+  originalBalanceViewSource=null,originalInfoViewSource=null,
   enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
@@ -652,6 +654,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalWarehouse({stockViewSource:originalStockViewSource,marketSource:originalMarketSource,itemDsl,configSource:originalConfigSource,marketSurveySource:originalMarketSurveySource,itemDetailViewSource:originalItemDetailViewSource}):null;
   const showcaseViewReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalShowcaseViewSource!==null?
     reviewOriginalShowcaseView({showcaseViewSource:originalShowcaseViewSource,saleTaxSource:originalBuyItemSource,detailSource:originalDetailSource,configSource:originalConfigSource}):null;
+  const balanceReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalBalanceViewSource!==null?
+    reviewOriginalBalanceView({...r4Sources,balanceViewSource:originalBalanceViewSource,infoViewSource:originalInfoViewSource}):null;
   function commerceReadItems(world){
     if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||world.shops?.length!==1||
        world.shops[0].id!==1||world.shops[0].status!==1||world.shops[0].guild||!knownOrdinaryEvents(world))return null;
@@ -766,6 +770,10 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       // never register these read-only values as a transaction overlay.
       const overlay={saleRules:Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}]))};
       return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits});
+    }}:{}),
+    ...(balanceReview?{describeBalance(world){
+      if(!commerceReadItems(world))return null;
+      return describeOriginalBalance({reviewed:balanceReview,world});
     }}:{}),
     ...(showcaseViewReview?{describeShowcase(world){
       if(!commerceReadItems(world))return null;
