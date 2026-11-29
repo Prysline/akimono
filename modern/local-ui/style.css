@@ -397,3 +397,21 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .sweep-form label{flex-direction:row;align-items:center}
 #sweep-status{text-align:center}
 #sweep-result .sub-title{text-align:center}
+
+/* F13: approved raster layers; source shop-c.css positions and 16px item icons.
+ * Fallback text stays visible until each same-origin image actually loads. */
+.street-home-art{width:100%;max-width:543px}
+.street-home-logo{display:block;width:100%;height:auto}
+.shop-c-frame{isolation:isolate;border:0;outline:1px solid #8e816b}
+.shop-c-frame .shop-c-background,.shop-c-frame .shop-c-counter{
+  position:absolute;inset:0;width:100%;height:192px;pointer-events:none
+}
+.shop-c-frame .shop-c-background{z-index:0}
+.shop-c-frame .shop-c-counter{z-index:1}
+.shop-c-frame .shop-c-stock{z-index:2;right:10px;top:18px;min-height:52px}
+.shop-c-frame .shop-c-items{z-index:2;left:calc(50% - 78px);right:auto;width:156px;top:89px;gap:4px}
+.shop-c-frame .shop-c-empty{z-index:2}
+.shop-c-frame .shop-c-items>.has-source-raster{
+  flex:0 0 16px;width:16px;height:16px;padding:0;border:0;background:none
+}
+.shop-c-item-image{display:block;width:16px;height:16px;object-fit:contain}

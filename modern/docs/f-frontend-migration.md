@@ -80,3 +80,6 @@ F10 既有 local-original-ui-layout 實讀遠端 21/21 受控 V8 靜態斷言通
 
 ## F12 — GPT 素材來源更正與正式匯入模式
 使用者 2026-11-30 明確說明「只要是有顯示在網頁中的圖片都是GPT製作的」，並同意直接繼續。先前 F6 私用限制不再適用於本次固定 SHA-256 的附件 raster；不延伸至其他來源。新增 --repo-output，固定目標 modern/local-ui/assets，僅匯出 296 raster 與 manifest.json（原路徑、SHA256、尺寸、來源），不複製離線 HTML/JS、無覆寫、不改遊戲資料或交易。預設純檢查及 private 模式保留。此提交不含圖片二進位；容器 GitHub DNS 無法解析，GitHub connector 僅接受文字或逐 blob base64，無本機檔案批次傳輸介面。不可宣告圖片已在遠端或可由 HTTP 取得。D 待協調同源 /assets/<manifest path> 明確白名單，不暴露任意檔案；頭像與職業 ID 仍由 D 驗證。F5/F6 原始 CI 已查：46286949606/job141421643492 JS1499/1499、Perl2829/2829，actual e1784de5156463a30daaa304ed30a948e6047795；46287100871/job141422125826 JS1500/1500、Perl2829/2829，actual 52e22fc3d4c46da05c0c5e051388ae9252e3f4a9。兩批零 fail/skip/cancel/todo，非 F11 exact tree。F12 尚待 CI。
+
+## F13 — 正式同源圖片載入候選（不改 D HTTP）
+實讀附件 index.html logo.gif、main.html 及 preview-assets/shop-c/scene/shop-c.css；新增固定 /assets 路徑 logo、C background/counter、實際展示架商品 1..79 的 16px icon。只允許三固定檔名與合法 item ID，不接受任意 URL；載入成功才隱藏文字替代，失敗保持可操作。保留實價/架位與既有倉庫熱區；顧客、店主、職業、金幣、垃圾未以假資料補齊。F12 本機實際匯入 296/296、Pillow 解碼與清冊驗證通過，錯 ZIP/既有目錄拒絕；另產生可 git apply 的 binary patch。遠端未含圖片本體，D 靜態服務未接，故 F13 仍為 UI 候選，未宣告完整場景或 HTTP。新增受控 image load/error/白名單契約測試。

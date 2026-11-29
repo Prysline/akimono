@@ -180,6 +180,38 @@ function showcaseSlotDescription(s,index){
   return itemId===0?'空架':
     catalogItem(s,itemId)?.name??'未知商品';
 }
+// F13: only fixed approved source rasters or original item IDs, never a server-supplied URL.
+function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
+  const allowed=path==='logo.gif'||
+    path==='preview-assets/shop-c/scene/shop-c-background.png'||
+    path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
+    /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path);
+  if(!allowed)return null;
+  const img=document.createElement('img');
+  img.className=className;
+  img.alt=alt;
+  img.hidden=true;
+  img.addEventListener('load',()=>{img.hidden=false;onLoad();},{once:true});
+  img.addEventListener('error',()=>img.remove(),{once:true});
+  parent.append(img);
+  img.src='/assets/'+path;
+  return img;
+}
+function initSourceArtwork(){
+  mountSourceRaster($('street-home-art'),'logo.gif',{
+    className:'street-home-logo',alt:'標準街店面',
+    onLoad:()=>{$('street-home-logo-fallback').hidden=true;}
+  });
+  let ready=0;
+  const onLoad=()=>{if(++ready===2)$('shop-c-image-status').hidden=true;};
+  const frame=$('shop-c-frame');
+  mountSourceRaster(frame,'preview-assets/shop-c/scene/shop-c-background.png',{
+    className:'shop-c-background',onLoad
+  });
+  mountSourceRaster(frame,'preview-assets/shop-c/scene/shop-c-counter-front.png',{
+    className:'shop-c-counter',onLoad
+  });
+}
 function sourceShelfItemTarget(s,shelf){
   const shop=s?.shop;
   if(!shop||!Number.isSafeInteger(shelf)||shelf<0||shelf>=shop.showcasecount||!Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item))return null;
@@ -214,8 +246,15 @@ function renderShopScene(s){
   $('shop-c-empty').hidden=items.length!==0;
   for(const item of items){
     const node=document.createElement(item.target?'button':'span');
-    node.textContent=item.name;
+    const fallback=document.createElement('span');
+    fallback.textContent=item.name;
+    node.append(fallback);
     node.dataset.assetPath=item.assetPath;
+    if(item.target)node.setAttribute('aria-label',item.name);
+    mountSourceRaster(node,item.assetPath,{
+      className:'shop-c-item-image',alt:item.target?'':item.name,
+      onLoad:()=>{fallback.hidden=true;node.classList.add('has-source-raster');}
+    });
     if(item.target){
       node.type='button';node.className='text-link';
       node.dataset.sceneShelf=String(item.shelf);
@@ -1097,4 +1136,5 @@ async function refresh(){
   catch(error){feedback('無法連線至本機 Node 服務：'+error.message,null,true);}
   finally{stateLoading=false;}
 }
+initSourceArtwork();
 selectTab(currentTab);refresh();
