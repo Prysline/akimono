@@ -3,6 +3,7 @@
  * No original account/session, dragon or guild membership is manufactured.
  */
 import {createHash} from 'node:crypto';
+import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
 import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewR4LifecycleHeader,projectR4LifecycleHeader} from './original-r4-lifecycle-header.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -121,7 +122,14 @@ export function createIndependentDiskProjection({sources,sort,street}){
     const sourceBuy=buyLog&&command.kind==='market-buy';
     if(sourceShowcase)newRows.unshift(projectOriginalShowcaseLog({reviewed:showcaseLog,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
     if(sourceBuy)newRows.unshift(projectOriginalWholesaleBuyLog({reviewed:buyLog,before:before.shops[0],command,receipt:applied.receipt,nowSeconds:now}));
-    if(!sourceShowcase&&!sourceBuy&&['edit-showcase','market-buy','use-item'].includes(command.kind))
+    // Frozen item-s.cgi has no generic USE PushLog; the exact first gift
+    // recipe has no callbacks. Retain old local fixture logs in ID1 mode.
+    const sourceGift=stableAccount&&command.kind==='use-item';
+    if(sourceGift&&(!isStableGiftUseCommand(command,street)||applied.receipt.action!=='use-item'||
+       applied.receipt.shopId!==command.shopId||applied.receipt.itemId!==79||applied.receipt.useId!==0||
+       applied.receipt.randomDrawsUsed!==0||Object.hasOwn(applied.receipt,'originalInlineLogCalls')))
+      fail('stable gift use log boundary');
+    if(!sourceShowcase&&!sourceBuy&&!sourceGift&&['edit-showcase','market-buy','use-item'].includes(command.kind))
       newRows.unshift([now,0,1,'local '+command.kind].join('\t')+'\n');
     if(command.kind==='market-buy'&&street.marketBuy?.reviewedVoucher)newRows.unshift(...projectReviewedWholesaleVoucherLogRows({
       review:street.marketBuy.reviewedVoucher,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));

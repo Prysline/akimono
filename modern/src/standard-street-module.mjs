@@ -1,3 +1,4 @@
+import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
 import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
@@ -187,7 +188,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalCompilerSource=null,
   originalMarketSource=null,originalItemSource=null,originalDetailSource=null,
   originalBuySource=null,originalBuyItemSource=null,originalBuyCalcSource=null,originalBuyFormSource=null,originalMarketListSource=null,originalMarketPageSource=null,
-  originalUseSource=null,originalItemHelperSource=null,
+  originalUseSource=null,originalItemHelperSource=null,originalUseSubmitSource=null,
   originalPeriodSource=null,originalNewSource=null,originalCustomSource=null,originalLogSource=null,originalShowcaseSource=null,
   coreLocaleSource=null,localLocaleSource=null,localeLoaderSource=null,
   originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
@@ -487,6 +488,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     resultOk:giftMap.resultOk,marketCodec:'gift',
     scope:giftMap.limitations,
   });
+  const stableGiftUse=registrationReview&&originalUseSubmitSource!==null?reviewStableGiftUseSources({submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,itemDsl,rule:giftUseRule}):false;
   const swordUseRule=reviewedB62Map?Object.freeze({
     supported:true,itemId:reviewedB62Map.mapItemId,useId:0,
     source:reviewedB63Map?.source??reviewedB62Map.source,
@@ -798,6 +800,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(loginReview?{reviewedOwnerLogin:true}:{}),
     ...(registrationReview?{reviewedAccountRegistration:true}:{}),
     ...(registrationReview&&reviewedVoucher?{reviewedStableMarketBuy:true,reviewedStableShowcase:true}:{}),
+    ...(stableGiftUse?{reviewedStableGiftUse:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
     ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),
