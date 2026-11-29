@@ -41,7 +41,7 @@ test('D60 existing GameCore CAS publishes ordinary source command and private ac
  const binding={worldId:opened.world.worldId,streetId:streetModule.id,shopId:1,ownerName:'owner'};
  const record=await createOwnerCredentialRecord({newSource:sources.originalNewSource,binding,password:'old_pw'});
  const store=openStore();
- assert.deepEqual(store.save(opened.world,{expectedGeneration:0,careerProof,ownerCredentials:[record]}),{generation:1,revision:2});
+ assert.deepEqual(store.save(opened.world,{expectedGeneration:0,careerProof,ownerCredentials:[record],ownerDirectory:[]}),{generation:1,revision:2});
  const makePublisher=saveStore=>createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore});
  const publisher=makePublisher(store);
  const edit=expectedRevision=>({kind:'edit-showcase',expectedRevision,shopId:1,itemId:0,shelf:0,per:100,priceOverride:0});

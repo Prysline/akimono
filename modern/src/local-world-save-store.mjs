@@ -1,5 +1,6 @@
 import {reviewedHistoryLineageCompatible,MAX_REVIEWED_HISTORY_WIRE_BYTES} from './reviewed-world-time-history.mjs';
 import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
+import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 /**
  * B-43 local-only WorldState durable saves.
@@ -35,8 +36,8 @@ function safeInt(value,label,min=0){
   return value;
 }
 const digest=text=>createHash('sha256').update(text,'utf8').digest('hex');
-const recordDigest=(generation,world,proof,credentials=null)=>digest(JSON.stringify(credentials===null?
-  [LOCAL_SAVE_FORMAT,generation,world,proof]:[LOCAL_SAVE_FORMAT,'account-save.v1',generation,world,proof,credentials]));
+const recordDigest=(generation,world,proof,credentials=null,directory=null)=>digest(JSON.stringify(credentials===null?
+  [LOCAL_SAVE_FORMAT,generation,world,proof]:[LOCAL_SAVE_FORMAT,'account-save.v2',generation,world,proof,credentials,directory]));
 function verifiedCheckpoint(raw,historyReplay,proof,generation){
   if(!proof||!['fresh','checkpoint'].includes(proof.anchorKind))fail('新版存檔必須有完整來源歷史；舊開發存檔不支援遷移');
   const world=validateMemoryWorld(raw);
@@ -71,15 +72,16 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
     if(record?.format==='akimono.local-world-save.v1')fail('舊開發存檔 v1 已淘汰；不自動遷移或覆寫');
     // Never let a misconfigured legacy reader silently overwrite or reset
     // recognizable account generations, or import a legacy slot into account mode.
-    if(record?.format===LOCAL_SAVE_FORMAT&&Object.hasOwn(record,'ownerCredentials')!==accountMode)
+    if(record?.format===LOCAL_SAVE_FORMAT&&(Object.hasOwn(record,'ownerCredentials')!==accountMode||Object.hasOwn(record,'ownerDirectory')!==accountMode))
       fail('account save mode mismatch');
     const hasProof=record!==null&&typeof record==='object'&&
       Object.hasOwn(record,'careerProof');
     const hasAuth=hasProof&&Object.hasOwn(record,'checkpointAuth');
     const privateWire=accountMode?record?.ownerCredentials:null;
+    const directoryWire=accountMode?record?.ownerDirectory:null;
     if(!hasProof||record===null||typeof record!=='object'||Array.isArray(record)||
        Object.keys(record).sort().join(',')!==
-         (accountMode?'careerProof,checkpointAuth,format,generation,ownerCredentials,sha256,world':
+         (accountMode?'careerProof,checkpointAuth,format,generation,ownerCredentials,ownerDirectory,sha256,world':
           (hasProof?(hasAuth?'careerProof,checkpointAuth,format,generation,sha256,world':'careerProof,format,generation,sha256,world'):'format,generation,sha256,world'))||
        record.format!==LOCAL_SAVE_FORMAT||
        !Number.isSafeInteger(record.generation)||record.generation<1||
@@ -90,9 +92,9 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
     const proofText=hasProof?record.careerProof:null;
     if(hasProof&&(typeof proofText!=='string'||Buffer.byteLength(proofText,'utf8')>MAX_REVIEWED_HISTORY_WIRE_BYTES))
       fail('invalid career proof wire');
-    if(accountMode&&(typeof privateWire!=='string'||Buffer.byteLength(privateWire,'utf8')>MAX_BYTES))
+    if(accountMode&&(typeof privateWire!=='string'||Buffer.byteLength(privateWire,'utf8')>MAX_BYTES||typeof directoryWire!=='string'||Buffer.byteLength(directoryWire,'utf8')>MAX_BYTES))
       fail('invalid private account wire');
-    if(recordDigest(record.generation,record.world,proofText,privateWire)!==record.sha256)
+    if(recordDigest(record.generation,record.world,proofText,privateWire,directoryWire)!==record.sha256)
       fail('save content hash mismatch');
     const proof=hasProof?JSON.parse(proofText):null;
     if(hasProof&&(proof===null||JSON.stringify(proof)!==proofText))
@@ -115,13 +117,15 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
     // Canonical encoding prevents duplicate-key and scalar wire ambiguity.
     if(encodeMemorySnapshot(world)!==record.world)
       fail('non-canonical WorldState JSON');
-    let ownerCredentials=null;
+    let ownerCredentials=null,ownerDirectory=null;
     if(accountMode){
       ownerCredentials=validateCommittedOwnerCredentials({world,records:JSON.parse(privateWire)});
       if(JSON.stringify(ownerCredentials)!==privateWire)fail('non-canonical private account wire');
+      ownerDirectory=validateOwnerDirectory(JSON.parse(directoryWire));
+      if(JSON.stringify(ownerDirectory)!==directoryWire)fail('non-canonical private owner index');
     }
     verifiedSlots[slot]={serialized,world};
-    return {kind:'ok',slot,generation:record.generation,world,proof,ownerCredentials};
+    return {kind:'ok',slot,generation:record.generation,world,proof,ownerCredentials,ownerDirectory};
   }catch(error){
     verifiedSlots[slot]=null;
     if(fd===undefined&&error?.code==='ENOENT')return {kind:'missing',slot};
@@ -138,7 +142,8 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
   const compatible=(older,newer)=>reviewedHistoryLineageCompatible(older,newer,historyReplay.checkpointStore)&&
     (!accountMode||older.world.revision!==newer.world.revision||
       (encodeMemorySnapshot(older.world)===encodeMemorySnapshot(newer.world)&&
-       JSON.stringify(older.ownerCredentials)===JSON.stringify(newer.ownerCredentials)));
+       JSON.stringify(older.ownerCredentials)===JSON.stringify(newer.ownerCredentials)&&
+       JSON.stringify(older.ownerDirectory)===JSON.stringify(newer.ownerDirectory)));
   const dir=path.resolve(directory);
   // Bounded to the two physical slots. Not an authorization cache.
   const verifiedSlots=[null,null];
@@ -200,25 +205,26 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     const {latest}=scan();
     if(!latest)fail('no authenticated account generation');
     return Object.freeze({world:latest.world,ownerCredentials:latest.ownerCredentials,
-      generation:latest.generation,careerProof:structuredClone(latest.proof)});
+      generation:latest.generation,careerProof:structuredClone(latest.proof),ownerDirectory:latest.ownerDirectory});
   }
   function loadCommittedSnapshot(){
     const {world,ownerCredentials}=loadCommittedAccountState();
     return Object.freeze({world,ownerCredentials});
   }
-  function prepareRecord(world,{generation,careerProof=null,ownerCredentials,signAccount=false}){
+  function prepareRecord(world,{generation,careerProof=null,ownerCredentials,ownerDirectory,signAccount=false}){
     safeInt(generation,'next save generation',1);
     if(!careerProof||!['fresh','checkpoint'].includes(careerProof.anchorKind))fail('新版存檔必須有完整來源歷史');
     const encoded=encodeMemorySnapshot(world);
     const proofText=careerProof===null?null:JSON.stringify(careerProof);
     if(proofText!==null&&Buffer.byteLength(proofText,'utf8')>MAX_REVIEWED_HISTORY_WIRE_BYTES)fail('career history too large');
-    if(!accountMode&&ownerCredentials!==undefined)fail('private account persistence disabled');
+    if(!accountMode&&(ownerCredentials!==undefined||ownerDirectory!==undefined))fail('private account persistence disabled');
     const records=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials}):null;
     const privateWire=records===null?null:JSON.stringify(records);
+    const directoryWire=accountMode?JSON.stringify(validateOwnerDirectory(ownerDirectory)):null;
     const envelope={format:LOCAL_SAVE_FORMAT,generation,
-      sha256:recordDigest(generation,encoded,proofText,privateWire),world:encoded,
+      sha256:recordDigest(generation,encoded,proofText,privateWire,directoryWire),world:encoded,
       ...(proofText===null?{}:{careerProof:proofText}),
-      ...(accountMode?{ownerCredentials:privateWire}:{})};
+      ...(accountMode?{ownerCredentials:privateWire,ownerDirectory:directoryWire}:{})};
     if(accountMode){
       if(careerProof.anchorKind==='checkpoint')historyReplay.checkpointStore.verifyChain(careerProof,generation);
       // Preflight checks bounds without creating a signing key or a slot.
@@ -230,16 +236,16 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     }
     const record=JSON.stringify(envelope)+'\n';
     if(encoded.length>2000000||Buffer.byteLength(record)>MAX_BYTES)fail('save too large');
-    return {encoded,proofText,record,privateWire,records};
+    return {encoded,proofText,record,privateWire,records,directoryWire};
   }
-  function preflight(world,{expectedGeneration,careerProof=null,ownerCredentials}){
+  function preflight(world,{expectedGeneration,careerProof=null,ownerCredentials,ownerDirectory}){
     assertAccountPublicationCertain();
     safeInt(expectedGeneration,'expected save generation');
-    prepareRecord(world,{generation:expectedGeneration+1,careerProof,ownerCredentials});
+    prepareRecord(world,{generation:expectedGeneration+1,careerProof,ownerCredentials,ownerDirectory});
     historyReplay?.periodDiskStore?.stage(world);
     return true;
   }
-  function save(raw,{expectedGeneration,careerProof=null,ownerCredentials}){
+  function save(raw,{expectedGeneration,careerProof=null,ownerCredentials,ownerDirectory}){
     assertAccountPublicationCertain();
     safeInt(expectedGeneration,'expected save generation');
     const world=verifiedCheckpoint(raw,historyReplay,careerProof,expectedGeneration+1);
@@ -255,10 +261,11 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     if(previous&&previous.world.revision>world.revision)
       fail('不能以較舊的 WorldState 覆寫新版存檔');
     const nextRecords=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials}):null;
-    if(previous&&!compatible(previous,{world,proof:careerProof,ownerCredentials:nextRecords}))
+    const nextDirectory=accountMode?validateOwnerDirectory(ownerDirectory):null;
+    if(previous&&!compatible(previous,{world,proof:careerProof,ownerCredentials:nextRecords,ownerDirectory:nextDirectory}))
       fail(accountMode?'career history prefix, private account revision or legacy anchor mismatch':'career history prefix or legacy anchor mismatch');
     const nextGen=safeInt(generation+1,'next save generation',1);
-    const {encoded,proofText,record,privateWire}=prepareRecord(world,{generation:nextGen,careerProof,ownerCredentials:accountMode?nextRecords:ownerCredentials,signAccount:true});
+    const {encoded,proofText,record,privateWire,directoryWire}=prepareRecord(world,{generation:nextGen,careerProof,ownerCredentials:accountMode?nextRecords:ownerCredentials,ownerDirectory:accountMode?nextDirectory:ownerDirectory,signAccount:true});
     ensureFolder(dir);
     historyReplay?.periodDiskStore?.stage(world);
     const slot=nextGen%2;
@@ -290,7 +297,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       if(checked.latest?.generation!==nextGen||
          encodeMemorySnapshot(checked.latest.world)!==encoded||
          (checked.latest.proof===null?null:JSON.stringify(checked.latest.proof))!==proofText||
-         (accountMode&&JSON.stringify(checked.latest.ownerCredentials)!==privateWire))
+         (accountMode&&(JSON.stringify(checked.latest.ownerCredentials)!==privateWire||JSON.stringify(checked.latest.ownerDirectory)!==directoryWire)))
         fail('post-save integrity re-read failed');
       return Object.freeze({generation:nextGen,revision:world.revision});
     }catch(error){

@@ -21,6 +21,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   const initial=saveStore.loadCommittedAccountState();
   let ownerCredentials=validateCommittedOwnerCredentials({world:initial.world,records:initial.ownerCredentials});
+  const ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only login may replace it in a later reviewed command
   let generation=initial.generation,proof=initial.careerProof;
   let busy=false,pending=null,fenced=null;
   const policy={streetModule,createInitialWorld:historyPolicy.createInitialWorld,
@@ -31,7 +32,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
          encodeMemorySnapshot(after)!==pending.afterWire)fail();
       // The core CAS has already checked the exact source successor. Disk
       // publication is synchronous and can only precede the in-memory swap.
-      const saved=saveStore.save(after,{expectedGeneration:generation,careerProof:pending.proof,ownerCredentials:pending.credentials});
+      const saved=saveStore.save(after,{expectedGeneration:generation,careerProof:pending.proof,ownerCredentials:pending.credentials,ownerDirectory});
       pending.durable=true;
       if(saved.generation!==generation+1||saved.revision!==after.revision)
         throw new AccountPublicationUncertainError(generation+1,after.revision);
@@ -42,6 +43,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   function read(){assertAvailable();return repository.read();}
   function readCommittedSnapshot(){return Object.freeze({world:read(),ownerCredentials});}
+  function readCommittedOwnerDirectory(){return Object.freeze({world:read(),ownerDirectory});}
   function status(){return Object.freeze({generation,revision:read().revision});}
   function commit(command){return commitInternal(command,null);}
   function commitInternal(command,transition){
@@ -119,5 +121,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
     return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
   }
-  return Object.freeze({read,readCommittedSnapshot,status,commit,...(passwordChange?{changePassword}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{})});
 }

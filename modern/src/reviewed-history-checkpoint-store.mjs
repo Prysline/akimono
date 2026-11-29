@@ -180,12 +180,12 @@ export function createReviewedHistoryCheckpointStore({directory:saveDirectory,so
   // Account mode uses the same private key and generation, but a separate
   // MAC domain. Even a fresh history envelope must authenticate the private
   // credential bytes and exact runtime, not only a public checksum.
-  function accountRecordAuth({format,generation,world,careerProof,ownerCredentials},{create=false}={}){
+  function accountRecordAuth({format,generation,world,careerProof,ownerCredentials,ownerDirectory},{create=false}={}){
     if(format!=='akimono.local-world-save.v2'||!int(generation)||generation<1||
-       typeof world!=='string'||typeof careerProof!=='string'||typeof ownerCredentials!=='string'||
+       typeof world!=='string'||typeof careerProof!=='string'||typeof ownerCredentials!=='string'||typeof ownerDirectory!=='string'||
        (create&&generation!==1))fail('account save envelope shape');
-    return hmac(key(create),FORMAT+'/account-save.v1',
-      [format,generation,sourceFingerprint,interpreter,hashPolicy,drawPolicy,world,careerProof,ownerCredentials]);
+    return hmac(key(create),FORMAT+'/account-save.v2',
+      [format,generation,sourceFingerprint,interpreter,hashPolicy,drawPolicy,world,careerProof,ownerCredentials,ownerDirectory]);
   }
   function verifyAccountRecord(record){
     if(typeof record.checkpointAuth!=='string'||record.checkpointAuth.length!==64||

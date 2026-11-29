@@ -40,7 +40,7 @@ test('D61 repass real source CAS, private KDF, source history and disk, old-sess
  const proof=appendReviewedWorldHistory({proof:beginReviewedWorldHistory(initial.world),before:initial.world,command,result:opened,...historyPolicy});
  const binding={worldId:opened.world.worldId,streetId:streetModule.id,shopId:1,ownerName:'owner'};
  const record=await createOwnerCredentialRecord({newSource:sources.originalNewSource,binding,password:'old_pw'});
- const store=openStore();store.save(opened.world,{expectedGeneration:0,careerProof:proof,ownerCredentials:[record]});
+ const store=openStore();store.save(opened.world,{expectedGeneration:0,careerProof:proof,ownerCredentials:[record],ownerDirectory:[]});
  let publisher;
  const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
  const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource,

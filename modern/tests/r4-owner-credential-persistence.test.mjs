@@ -34,7 +34,8 @@ function setup(directory,{accountMode=true,sourceFingerprint=fingerprint,stage,v
  },...((stage||verifyDisk)?{periodDiskStore:{stage:stage??(()=>true),verify:verifyDisk??(()=>true)}}:{})};
  return createLocalWorldSaveStore({directory,historyReplay,accountMode});
 }
-const options=(expectedGeneration,careerProof,record)=>({expectedGeneration,careerProof,ownerCredentials:[record]});
+const index=[{ownerName:'owner',shopName:'old shop',shopId:1,ip:'192.0.2.5',userAgent:'controlled-test'}];
+const options=(expectedGeneration,careerProof,record)=>({expectedGeneration,careerProof,ownerCredentials:[record],ownerDirectory:index});
 async function fixture(t){
  const directory=await mkdtemp(join(tmpdir(),'akimono-account-save-'));
  t.after(()=>rm(directory,{recursive:true,force:true}));
@@ -67,6 +68,9 @@ test('LC-D1 account generation atomically recovers matching world and private re
  const committed=restarted.loadCommittedSnapshot();
  assert.equal(encodeMemorySnapshot(committed.world),encodeMemorySnapshot(second));
  assert.deepEqual(committed.ownerCredentials,[successor]);
+ assert.deepEqual(restarted.loadCommittedAccountState().ownerDirectory,index,'rename must not fabricate refreshed source user.cgi rows');
+ assert.ok(!JSON.stringify(restarted.load()).includes(index[0].ip));
+ assert.ok(!JSON.stringify(restarted.status()).includes(index[0].userAgent));
  const readRecord=createCommittedOwnerCredentialReader({readCommittedSnapshot:restarted.loadCommittedSnapshot});
  assert.equal(readRecord({world:first,binding}),null);
  assert.equal(readRecord({world:second,binding}),null);
@@ -76,7 +80,7 @@ test('LC-D1 account generation atomically recovers matching world and private re
  const envelope=JSON.parse(await readFile(newSlot,'utf8'));
  const rows=JSON.parse(envelope.ownerCredentials);rows[0].hash='d'.repeat(64);
  envelope.ownerCredentials=JSON.stringify(rows);
- envelope.sha256=createHash('sha256').update(JSON.stringify([LOCAL_SAVE_FORMAT,'account-save.v1',envelope.generation,envelope.world,envelope.careerProof,envelope.ownerCredentials])).digest('hex');
+ envelope.sha256=createHash('sha256').update(JSON.stringify([LOCAL_SAVE_FORMAT,'account-save.v2',envelope.generation,envelope.world,envelope.careerProof,envelope.ownerCredentials,envelope.ownerDirectory])).digest('hex');
  await writeFile(newSlot,JSON.stringify(envelope)+'\n');
  assert.equal(restarted.status().recoveryWarning,true);
  assert.equal(restarted.load().generation,1);
@@ -199,4 +203,24 @@ test('D59 account post-rename readback verification failure fences authority; pr
  finally{afterFault.mock.restore();}
  assert.equal(readbackFaults,1);
  await verifyFencedRecovery({directory,record,successor,store,oldBytes});
+});
+
+test('D65 authenticated private user index survives stale rename, rejects same-revision edits and checksum-only directory forgery',async t=>{
+ const {directory,record,successor}=await fixture(t);
+ const store=setup(directory);
+ assert.throws(()=>store.save(first,{...options(0,proof1,record),ownerDirectory:undefined}),/private index/);
+ assert.throws(()=>store.save(first,{...options(0,proof1,record),ownerDirectory:[{...index[0],password:'synthetic'}]}),/private index/);
+ store.save(first,options(0,proof1,record));
+ assert.throws(()=>store.save(first,{...options(1,proof1,record),ownerDirectory:[]}),/private account revision/);
+ store.save(second,options(1,proof2,successor));
+ const latest=join(directory,'world-a.json'),envelope=JSON.parse(await readFile(latest,'utf8'));
+ assert.deepEqual(setup(directory).loadCommittedAccountState().ownerDirectory,index);
+ envelope.ownerDirectory=JSON.stringify([]);
+ envelope.sha256=createHash('sha256').update(JSON.stringify([LOCAL_SAVE_FORMAT,'account-save.v2',envelope.generation,envelope.world,envelope.careerProof,envelope.ownerCredentials,envelope.ownerDirectory])).digest('hex');
+ await writeFile(latest,JSON.stringify(envelope)+'\n');
+ const recovered=setup(directory);
+ assert.equal(recovered.status().recoveryWarning,true);
+ assert.equal(recovered.loadCommittedAccountState().generation,1);
+ assert.deepEqual(recovered.loadCommittedAccountState().ownerDirectory,index);
+ assert.deepEqual(recovered.loadCommittedSnapshot().ownerCredentials,[record]);
 });
