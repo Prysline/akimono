@@ -17,12 +17,13 @@ import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 
-for(const stableDiscard of [false,true])test(stableDiscard?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+for(const mode of ['registration','discard','sweep'])test(mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const stableDiscard=mode!=='registration',stableSweep=mode==='sweep';
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
  const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
- const opts={...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{})};
+ const opts={...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
  const streetModule=createStandardStreetModule(opts);
  assert.equal(streetModule.capabilities.includes('open-shop'),false);assert.equal(streetModule.capabilities.includes('market-buy'),false);
  const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
@@ -78,9 +79,26 @@ for(const stableDiscard of [false,true])test(stableDiscard?'D68 stable ID100 sou
    assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
    assert.equal(publisher.discardOwnerItem({request,body:discardBody}).code,'REVISION_CONFLICT');
  }else assert.equal(publisher.discardOwnerItem,undefined);
- const changed=await publisher.changePassword({request,body:{expectedRevision:stableDiscard?4:3,password:'new_pw',confirmation:'new_pw'}});
+ if(stableSweep){
+   const discarded=publisher.discardOwnerItem({request,body:{expectedRevision:4,itemId:79,count:5}});assert.equal(discarded.ok,true,JSON.stringify(discarded.details));
+   const before=discarded.world,old=before.shops[0];assert.equal(old.trush,10000);assert.equal(streetModule.describeSweep(before).garbage,10000);
+   const sweepBody={expectedRevision:5,requestedHours:1};
+   assert.equal(publisher.commit({kind:'sweep-shop',shopId:100,...sweepBody}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+   assert.equal(publisher.sweepOwnerShop({body:sweepBody}).code,'OWNER_SESSION_DENIED');
+   assert.equal(publisher.sweepOwnerShop({request,body:{...sweepBody,shopId:1}}).code,'BAD_REQUEST');
+   assert.equal(publisher.sweepOwnerShop({request,body:{...sweepBody,expectedRevision:4}}).code,'REVISION_CONFLICT');
+   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(before));
+   const swept=publisher.sweepOwnerShop({request,body:sweepBody});assert.equal(swept.ok,true,JSON.stringify(swept.details));
+   const after=swept.world,next=after.shops[0];assert.equal(next.id,100);assert.equal(next.trush,0);assert.equal(next.time,old.time+1320);
+   assert.equal(swept.details.shopId,100);assert.equal(swept.details.timeSpentSeconds,1320);assert.equal(swept.details.garbageRemoved,10000);
+   assert.equal(after.nowSeconds,before.nowSeconds);assert.equal(next.money,old.money);assert.deepEqual(after.market,before.market);
+   assert.equal(after.period.disk.live['log0.cgi'].bytes,before.period.disk.live['log0.cgi'].bytes);
+   assert.equal(streetModule.readReviewedLifecycleHeader(after).nextid,101);
+   assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
+ }else assert.equal(publisher.sweepOwnerShop,undefined);
+ const changed=await publisher.changePassword({request,body:{expectedRevision:stableSweep?6:stableDiscard?4:3,password:'new_pw',confirmation:'new_pw'}});
  assert.equal(changed.ok,true,JSON.stringify(changed.details));assert.equal(changed.world.shops[0].id,100);
  assert.throws(()=>sessions.resolveAuthenticatedActor({request,world:publisher.read()}),/session denied/);
- assert.equal(openStore().loadCommittedAccountState().generation,stableDiscard?5:4);
+ assert.equal(openStore().loadCommittedAccountState().generation,stableSweep?7:stableDiscard?5:4);
  assert.equal(streetModule.readReviewedLifecycleHeader(publisher.read()).nextid,101);
 });

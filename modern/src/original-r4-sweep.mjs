@@ -6,20 +6,21 @@ const pins={formSource:'720d950c288c44b2ac664193a7c9e96c5a2b18d0',submitSource:'
 const reviews=new WeakSet();
 const fail=s=>{throw new RangeError('R4 original sweep: '+s)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-export function reviewOriginalSweep(sources){
+export function reviewOriginalSweep(sources,{stableSingleSource=false}={}){
+ if(typeof stableSingleSource!=='boolean')fail('explicit stable shop review');
  for(const [k,sha] of Object.entries(pins)){
    const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('frozen source drift '+k);
  }
  const d=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.find(b=>b.kind==='DEFINE');
  const time=d.fields.timesendmoney?.[0]?.value,plus=d.fields.timesendmoneyplus?.[0]?.value;
  if(time!=='20m'||plus!=='100000'||!sources.configSource.includes('=72*60*60;'))fail('frozen compiled cleaning constants');
- const review=Object.freeze({base:20*60,plus:Number(plus),maxStockSeconds:72*3600});reviews.add(review);return review;
+ const review=Object.freeze({base:20*60,plus:Number(plus),maxStockSeconds:72*3600,...(stableSingleSource?{stableSingleSource:true}:{})});reviews.add(review);return review;
 }
 function context(reviewed,world){
  if(!reviews.has(reviewed))fail('source review required');
  if(!world?.shops?.length)return null;
  const s=world.shops[0];
- if(world.shops.length!==1||s.id!==1||s.status!==1||![undefined,null,0,'',false].includes(s.guild)||!safe(s.trush??0)||!safe(s.time)||!safe(world.nowSeconds))fail('independent source shop');
+ if(world.shops.length!==1||(reviewed.stableSingleSource===true?(!Number.isSafeInteger(s.id)||s.id<100):s.id!==1)||s.status!==1||![undefined,null,0,'',false].includes(s.guild)||!safe(s.trush??0)||!safe(s.time)||!safe(world.nowSeconds))fail('independent source shop');
  const garbage=s.trush??0,stockSeconds=Math.min(world.nowSeconds-s.time,reviewed.maxStockSeconds);
  const availableHours=Math.trunc(stockSeconds/3600);
  const dealSeconds=garbage===0?0:Math.trunc(reviewed.base*garbage/reviewed.plus)+reviewed.base;
@@ -44,11 +45,11 @@ export function describeOriginalSweep({reviewed,world}){
 }
 export function projectOriginalSweep({reviewed,world,command}){
  const c=context(reviewed,world);
- if(c===null||command.kind!=='sweep-shop'||command.shopId!==1||!safe(command.requestedHours)||command.requestedHours<1)fail('source sweep command');
+ if(c===null||command.kind!=='sweep-shop'||command.shopId!==c.s.id||!safe(command.requestedHours)||command.requestedHours<1)fail('source sweep command');
  const {s,garbage,availableHours,dealSeconds}=c;
  const count=Math.min(command.requestedHours,availableHours);
  if(count<1)fail('source sweep needs stored hour');
  const spent=Math.min(dealSeconds,count*3600),removed=Math.min(garbage,count*3600/reviewed.base*reviewed.plus);
  const next={...s,trush:garbage-removed,time:Math.max(s.time,world.nowSeconds-reviewed.maxStockSeconds)+spent,lastlogin:world.nowSeconds};
- return {shops:[next],receipt:{action:'sweep-shop',source:'r4-frozen-sweep-s.v1',shopId:1,requestedHours:command.requestedHours,effectiveHours:count,timeSpentSeconds:spent,garbageBefore:garbage,garbageRemoved:removed,garbageAfter:next.trush,garbageBeforeKg:Math.trunc(garbage/10000),garbageRemovedKg:Math.trunc(removed/10000),garbageAfterKg:Math.trunc(next.trush/10000)}};
+ return {shops:[next],receipt:{action:'sweep-shop',source:'r4-frozen-sweep-s.v1',shopId:s.id,requestedHours:command.requestedHours,effectiveHours:count,timeSpentSeconds:spent,garbageBefore:garbage,garbageRemoved:removed,garbageAfter:next.trush,garbageBeforeKg:Math.trunc(garbage/10000),garbageRemovedKg:Math.trunc(removed/10000),garbageAfterKg:Math.trunc(next.trush/10000)}};
 }
