@@ -32,7 +32,8 @@ test('source icons are mounted in actual stock, market, showcase and item detail
     /if\(info\)prependSourceItemIcon\(link,itemId\)/,
     /link\.dataset\.openItem=String\(item\.itemId\);\s*link\.textContent=item\.name;\s*prependSourceItemIcon\(link,item\.itemId\)/
   ])assert.match(app,pattern);
-  assert.match(css,/\.source-item-icon\{display:inline-block;width:16px;height:16px/);
+  assert.match(css,/\.source-item-icon\{display:inline-block;width:32px;height:32px/);
   assert.match(app,/marketShelf:offer\.shelf,expectedPrice:offer\.price/);
   assert.match(app,/link\.dataset\.shelfAction='detail'/);
+  assert.match(css,/\.shop-c-item-image\{display:block;width:16px;height:16px/);
 });

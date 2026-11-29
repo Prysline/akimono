@@ -55,11 +55,11 @@ def inspect(archive):
         for n in range(1, 26):
             if dimensions(assets[f'image/kao/kao{n}.png'], '.png') != (48, 48):
                 raise ValueError('portrait size mismatch')
-        for name in ('logo.gif', 'bg.gif', 'mark.png'):
+        for name in ('logo.gif', 'bg.gif', 'mark.png', 'wall.png', 'preview-assets/map/grass.png'):
             data = z.read(ROOT + name)
             dimensions(data, name)
             assets[name] = data
-        if len(inventory) != 275 or len(coverage) != 64 or len(assets) != 296:
+        if len(inventory) != 275 or len(coverage) != 64 or len(assets) != 298:
             raise ValueError('preview count mismatch')
         for name in coverage:
             member = 'index.html' if name == 'home' else name + '.html'
@@ -108,7 +108,7 @@ def main():
             with (output / 'manifest.json').open('x', encoding='utf-8') as stream:
                 json.dump(manifest, stream, ensure_ascii=False, indent=2)
                 stream.write('\n')
-    print(f'PIN verified: 275 inventory images, 18 scene images, 3 root images; {len(assets)} raster files; 64 page records')
+    print(f'PIN verified: 275 inventory images, 18 scene images, 4 root images, 1 map image; {len(assets)} raster files; 64 page records')
 
 
 if __name__ == '__main__':

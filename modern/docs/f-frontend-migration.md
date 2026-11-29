@@ -89,3 +89,6 @@ F10 既有 local-original-ui-layout 實讀遠端 21/21 受控 V8 靜態斷言通
 
 ## F15 — 經營頁面共用商品圖片
 實讀 ZIP stock.html、item.html、main.html、shop-m.html：各商品名稱旁原尺寸16×16；保留現有倉庫保管/販賣分類、展示架真連結、實際市場 offer 及商品明細，加入共用 prependSourceItemIcon 只接受 1..79 整數。圖片為純裝飾 alt=""，名稱永遠存在，載入失敗移除而不改操作。商品分類圖、供需、銷售稅等另須原版契約，不從離線樣本取值。新增受控2/2（逐79個 ID、錯誤路徑與 fallback；真 HTTP/browser 尚未驗）。未擴大市場/USE/交易/存檔權威。
+
+## F16 — 實際 CSS 尺寸差分與資源引用補漏
+F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascade 明確為一般 watlas-item-icon 32×32 pixelated、僅 C scene 16×16 auto、首頁 ranking 24×24（尚未接）。更正 F15 CSS/test，C scene 尺寸保持。重新逐65 HTML/CSS/JS 的直接 src/background/url raster 引用核對，原296檔漏了 town/hometown grass.png 與舊 body background wall.png（目前 theme.css 覆蓋背景仍保存原件）；補入匯入器白名單，共298。未引用的 screenshots、比較圖、職業素材原稿、其他備用 preview 素材不匯入。F16 補丁 SHA256 2512423e6ed074ee2733c24296af7a597e7b5e73fb14221df62ae14918562ab9，本機 git apply、298/298 實際 ZIP bytes、manifest SHA256、Pillow 完整解碼與尺寸一致。取代 F12 296檔 patch；遠端仍未含任何 binary，無真正式 HTTP。F15 圖示 32/16 回歸檢查保留動作契約。
