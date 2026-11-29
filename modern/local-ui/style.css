@@ -368,6 +368,8 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .feedback.error p{color:#874438}
 .save-details,footer{border-top-color:#a99d8e}
 
+/* END F7 palette */
+
 /* F8 street entrance: reference index.html / theme.css home-brand geometry.
  * The logo is text until the authorized same-origin raster service exists. */
 .street-home{text-align:center}
@@ -379,3 +381,13 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .street-home-entry h3{font-size:14px;margin:0;color:#4D5B42}
 .street-home-entry p{margin:5px 0}
 .street-home-pending{color:#665d50}
+
+/* F9: C scene geometry and inventory layer; raster loading pending D.
+ * Text remains available while the approved images are not served. */
+.shop-c-view{width:min(100%,333px);margin:10px auto}
+.shop-c-view-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px}
+.shop-c-frame{position:relative;width:min(100%,304px);min-height:192px;margin:auto;border:1px solid #8e816b;background:#E3DBCD}
+.shop-c-frame .shop-c-stock{position:absolute;right:10px;top:18px}
+.shop-c-frame .shop-c-items{position:absolute;left:10px;right:10px;top:89px;display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.shop-c-frame .shop-c-items>*{max-width:100%;font-size:12px;overflow-wrap:anywhere}
+.shop-c-frame .shop-c-empty{position:absolute;left:0;right:0;top:89px;text-align:center;margin:0;color:#665d50}

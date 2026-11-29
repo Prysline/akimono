@@ -152,6 +152,12 @@ toggle.addEventListener('click',()=>{
   toggle.setAttribute('aria-pressed',String(enabled));
   toggle.textContent='開發工具：'+(enabled?'開':'關');
 });
+$('shop-c-items').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-scene-shelf]');
+  if(!button)return;
+  const target=sourceShelfItemTarget(snapshot,Number(button.dataset.sceneShelf));
+  if(target)openItem(target.itemId,target);
+});
 document.querySelectorAll('[data-go-tab]').forEach(button=>
   button.addEventListener('click',()=>selectTab(button.dataset.goTab)));
 $('back-to-stock').addEventListener('click',()=>selectTab(itemBackTab));
@@ -174,6 +180,42 @@ function sourceShelfItemTarget(s,shelf){
   if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isSafeInteger(shop.item[itemId-1])||shop.item[itemId-1]<=0||
      !Number.isSafeInteger(price)||price<1)return null;
   return {itemId,shelf,price};
+}
+// Scene items use existing one-based ITEM IDs, never asset array position.
+function sourceSceneItems(s){
+  const shop=s?.shop;
+  const count=shop?.showcasecount;
+  if(!Number.isSafeInteger(count)||count<1||count>8||
+     !Array.isArray(shop.showcase)||shop.showcase.length!==count||
+     !Array.isArray(shop.item)||!Array.isArray(s.itemCatalog))return [];
+  const result=[];
+  for(let shelf=0;shelf<count;shelf++){
+    const itemId=shop.showcase[shelf];
+    if(!Number.isSafeInteger(itemId)||itemId<1||itemId>79||
+       !Number.isSafeInteger(shop.item[itemId-1])||shop.item[itemId-1]<=0)continue;
+    const item=s.itemCatalog.find(row=>row.itemId===itemId);
+    if(!item||typeof item.name!=='string')continue;
+    result.push({shelf,itemId,name:item.name,assetPath:'image/item-no-'+itemId+'.png',
+      target:sourceShelfItemTarget(s,shelf)});
+  }
+  return result;
+}
+function renderShopScene(s){
+  const items=sourceSceneItems(s);
+  const container=$('shop-c-items');
+  container.replaceChildren();
+  $('shop-c-empty').hidden=items.length!==0;
+  for(const item of items){
+    const node=document.createElement(item.target?'button':'span');
+    node.textContent=item.name;
+    node.dataset.assetPath=item.assetPath;
+    if(item.target){
+      node.type='button';node.className='text-link';
+      node.dataset.sceneShelf=String(item.shelf);
+      node.title='第 '+(item.shelf+1)+' 架｜'+money(item.target.price);
+    }
+    container.append(node);
+  }
 }
 function openItem(itemId,shelfTarget=null){
   if(!Number.isSafeInteger(itemId)||itemId<1)return;
@@ -502,6 +544,7 @@ function renderMarketOffers(s){
 function showState(s){
   snapshot=s;
   renderOwnerHelp(s);
+  renderShopScene(s);
   const w=s.world,shop=s.shop,offers=s.marketOffers??[];
   const catalog=s.itemCatalog??[];
   text('world-id',w?.worldId??'尚未建立');

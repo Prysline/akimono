@@ -65,3 +65,7 @@ GitHub repo 實查 public；不提交圖片本體或公開再散布。現行 dev
 
 ## F8 — 首頁獨立殼層（候選、待正式 API）
 實讀 ZIP index.html/home coverage，保留品牌、街道（風景/新聞/圖書館）、開店區、前五排名順序及 543px/120px home-brand source geometry。無 shop 且自店首頁才顯示街道入口，有 shop 即恢復店內，library/其他頁不重疊。圖書館走既有 data-go-tab；正式帳號/剩餘名額/排行/風景/新聞不造 API 或資料，標待接線；原本本機初始化、開店、存讀檔入口仍保留。Logo 未載入而使用文字替代，不把離線表單、cookie 或示範排名複製進 runtime。新增 VM 可見性與 DOM 契約測試；未執行真瀏覽器。此為首頁可獨立施工部分，不是正式帳號或排名已整合。
+
+## F9 — C 版場景商品投影及 F7 測試範圍修復
+實讀 main/main-empty/main-full 與 shop-c.css SHA256 5a90890e5a0a4ae3ef4e2ea3caffada1dbb4e53c4ebddd590eba276e9651b82b。先落地 C 版 304×192 場景殼、倉庫入口、商品層及文字替代。以 s.shop.showcase、stock、itemCatalog 投影真商品；只對原有合法 shelf target 開啟商品明細，原 ID 1..79 映射 image/item-no-N.png，不重排。同商品多架保留架位與實價；無效、售罄、缺 catalog 不顯示。不引入示範顧客、金幣公式、垃圾、NPC 事件或假交易；目前資料層只寫安全 dataset，不請求未開放圖片。圖層實際 raster/render、頭像/職業、事件與 D 正式靜態資源接線仍待。
+F7 靜態測試在 F8 後誤將後續 CSS display 納入禁止清單；以明確 palette end marker 限定原有測試意圖，不刪斷言。F5 市場既有 VM 兩案、F8 兩案已用遠端實際程式的 V8 受控執行通過；F7 初次 1/2（測試範圍缺陷），本批修正後待重驗。非完整 Node/Perl/HTTP/browser。
