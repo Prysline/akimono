@@ -3,10 +3,17 @@
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
+function reviewedBuy(c,street){
+  const rule=int(c.itemId,1,79)?street.marketBuyRegistry?.getRule(c.itemId):null;
+  return exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice')&&
+    Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,79)&&
+    (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
+}
 export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
+    if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&
       exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1);
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
@@ -18,12 +25,7 @@ export function isReviewedOrdinaryCommand(c,street){
   const common='kind,expectedRevision,shopId,';
   switch(c.kind){
     case 'open-shop':return exact(c,common+'ownerName,shopName')&&typeof c.ownerName==='string'&&typeof c.shopName==='string';
-    case 'market-buy':{
-      const rule=int(c.itemId,1,79)?street.marketBuyRegistry?.getRule(c.itemId):null;
-      return exact(c,common+'itemId,requestedCount,marketShelf,expectedPrice')&&
-        Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,79)&&
-        (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
-    }
+    case 'market-buy':return reviewedBuy(c,street);
     case 'edit-showcase':return exact(c,common+'shelf,itemId,per,priceOverride')&&int(c.shelf,0,7)&&int(c.itemId,0,79)&&int(c.per,1,200)&&int(c.priceOverride,0,999999999);
     case 'owner-login':return street.reviewedOwnerLogin===true&&exact(c,'kind,expectedRevision,shopId');
     case 'change-owner-password':return street.reviewedAccountPasswordChange===true&&exact(c,'kind,expectedRevision,shopId');

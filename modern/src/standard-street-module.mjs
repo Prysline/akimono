@@ -797,6 +797,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),
     ...(loginReview?{reviewedOwnerLogin:true}:{}),
     ...(registrationReview?{reviewedAccountRegistration:true}:{}),
+    ...(registrationReview&&reviewedVoucher?{reviewedStableMarketBuy:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
     ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),
@@ -960,7 +961,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const quote=rule&&marketStock>0?
         buyRegistry.quote({rule,marketStock,shop}):null;
       const canBuy=Boolean(quote&&marketBuy.validateWorld(world)&&
-        shop?.id===1&&shop.status===1&&
+        (registrationReview&&reviewedVoucher?Number.isSafeInteger(shop?.id)&&shop.id>=100:shop?.id===1)&&shop.status===1&&
         shop.item[entry.shopIndex]<entry.stockLimit);
       const offer={
         itemId,name:entry.itemName,itemCode:entry.itemCode,

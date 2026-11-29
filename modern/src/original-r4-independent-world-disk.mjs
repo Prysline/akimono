@@ -43,7 +43,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
   if(reviewedLocale&&(sha1(sources.itemDsl)!=='7a18185e98b32aee82ca1ce30d6f3c395157dbcb'||
     !sources.newSource.includes('PushLog(1,0,l("%1が新装開店しました。",$Q{sname})) if !$DEFINE_FUNCNEW || !$DEFINE_FUNCNEW_NOLOG;')))
     fail('frozen new-shop announcement source');
-  const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale}):null;
+  const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
   const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale}):null;
   const initialHeader={nextid:100,blockip:''};
   function sourceHeader(world){
