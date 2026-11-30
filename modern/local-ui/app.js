@@ -200,7 +200,35 @@ function sourceMapAsset(name){
     /^c-(?:a[abcde]|b[abcd])[12]\.png$/.test(key)?[24,32]:null;
   return size?{path:'image/map/'+key,width:size[0],height:size[1]}:null;
 }
-function sourceMapModel(kind,v){
+// plug/time.cgi GetTime2FormatTime(mtime,1), with trusted server clock.
+// Missing or invalid server time never falls back to Date.now().
+function sourceBoardTime(mtime,nowSeconds){
+  if(mtime===0)return '--/--';
+  if(!Number.isSafeInteger(mtime)||mtime<0||!Number.isSafeInteger(nowSeconds)||nowSeconds<0)return null;
+  const jst=9*3600;
+  const date=new Date((mtime+jst)*1000);
+  if(!Number.isFinite(date.getTime()))return null;
+  const pad=n=>String(n).padStart(2,'0');
+  return mtime>nowSeconds-12*3600||Math.trunc((mtime+jst)/86400)===Math.trunc((nowSeconds+jst)/86400)?
+    pad(date.getUTCHours())+':'+pad(date.getUTCMinutes()):pad(date.getUTCMonth()+1)+'/'+pad(date.getUTCDate());
+}
+function sourceMapBubbleSpacing(kind,slot,group){
+  const id=b=>b.asset.path.match(/c-[ab]([a-e][12])\.png$/)?.[1];
+  const ids=group.map(id).join(',');
+  if(kind==='town'){
+    if(slot===0&&ids==='e1')return [0,96];
+    if(slot===4&&ids==='e2')return [16,0];
+    if(slot===7&&ids==='b2,b1')return [96,16,0];
+    if(slot===4&&ids==='c2')return [48,0];
+    if(slot===6&&ids==='c1')return [0,16];
+  }else{
+    if(slot===3&&ids==='a1,a2')return [0,32,16];
+    if(slot===0&&ids==='d1,d2')return [0,0,128];
+    if(slot===1&&ids==='c1,c2')return [64,32,0];
+  }
+  return Array(group.length+1).fill(0);
+}
+function sourceMapModel(kind,v,nowSeconds=null){
   if(!v||v.committable!==false)return null;
   const list=(x,n)=>Array.isArray(x)&&x.length===n;
   const str=x=>typeof x==='string';
@@ -226,7 +254,8 @@ function sourceMapModel(kind,v){
       const valid=[0,5,7].includes(i)?list(a,2)&&a[0]===({0:'mapsignslime.png',5:'mapsignguild.png',7:'mapsignarmy.png'})[i]&&house(a[1]):
         [2,3].includes(i)?list(a,2)&&a[0]===(i===2?'mapsignrequest.png':'mapsignmarket.png')&&a[1]==='mapshop.png':
         list(a,1)&&([1,4,6].includes(i)?tree(a[0]):a[0]===(i===8?'house1c.png':'mapboard.png'));
-      return valid?{label:localized[i]??'',sourceLabel:s.label,assets:a.map(sourceMapAsset),route:s.route}:null;
+      return valid?{label:localized[i]??'',sourceLabel:s.label,assets:a.map(sourceMapAsset),route:s.route,
+        leadingSpace:[2,3,8].includes(i)?16:0,boardTime:i===9?sourceBoardTime(v.boardMtime,nowSeconds):null}:null;
     });
     if(slots.some(s=>!s))return null;
     return {kind,stage,slots,palace:{label:'領主邸',assets:[sourceMapAsset(v.palace.asset)],route:'lord'},
@@ -254,7 +283,7 @@ function sourceMapModel(kind,v){
            !positive(link.no)||Object.keys(link).length!==2)))return null;
       }
       return {label:code===100?'教會':t.label==='住宅用地'?'住宅用地':t.label??'',
-        sourceLabel:t.label,assets:[sourceMapAsset(t.asset)],route:link};
+        sourceLabel:t.label,assets:[sourceMapAsset(t.asset)],route:link,leadingSpace:code===100?16:0};
     });
     if(tiles.some(t=>!t))return null;
     return {kind,stage:v.road,tiles,bubbles:v.characters.map(b=>({slot:b.slot,message:b.message,
@@ -277,6 +306,10 @@ function renderSourceMap(parent,model,navigate){
     img.addEventListener('load',onLoad,{once:true});
     host.append(img);img.src='/assets/'+a.path;
   };
+  const spacer=(host,width)=>{
+    if(!width)return;
+    const n=el('span','source-map-spacer');n.style.width=width+'px';n.setAttribute('aria-hidden','true');host.append(n);
+  };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
     const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':null;
@@ -291,18 +324,31 @@ function renderSourceMap(parent,model,navigate){
     const caption=t.label?el('span','source-map-label'):null;
     if(caption){caption.textContent=t.label;host.append(caption);}
     let loaded=0;
+    spacer(host,t.leadingSpace);
     for(const a of t.assets)picture(host,a,t.label,()=>{
       if(++loaded===t.assets.length&&caption)caption.hidden=true;
     });
+    if(t.boardTime!==undefined&&t.boardTime!==null){
+      const stamp=el('span','source-map-board-time');stamp.textContent=t.boardTime;host.append(stamp);
+    }
     td.append(host);
   };
   const road=(td,type,slot=null)=>{
     td.className='source-map-road source-map-road-'+type;
     td.style.backgroundImage='url("/assets/image/map/maproad'+model.stage+type+'.png")';
-    for(const b of model.bubbles.filter(b=>b.slot===slot))picture(td,b.asset,b.message);
+    const group=model.bubbles.filter(b=>b.slot===slot);
+    const spacing=sourceMapBubbleSpacing(model.kind,slot,group);
+    const vertical=model.kind==='town'&&slot===5&&group.length===2&&group.every(b=>b.asset.path.endsWith('c-ad1.png'));
+    for(const [i,b] of group.entries()){
+      spacer(td,spacing[i]);if(vertical&&i>0)td.append(el('br'));
+      picture(td,b.asset,b.message);
+    }
+    spacer(td,spacing[group.length]);
   };
   const roadRow=(left,right)=>{
-    const tr=row();road(cell(tr,2),'a',left);road(cell(tr),'c');road(cell(tr,2),'a',right);
+    const tr=row(),leftCell=cell(tr,2);
+    road(leftCell,'a',left);leftCell.style.textAlign='right';
+    road(cell(tr),'c');const rightCell=cell(tr,2);road(rightCell,'a',right);rightCell.style.textAlign='left';
   };
   const four=(items,slot)=>{
     const tr=row();tile(cell(tr),items[0]);tile(cell(tr),items[1]);
@@ -324,7 +370,7 @@ function renderSourceMap(parent,model,navigate){
 function syncSourceMaps(s){
   // DTO envelope names proposed to D; absent data is deliberately not synthesized.
   for(const [kind,view] of [['town',s?.townScenery],['hometown',s?.hometownView]]){
-    const model=sourceMapModel(kind,view);
+    const model=sourceMapModel(kind,view,s?.world?.nowSeconds??view?.nowSeconds??null);
     $(kind+'-tab').disabled=!model;
     if(kind==='town'){
       $('home-town-link').disabled=!model;

@@ -499,3 +499,7 @@ table.source-map-scene{border-collapse:collapse;border-spacing:0;width:max-conte
 .staff-credits dt{font-weight:bold}.staff-credits dd{margin:0;overflow-wrap:anywhere}
 footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 @media(max-width:360px){.staff-credits{grid-template-columns:1fr;gap:2px}.staff-credits dd{margin-bottom:6px}}
+
+/* F32 frozen transparent spacer geometry and board time. */
+.source-map-spacer{display:inline-block;height:16px;flex:none;vertical-align:middle}
+.source-map-board-time{font-size:11px;align-self:flex-end;white-space:nowrap}

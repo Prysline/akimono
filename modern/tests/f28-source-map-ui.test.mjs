@@ -5,7 +5,7 @@ const app=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../local-ui/index.html',import.meta.url),'utf8');
 const manifest=JSON.parse(readFileSync(new URL('../local-ui/assets/manifest.json',import.meta.url),'utf8'));
 const logic=app.slice(app.indexOf('function sourceMapAsset('),app.indexOf('function syncSourceMaps('));
-const {sourceMapModel,renderSourceMap}=new Function('document',logic+';return {sourceMapModel,renderSourceMap};')({createElement:tag=>node(tag)});
+const {sourceMapModel,renderSourceMap,sourceBoardTime}=new Function('document',logic+';return {sourceMapModel,renderSourceMap,sourceBoardTime};')({createElement:tag=>node(tag)});
 function node(tag){
  return {tag,children:[],style:{},dataset:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},
  setAttribute(k,v){this[k]=v},addEventListener(k,fn){this[k]=fn}};
@@ -71,4 +71,22 @@ test('F29 original tooltip labels remain visible during partial or failed image 
  images[1].load();
  assert.equal(caption.hidden,true);
  assert.ok(arena['aria-label']);
+});
+
+test('F32 board time follows frozen UTC+9 and strict 12-hour/same-day conditions without browser clock',()=>{
+ const utc=(d,h,m=0)=>Date.UTC(2026,10,d,h,m)/1000;
+ assert.equal(sourceBoardTime(0,null),'--/--');
+ assert.equal(sourceBoardTime(utc(30,0),null),null);
+ assert.equal(sourceBoardTime(utc(29,18),utc(30,6)),'03:00','same JST day even exactly 12h');
+ assert.equal(sourceBoardTime(utc(29,17),utc(30,5)),'02:00');
+ assert.equal(sourceBoardTime(utc(29,14),utc(30,2)),'11/29','exact 12h crosses JST midnight');
+ assert.equal(sourceBoardTime(utc(29,14,1),utc(30,2)),'23:01');
+ const v=town();v.boardMtime=0;
+ const m=sourceMapModel('town',v);
+ assert.equal(m.slots[9].boardTime,'--/--');
+ const host=node('div');renderSourceMap(host,m,()=>{});
+ assert.ok(flatten(host).some(n=>n.className==='source-map-board-time'&&n.textContent==='--/--'));
+ assert.ok(flatten(host).some(n=>n.className==='source-map-spacer'&&n.style.width==='96px'));
+ assert.equal(m.slots[2].leadingSpace,16);
+ assert.equal(sourceMapModel('hometown',home()).tiles[0].leadingSpace,16);
 });

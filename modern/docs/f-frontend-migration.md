@@ -141,3 +141,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F31 — 原版開發人員名錄及 skin 著作權標示
 
 實讀 B exact/frozen custom/staff.cgi a784fefb17c75b5f0f40158e5c09f21c6ae1a648 與 skin.pl a20135286747afed155775df03dd0ad350cc9409。保留所有原版製作、原作、商品 icon、logo/job、追加 icon、地圖人物、音樂及背景作者與歷史 URL；footer 固定入口不受 shop/session 影響，與原 staff guest 可閱及不得移除/淡化連結的要求一致。案內人使用已核准的 GPT kaoguide.png，缺圖仍有文字。外鏈僅使用來源固定 URL，不傳 query/密碼、noopener noreferrer/no-referrer，沒有外部請求或音樂自動播放；不宣稱連結現仍有效或第三方原素材授權。另標明本移植使用 GPT 替代圖片，原版名錄仍保留。無新增後端路由或交易。新增靜態契約測試，完整 CI 待核證。
+
+## F32 — 原版風景日期與 spacer 還原
+
+實讀 custom/inc-town.cgi d579a5bec7ae71706ba8161790d2760033fd2f93、custom/inc-hometown.cgi 0c05ed554306830c78262e7f7ce71ee49fd6e671、plug/time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f。留言板 mtime=0 依原版 --/--；有效可信 mtime 和 world.nowSeconds／DTO nowSeconds 按 UTC+9、嚴格 >NOW_TIME-12h 或同 JST 日顯示 HH:mm，其他 MM/dd；缺可信時鐘不猜、不讀 Date.now()。恢復源 $space/$vspace 寬度、左右道路對齊、叛亂兩個人物垂直排列、原版留言板時間文字。角色、時間、發展、權限仍由 B/D projection，F 不生成事件；DTO nowSeconds 為後續 D 接線提案。新增受控回歸，完整 CI／實際地圖 HTTP/Chromium 待核證。
