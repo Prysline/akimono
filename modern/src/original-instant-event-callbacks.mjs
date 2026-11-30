@@ -51,9 +51,12 @@ function sourceEventBlock(dsl,code){
   if(!block.includes('startfunc'))fail('missing original startfunc '+code);
   return block;
 }
+const stableReviews=new WeakSet();
+export const isStableInstantEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalInstantEventCallbacks({
   itemDsl,turnSource,compilerSource,compiledCatalog,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable single source identity');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiledCount!==17||
      typeof turnSource!=='string'||
@@ -85,12 +88,14 @@ export function reviewOriginalInstantEventCallbacks({
   }
   if(!/^@@ITEM[^\r\n]*\r?\n\s*no\s+64(?:\s|#)[\s\S]*?^\s*name\s+看門機器人(?:\s|$)/m.test(itemDsl))
     fail('source robot item #64 identity changed');
-  return Object.freeze({
+  const review=Object.freeze({
     source:B55_SOURCE,callbackCodes:Object.freeze(['manbiki','goutou']),
     robotItem:64,robotStockIndex:63,
     runtimeMode:'internal-callback-fixture-only',
     eventGateIncluded:false,periodCommittable:false,
   });
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 /**
  * Pure source STARTFUNC effect for ONE reviewed shop.
@@ -114,7 +119,7 @@ export function projectOriginalInstantEventCallback({
       fail('reviewed common single shelf required');
     if(id===0&&price!==0)fail('empty shelf price');
   }
-  if(!shop||shop.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
      shop.item.some(v=>!Number.isSafeInteger(v)||v<0)||
      shop.item[9]>20||shop.item[10]>50||shop.item[63]>1||
