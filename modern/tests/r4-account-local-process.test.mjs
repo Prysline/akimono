@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
+import http from 'node:http';
 import {once} from 'node:events';
 import {mkdtemp,rm,readFile,writeFile,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -189,11 +190,17 @@ test('D85 F38 same-origin account entry serves only approved static bytes and so
   const expected=await readFile(new URL(route==='/'?'account-entry.html':route.slice(1),root));
   assert.deepEqual(Buffer.from(await r.arrayBuffer()),expected,route);
  }
- for(const route of ['/api/state','/assets/manifest.json','/assets/image/kao/kao26.png','/assets/%2e%2e/account-entry.html','/account-entry.js?x=1','/world-a.json']){
-  // The URL implementation can normalize dot segments before the request.
-  if(route.includes('%2e'))continue;
+ for(const route of ['/api/state','/assets/manifest.json','/assets/image/kao/kao26.png','/account-entry.js?x=1','/world-a.json']){
   assert.equal((await fetch(origin+route)).status,404,route);
  }
+ // Raw HTTP path tests bypass URL normalization by fetch. No path alias,
+ // encoded traversal, or write method reaches the static file authority.
+ const raw=(path,method='GET')=>new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:Number(new URL(origin).port),path,method},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});
+  req.on('error',reject);req.end();
+ });
+ for(const route of ['/assets/%2e%2e/account-entry.html','/assets/../account-entry.html','/assets/image/kao/kao1.png%00','/assets//logo.gif'])assert.equal(await raw(route),404,route);
+ assert.equal(await raw('/account-entry.html','POST'),404);
  assert.equal((await fetch(origin+'/account-entry.html',{headers:{origin:'https://example.invalid'}})).status,403);
  assert.equal((await c.call(a+'/commerce')).status,401);
  assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});

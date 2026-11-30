@@ -1,0 +1,41 @@
+name: D account source focused verification
+
+on:
+  push:
+    branches:
+      - integration/r4-unified-migration-20261126
+
+permissions:
+  contents: read
+
+jobs:
+  stable-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and pinned original sources
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object custom/inc-item-data.cgi)" = "7a18185e98b32aee82ca1ce30d6f3c395157dbcb"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/use.cgi)" = "1bf4537cc41e344c144d840d43175c4c232765bb"
+      - name: Stable account and source-stage tests
+        working-directory: modern
+        run: |
+          node --test --test-name-pattern='D8[1-7]|F3[78]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs
+  source-event-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Existing event identity and callback regression
+        working-directory: modern
+        run: node --test tests/r4-mixed-support-gate.test.mjs tests/r4-mixed-loto-gate.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-multi-event-order.test.mjs

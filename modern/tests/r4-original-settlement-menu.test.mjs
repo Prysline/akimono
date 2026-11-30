@@ -42,6 +42,7 @@ test('original owner clock matches both frozen inc-main and inc-info branches',a
   const sources={menuSource:await read('../../custom/inc-menu.cgi'),configSource:await read('../../_config.cgi'),readSource:await read('./original-perl/inc-func.cgi'),timeSource:await read('./original-perl/pinned-time.cgi')};
   const incMainSource=await read('./original-perl/core-inc-main.cgi'),infoSource=await read('./original-perl/core-inc-info.cgi');
   const reviewed=reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(sources),incMainSource,infoSource});
+  const stable=reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(sources),incMainSource,infoSource},{stableSingleSource:true});
   const blocks=[incMainSource,infoSource].map(s=>{
     const start=s.indexOf('my $tm=$NOW_TIME-$DT->{time};'),end=s.indexOf('my $',start+4);
     assert.ok(start>=0&&end>start);return s.slice(start,end);
@@ -63,6 +64,10 @@ test('original owner clock matches both frozen inc-main and inc-info branches',a
     const result=describeOriginalOwnerClock({reviewed,world});
     assert.deepEqual(expected[i],[result.label,result.label]);
     assert.equal(result.remainingSeconds,left);
+    const stableWorld={...world,shops:[{...world.shops[0],id:100}]};
+    assert.deepEqual(describeOriginalOwnerClock({reviewed:stable,world:stableWorld}),result);
+    assert.equal(describeOriginalOwnerClock({reviewed,world:stableWorld}),null);
+    assert.equal(describeOriginalOwnerClock({reviewed:stable,world}),null);
     assert.deepEqual(world,before);
   }
   assert.equal(describeOriginalOwnerClock({reviewed,world:{shops:[]}}),null);
