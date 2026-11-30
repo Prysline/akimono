@@ -130,3 +130,7 @@ C #26 run46400727860/job141786202645 原始固定 F2 bcd058b4cdd38f98da8b3e82add
 
 ## F28 — B 原版風景與住宅地 DTO 前端候選
 B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs blob 537874b71195662724f103607a7f3ec2bfa53e76、original-r4-shared-house-views.mjs blob 67dcd801ce5d754c0478d001aea320b8d84a48e3；pinned-town-scenery.cgi 07cf4cf8fe3b3c9ada166d0f75bdf76c884b8244、pinned-hometown.cgi cb1fa718d210d7fae5ef8ee01f9bdc29d276f251。以 B 的有序 slots/tiles、roadAssets/road、bubbles/characters、guest route、activeText、住宅 link 欄位作顯示權威，不在瀏覽器判斷發展度、治安、時間、住戶或授權。來源 table row/span 與圖檔尺寸保留，DOM textContent、精確圖路徑，現有 market/library 僅在來源 link 存在才導航，其餘設施/住宅 link 暫不可操作，不發明 HTTP。提案 D GET state 欄位 townScenery/hometownView（尚未接正式 DTO；非新增 API）；缺/不合法不顯示，入口 disabled。新版附件 SHA256 a87ec9efbcbc3eceed44f46067442b047e5692e90794b412b81d973d303c45f1；地圖已提交圖檔抽查 16hex SHA 前綴及尺寸一致，新增 preview-assets/map/facilities 9、shadows 10 尚未在正式 manifest，不重新匯入 298 或複製 demo JS；先用既有 house/mapshop 原版語意圖，新增素材待獨立 hash/bytes/manifest 接入。B 原文 tooltip/訊息不自行改寫；boardMtime 尚未取得正式格式契約。F28 僅候選視覺，真 HTTP/browser 待 D。 受控 V8 3/3（非正式 Node/browser）。
+
+### F29 — 地圖圖層載入退化與原版名稱顯示
+
+原版設施名稱以 tooltip 呈現；F28 的常駐標籤改為載入備援，須待該設施所有既有 raster 成功載入才隱藏。載入未完成／缺檔保留可辨識名稱與原按鈕權限，不改位置、道路、發展度或 route。首頁風景入口取得有效投影後移除待接線提示。新增受控回歸，正式 HTTP/Chromium 尚待 D 接線及 CI。

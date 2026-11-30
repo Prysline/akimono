@@ -270,10 +270,12 @@ function renderSourceMap(parent,model,navigate){
   table.append(body);
   const row=()=>{const tr=el('tr');body.append(tr);return tr;};
   const cell=(tr,span=1)=>{const td=el('td');td.colSpan=span;tr.append(td);return td;};
-  const picture=(host,a,label='')=>{
+  const picture=(host,a,label='',onLoad=()=>{})=>{
     if(!a)return;
     const img=el('img','source-map-image');img.width=a.width;img.height=a.height;
-    img.alt=label;img.title=label;img.src='/assets/'+a.path;host.append(img);
+    img.alt=label;img.title=label;
+    img.addEventListener('load',onLoad,{once:true});
+    host.append(img);img.src='/assets/'+a.path;
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
@@ -284,8 +286,14 @@ function renderSourceMap(parent,model,navigate){
       else host.title=t.label+'（待正式介面接線）';
     }else host.title=t.label;
     if(t.sourceLabel)host.dataset.sourceLabel=t.sourceLabel;
-    for(const a of t.assets)picture(host,a,t.label);
-    if(t.label){const caption=el('span','source-map-label');caption.textContent=t.label;host.append(caption);}
+    // Original names are tooltips; retain a visible label until every raster loads.
+    // A partial or failed request must never erase the facility's identity.
+    const caption=t.label?el('span','source-map-label'):null;
+    if(caption){caption.textContent=t.label;host.append(caption);}
+    let loaded=0;
+    for(const a of t.assets)picture(host,a,t.label,()=>{
+      if(++loaded===t.assets.length&&caption)caption.hidden=true;
+    });
     td.append(host);
   };
   const road=(td,type,slot=null)=>{
@@ -318,7 +326,10 @@ function syncSourceMaps(s){
   for(const [kind,view] of [['town',s?.townScenery],['hometown',s?.hometownView]]){
     const model=sourceMapModel(kind,view);
     $(kind+'-tab').disabled=!model;
-    if(kind==='town')$('home-town-link').disabled=!model;
+    if(kind==='town'){
+      $('home-town-link').disabled=!model;
+      $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
+    }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
     renderSourceMap($(kind+'-map'),model,selectTab);
   }

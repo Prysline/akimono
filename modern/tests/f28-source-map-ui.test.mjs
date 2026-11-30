@@ -57,3 +57,18 @@ test('F28 missing/malformed DTO or arbitrary image/route fails closed; existing 
  assert.match(app,/\$\(kind\+'-tab'\)\.disabled=!model/);
  assert.match(app,/syncSourceMaps\(s\);/);
 });
+
+test('F29 original tooltip labels remain visible during partial or failed image loading',()=>{
+ const host=node('div');renderSourceMap(host,sourceMapModel('town',town()),()=>{});
+ const all=flatten(host),arena=all.find(n=>n.dataset.sourceLabel==='競技場');
+ assert.ok(arena);
+ const caption=arena.children.find(n=>n.className==='source-map-label');
+ const images=arena.children.filter(n=>n.tag==='img');
+ assert.equal(images.length,2);
+ assert.ok(!caption.hidden);
+ images[0].load();
+ assert.ok(!caption.hidden,'second request not yet loaded; failure retains label');
+ images[1].load();
+ assert.equal(caption.hidden,true);
+ assert.ok(arena['aria-label']);
+});

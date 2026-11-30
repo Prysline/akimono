@@ -489,3 +489,6 @@ table.source-map-scene{border-collapse:collapse;border-spacing:0;width:max-conte
 .source-map-tile:disabled{opacity:1;cursor:default}
 .source-map-image{image-rendering:pixelated;max-width:none;object-fit:contain;vertical-align:middle}
 .source-map-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#f0e9dbdd;padding:0 3px;font-size:11px;white-space:nowrap}
+
+/* F29: labels remain an image-loading fallback, not an always-on map overlay. */
+.source-map-label[hidden],#town-status:empty,#hometown-status:empty{display:none}
