@@ -82,8 +82,11 @@ export function createFileStreetIntentStore({directory,mode}={}){
  if(!st.isDirectory()||st.isSymbolicLink()||(process.platform!=='win32'&&(st.mode&0o077)!==0))fail('UNSAFE_STREET_INTENT_DIRECTORY');
  try{fs.mkdirSync(lock,{mode:0o700})}catch(error){if(error.code==='EEXIST')fail('STREET_INTENT_STORE_LOCKED');throw error}
  const lockStat=fs.lstatSync(lock),scope=new AsyncLocalStorage(),leases=new Map();
- let closed=false,fenced=false,current=null,raw=null;
+ let closed=false,fenced=false,publicationUncertain=false,current=null,raw=null;
  function ownLock(){
+  const live=fs.lstatSync(dir);
+  if(!live.isDirectory()||live.isSymbolicLink()||live.dev!==st.dev||live.ino!==st.ino||
+     (process.platform!=='win32'&&(live.mode&0o077)!==0))fail('STREET_INTENT_DIRECTORY_CHANGED');
   const s=fs.lstatSync(lock);
   if(!s.isDirectory()||s.isSymbolicLink()||s.dev!==lockStat.dev||s.ino!==lockStat.ino)fail('STREET_INTENT_LOCK_LOST');
  }
@@ -95,7 +98,10 @@ export function createFileStreetIntentStore({directory,mode}={}){
  }
  function readCurrent(){
   ready();
-  try{if(readVerified(file).raw!==raw)fail('STREET_INTENT_STORE_CHANGED')}
+  try{
+   if(JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify([LOCK,FILE].sort()))fail('STREET_INTENT_DIRECTORY_CHANGED');
+   if(readVerified(file).raw!==raw)fail('STREET_INTENT_STORE_CHANGED');
+  }
   catch{fenced=true;fail('STREET_INTENT_RECOVERY_REQUIRED')}
   return current;
  }
@@ -111,7 +117,7 @@ export function createFileStreetIntentStore({directory,mode}={}){
    if(checked.raw!==next)fail('STREET_INTENT_RELOAD_MISMATCH');
    current=checked.snapshot;raw=checked.raw;
   }catch(error){
-   if(attempted){fenced=true;fail('STREET_INTENT_PUBLICATION_UNCERTAIN')}
+   if(attempted){fenced=true;publicationUncertain=true;fail('STREET_INTENT_PUBLICATION_UNCERTAIN')}
    if(created){try{fs.unlinkSync(tmp)}catch{fenced=true;fail('STREET_INTENT_RECOVERY_REQUIRED')}}
    throw error;
   }
@@ -123,7 +129,7 @@ export function createFileStreetIntentStore({directory,mode}={}){
   if(JSON.stringify(names)!==JSON.stringify(expected))fail('STREET_INTENT_DIRECTORY_NOT_EXPECTED');
   if(mode==='create')publish(validateSnapshot(0,[]));
   else {const checked=readVerified(file);current=checked.snapshot;raw=checked.raw}
- }catch(error){try{release()}catch{/* preserve unknown lock for operator inspection */}throw error}
+ }catch(error){if(!publicationUncertain){try{release()}catch{/* preserve unknown lock for operator inspection */}}throw error}
  async function withStreetLease(id,action){
   ready();
   if(typeof id!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id)||typeof action!=='function'||scope.getStore())fail('INVALID_STREET_LEASE');
@@ -157,6 +163,9 @@ export function createFileStreetIntentStore({directory,mode}={}){
  function close(){
   if(closed)return;
   if(leases.size)fail('STREET_INTENT_STORE_BUSY');
+  // A publication with unknown outcome must retain its lock until a separate
+  // operator recovery procedure inspects the committed bytes and any temp file.
+  if(publicationUncertain)fail('STREET_INTENT_RECOVERY_REQUIRED');
   release();closed=true;
  }
  return Object.freeze({withStreetLease,reserve,complete,listIntents(){return readCurrent().rows},close});

@@ -41,16 +41,26 @@ export function createStreetInitializationCoordinator({registry,intentStore,worl
       checkIntent(intent,expected);
       registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
         settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
+      async function recheckIntent() {
+        registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
+          settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
+        const fresh = await intentStore.reserve(expected);
+        checkIntent(fresh,expected);
+        if (fresh.state !== intent.state || (fresh.state === 'verified' && !sameReceipt(fresh.receipt,intent.receipt)))
+          fail('STREET_INTENT_CONFLICT');
+      }
       let observed = await worldAdapter.inspect(expected);
       checkInspection(observed);
       if (observed.state === 'absent') {
         if (intent.state === 'verified') fail('WORLD_RECOVERY_REQUIRED');
         // "absent" must mean proven fresh, not missing/unreadable slots.
         // Any uncertain error is propagated. A later call inspects before retrying.
+        await recheckIntent();
         await worldAdapter.initialize(expected);
         observed = await worldAdapter.inspect(expected);
         checkInspection(observed);
       }
+      await recheckIntent();
       const verified = receipt(observed,expected);
       if (intent.state === 'verified') {
         if (!sameReceipt(intent.receipt,verified)) fail('STREET_RECEIPT_MISMATCH');

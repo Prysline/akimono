@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {mkdtemp,rm,readFile,writeFile,readdir,stat,rmdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -100,4 +101,56 @@ test('E2 platform disk + controlled D adapter: pending receipt recovers after re
  const result=await d.prepare(admin,a);assert.equal(result.state,'initialization-verified');assert.equal(count,1);
  assert.deepEqual(await d.prepare(admin,a),result);assert.equal(count,1);
  next.close();
+});
+
+test('E2.3 disk: metadata damaged during await inspect prevents any D initialization',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());
+ let initialized=0;
+ const adapter={async inspect(){await writeFile(join(directory,file),'damaged');return {state:'absent'}},
+  async initialize(){initialized++}};
+ const c=createStreetInitializationCoordinator({registry:registry(),intentStore:s,worldAdapter:adapter});
+ await assert.rejects(c.prepare(admin,a),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.equal(initialized,0);assert.equal(await readFile(join(directory,file),'utf8'),'damaged');
+ s.close();
+});
+test('E2.3 disk: foreign files appearing in live namespace fence further writes',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());await reserve(s,a);
+ const before=await readFile(join(directory,file),'utf8');
+ await writeFile(join(directory,'unexpected'),'preserve');
+ await assert.rejects(reserve(s,b),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.equal(await readFile(join(directory,file),'utf8'),before);
+ assert.equal(await readFile(join(directory,'unexpected'),'utf8'),'preserve');
+ s.close();
+});
+test('E2.3 disk: actual temporary write failure before publication leaves previous bytes and permits verified retry',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());await reserve(s,a);
+ const before=await readFile(join(directory,file),'utf8');
+ const m=t.mock.method(fs,'writeFileSync',()=>{throw Object.assign(Error('injected write failure'),{code:'EIO'})});
+ try{await assert.rejects(reserve(s,b),{code:'EIO'})}finally{m.mock.restore()}
+ assert.equal(await readFile(join(directory,file),'utf8'),before);
+ assert.deepEqual((await readdir(directory)).sort(),[lock,file].sort());
+ assert.equal((await reserve(s,b)).state,'pending');
+ s.close();
+});
+test('E2.3 disk: actual rename error before commit fences, preserves original bytes and attempted temp',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const before=await readFile(join(directory,file),'utf8');
+ const m=t.mock.method(fs,'renameSync',()=>{throw Object.assign(Error('injected rename error'),{code:'EIO'})});
+ try{await assert.rejects(reserve(s,b),{code:'STREET_INTENT_PUBLICATION_UNCERTAIN'})}finally{m.mock.restore()}
+ assert.equal(await readFile(join(directory,file),'utf8'),before);
+ assert.equal((await readdir(directory)).filter(n=>n.endsWith('.tmp')).length,1);
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+});
+test('E2.3 disk: actual rename followed by reported failure preserves committed bytes and recovery lock',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const rename=fs.renameSync;
+ const m=t.mock.method(fs,'renameSync',(from,to)=>{rename(from,to);throw Object.assign(Error('injected lost rename result'),{code:'EIO'})});
+ try{await assert.rejects(reserve(s,b),{code:'STREET_INTENT_PUBLICATION_UNCERTAIN'})}finally{m.mock.restore()}
+ const saved=JSON.parse(await readFile(join(directory,file),'utf8'));
+ assert.equal(saved.rows.length,2);assert.equal(saved.rows[1].worldId,b.worldId);
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
 });
