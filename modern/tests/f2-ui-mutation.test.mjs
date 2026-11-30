@@ -63,3 +63,35 @@ test('F2 destructive local reset shares the lock; initial read validates HTTP st
  assert.match(reset,/confirm:'RESET_LOCAL_TEST_WORLD'/);
  assert.match(script,/stateLoading=true;[\s\S]*?if\(!res.ok\)throw Error\('HTTP '\+res.status\)/);
 });
+
+test('F27 malformed/gateway/contradictory response remains unconfirmed without rendering or success callback',async()=>{
+ for(const [status,body] of [
+   [502,{error:'Bad Gateway'}],[200,{}],[200,{ok:true}],
+   [502,{ok:false,error:'gateway',state}],[200,{ok:false,code:'REJECTED',state}],
+   [409,{ok:true,state}],[200,{ok:true,state:{world:{revision:'2'}}}],
+   [409,{ok:false,code:'REVISION_CONFLICT',state:{}}],[200,null]
+ ]){
+   let requests=0,callbacks=0;
+   const h=harness(async()=>{requests++;return {status,ok:status>=200&&status<300,json:async()=>body};});
+   assert.equal(await h.call('/api/buy',{},'購買',()=>{callbacks++;}),false);
+   assert.equal(requests,1);
+   assert.equal(callbacks,0);
+   assert.equal(h.read().world.revision,1);
+   assert.match(h.notices.at(-1)[0],/結果未能確認.*勿直接重試/);
+   assert.doesNotMatch(h.notices.at(-1)[0],/遭拒絕|已由伺服器確認完成/);
+   assert.equal(h.beginMutation('後續操作'),true);
+ }
+});
+test('F27 reset uses the same envelope with the explicit empty-world receipt',()=>{
+ const validate=new Function(logic.slice(logic.indexOf('function mutationStateValid'),logic.indexOf('async function call'))+';return mutationOutcome;')();
+ const res={ok:true,status:200};
+ const receipt={ok:true,state:{world:null},details:{deletedSlots:[]}};
+ assert.equal(validate(res,receipt,true),true);
+ assert.equal(validate(res,receipt),null);
+ assert.equal(validate(res,{ok:true,state:{world:null}},true),null);
+ assert.equal(validate(res,{ok:true,state,details:{deletedSlots:[]}},true),null);
+ assert.equal(validate({ok:false,status:409},{ok:false,code:'RESET_CONFLICT',state},true),false);
+ const reset=script.slice(script.indexOf("$('reset-world').addEventListener"),script.indexOf("$('initialize').addEventListener"));
+ assert.match(reset,/outcome=mutationOutcome\(res,data,true\)/);
+ assert.ok(reset.indexOf('if(outcome===null)')<reset.indexOf('showState(data.state)'));
+});

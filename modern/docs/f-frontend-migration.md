@@ -124,3 +124,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 ### F26 — 清掃入口載圖降級保護
 - 保留 F18 來源袋數與 D 清掃投影授權；垃圾袋圖片未載入或全部失敗時仍顯示「打掃」，任一圖片成功才隱藏備援文字；零袋不出現入口。
 - 不改清掃規則、不增加交易權限；V8 受控測試 2/2，新增 Node 測試待 CI。
+
+## F27 — C68/C71 交易回應遺失修正
+C #26 run46400727860/job141786202645 原始固定 F2 bcd058b4cdd38f98da8b3e82addbc4387171e1c6：原5/5、strict 1/4，gateway 502 JSON、缺 outcome、缺 state 三案失敗。run46400727657/job141786201406 固定 F4 1a9e9ad59cd91c5814e68f22a822c06c856a2a9e Chromium 真市場後 controlled post-commit response loss 失敗。F26 同缺陷仍存在。F27 共用 POST/reset response envelope：只認有效明示結果；5xx、缺漏、矛盾、非法 state 不更新畫面、不執行 success callback、不自動重送，提示結果未能確認。明示合法拒絕仍可更新 server snapshot；reset 成功另要求 world=null 與 deletedSlots。保留 CAS/原交易/既有測試。F2 5 舊＋F27 2 新受控 V8 7/7，完整 CI、C exact F27 重驗待證。F21–26 原始 CI 均 D74 merge candidate，JS 1523/1523、1525/1525、1527/1527、1528/1529（1 skip）、1531/1531、1533/1533；Perl各2829/2829，0 fail。未改圖片或 D 後端。

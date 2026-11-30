@@ -1211,6 +1211,23 @@ function rejectionReason(data){
   const conflict=[data.code,data.error].some(value=>value==='REVISION_CONFLICT'||value==='RESET_CONFLICT');
   return conflict?reason+'。遊戲狀態已變更，請確認最新畫面後再操作。':reason;
 }
+// A transport/JSON error is not a transaction receipt. Never infer rejection
+// or success from HTTP status alone, and never render an unconfirmed snapshot.
+function mutationStateValid(state,allowEmpty=false){
+  return state!==null&&typeof state==='object'&&!Array.isArray(state)&&
+    (allowEmpty&&state.world===null||
+     Number.isSafeInteger(state.world?.revision)&&state.world.revision>=0);
+}
+function mutationOutcome(res,data,reset=false){
+  if(!data||typeof data!=='object'||Array.isArray(data)||res.status>=500)return null;
+  if(data.ok===true&&res.ok&&mutationStateValid(data.state,reset)&&
+     (!reset||data.state.world===null&&Array.isArray(data.details?.deletedSlots)))return true;
+  if(data.ok===false&&!res.ok&&
+     (typeof data.code==='string'&&data.code.length>0||
+      typeof data.error==='string'&&data.error.length>0)&&
+     (data.state==null||mutationStateValid(data.state,true)))return false;
+  return null;
+}
 async function call(path,payload={},label='操作',onSuccess=null){
   if(!beginMutation(label))return false;
   const before=snapshot;
@@ -1220,7 +1237,8 @@ async function call(path,payload={},label='操作',onSuccess=null){
       headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
     const data=await res.json();
     responseData=data;
-    outcome=res.ok&&data.ok===true;
+    outcome=mutationOutcome(res,data);
+    if(outcome===null)throw Error('伺服器回應缺少有效交易結果');
     if(data.state)showState(data.state);
     if(!outcome){
       feedback(label+'遭拒絕：'+rejectionReason(data),
@@ -1272,7 +1290,8 @@ $('reset-world').addEventListener('click',async()=>{
     });
     const data=await res.json();
     responseData=data;
-    outcome=res.ok&&data.ok===true;
+    outcome=mutationOutcome(res,data,true);
+    if(outcome===null)throw Error('伺服器回應缺少有效重置結果');
     if(data.state)showState(data.state);
     if(!outcome){
       feedback('重置遭拒絕：'+rejectionReason(data),null,true);
