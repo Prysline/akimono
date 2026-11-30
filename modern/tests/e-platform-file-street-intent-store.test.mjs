@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile,writeFile,readdir,stat,rmdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createPlatformRegistry} from '../src/platform/registry.mjs';
+import {createStreetInitializationCoordinator} from '../src/platform/street-initialization.mjs';
+import {createFileStreetIntentStore} from '../src/platform/file-street-intent-store.mjs';
+const file='street-intents.json',lock='.street-intents-lock';
+const admin={},registry=()=>createPlatformRegistry({authorizeAdministrator:x=>x===admin});
+const a={operatingStreetId:'street-a',settingsVersionId:'standard-street-source-v1',worldId:'11111111-1111-4111-8111-111111111111'};
+const b={...a,operatingStreetId:'street-b',worldId:'22222222-2222-4222-8222-222222222222'};
+const id=x=>registry().validateStreetRequest(admin,x);
+const receipt=x=>({...id(x),generation:1,revision:1});
+async function temp(t){const directory=await mkdtemp(join(tmpdir(),'akimono-e-intents-'));t.after(()=>rm(directory,{recursive:true,force:true}));return directory}
+const create=directory=>createFileStreetIntentStore({directory,mode:'create'});
+const open=directory=>createFileStreetIntentStore({directory,mode:'open'});
+const reserve=(s,x)=>s.withStreetLease(x.operatingStreetId,()=>s.reserve(id(x)));
+
+test('E2 platform disk: explicit create/open, immutable reserved and verified rows survive reopen',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());
+ const pending=await reserve(s,a);assert.equal(pending.state,'pending');
+ const done=await s.withStreetLease('street-a',()=>s.complete(id(a),receipt(a)));
+ assert.equal(done.state,'verified');assert.throws(()=>{done.receipt.revision=9},TypeError);
+ await reserve(s,b);s.close();
+ const next=open(directory);t.after(()=>next.close());
+ assert.deepEqual(next.listIntents(),[done,{...id(b),state:'pending',receipt:null}]);
+ assert.deepEqual(await reserve(next,a),done);
+ await assert.rejects(reserve(next,{...b,operatingStreetId:'street-c',worldId:a.worldId}),{code:'WORLD_ALREADY_RESERVED'});
+ if(process.platform!=='win32')assert.equal((await stat(join(directory,file))).mode&0o077,0);
+ next.close();assert.deepEqual(await readdir(directory),[file]);
+});
+test('E2 platform disk: exclusive store lock, leases and close cannot race',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+ assert.throws(()=>s.reserve(id(a)),{code:'STREET_LEASE_REQUIRED'});
+ let enter,release;const started=new Promise(r=>{enter=r}),gate=new Promise(r=>{release=r});
+ const busy=s.withStreetLease('street-a',async()=>{enter();await gate;return s.reserve(id(a))});
+ await started;
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_STORE_BUSY'});
+ const second=reserve(s,a);release();
+ assert.deepEqual(await busy,await second);
+ await s.withStreetLease('street-b',async()=>{
+  assert.throws(()=>s.reserve(id(a)),{code:'STREET_LEASE_REQUIRED'});
+  await assert.rejects(s.withStreetLease('street-b',()=>{}),{code:'INVALID_STREET_LEASE'});
+ });
+ s.close();assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_STORE_CLOSED'});
+});
+test('E2 platform disk: invalid complete or duplicate identities cannot change bytes',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());await reserve(s,a);
+ const before=await readFile(join(directory,file),'utf8');
+ await assert.rejects(s.withStreetLease('street-a',()=>s.complete(id(a),receipt(b))),{code:'INVALID_STREET_RECEIPT'});
+ await assert.rejects(reserve(s,{...a,worldId:b.worldId}),{code:'STREET_INTENT_CONFLICT'});
+ await assert.rejects(reserve(s,{...b,worldId:a.worldId}),{code:'WORLD_ALREADY_RESERVED'});
+ assert.equal(await readFile(join(directory,file),'utf8'),before);
+ s.close();
+});
+test('E2 platform disk: corrupt or missing registry is never overwritten',async t=>{
+ const directory=await temp(t);
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_DIRECTORY_NOT_EXPECTED'});
+ assert.deepEqual(await readdir(directory),[]);
+ const s=create(directory);await reserve(s,a);s.close();
+ const raw=await readFile(join(directory,file),'utf8');
+ const bad=raw.replace('"pending"','"verified"');await writeFile(join(directory,file),bad);
+ assert.throws(()=>open(directory));assert.throws(()=>create(directory),{code:'STREET_INTENT_DIRECTORY_NOT_EXPECTED'});
+ assert.equal(await readFile(join(directory,file),'utf8'),bad);
+});
+test('E2 platform disk: unexpected bytes during live ownership fence all operations',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());await reserve(s,a);
+ await writeFile(join(directory,file),'damaged');
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ await assert.rejects(reserve(s,b),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.equal(await readFile(join(directory,file),'utf8'),'damaged');s.close();
+});
+test('E2 platform disk: unknown directory files preserved; no stale-lock takeover after process exit',async t=>{
+ const directory=await temp(t);await writeFile(join(directory,'unrelated'),'keep');
+ assert.throws(()=>create(directory),{code:'STREET_INTENT_DIRECTORY_NOT_EXPECTED'});
+ assert.equal(await readFile(join(directory,'unrelated'),'utf8'),'keep');
+ const clean=await temp(t),initial=create(clean);initial.close();
+ const moduleUrl=new URL('../src/platform/file-street-intent-store.mjs',import.meta.url).href;
+ const child=spawn(process.execPath,['--input-type=module','-e',"import {createFileStreetIntentStore} from "+JSON.stringify(moduleUrl)+"; createFileStreetIntentStore({directory:process.argv[1],mode:'open'}); console.log('READY'); setInterval(()=>{},1000);",clean],{stdio:['ignore','pipe','pipe']});
+ const exited=once(child,'exit');t.after(async()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');await exited});
+ await new Promise((resolve,reject)=>{let output='';child.stdout.on('data',data=>{output+=data;if(output.includes('READY'))resolve()});exited.then(()=>reject(Error('child exited before ready')),reject)});
+ assert.throws(()=>open(clean),{code:'STREET_INTENT_STORE_LOCKED'});
+ child.kill('SIGKILL');await exited;
+ assert.throws(()=>open(clean),{code:'STREET_INTENT_STORE_LOCKED'});
+ // Test-only operator removal after confirmed process exit; store itself never steals locks.
+ await rmdir(join(clean,lock));const recovered=open(clean);assert.deepEqual(recovered.listIntents(),[]);recovered.close();
+});
+test('E2 platform disk + controlled D adapter: pending receipt recovers after real metadata reopen without duplicate game request',async t=>{
+ const directory=await temp(t),s=create(directory);t.after(()=>s.close());
+ const worlds=new Map();let count=0;
+ const adapter={async inspect(x){return worlds.get(x.operatingStreetId)??{state:'absent'}},async initialize(x){count++;worlds.set(x.operatingStreetId,{...x,state:'committed',generation:1,revision:1,reloadVerified:true});throw Object.assign(Error('lost response'),{code:'LOST_RESPONSE'})}};
+ const c=createStreetInitializationCoordinator({registry:registry(),intentStore:s,worldAdapter:adapter});
+ await assert.rejects(c.prepare(admin,a),{code:'LOST_RESPONSE'});assert.equal(s.listIntents()[0].state,'pending');s.close();
+ const next=open(directory);t.after(()=>next.close());
+ const d=createStreetInitializationCoordinator({registry:registry(),intentStore:next,worldAdapter:adapter});
+ const result=await d.prepare(admin,a);assert.equal(result.state,'initialization-verified');assert.equal(count,1);
+ assert.deepEqual(await d.prepare(admin,a),result);assert.equal(count,1);
+ next.close();
+});

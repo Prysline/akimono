@@ -88,3 +88,10 @@ test('E1 platform unit: reject duplicate owner or shop, invalid world and legacy
  denied(()=>r.checkActiveBindingCandidates(admin,[{...binding,ownerName:'same name'}]),'INVALID_BINDING_CANDIDATE');
  denied(()=>r.checkActiveBindingCandidates(admin,[{...binding,accountId:'same name'}]),'INVALID_BINDING_CANDIDATE');
 });
+test('E1 platform unit: admission validation is pure, not a reservation',()=>{
+ const r=setup(),identity=r.validateStreetRequest(admin,a);
+ assert.equal(identity.ruleModuleId,'standard-street');
+ assert.equal(identity.worldId,a.worldId);
+ assert.deepEqual(r.listStreets(admin),[]);
+ assert.equal(r.reserveStreet(admin,{...a,worldId:b.worldId}).worldId,b.worldId);
+});

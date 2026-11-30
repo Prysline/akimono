@@ -1,6 +1,6 @@
 /** E2 orchestration candidate. Ports must be server-private and durable in a future production integration. */
 export function createStreetInitializationCoordinator({registry,intentStore,worldAdapter} = {}) {
-  if (typeof registry?.reserveStreet !== 'function' || typeof registry?.beginInitialization !== 'function' ||
+  if (typeof registry?.validateStreetRequest !== 'function' ||
       ['withStreetLease','reserve','complete'].some(key => typeof intentStore?.[key] !== 'function') ||
       ['inspect','initialize'].some(key => typeof worldAdapter?.[key] !== 'function')) {
     throw new TypeError('trusted E registry, durable intent and D world ports required');
@@ -32,13 +32,15 @@ export function createStreetInitializationCoordinator({registry,intentStore,worl
   }
   async function prepare(context,request) {
     // No storage or world call before the registry's trusted administrator gate.
-    const expected = identity(registry.reserveStreet(context,request));
+    // Validation must not create a parallel in-memory reservation before the durable CAS.
+    const expected = identity(registry.validateStreetRequest(context,request));
     return intentStore.withStreetLease(expected.operatingStreetId,async () => {
       // reserve must durably enforce BOTH unique operatingStreetId and unique worldId,
       // including across processes and coordinator restarts, before any game write.
       const intent = await intentStore.reserve(expected);
       checkIntent(intent,expected);
-      registry.beginInitialization(context,expected.operatingStreetId);
+      registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
+        settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
       let observed = await worldAdapter.inspect(expected);
       checkInspection(observed);
       if (observed.state === 'absent') {

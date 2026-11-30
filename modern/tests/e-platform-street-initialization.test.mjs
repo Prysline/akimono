@@ -130,3 +130,11 @@ test('E2 controlled adapter: verified receipt cannot be recreated or silently re
  await assert.rejects(f.make().prepare(admin,a),{code:'WORLD_RECOVERY_REQUIRED'});
  assert.equal(initCount(f,'street-a'),1);
 });
+test('E2 controlled adapter: failed durable reservation does not poison same coordinator',async()=>{
+ const f=fixture(),c=f.make();f.faults.reserve=true;
+ await assert.rejects(c.prepare(admin,a),{code:'INTENT_WRITE_FAILED'});
+ f.faults.reserve=false;
+ const result=await c.prepare(admin,{...a,worldId:b.worldId});
+ assert.equal(result.receipt.worldId,b.worldId);
+ assert.equal(initCount(f,'street-a'),1);
+});

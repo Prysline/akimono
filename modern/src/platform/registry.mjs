@@ -34,21 +34,25 @@ export function createPlatformRegistry({authorizeAdministrator} = {}) {
     if (!row) fail('OPERATING_STREET_NOT_FOUND');
     return row;
   }
-  function reserveStreet(context, request) {
+  function validateStreetRequest(context, request) {
     requireAdmin(context);
     if (!fields(request, ['operatingStreetId', 'settingsVersionId', 'worldId'])) fail('INVALID_STREET_REQUEST');
     const {operatingStreetId, settingsVersionId, worldId: id} = request;
     if (!streetId(operatingStreetId)) fail('INVALID_OPERATING_STREET_ID');
     if (settingsVersionId !== version.settingsVersionId) fail('SETTINGS_VERSION_NOT_FOUND');
     if (!worldId(id)) fail('INVALID_WORLD_ID');
+    return Object.freeze({operatingStreetId, settingsVersionId, worldId:id, ruleModuleId:version.ruleModuleId});
+  }
+  function reserveStreet(context, request) {
+    const identity = validateStreetRequest(context,request);
+    const {operatingStreetId,settingsVersionId,worldId:id} = identity;
     const prior = streets.get(operatingStreetId);
     if (prior) {
       if (prior.settingsVersionId !== settingsVersionId || prior.worldId !== id) fail('STREET_RESERVATION_CONFLICT');
       return prior;
     }
     if (worlds.has(id)) fail('WORLD_ALREADY_RESERVED');
-    const row = Object.freeze({operatingStreetId, settingsVersionId, worldId: id,
-      ruleModuleId: version.ruleModuleId, initializationState: 'reserved'});
+    const row = Object.freeze({...identity, initializationState: 'reserved'});
     streets.set(operatingStreetId, row);
     worlds.set(id, operatingStreetId);
     return row;
@@ -84,7 +88,7 @@ export function createPlatformRegistry({authorizeAdministrator} = {}) {
   return Object.freeze({
     getSettingsVersion(id) { return id === version.settingsVersionId ? version : null; },
     listSettingsVersions() { return Object.freeze([version]); },
-    reserveStreet, beginInitialization, checkActiveBindingCandidates,
+    validateStreetRequest, reserveStreet, beginInitialization, checkActiveBindingCandidates,
     getStreet(context, id) { requireAdmin(context); return lookup(id); },
     listStreets(context) { requireAdmin(context); return Object.freeze([...streets.values()]); }
   });
