@@ -175,3 +175,6 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 
 ## F40 — stable account 市場及 USE 接線（候選）
 D83 實讀 r4-account-http/publisher/standard-street-module、dev-local-account sourcePaths、original-r4-buy-form、core-shop-m/core-item-form。實際市場 offer 保留來源順序、shelf、price、marketStock/owned/canBuy，零庫存不列假商品；D83 帳號程序未供原版 buy form sourcePaths，故無 form 時僅原版自訂數量欄，不另造數量 preset、分頁或預檢公式。來源 USE offer 保留 canUse、maxUseCount、單次旗標、費用/時間，#79/0–4 用 /gift，#63/0–7、#13/0–1 用 /use；不送 ID/世界/RNG、不擴大後端能力。真 receipt 綁定 item/use/price，另核對目前 ownerId，未知不重送，成功重新讀取。原版 USE 完整材料、說明、預設數量仍待 DTO 接線；無 D83 正式靜態 serving。受控 V8 4/4、syntax parse，CI 待證，非真 HTTP/Chromium。未改素材、規則、舊 ID1 或後端。
+
+## F41 — stable account 倉庫、丟棄／解雇、展示架及收支候選
+D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows＋shop prices、balance 明確投影；讀 frozen core-stock、core-inc-item-throw、core-inc-sc、core-inc-info、core-item-detail、sc-s 與 upstream `inc-item-show.cgi` blob 040665122724efadf530bd935ac448c680ec44bd。商品名稱唯一來源為原版 ITEM DSL blob 7a18185e98b32aee82ca1ce30d6f3c395157dbcb，79 ID 靜態名稱（非庫存或價格權威）。保管／販賣分開、垃圾封鎖、真 stock/limit/EXP/銷售/相場、丟棄／解雇原版 preset 自訂、展示架百分比50–120及自訂價/停止陳列；僅傳 revision＋D83 body，不在前端計算交易。收支只呈現 D balance 有的維持費、稅、爵位、職業等，不捏造本期收入/支出、排行、點數。原版倉庫分類按鈕、商品詳細頁、完整圖層/稅圖、正式端點靜態 serving 仍待；受控 V8 5/5（source pin 由 connector metadata，另1案 Node crypto 待 CI），syntax parse，非真 HTTP/browser。未改 D/B/A/C、原規則或308素材。
