@@ -51,7 +51,7 @@
         </span>
         <span class="subgroup" data-subgroup="social" hidden>
           <button type="button" data-tab="postal" id="postal-tab" disabled>［郵局］</button>
-          <button type="button" disabled>［宅配］</button>
+          <button type="button" data-tab="dwarf" id="dwarf-tab" disabled>［宅配］</button>
           <button type="button" disabled>［留言板］</button>
           <button type="button" disabled>［私訊］</button>
         </span>
@@ -133,7 +133,7 @@
           <div id="shop-c-clerk" class="shop-c-clerk" aria-hidden="true"></div>
           <button id="shop-c-mail" type="button" class="shop-c-fixture shop-c-mail" disabled aria-label="信箱（待接線）" title="信箱（待接線）"><span>信箱</span></button>
           <button id="shop-c-news" type="button" class="shop-c-fixture shop-c-news" disabled aria-label="新聞（待接線）" title="新聞（待接線）"><span>新聞</span></button>
-          <button id="shop-c-dwarf" type="button" class="shop-c-fixture shop-c-dwarf" disabled aria-label="矮人宅急便（待接線）" title="矮人宅急便（待接線）"><span>宅急便</span></button>
+          <button id="shop-c-dwarf" type="button" data-go-tab="dwarf" class="shop-c-fixture shop-c-dwarf" disabled aria-label="矮人宅急便（待接線）" title="矮人宅急便（待接線）"><span>宅急便</span></button>
           <div class="shop-c-stock"><button type="button" class="text-link" data-go-tab="stock" aria-label="倉庫" title="倉庫"><span>［倉庫］</span></button></div>
           <div id="shop-c-gold" class="shop-c-gold" aria-hidden="true"></div>
           <button id="shop-c-bags" class="shop-c-bags" type="button" data-go-tab="sweep" aria-label="打掃" title="打掃" hidden disabled></button>
@@ -423,6 +423,11 @@
       <h2 class="section-title">● 住宅地</h2>
       <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
       <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-dwarf" class="section pane" hidden>
+      <h2 class="section-title">● 矮人宅急便</h2>
+      <p id="dwarf-status" role="status">尚未取得原版伺服器宅配資料。</p>
+      <div id="dwarf-view"></div>
     </section>
     <section id="tab-postal" class="section pane" hidden>
       <h2 class="section-title">● 郵局</h2>

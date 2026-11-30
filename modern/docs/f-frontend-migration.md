@@ -178,3 +178,9 @@ D83 實讀 r4-account-http/publisher/standard-street-module、dev-local-account 
 
 ## F41 — stable account 倉庫、丟棄／解雇、展示架及收支候選
 D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows＋shop prices、balance 明確投影；讀 frozen core-stock、core-inc-item-throw、core-inc-sc、core-inc-info、core-item-detail、sc-s 與 upstream `inc-item-show.cgi` blob 040665122724efadf530bd935ac448c680ec44bd。商品名稱唯一來源為原版 ITEM DSL blob 7a18185e98b32aee82ca1ce30d6f3c395157dbcb，79 ID 靜態名稱（非庫存或價格權威）。保管／販賣分開、垃圾封鎖、真 stock/limit/EXP/銷售/相場、丟棄／解雇原版 preset 自訂、展示架百分比50–120及自訂價/停止陳列；僅傳 revision＋D83 body，不在前端計算交易。收支只呈現 D balance 有的維持費、稅、爵位、職業等，不捏造本期收入/支出、排行、點數。原版倉庫分類按鈕、商品詳細頁、完整圖層/稅圖、正式端點靜態 serving 仍待；受控 V8 5/5（source pin 由 connector metadata，另1案 Node crypto 待 CI），syntax parse，非真 HTTP/browser。未改 D/B/A/C、原規則或308素材。
+
+
+### F42 — B 矮人宅急便來源畫面候選
+- 依 B `2c5afad2ae00909502f64f3b2361dab13cba2041` 的 `original-r4-dwarf-views.mjs`、來源差分測試及其 DTO：收件/寄件清單、到期標籤、四種狀態圖片、可選收取/拒收/刪除列、寄送表單、確認與滿額拒絕。保留順序、數量/貨款來源；不在前端計價或推導權威。
+- `dwarfView` 未提供或不合法時禁用選單與店內宅配入口；表單唯讀且不建立原生 form/action、沒有交易送出。D 尚未接正式授權 DTO/路由，不能宣稱整合完成。
+- 既有四張 dwfsign 原圖直接使用；未新增或改寫素材。受控 V8 DOM 3/3、語法檢查；Node/Perl CI 與真實瀏覽器待證。

@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':name==='postal'?'social':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -546,8 +546,135 @@ function syncSourcePostal(s){
   text('postal-status',model?'郵局資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器郵局資料。');
   renderSourcePostal($('postal-view'),model);
 }
+// B's reviewed local-street parcel projection only; no client transaction authority.
+function sourceDwarfModel(v){
+  const str=x=>typeof x==='string',id=x=>Number.isSafeInteger(x)&&x>0;
+  if(!v||v.committable!==false||!['list','compose','confirm'].includes(v.view)||
+     v.capacity!==5||!Number.isSafeInteger(v.remaining)||v.remaining<0||v.remaining>5||
+     !Number.isSafeInteger(v.taxRate)||v.taxRate<0||v.taxRate>40||
+     !(v.reason===null||str(v.reason))||!Array.isArray(v.incoming)||!Array.isArray(v.outgoing)||
+     !Array.isArray(v.forms)||!Array.isArray(v.links)||v.links.length!==2||
+     v.links[0]?.route!=='dwarf'||v.links[1]?.route!=='dwarf'||v.links[1]?.form!=='make')return null;
+  const field=f=>f&&['hidden','checkbox','submit','text','select'].includes(f.type)&&
+    (f.name===null||str(f.name))&&(f.size===null||id(f.size))&&
+    (f.type==='select'?Array.isArray(f.options)&&f.options.every(o=>o&&Number.isSafeInteger(o.value)&&
+      (o.value===-1||o.value>0&&o.value!==99)&&str(o.label)&&typeof o.selected==='boolean'):
+      (f.value===null||str(f.value)));
+  if(!v.forms.every(f=>f?.action==='action.cgi'&&f.route==='dwarf'&&Array.isArray(f.fields)&&f.fields.every(field)))return null;
+  const is=(f,type,name,value)=>f?.type===type&&f.name===name&&f.value===value;
+  if(v.view==='list'){
+    const seen=new Set();
+    for(const [rows,inbound] of [[v.incoming,true],[v.outgoing,false]])for(const r of rows){
+      if(!r||!id(r.no)||seen.has(r.no)||!id(r.itemId)||r.itemId>79||!id(r.peerId)||r.peerId===99||
+        ![1,2,3].includes(r.mode)||r.status!==(r.mode===1?(inbound?'新着':'受取待ち'):r.mode===2?'受取済み':'受取拒否')||
+        r.asset!=='map/dwfsign'+(r.mode===1?(inbound?1:4):r.mode)+'.png'||
+        ![r.itemLabel,r.referencePrice,r.priceLabel,r.peerName,r.remainingLabel].every(str))return null;
+      seen.add(r.no);
+    }
+    const pending=v.incoming.filter(r=>r.mode===1);
+    if(v.preview||v.newCount!==pending.length||v.remaining!==Math.max(0,5-v.outgoing.length)||
+       v.forms.length!==Number(pending.length>0)+Number(v.outgoing.length>0))return null;
+    let i=0;
+    if(pending.length){
+      const f=v.forms[i++].fields;
+      if(f.length!==pending.length+3||!is(f[0],'hidden','mode','plus')||
+         pending.some((r,j)=>!is(f[j+1],'checkbox','act_'+r.no,'1'))||
+         !is(f.at(-2),'submit','ok','代金を払って受け取る')||!is(f.at(-1),'submit','ng','受け取りを断る'))return null;
+    }
+    if(v.outgoing.length){
+      const f=v.forms[i].fields;
+      if(f.length!==v.outgoing.length+2||!is(f[0],'hidden','mode','delete')||
+         v.outgoing.some((r,j)=>!is(f[j+1],'checkbox','del_'+r.no,'1'))||!is(f.at(-1),'submit',null,'削除する'))return null;
+    }
+  }else{
+    if(v.incoming.length||v.outgoing.length||v.forms.length>1)return null;
+    if(v.remaining===0)return v.forms.length===0&&!v.preview&&str(v.reason)?v:null;
+    if(v.forms.length!==1)return null;
+    const f=v.forms[0].fields;
+    if(v.preview){
+      const p=v.preview;
+      if(v.view!=='confirm'||!id(p.toId)||p.toId===99||!id(p.itemId)||p.itemId>79||!id(p.num)||!id(p.total)||
+         typeof p.notice!=='boolean'||![p.toName,p.itemLabel,p.priceLabel].every(str)||f.length!==9||
+         !is(f[0],'hidden','to',String(p.toId))||!is(f[1],'hidden','notice',p.notice?'1':'0')||
+         !is(f[2],'hidden','item',String(p.itemId))||!is(f[3],'hidden','num',String(p.num))||
+         f[4].type!=='hidden'||f[4].name!=='price'||!/^\d+$/.test(f[4].value)||
+         f[5].type!=='hidden'||f[5].name!=='unit'||!['0','1'].includes(f[5].value)||
+         !is(f[6],'hidden','form','make')||!is(f[7],'submit','ok','送信')||!is(f[8],'submit','ng','再編集'))return null;
+    }else{
+      if(f.length!==8||f[0].type!=='select'||f[0].name!=='to'||f[0].size!==null||f[0].options[0]?.value!==-1||
+         f[0].options.slice(1).some(o=>!id(o.value))||
+         !is(f[1],'checkbox','notice',null)||typeof f[1].checked!=='boolean'||
+         f[2].type!=='select'||f[2].name!=='item'||f[2].size!==1||f[2].options.some(o=>!id(o.value)||o.value>79)||
+         f[3].type!=='text'||f[3].name!=='num'||f[3].size!==7||
+         f[4].type!=='text'||f[4].name!=='price'||f[4].size!==12||
+         !is(f[5],'checkbox','unit',null)||f[5].checked!==false||
+         !is(f[6],'hidden','form','check')||!is(f[7],'submit',null,'送信確認'))return null;
+    }
+  }
+  return v;
+}
+function renderSourceDwarf(parent,v){
+  parent.replaceChildren();if(!v)return;
+  const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+  const captions={'新着':'新到貨','受取待ち':'等待收取','受取済み':'已收取','受取拒否':'拒絕收取',
+    '代金を払って受け取る':'支付貨款並收取','受け取りを断る':'拒絕收取','削除する':'刪除',
+    '送信':'寄出','再編集':'重新編輯','送信確認':'確認寄送'};
+  const button=label=>{const b=el('button',label,'text-link');b.type='button';b.disabled=true;return b;};
+  const nav=el('div','','postal-nav');
+  nav.append(v.view==='list'?el('strong','［宅配清單］'):button('［宅配清單］'),
+    v.view==='list'?button('［寄送宅配］'):el('strong','［寄送宅配］'));
+  parent.append(nav,el('p','可寄送 '+v.remaining+'／'+v.capacity+' 件；街道稅率 '+v.taxRate+'%。'));
+  if(v.reason)parent.append(el('p',v.reason,'postal-source-error'));
+  if(v.view==='list'){
+    for(const [rows,inbound] of [[v.incoming,true],[v.outgoing,false]]){
+      parent.append(el('h3',inbound?'收取宅配（新到貨 '+v.newCount+' 件）':'寄出宅配','sub-title'));
+      if(!rows.length)parent.append(el('p','目前沒有宅配。'));
+      for(const r of rows){
+        const box=el('article','','postal-letter'),head=el('div','','postal-letter-head');
+        if(!inbound||r.mode===1){
+          const c=el('input');c.type='checkbox';c.name=(inbound?'act_':'del_')+r.no;c.value='1';c.disabled=true;
+          c.setAttribute('aria-label','選擇宅配 '+r.no);head.append(c);
+        }
+        mountSourceRaster(head,'image/'+r.asset,{alt:''});
+        head.append(el('strong',captions[r.status]));
+        box.append(head,el('p',r.itemLabel),el('p','參考價格：'+r.referencePrice+'　貨款：'+r.priceLabel),
+          el('p',(inbound?'寄件店舖：':'收件店舖：')+r.peerName+'　'+r.remainingLabel));
+        parent.append(box);
+      }
+      const action=v.forms.find(f=>f.fields[0]?.value===(inbound?'plus':'delete'));
+      if(action)for(const f of action.fields.filter(f=>f.type==='submit'))parent.append(button(captions[f.value]));
+    }
+    return;
+  }
+  if(v.preview){
+    const p=v.preview;
+    parent.append(el('p','收件店舖：'+p.toName),el('p',p.itemLabel),el('p','貨款：'+p.priceLabel),
+      el('p',p.notice?'寄送通知：是':'寄送通知：否'));
+  }
+  const labels={to:'收件店舖',notice:'寄送通知',item:'商品',num:'數量',price:'價格',unit:'單價'};
+  for(const f of v.forms.flatMap(f=>f.fields)){
+    if(f.type==='hidden')continue;
+    if(f.type==='submit'){parent.append(button(captions[f.value]));continue;}
+    const label=el('label',labels[f.name],'postal-field'),input=el(f.type==='select'?'select':'input');
+    input.name=f.name;input.disabled=true;
+    if(f.type==='select'){
+      if(f.size!==null)input.size=f.size;
+      for(const o of f.options){const opt=el('option',o.label);opt.value=String(o.value);opt.selected=o.selected;input.append(opt);}
+    }else{input.type=f.type;if(f.type==='checkbox')input.checked=f.checked;else{input.value=f.value??'';input.size=f.size;}}
+    label.append(input);parent.append(label);
+  }
+}
+function syncSourceDwarf(s){
+  const model=sourceDwarfModel(s?.dwarfView);
+  $('dwarf-tab').disabled=!model;
+  $('shop-c-dwarf').disabled=!model;
+  $('shop-c-dwarf').title=model?'矮人宅急便':'矮人宅急便（待接線）';
+  $('shop-c-dwarf').setAttribute('aria-label',$('shop-c-dwarf').title);
+  text('dwarf-status',model?'宅配資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器宅配資料。');
+  renderSourceDwarf($('dwarf-view'),model);
+}
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
-  const allowed=path==='logo.gif'||
+  const allowed=path==='logo.gif'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
     path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
     ['preview-assets/shop-c/characters/c-s0.png',
@@ -1391,6 +1518,7 @@ function showState(s){
   snapshot=s;
   syncSourceMaps(s);
   syncSourcePostal(s);
+  syncSourceDwarf(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);
