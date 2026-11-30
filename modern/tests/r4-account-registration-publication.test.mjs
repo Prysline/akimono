@@ -17,8 +17,8 @@ import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 
-for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow'])test(mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const stableDiscard=mode!=='registration',stableSweep=mode==='sweep',stableVariants=mode.startsWith('gift-'),stableBuy=['buy','shelf','gift'].includes(mode)||stableVariants,stableShelf=mode==='shelf',stableGift=mode==='gift';
+for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market'])test(mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const stableDiscard=mode!=='registration',stableSweep=mode==='sweep',stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy,stableShelf=mode==='shelf',stableGift=mode==='gift'||stablePaidBuy;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -192,9 +192,36 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    assert.equal(after.nowSeconds,before.nowSeconds);
    assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
  }else assert.equal(publisher.exchangeOwnerGift,undefined);
- const changed=await publisher.changePassword({request,body:{expectedRevision:stableGift||stableVariants?6:stableShelf?7:stableSweep?6:stableBuy?5:stableDiscard?4:3,password:'new_pw',confirmation:'new_pw'}});
+ if(stablePaidBuy){
+   const before=publisher.read();
+   assert.equal(before.shops[0].item[8],2);
+   const dropped=publisher.discardOwnerItem({request,body:{expectedRevision:6,itemId:9,count:2}});
+   assert.equal(dropped.ok,true,JSON.stringify(dropped.details));
+   assert.equal(dropped.world.market.wholesale[8],2);
+   const old=dropped.world.shops[0],offer=streetModule.quoteMarketOffer(dropped.world,9);
+   // Source #9 PRICE10000 BASE50/150, wholesale stock2.
+   // GetWholeStore int(10000 / (((2-50)/150)+1)) =14705;
+   // GetTimeDeal int(600*(2-14705/10000)) =317; no job/appraiser.
+   assert.equal(offer.price,14705);assert.equal(offer.timeSeconds,317);assert.equal(offer.canBuy,true);
+   const body={expectedRevision:7,itemId:9,requestedCount:9,marketShelf:offer.shelf,expectedPrice:14705};
+   assert.equal(publisher.buyOwnerMarket({request,body:{...body,expectedPrice:14706}}).ok,false);
+   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(dropped.world));
+   const bought=publisher.buyOwnerMarket({request,body});assert.equal(bought.ok,true,JSON.stringify(bought.details));
+   const next=bought.world.shops[0],r=bought.details;
+   assert.equal(r.shopId,100);assert.equal(r.purchasedCount,2);assert.equal(r.totalPaid,29410);
+   assert.equal(r.tax,588);assert.equal(r.timeConsumedSeconds,317);
+   assert.equal(next.money,old.money-29410);assert.equal(next.paytoday,old.paytoday+29410);
+   assert.equal(next.time,old.time+317);assert.equal(next.item[8],2);assert.equal(bought.world.market.wholesale[8],0);
+   assert.equal(next.trush,old.trush);assert.equal(next.item[78],old.item[78]);assert.equal(Object.hasOwn(r,'voucherReward'),false);
+   assert.equal(bought.world.nowSeconds,dropped.world.nowSeconds);
+   const log=bought.world.period.disk.live['log0.cgi'].bytes;
+   assert.ok(log.startsWith([bought.world.nowSeconds,0,100,'購買市場的到附近礦山的地圖2份@'].join('\t')));
+   assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(bought.world));
+   assert.equal(publisher.buyOwnerMarket({request,body}).code,'REVISION_CONFLICT');
+ }
+ const changed=await publisher.changePassword({request,body:{expectedRevision:stablePaidBuy?8:stableGift||stableVariants?6:stableShelf?7:stableSweep?6:stableBuy?5:stableDiscard?4:3,password:'new_pw',confirmation:'new_pw'}});
  assert.equal(changed.ok,true,JSON.stringify(changed.details));assert.equal(changed.world.shops[0].id,100);
  assert.throws(()=>sessions.resolveAuthenticatedActor({request,world:publisher.read()}),/session denied/);
- assert.equal(openStore().loadCommittedAccountState().generation,stableGift||stableVariants?7:stableShelf?8:stableSweep?7:stableBuy?6:stableDiscard?5:4);
+ assert.equal(openStore().loadCommittedAccountState().generation,stablePaidBuy?9:stableGift||stableVariants?7:stableShelf?8:stableSweep?7:stableBuy?6:stableDiscard?5:4);
  assert.equal(streetModule.readReviewedLifecycleHeader(publisher.read()).nextid,101);
 });
