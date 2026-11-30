@@ -14,8 +14,9 @@ import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from './
 import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -27,6 +28,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
   if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
+  if(ownerClockSources!==null&&!registrationReview)fail();
+  const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
   const initial=saveStore.loadCommittedAccountState();
   const startupStatus=saveStore.status();
   if(startupStatus.recoveryWarning||startupStatus.generation!==initial.generation)throw new AccountRecoveryRequiredError();
@@ -214,6 +217,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
+      ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],

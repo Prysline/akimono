@@ -19,6 +19,7 @@ import {createIndependentPeriodDiskStore} from '../src/r4-independent-period-dis
 import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator} from '../src/r4-owner-credential-record.mjs';
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
+import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 
 const root=new URL('../../',import.meta.url);
@@ -97,6 +98,8 @@ let ownsLock=true;
 function release(){if(ownsLock){fs.rmdirSync(lock);ownsLock=false;}}
 let server;
 try{
+ const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
+ const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  const checkpointStore=createReviewedHistoryCheckpointStore({directory,...identity,crossPeriod:true});
  const periodDiskStore=createIndependentPeriodDiskStore({directory});
  const saveStore=createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,
@@ -123,13 +126,14 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler;
  server=http.createServer((req,res)=>handler(req,res));
  server.listen(port,'127.0.0.1');await once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
- handler=createAccountHttpHandler({publisher,sessions,origin});
+ const accountHandler=createAccountHttpHandler({publisher,sessions,origin});
+ handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
  let stopping=false;
  function stop(){
   if(stopping)return;stopping=true;

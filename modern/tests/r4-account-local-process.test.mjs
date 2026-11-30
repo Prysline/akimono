@@ -176,3 +176,38 @@ test('D82 stable account HTTP refuses unowned work book and empty source market 
  assert.deepEqual(loaded.shop,before.shop);
  assert.deepEqual(loaded.warehouse,before.warehouse);
 });
+
+test('D85 F38 same-origin account entry serves only approved static bytes and source owner clock',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-entry-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),a='/api/account';
+ const root=new URL('../local-ui/',import.meta.url);
+ for(const route of ['/','/account-entry.html','/account-entry.js','/account-entry-client.js','/style.css','/assets/logo.gif',...Array.from({length:25},(_,i)=>'/assets/image/kao/kao'+(i+1)+'.png')]){
+  const r=await fetch(origin+route);assert.equal(r.status,200,route);
+  assert.equal(r.headers.get('x-content-type-options'),'nosniff');
+  assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+  const expected=await readFile(new URL(route==='/'?'account-entry.html':route.slice(1),root));
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()),expected,route);
+ }
+ for(const route of ['/api/state','/assets/manifest.json','/assets/image/kao/kao26.png','/assets/%2e%2e/account-entry.html','/account-entry.js?x=1','/world-a.json']){
+  // The URL implementation can normalize dot segments before the request.
+  if(route.includes('%2e'))continue;
+  assert.equal((await fetch(origin+route)).status,404,route);
+ }
+ assert.equal((await fetch(origin+'/account-entry.html',{headers:{origin:'https://example.invalid'}})).status,403);
+ assert.equal((await c.call(a+'/commerce')).status,401);
+ assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json;
+ assert.equal(before.ownerClock.source,'r4-frozen-owner-clock.v1');
+ assert.equal(before.ownerClock.remainingSeconds,43200);
+ assert.equal(before.ownerClock.displaySeconds,43200);
+ assert.equal(before.ownerClock.remainingSeconds,before.nowSeconds-before.shop.time);
+ assert.equal((await c.call(a+'/gift',{expectedRevision:before.revision,itemId:79,useId:0,requestedCount:1})).status,200);
+ const after=(await c.call(a+'/commerce')).json;
+ assert.equal(after.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-1800);
+ assert.equal(after.ownerClock.displaySeconds,after.ownerClock.remainingSeconds);
+ assert.equal((await c.call(a+'/logout',{})).status,200);
+ assert.equal((await c.call(a+'/commerce')).status,401);
+});
