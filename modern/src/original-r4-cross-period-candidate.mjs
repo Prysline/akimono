@@ -5,11 +5,12 @@
 import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate,projectR4PostSettlementPreEventCandidate,validateP3Inventory,hasReviewedMarketDemandCarry} from './original-b41-playable-sale.mjs';
 import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {projectR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
-import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE} from './original-r4-multi-event-order-fixture.mjs';
+import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE,isStableMultiEventReview} from './original-r4-multi-event-order-fixture.mjs';
 import {resolveR4CommandHashOrders} from './original-r4-perl-hash-replay.mjs';
 import {createR4CrossPeriodDraws} from './r4-time-command-draws.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
-import {R4_SORTED_PRE_EVENT_SOURCE} from './original-r4-sorted-pre-event.mjs';
+import {R4_SORTED_PRE_EVENT_SOURCE,isStableSortedPreEventReview} from './original-r4-sorted-pre-event.mjs';
+import {isStableSoloPeriodReview} from './original-period-solo-chain.mjs';
 export const R4_CROSS_PERIOD_CANDIDATE='r4-reviewed-cross-period-candidate.v1';
 const fail=s=>{throw new RangeError('R4 cross-period candidate: '+s)};
 const lineage=new WeakMap();
@@ -36,6 +37,9 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
      !reviewedEvents.support||!reviewedEvents.instant||!reviewedEvents.loto||!reviewedEvents.happy||
      !reviewedEvents.iron||!reviewedEvents.sword||reviewedEvents.guildbattle!==null||reviewedEvents.rebel!==null)
     fail('reviewed independent single-shop source dependencies required');
+  const stable=isStableSortedPreEventReview(reviewedR4);
+  if(stable!==isStableMultiEventReview(reviewedEvents)||stable!==isStableSoloPeriodReview(reviewedPeriod)||
+     (stable?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1))fail('matching crossing source identity reviews required');
   if(reviewedEvents.eventCodes.join(',')!==reviewedHash?.declarationOrder?.join(','))fail('EVENT catalog mismatch');
   const tape=createR4CrossPeriodDraws({world,minutes});
   const plan=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+minutes*60});
@@ -49,7 +53,7 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
   // to buypeoplebase. Never retain it in lineage, WorldState, or the wire.
   let sourceDemandBase=hasReviewedMarketDemandCarry(street.reviewedB41)?{}:null;
   for(const [i,part] of plan.effectiveSlices.entries()){
-    const args={world:cursor,minutes,shopId:1,reviewed:street.reviewedB41,
+    const args={world:cursor,minutes,shopId:cursor.shops[0].id,reviewed:street.reviewedB41,
       reviewedAllPlus:street.reviewedAllPlus,compiled:street.reviewedGiftMapUse,
       reviewedB59Iron:street.reviewedB59Iron,reviewedB60Happy:street.reviewedB60Happy,
       reviewedB61Sword:street.reviewedB61Sword,reviewedB62Map:street.reviewedB62Map,

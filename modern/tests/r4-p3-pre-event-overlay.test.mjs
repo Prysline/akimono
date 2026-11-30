@@ -787,9 +787,7 @@ import {reviewOriginalSupportEventCallbacks} from '../src/original-b57-support-e
 import {reviewOriginalInstantEventCallbacks} from '../src/original-instant-event-callbacks.mjs';
 import {reviewOriginalLotoStartfunc} from '../src/original-b58-loto-startfunc.mjs';
 import {reviewOriginalB60HappyEvent} from '../src/original-b60-happy-event-nowfunc.mjs';
-test('D87 controlled stable ID100 composed normal time matches source pre-EVENT and native Perl EVENT trace',()=>{
- const {repository}=fresh(false,false),world=structuredClone(repository.read());
- world.shops[0].id=100;
+function stableTimeReviews(){
  const options={stableSingleSource:true};
  const src={itemDsl:source.itemDsl,turnSource:source.originalTurnSource,compilerSource:source.originalCompilerSource,readSource:source.originalDataReadSource,compiledCatalog:street.reviewedEventCatalog};
  const support=reviewOriginalSupportEventCallbacks(src,options);
@@ -800,7 +798,12 @@ test('D87 controlled stable ID100 composed normal time matches source pre-EVENT 
  const stableEvents=reviewOriginalR4MultiEventFixture({...src,reviewedSeven:seven,
   reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,reviewedLotoCallbacks:loto,
   reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
- const args={world,minutes:60,street,reviewedR4:stableSort,reviewedDataRead,reviewedHash:hashReview,reviewedEvents:stableEvents};
+ return {reviewedR4:stableSort,reviewedEvents:stableEvents};
+}
+test('D87 controlled stable ID100 composed normal time matches source pre-EVENT and native Perl EVENT trace',()=>{
+ const {repository}=fresh(false,false),world=structuredClone(repository.read());
+ world.shops[0].id=100;
+ const args={world,minutes:60,street,reviewedDataRead,reviewedHash:hashReview,...stableTimeReviews()};
  const run=(w,minutes)=>projectR4NormalTurnCandidate({...args,world:w,minutes});
  const original=JSON.stringify(world);
  const first=compareNormal(world,60,run);
@@ -814,4 +817,55 @@ test('D87 controlled stable ID100 composed normal time matches source pre-EVENT 
  assert.throws(()=>projectR4NormalTurnCandidate({...args,reviewedEvents:eventReview}),/matching source identity/);
  assert.throws(()=>run({...world,nowSeconds:1025980},1),/period settlement/);
  assert.equal(JSON.stringify(world),original);
+});
+
+
+import {projectCrossPeriodLogRows} from '../src/original-r4-period-log-disk.mjs';
+test('D89 stable ID100 source boundary and residual, private prize log identity and actual Perl',async()=>{
+ const {repository}=fresh(true),world=structuredClone(repository.read());
+ world.nowSeconds=1025980;
+ world.period.eventState={'plusup-tetu':1025990,'happy':1030000};
+ Object.assign(world.shops[0],{id:100,blocklogin:'',dignity:0});
+ const options={stableSingleSource:true};
+ const reviewedPeriod=reviewOriginalSoloPeriodPhaseChain({...boundarySources,includeReviewedSaleTax:true},options);
+ const input={world,minutes:1,street,reviewedDataRead,reviewedHash:hashReview,reviewedPeriod,...stableTimeReviews()};
+ const original=JSON.stringify(world);
+ const result=projectR4CrossPeriodCandidate(input);
+ assert.equal(result.committable,false);assert.equal(result.worldStateWritten,false);
+ assert.equal(result.period.settledCount,1);
+ assert.equal(result.shops[0].id,100);
+ assert.deepEqual(result.evidence.slices.map(s=>[s.dateupdate,s.spanSeconds]),[[1,20],[0,40]]);
+ const e=result.evidence.slices;
+ const actual=JSON.parse(execFileSync('perl',['original-r4-mixed-support-gate-probe.pl','--cross-period-turn'],{
+  cwd:perlDir,encoding:'utf8',env:{...process.env,PERL_HASH_SEED:result.evidence.seed,PERL_PERTURB_KEYS:'0'},
+  input:JSON.stringify({eventWire:wire(world.period.eventState),startSeconds:world.nowSeconds,shop:world.shops[0],
+   csv:world.market.originalWholesaleCsv,settlement:{town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:result.nowSeconds},
+   slices:e.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples:e.flatMap(s=>[...s.preEventDraws,...s.eventSamples])})
+ }));
+ assert.equal(actual.nowSeconds,result.nowSeconds);
+ for(const [i,s] of e.entries()){
+   const a=actual.slices[i],pre=a.preEvent;
+   assert.equal(pre.preEventDrawCount,s.preEventDraws.length);
+   assert.deepEqual(pre.wholesale,s.preEvent.market.wholesale);
+   assert.equal(pre.csv,s.preEvent.market.originalWholesaleCsv);
+   assert.deepEqual(pre.town,result.period.town);
+   assert.equal(pre.dtPeople,result.period.dtPeople);
+   assert.deepEqual(a.ranges,s.eventDrawRanges);assert.deepEqual(a.logs,s.eventLogs);
+   assert.deepEqual(a.eventState,s.eventState);
+   for(const [key,value] of Object.entries(s.shop)){
+     if(key==='costtoday'){assert.ok(Math.abs(value-a.shop[key])<1e-8);continue;}
+     assert.deepEqual(value,a.shop[key],key);
+   }
+ }
+ const logReview=reviewPeriodLog({log:await readPerl('pinned-log.cgi'),period:source.originalPeriodSource,dsl:source.itemDsl,config:source.originalConfigSource},options);
+ const rows=projectCrossPeriodLogRows({reviewed:logReview,candidate:result});
+ const privateRows=rows.filter(r=>r.split('\t')[1]==='0');
+ assert.ok(privateRows.some(r=>r.startsWith(result.nowSeconds+'\t0\t100\t本次優勝')));
+ assert.ok(privateRows.every(r=>r.split('\t')[2]==='100'));
+ assert.throws(()=>projectCrossPeriodLogRows({reviewed:diskReviews.log,candidate:result}),/reviewed B50 state/);
+ assert.throws(()=>projectR4CrossPeriodCandidate({...input,reviewedPeriod:reviewedTaxPeriod}),/matching crossing source identity/);
+ assert.equal(JSON.stringify(world),original);
+ assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
+ const next=continueR4CrossPeriodCandidate({previous:result,minutes:1});
+ assert.equal(next.shops[0].id,100);assert.equal(next.period.settledCount,1);
 });
