@@ -196,6 +196,27 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
       itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
   }
+  function readOwnerCommerce({request}={}){
+    assertAvailable();
+    if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const world=read();let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
+    if(!s)return deny('OWNER_SESSION_DENIED');
+    // Explicit DTO, never return world, private index, credentials, disk or raw shop.
+    return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
+      shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
+        showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
+      marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
+      useOffers:streetModule.reviewedStableGiftUse===true?streetModule.listUseOffers(world):[],
+      discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
+      sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
+      warehouse:streetModule.describeWarehouse?.(world)??null,
+      balance:streetModule.describeBalance?.(world)??null,
+      showcase:streetModule.describeShowcase?.(world)??null});
+  }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}
   function exchangeGiftInternal({request,body}={},variants=false){
@@ -249,5 +270,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{})}:{})});
 }

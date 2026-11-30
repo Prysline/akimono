@@ -673,7 +673,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalBalanceView({...r4Sources,balanceViewSource:originalBalanceViewSource,infoViewSource:originalInfoViewSource}):null;
   function commerceReadItems(world){
     if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||world.shops?.length!==1||
-       world.shops[0].id!==1||world.shops[0].status!==1||world.shops[0].guild||!knownOrdinaryEvents(world))return null;
+       (registrationReview?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1)||world.shops[0].status!==1||world.shops[0].guild||!knownOrdinaryEvents(world))return null;
     const input=enableReviewedCrossPeriod?independentCandidateWorld(world):world;
     return projectR4CommerceReadItems({reviewed:ordinaryEventReview,world:input,normalCommerce:reviewedMarketToolMetadata,
       plusReview:reviewedAllPlus,candidateSettled:enableReviewedCrossPeriod});
@@ -821,6 +821,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
         ...careerChangeUses,partyUse,selfAdvertiseUse].filter(Boolean)
+        .filter(rule=>!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants)))
         .map(rule=>{
           const owned=shop?.item?.[rule.itemId-1]??0;
           const sourceName=model.items.find(x=>x.id===rule.itemId)?.name;
@@ -848,7 +849,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
                 provider?.creates?.some(output=>
                   output.itemId===row.itemId&&output.countPerUse>0)||
                 (row.itemId===26&&provider?.itemId===25&&
-                 provider.inlineCallback?.kind==='milk-cow'));
+                 provider.inlineCallback?.kind==='milk-cow'))
+              .filter(provider=>!registrationReview||(stableGiftUse&&provider.itemId===79&&(provider.useId===0||enableReviewedStableGiftVariants)));
             const availableProvider=providers.find(provider=>
               provider.uses.every(input=>
                 (shop?.item?.[input.itemId-1]??0)>=input.countPerUse)&&
@@ -917,6 +919,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           const maxUseCountReason=constraints.find(limit=>
             limit.maximum===maxUseCount)?.label??'可執行上限';
           const reason=!shop?'請先開店':
+            registrationReview&&(!Number.isSafeInteger(shop.id)||shop.id<100)?'尚未審閱的商店身分':
             !safeEvents?'尚未審閱的 EVENT 世界狀態':
             shop.status!==1?'尚未審閱的商店狀態':
             ![undefined,null,0,'',false].includes(shop.guild)?
