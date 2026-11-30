@@ -165,13 +165,13 @@ function renderWarehouseCommerce(commerce){
   ['基本販售稅率',b.baseTaxRate+'%'+b.taxModeLabel],['熟練度合計',b.totalExperiencePercent+'%'],['優勝次數',b.rankingCount+' 次']
  ]);
 }
-function ownerView(shop,offer){
+function ownerView(shop,offer,clock){
  ownerId=shop.id;
  $('account-owner-name').textContent='店主：'+shop.ownerName;
  $('account-shop-name').textContent='店名：'+shop.shopName;
  $('account-money').textContent='資金：'+shop.money.toLocaleString('zh-TW')+' G';
  // shop.time is an absolute consumed-time marker, not an available duration.
- $('account-time').textContent=offer?'可用行動時間（整小時）：'+offer.availableHours:'行動時間尚無可顯示契約';
+ $('account-time').textContent=clock?'行動時間：'+clock.label:offer?'可用行動時間（整小時）：'+offer.availableHours:'行動時間尚無可顯示契約';
  sweepOffer=offer??null;
  $('account-sweep-section').hidden=!sweepOffer;
  sweep.hidden=!sweepOffer?.canSweep;
@@ -200,7 +200,7 @@ async function refresh(message=''){
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
- if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';ownerView(commerce.shop,commerce.sweep);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
+ if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
  else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){revision=status.revision;mode='guest';}
  notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'));
 }

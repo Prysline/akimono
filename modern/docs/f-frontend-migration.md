@@ -190,3 +190,6 @@ D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows
 - B `2c5afad2ae00909502f64f3b2361dab13cba2041` 的 `original-r4-shared-house-views.mjs`：教會介紹、夫婦名錄（原始順位缺口、點數、狀態、保管物品）、求婚、建築、會員共用倉庫與動作表單。費用、資金、上限由來源投影提供，不在前端推導；會員欄位與不合法 DTO 拒絕。
 - `houseView` 是提案 envelope；住宅地教會入口僅於合法 church DTO 開放，其他房屋/空地連結及表單保持禁用，不發出請求；不宣稱授權讀取、建築、結婚或離婚交易已整合。
 - 沿用已入庫素材；受控 V8 DOM 3/3、語法檢查，Node/Perl CI 與真實瀏覽器待證。
+
+## F44 — D85–D90 正式帳號精確時間及真 HTTP 測試候選
+實讀 D90 b8258364339eda3982dae366573480f7486f9c68 的 account static allowlist、dev-local-account、publisher、original-r4-settlement-menu 及 D85 real process test。消費 ownerClock source/remaining/display/label，核對 nowSeconds-shop.time 與來源72h cap/負時間等待；以來源 label 顯示、不使用瀏覽器時鐘，舊 D 無 clock 時保留 sweep.availableHours 的整時回退。新增實際同源 HTTP 測試：直接讀 served F JS，以真 client register/login/gift/discard/正價 buy/stale CAS/logout，僅在無 D85 static authority 的歷史 checkout 明示 skip；本窗未執行真 process，不冒充通過。V8 時間受控1/1、語法通過；CI 待證。F39 raw job142024205422 JS1568/1568、F41 raw job142027933513 JS1578/1578，Perl皆2829/2829，0 fail/skip；均 D84 merge checkout。F40/F42 查時仍執行，F43 未見 run。未改後端、素材、規則。

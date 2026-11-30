@@ -4,6 +4,14 @@ const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>plain(v)&&Object.keys(v).sort().join(',')===keys;
 const uncertain=()=>({kind:'unknown'});
+// D85 exact source clock. No client clock, elapsed-time simulation or raw timestamp fallback.
+function ownerClockView(v,now,shopTime){
+ if(!plain(v)||v.source!=='r4-frozen-owner-clock.v1'||!integer(now)||!integer(shopTime)||
+    !Number.isSafeInteger(v.remainingSeconds)||v.remainingSeconds!==now-shopTime||
+    !integer(v.displaySeconds)||v.displaySeconds!==(v.remainingSeconds<0?-v.remainingSeconds:Math.min(v.remainingSeconds,259200))||
+    typeof v.label!=='string'||!v.label)return null;
+ return {remainingSeconds:v.remainingSeconds,displaySeconds:v.displaySeconds,label:v.label};
+}
 function sweepView(s){
  if(!plain(s)||!integer(s.garbageKg)||!integer(s.estimatedHours)||!integer(s.availableHours)||
     typeof s.canSweep!=='boolean'||!Array.isArray(s.options)||
@@ -105,7 +113,7 @@ const success=(path,v,payload)=>{
    const s=v.shop;
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},...(Object.hasOwn(v,'ownerClock')?{ownerClock:ownerClockView(v.ownerClock,v.nowSeconds,s.time)}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
