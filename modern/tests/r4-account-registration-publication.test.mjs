@@ -1,4 +1,7 @@
 import test from 'node:test';
+import http from 'node:http';
+import {once} from 'node:events';
+import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -17,13 +20,13 @@ import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 
-for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read'])test(mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const stableDiscard=mode!=='registration',stableSweep=mode==='sweep',stableRead=mode==='commerce-read',stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=mode==='gift'||stablePaidBuy||stableRead;
+for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http'])test(mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
  const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
- const opts={...sources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
+ const opts={...sources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants||stableHttp,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
  const streetModule=createStandardStreetModule(opts);
  assert.equal(streetModule.capabilities.includes('open-shop'),false);assert.equal(streetModule.capabilities.includes('market-buy'),stableBuy);assert.equal(streetModule.capabilities.includes('edit-showcase'),stableBuy);assert.equal(streetModule.capabilities.includes('use-item'),stableGift||stableVariants);
  const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
@@ -43,8 +46,64 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
   readWorld:()=>publisher.read(),authenticateOwner:createCredentialOwnerAuthenticator({readCredentialRecord:reader,readCredentials:r=>r.credentials}),readSessionToken:r=>r.token,
   publishAuthenticatedLogin:ticket=>publisher.publishAuthenticatedLogin(ticket),clock:()=>1000000});
  const source={mainSource,configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,loginSource,ipSource,membershipSource,nameSource};
- publisher=createAccountWorldPublisher({saveStore:store,streetModule,historyPolicy,checkpointStore,ownerLogin:{...source,readClientContext:()=>client},registration:source,passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions}});
+ publisher=createAccountWorldPublisher({saveStore:store,streetModule,historyPolicy,checkpointStore,ownerLogin:{...source,readClientContext:request=>stableHttp?request.client:client},registration:source,passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions}});
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
+ if(stableHttp){
+   let handler;
+   const server=http.createServer((req,res)=>handler(req,res));
+   server.listen(0,'127.0.0.1');await once(server,'listening');
+   t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
+   const origin='http://127.0.0.1:'+server.address().port;
+   handler=createAccountHttpHandler({publisher,sessions,origin});
+   let cookie='';
+   async function call(path,body,extra={}){
+     const headers={...(cookie?{cookie}:{}),...(body!==undefined?{'content-type':'application/json',origin}:{}),...extra};
+     const response=await fetch(origin+'/api/account'+path,{method:body===undefined?'GET':'POST',headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
+     const json=await response.json();
+     assert.equal(response.headers.get('cache-control'),'no-store');
+     const wire=JSON.stringify(json);
+     for(const secret of ['old_pw','new_pw','ownerCredentials','ownerDirectory','remoteaddr','careerProof','log0.cgi','passwordHash'])assert.ok(!wire.includes(secret),secret);
+     if(cookie)assert.ok(!wire.includes(cookie.split('=')[1]));
+     return {status:response.status,json,setCookie:response.headers.get('set-cookie')};
+   }
+   assert.deepEqual((await call('/status')).json,{ok:true,revision:1});
+   assert.equal((await call('/commerce')).status,401);
+   assert.equal((await call('/register',body,{origin:'https://foreign.invalid'})).status,403);
+   assert.equal((await call('/register',body,{origin:''})).status,403);
+   assert.equal((await call('/register',{...body,shopId:100})).status,400);
+   assert.equal((await call('/register',body)).status,200);
+   assert.equal((await call('/commerce')).status,401);
+   assert.equal((await call('/login',{ownerName:'owner',password:'wrong'})).status,401);
+   const login=await call('/login',{ownerName:'owner',password:'old_pw'});
+   assert.equal(login.status,200);assert.match(login.setCookie,/^akimono_owner=[a-f0-9]{64}; Path=\/api\/account; HttpOnly; SameSite=Strict$/);
+   cookie=login.setCookie.split(';')[0];
+   assert.equal((await call('/commerce',undefined,{cookie:'akimono_owner='+'0'.repeat(64)})).status,401);
+   assert.equal((await call('/commerce',undefined,{cookie:cookie+'; '+cookie})).status,401);
+   let dto=(await call('/commerce')).json;
+   assert.equal(dto.shop.id,100);assert.equal(dto.revision,3);assert.equal(dto.useOffers.length,5);
+   assert.equal((await call('/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1,randomDraws:[]})).status,400);
+   assert.equal((await call('/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
+   assert.equal((await call('/discard',{expectedRevision:4,itemId:9,count:1})).status,200);
+   dto=(await call('/commerce')).json;
+   const offer=dto.marketOffers.find(x=>x.itemId===9);assert.ok(offer.canBuy&&offer.price>0);
+   assert.equal((await call('/buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price})).status,200);
+   assert.equal((await call('/showcase',{expectedRevision:6,shelf:0,itemId:79,per:125,priceOverride:0})).status,200);
+   assert.equal((await call('/sweep',{expectedRevision:7,requestedHours:1})).status,200);
+   assert.equal((await call('/buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price})).status,409);
+   assert.equal((await call('/reset',{})).status,404);
+   assert.equal((await call('/advance-reviewed-time',{expectedRevision:8})).status,404);
+   assert.equal((await call('/password',{expectedRevision:8,password:'new_pw',confirmation:'new_pw'})).status,200);
+   assert.equal((await call('/commerce')).status,401);
+   assert.equal((await call('/login',{ownerName:'owner',password:'old_pw'})).status,401);
+   const nextLogin=await call('/login',{ownerName:'owner',password:'new_pw'});
+   assert.equal(nextLogin.status,200);cookie=nextLogin.setCookie.split(';')[0];
+   assert.equal((await call('/commerce')).json.revision,10);
+   const logout=await call('/logout',{});assert.equal(logout.status,200);assert.match(logout.setCookie,/Max-Age=0/);
+   assert.equal((await call('/commerce')).status,401);
+   assert.equal(openStore().loadCommittedAccountState().generation,10);
+   assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(publisher.read()));
+   return;
+ }
  assert.equal((await publisher.registerOwner({body:{...body,shopName:'reserved shop'}})).code,'SHOP_NAME_EXISTS');
  client={...client,ip:'192.0.2.5'};assert.equal((await publisher.registerOwner({body})).code,'REGISTRATION_IP_DENIED');client={...client,ip:'192.0.2.6'};
  for(const bad of [{...body,password:'0',confirmation:'0'},{...body,ownerName:'0'},{...body,ownerName:'soldoutadmin'},{...body,shopId:100},{...body,shopName:'xx'}])assert.equal((await publisher.registerOwner({body:bad})).ok,false);
