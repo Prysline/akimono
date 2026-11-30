@@ -27,3 +27,11 @@ world,save,nextSettlementAtSeconds,secondsUntilSettlement,settlementMenu,ownerCl
 
 ## 仍拒絕或未發布
 POST /api/supply 409、/api/advance-time 409；歷史三個 /api/r2/{advertisement-package-market-preflight,target-advertisement-preflight,open-target-shop} 403。restart-shop/close-shop 候選 POST exact expectedRevision,confirmation（restart/closeshop），尚未發布；正式 registration、login/logout、session/owner ACL、多店存檔、外部公會/龍族/軍隊/領主、街道 public snapshot 等待 D 對應 source/authority。A40 itemCatalog.scale 尚未收錄；不以前端猜測替代。D 的 API 變更須通知 F，明列 ref/blob、欄位/錯誤/能力、測試及不相容指紋；F 回交 exact 差分，D 選擇性收錄，不整支合併。
+
+
+### D81 candidate: stable-account USE (#63) — CI verification required
+
+- `GET /api/account/commerce`: `useOffers` includes reviewed ITEM 63 USE 0–7 alongside existing gift offers when the opt-in is enabled. Use the returned source options and latest revision; do not construct economic effects on the client.
+- `POST /api/account/use`: exact JSON `{expectedRevision,itemId,useId,requestedCount}`. Stable owner session and local origin required; no actor/shop ID or random draws accepted. ITEM 63 USE 0–7 requires `requestedCount:1`. ITEM 79 remains bounded by existing reviewed gift policy; `/gift` remains compatible and gift-only.
+- Success: existing `{ok,code,revision,details}` envelope; for 63 details include `shopId,itemId,useId,effectiveCount,moneySpent,timeSpentSeconds,originalUseItem,originalAddItem,showcaseCountBefore,showcaseCountAfter,originalFunctionReturn`. Refresh commerce after success. Reject malformed/unreviewed input (400), missing session (401), stale revision or failed transaction (409), persistence rejection (503). Preserve recovery fencing and no speculative retries.
+- Status: D81 construction candidate; do not wire a release until the real account-process regression and complete CI pass. Earlier save fingerprint compatibility is not established.

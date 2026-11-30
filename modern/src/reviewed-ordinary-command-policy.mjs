@@ -1,7 +1,7 @@
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
-import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
+import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 function reviewedBuy(c,street){
@@ -15,7 +15,7 @@ export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
-    if(c.kind==='use-item')return isStableGiftUseCommand(c,street);
+    if(c.kind==='use-item')return isStableOwnerUseCommand(c,street);
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
     if(c.kind==='edit-showcase')return street.reviewedStableShowcase===true&&int(c.shopId,100)&&reviewedShowcase(c);
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&

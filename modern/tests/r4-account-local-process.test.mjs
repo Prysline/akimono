@@ -88,3 +88,58 @@ test('D80 nonempty directory without account slots is never initialized',{timeou
  assert.deepEqual(await readdir(directory),['existing-data']);
  assert.equal(await readFile(join(directory,'existing-data'),'utf8'),'preserve');
 });
+
+
+test('D81 stable account source #63 expands showcase through HTTP and replays durable logs',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-resize-'));
+ const children=[];
+ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),c=client(await first.ready),a='/api/account';
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json;
+ assert.equal(before.shop.id,100);assert.equal(before.shop.showcaseCount,1);
+ const offers=before.useOffers.filter(x=>x.itemId===63);
+ assert.deepEqual(offers.map(x=>x.useId),[0,1,2,3,4,5,6,7]);
+ assert.equal(offers[1].owned,1);
+ const body={expectedRevision:before.revision,itemId:63,useId:1,requestedCount:1};
+ const outsider=client(await first.ready);
+ assert.equal((await outsider.call(a+'/use',body)).status,401);
+ for(const invalid of [{...body,shopId:100},{...body,requestedCount:2},{...body,useId:8},{...body,itemId:14}])
+  assert.equal((await c.call(a+'/use',invalid)).status,400);
+ assert.equal((await c.call(a+'/gift',body)).status,400);
+ assert.deepEqual((await c.call(a+'/commerce')).json,before);
+ const result=await c.call(a+'/use',body);
+ assert.equal(result.status,200,JSON.stringify(result.json));
+ assert.equal(result.json.details.shopId,100);
+ assert.equal(result.json.details.moneySpent,20000);
+ assert.equal(result.json.details.timeSpentSeconds,3600);
+ assert.equal(result.json.details.showcaseCountBefore,1);
+ assert.equal(result.json.details.showcaseCountAfter,2);
+ const after=(await c.call(a+'/commerce')).json;
+ assert.equal(after.revision,before.revision+1);
+ assert.equal(after.shop.money,before.shop.money-20000);
+ assert.equal(after.shop.time,before.shop.time+3600);
+ assert.equal(after.shop.showcaseCount,2);
+ assert.deepEqual(after.shop.showcase,[...before.shop.showcase,0]);
+ assert.deepEqual(after.shop.prices,[...before.shop.prices,0]);
+ assert.equal(after.useOffers.find(x=>x.itemId===63&&x.useId===1).owned,0);
+ assert.equal((await c.call(a+'/use',body)).status,409);
+ assert.equal((await c.call(a+'/use',{...body,expectedRevision:after.revision})).status,409);
+ assert.deepEqual((await c.call(a+'/commerce')).json,after);
+ const slots=await Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8').then(JSON.parse)));
+ const latest=slots.sort((a,b)=>b.generation-a.generation)[0];
+ const world=JSON.parse(latest.world);
+ assert.equal(world.revision,after.revision);
+ const log=world.period.disk.live['log0.cgi'].bytes;
+ assert.ok(log.startsWith([world.nowSeconds,3,0,'source shop的展示架已經變成2個了'].join('\t')+'\n'+[world.nowSeconds,0,100,'展示架已經改成2個了'].join('\t')+'\n'),log);
+ const oldCookie=c.getCookie();await first.stop();
+ const second=start(),next=client(await second.ready);next.setCookie(oldCookie);
+ assert.equal((await next.call(a+'/commerce')).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const loaded=(await next.call(a+'/commerce')).json;
+ assert.equal(loaded.revision,after.revision+1);
+ assert.deepEqual(loaded.shop,after.shop);
+ assert.deepEqual(loaded.warehouse,after.warehouse);
+});

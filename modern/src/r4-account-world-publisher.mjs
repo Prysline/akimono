@@ -5,6 +5,7 @@
  * The owning server must exclusively own this store and publisher. */
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
+import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord} from './r4-owner-credential-record.mjs';
 import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
@@ -214,7 +215,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
-      useOffers:streetModule.reviewedStableGiftUse===true?streetModule.listUseOffers(world):[],
+      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
       warehouse:streetModule.describeWarehouse?.(world)??null,
@@ -223,13 +224,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}
-  function exchangeGiftInternal({request,body}={},variants=false){
+  function useOwnerItem(input){return exchangeGiftInternal(input,true,true);}
+  function exchangeGiftInternal({request,body}={},variants=false,allReviewed=false){
     assertAvailable();
-    if(!registrationReview||streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!registrationReview||(allReviewed?streetModule.reviewedStableShowcaseResize!==true:(streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const fields=['expectedRevision','itemId','useId','requestedCount'];
     if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
        !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
-       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||body.itemId!==79||!Number.isSafeInteger(body.useId)||body.useId<0||body.useId>(variants?4:0)||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.itemId)||(!allReviewed&&body.itemId!==79)||!Number.isSafeInteger(body.useId)||body.useId<0||(!allReviewed&&body.useId>(variants?4:0))||
        !Number.isSafeInteger(body.requestedCount)||body.requestedCount<1)return deny('BAD_REQUEST');
     const world=read();
     if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
@@ -237,7 +239,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    return commitInternal({kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:79,useId:body.useId,requestedCount:body.requestedCount},{});
+    const command={kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount};
+    if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
+    return commitInternal(command,{});
   }
   // A one-use synchronous ticket exists only inside the session authority's
   // post-KDF, revision-checked callback. No request body can construct it.
@@ -274,5 +278,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...(streetModule.reviewedStableShowcaseResize===true?{useOwnerItem}:{})}:{})});
 }

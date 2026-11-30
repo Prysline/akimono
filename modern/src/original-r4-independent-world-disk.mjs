@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
+import {isStableShowcaseResizeUseCommand,projectStableShowcaseResizeLogRows} from './original-r4-stable-showcase-resize-use.mjs';
 import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewR4LifecycleHeader,projectR4LifecycleHeader} from './original-r4-lifecycle-header.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -124,16 +125,20 @@ export function createIndependentDiskProjection({sources,sort,street}){
     if(sourceBuy)newRows.unshift(projectOriginalWholesaleBuyLog({reviewed:buyLog,before:before.shops[0],command,receipt:applied.receipt,nowSeconds:now}));
     // Frozen item-s.cgi has no generic USE PushLog; the exact first gift
     // recipes have no callbacks. Retain old local fixture logs in ID1 mode.
-    const sourceGift=stableAccount&&command.kind==='use-item';
+    const sourceGift=stableAccount&&command.kind==='use-item'&&command.itemId===79;
+    const sourceResize=stableAccount&&command.kind==='use-item'&&isStableShowcaseResizeUseCommand(command,street);
+    if(stableAccount&&command.kind==='use-item'&&!sourceGift&&!sourceResize)fail('unreviewed stable USE log boundary');
     if(sourceGift&&(!isStableGiftUseCommand(command,street)||applied.receipt.action!=='use-item'||
        applied.receipt.shopId!==command.shopId||applied.receipt.itemId!==79||applied.receipt.useId!==command.useId||
        applied.receipt.randomDrawsUsed!==0||Object.hasOwn(applied.receipt,'originalInlineLogCalls')))
       fail('stable gift use log boundary');
-    if(!sourceShowcase&&!sourceBuy&&!sourceGift&&['edit-showcase','market-buy','use-item'].includes(command.kind))
+    if(!sourceShowcase&&!sourceBuy&&!sourceGift&&!sourceResize&&['edit-showcase','market-buy','use-item'].includes(command.kind))
       newRows.unshift([now,0,1,'local '+command.kind].join('\t')+'\n');
     if(command.kind==='market-buy'&&street.marketBuy?.reviewedVoucher)newRows.unshift(...projectReviewedWholesaleVoucherLogRows({
       review:street.marketBuy.reviewedVoucher,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
     if(newRows.some(s=>typeof s!=='string'||!/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/.test(s)))fail('bounded log rows');
+    // Mode 3 is allowed only through the source-pinned #63 callback projector.
+    if(sourceResize)newRows.unshift(...projectStableShowcaseResizeLogRows({street,command,receipt:applied.receipt,before:before.shops[0],after:shops[0],nowSeconds:now}));
     let d;
     if(!old){
       if(command.kind!=='initialize-source-market'||before.revision!==0)fail('only fresh source initialization');

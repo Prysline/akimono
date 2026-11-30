@@ -34,13 +34,14 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift']]);
+const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem']]);
 const receiptFields=new Map([
  ['buyOwnerMarket',['shopId','itemId','purchasedCount','unitPrice','totalPaid','tax','timeConsumedSeconds','voucherReward']],
  ['discardOwnerItem',['shopId','itemId','discardedCount','stockAfter','garbageAdded','timeSpentSeconds']],
  ['sweepOwnerShop',['shopId','effectiveHours','garbageRemoved','timeSpentSeconds']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
  ['exchangeOwnerGift',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem']],
+ ['useOwnerItem',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem','showcaseCountBefore','showcaseCountAfter','originalFunctionReturn']],
 ]);
 function resultStatus(code){
  if(code==='BAD_REQUEST')return 400;
