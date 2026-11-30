@@ -442,3 +442,6 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 /* F15/F16: stock, showcase, market and item detail use the preview's 32px icons
  * beside the existing text. Hidden/failed rasters never reserve layout space. */
 .source-item-icon{display:inline-block;width:32px;height:32px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:3px}
+
+/* F17 source balance values stay compact and readable. */
+#tab-balance .balance-table td{overflow-wrap:anywhere}

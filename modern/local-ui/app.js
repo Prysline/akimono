@@ -670,6 +670,32 @@ function showSweepReport(data){
   text('sweep-after',number(values[4])+' kg');
   $('sweep-result').hidden=false;
 }
+// Source D63 projection is a read view, never a second ledger.
+function balanceView(s){
+  const v=s?.balance;
+  if(!s?.shop||v?.source!=='r4-frozen-inc-info-independent.v1')return null;
+  const numbers=['foundedSeconds','accruedMaintenance','shelfMaintenance','previousMaintenance','previousTax','baseTaxRate','totalExperiencePercent','dignity','rankingCount'];
+  const strings=['foundedLabel','taxModeLabel','jobName','dignityName'];
+  if(!numbers.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)||
+     !strings.every(k=>typeof v[k]==='string'))return null;
+  return v;
+}
+function renderBalanceProjection(s){
+  const v=balanceView(s),prior=Boolean(s?.world?.period?.settledCount>0);
+  text('balance-job',v?.jobName??'—');
+  text('balance-point',number(s?.shopSummary?.point));
+  text('balance-dignity',v?v.dignityName+'（經驗值 '+number(v.dignity)+'pt）':'—');
+  text('balance-experience',v?number(v.totalExperiencePercent)+'%':'—');
+  text('balance-base-tax',v?number(v.baseTaxRate)+'%'+v.taxModeLabel:'—');
+  text('balance-rank-count',v?number(v.rankingCount)+' 回':'—');
+  text('balance-prev-cost',v&&prior?money(v.previousMaintenance):v?'尚未決算':'—');
+  text('balance-prev-tax',v&&prior?money(v.previousTax):v?'尚未決算':'—');
+  text('shop-shelf-maintenance',v?money(v.shelfMaintenance):'—');
+  if(v){
+    text('balance-founded',v.foundedLabel);
+    text('balance-cost',money(v.accruedMaintenance)+' + '+money(v.shelfMaintenance));
+  }
+}
 function showState(s){
   snapshot=s;
   renderOwnerHelp(s);
@@ -788,6 +814,7 @@ function showState(s){
   const hasPriorPeriod=Boolean(w?.period?.settledCount>0);
   text('balance-prev-sales',hasPriorPeriod?money(shop?.saleyesterday):'尚未決算');
   text('balance-prev-paid',hasPriorPeriod?money(shop?.payyesterday):'尚未決算');
+  renderBalanceProjection(s);
   text('market-source',w?.market?.source??'尚未初始化');
   renderMarketOffers(s);
   // Only the selected item's verified USE actions appear in item details.

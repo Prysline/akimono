@@ -92,3 +92,6 @@ F10 既有 local-original-ui-layout 實讀遠端 21/21 受控 V8 靜態斷言通
 
 ## F16 — 實際 CSS 尺寸差分與資源引用補漏
 F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascade 明確為一般 watlas-item-icon 32×32 pixelated、僅 C scene 16×16 auto、首頁 ranking 24×24（尚未接）。更正 F15 CSS/test，C scene 尺寸保持。重新逐65 HTML/CSS/JS 的直接 src/background/url raster 引用核對，原296檔漏了 town/hometown grass.png 與舊 body background wall.png（目前 theme.css 覆蓋背景仍保存原件）；補入匯入器白名單，共298。未引用的 screenshots、比較圖、職業素材原稿、其他備用 preview 素材不匯入。F16 補丁 SHA256 2512423e6ed074ee2733c24296af7a597e7b5e73fb14221df62ae14918562ab9，本機 git apply、298/298 實際 ZIP bytes、manifest SHA256、Pillow 完整解碼與尺寸一致。取代 F12 296檔 patch；遠端仍未含任何 binary，無真正式 HTTP。F15 圖示 32/16 回歸檢查保留動作契約。
+
+## F17 — D63 收支來源投影
+實讀 D74 original-r4-balance-view.mjs、D63 HTTP test 與 core-inc-info.cgi d365aa83da571ce3029589f4c547d0940310e6f3，對照附件 balance.html。消費 state.balance source r4-frozen-inc-info-independent.v1：創業經過時間、累計+展示架維護費、前期費/稅、基本稅率及模式、熟練度合計、爵位/經驗、職業、優勝回數，點數仍既有 shopSummary。缺 projection 不捏造新增欄位，保留舊基底既有收支；不改帳本或稅計算。F17 受控2/2。F10/F12/F13/F14/F15/F16 原始 CI 已重查，實際均 D74 合併候選，JS1506/1506、1508/1508、1510/1510、1511/1512（乳牛死亡實驗無命中 skip1）、1514/1514、1514/1514；Perl皆2829/2829，fail0。F16 actual03c1363087c5fcc73148554d8bc4814081912f0b/job141432377558。非 F17 CI 或正式玩家證據。
