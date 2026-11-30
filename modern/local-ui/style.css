@@ -476,3 +476,6 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 
 .survey-table{white-space:nowrap}
 #survey-page-top,#survey-page-bottom{display:flex;justify-content:center;gap:4px;margin:5px auto}
+
+/* F26: keep the original sweep hotspot visible before the asset loads or if it fails. */
+.shop-c-bag-fallback{position:absolute;left:0;bottom:0;white-space:nowrap;background:#fff;color:#333;text-decoration:underline;font-size:12px}

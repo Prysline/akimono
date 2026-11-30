@@ -321,8 +321,16 @@ function renderSceneProps(s){
   garbage.hidden=bags===0;
   garbage.disabled=!sweepView(s);
   garbage.title=garbage.disabled?'待伺服器清掃投影':'打掃';
-  for(let i=0;i<bags;i++){
-    mountSourceRaster(garbage,'preview-assets/shop-c/props/garbage.png',{className:'shop-c-bag-image'});
+  if(bags>0){
+    const fallback=document.createElement('span');
+    fallback.className='shop-c-bag-fallback';
+    fallback.textContent='打掃';
+    for(let i=0;i<bags;i++){
+      mountSourceRaster(garbage,'preview-assets/shop-c/props/garbage.png',{
+        className:'shop-c-bag-image',onLoad:()=>{fallback.hidden=true;}
+      });
+    }
+    garbage.append(fallback);
   }
   text('shop-garbage',Number.isSafeInteger(s?.sweep?.garbageKg)&&s.sweep.garbageKg>=0&&
     typeof s.sweep.cleanLabel==='string'?number(s.sweep.garbageKg)+' kg（'+s.sweep.cleanLabel+'）':'—');

@@ -119,3 +119,8 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F25 — D62 原版商店街行情調查唯讀子頁
 實讀 D74 core-shop-c.cgi 2cfdc8acbae1b2259cbf966d8e490b6a6329355f、state.warehouse.survey/marketItems 來源及附件 shop-c.html。只顯示 D62 真實陳列有庫存 rows，匹配 itemId、marketItems 欄位與 server pageRows；獨立於垃圾阻擋的倉庫列，沿用 sourcePage/pageNumbers，原供需圖及價格/銷售數。尚未開放 shop-a/shop-b 及其他店舖交易，故暫用原版交易群的明示「行情調查」入口（有真 projection 才啟用），不冒充完整商店街；無搜索或交易假表單。受控2/2；D 靜態 HTTP 與正式多人仍待，完整CI待。
+
+
+### F26 — 清掃入口載圖降級保護
+- 保留 F18 來源袋數與 D 清掃投影授權；垃圾袋圖片未載入或全部失敗時仍顯示「打掃」，任一圖片成功才隱藏備援文字；零袋不出現入口。
+- 不改清掃規則、不增加交易權限；V8 受控測試 2/2，新增 Node 測試待 CI。
