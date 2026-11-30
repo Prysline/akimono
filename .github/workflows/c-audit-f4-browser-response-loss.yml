@@ -484,3 +484,117 @@ jobs:
           path: ${{ runner.temp }}/c91-dto/
           if-no-files-found: warn
           retention-days: 30
+
+  f38-b-postal-dto:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '704117f784a7515c3fc4ea7a207440778adda3a2'
+          path: c96-f38
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B and F38 source candidates and unchanged postal tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          git -C c96-f38 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          test "$(git rev-parse 'HEAD^{tree}')" = '4a285e715b56e536e6decafde2cfdb739b6e860e'
+          test "$(git -C c96-f38 rev-parse HEAD)" = '704117f784a7515c3fc4ea7a207440778adda3a2'
+          test "$(git -C c96-f38 rev-parse 'HEAD^{tree}')" = '8e09f5fc7a80f0b71ecf72c44755c1d52900658e'
+          node --test modern/tests/r4-postal-views-source.test.mjs
+          node --test c96-f38/modern/tests/f34-source-postal-ui.test.mjs
+      - name: Actual B postal DTO after frozen Perl oracle, exact F38 validator and render
+        run: |
+          set -euo pipefail
+          export C96_F_ROOT="$PWD/c96-f38"
+          out="$RUNNER_TEMP/c96-postal"; mkdir -p "$out"
+          target=modern/tests/c96-postal-dto.mjs
+          test ! -e "$target"
+          trap 'rm -f "$target"' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('modern/tests/r4-postal-views-source.test.mjs')
+          s=p.read_text()
+          common=r"""
+          import {join} from 'node:path';
+          const froot=process.env.C96_F_ROOT;
+          const app=readFileSync(join(froot,'modern/local-ui/app.js'),'utf8');
+          const logic=app.slice(app.indexOf('function sourcePostalModel('),app.indexOf('function syncSourcePostal('));
+          assert.ok(logic.length>1000);
+          function node(tag){return {tag,children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};}
+          const {sourcePostalModel,renderSourcePostal}=new Function('document',logic+';return {sourcePostalModel,renderSourcePostal};')({createElement:node});
+          const flatten=n=>[n,...n.children.flatMap(flatten)];
+          function checkF(dto){
+            const before=JSON.stringify(dto),model=sourcePostalModel(dto);
+            console.log('C96_DTO '+JSON.stringify({view:dto.view,rows:dto.rows.map(x=>x.no),reason:dto.reason,recipientColumns:dto.recipientColumns??null,accepted:!!model,committable:dto.committable}));
+            assert.ok(model,'F38 rejects B source postal DTO');
+            const host=node('div');renderSourcePostal(host,model);const all=flatten(host);
+            assert.equal(JSON.stringify(dto),before);
+            assert.equal(all.filter(n=>n.tag==='form'||n.tag==='script'||n.tag==='a').length,0);
+            assert.ok(all.filter(n=>['input','select','button'].includes(n.tag)).every(n=>n.disabled===true));
+            const letters=all.filter(n=>n.className==='postal-letter');
+            assert.equal(letters.length,dto.rows.length);
+            for(const [i,row] of dto.rows.entries()){
+              const nodes=flatten(letters[i]);
+              assert.ok(nodes.some(n=>n.tag==='input'&&n.name==='del_'+row.no&&n.value==='1'&&n.disabled));
+              assert.ok(nodes.some(n=>n.textContent==='「'+row.title+'」'));
+              assert.ok(nodes.some(n=>n.textContent===row.msg));
+              assert.ok(nodes.some(n=>typeof n.textContent==='string'&&n.textContent.includes(row.timeLabel)&&n.textContent.includes(row.peer.name)));
+            }
+            const fields=dto.forms.flatMap(f=>f.fields),selects=fields.filter(f=>f.type==='select');
+            if(selects.length){
+              const columns=all.filter(n=>n.className==='postal-recipient-column');
+              assert.equal(columns.length,2);
+              for(let i=0;i<2;i++)assert.deepEqual(flatten(columns[i]).filter(n=>n.tag==='select').map(n=>n.name),selects.filter(f=>f.column===i).map(f=>f.name));
+              for(const f of selects){
+                const select=all.find(n=>n.tag==='select'&&n.name===f.name);
+                assert.deepEqual(select.children.map(o=>({value:Number(o.value),label:o.textContent,selected:o.selected})),f.options);
+              }
+              assert.deepEqual(all.filter(n=>n.colSpan===2).map(n=>n.children[0].name),['title','msg']);
+              for(const f of fields.filter(x=>x.type==='text'))assert.ok(all.some(n=>n.tag==='input'&&n.name===f.name&&n.size===f.size&&n.value===f.value));
+            }
+            if(dto.preview){
+              assert.ok(all.some(n=>n.textContent==='收件者：'+dto.preview.recipient.name+'（'+dto.preview.recipient.townLabel+'）'));
+              assert.ok(all.some(n=>n.textContent==='標題：「'+dto.preview.title+'」'));
+              assert.ok(all.some(n=>n.textContent==='內容：'+dto.preview.msg));
+              for(const f of fields.filter(x=>x.type==='submit'))assert.ok(all.some(n=>n.tag==='button'&&n.textContent===f.value&&n.disabled));
+            }
+            if(dto.reason)assert.ok(all.some(n=>n.textContent===dto.reason));
+            if(dto.remaining===0&&dto.view==='compose'){
+              assert.ok(all.some(n=>n.textContent==='請刪除已寄出的信件。'));
+              assert.ok(!all.some(n=>['input','select'].includes(n.tag)));
+            }
+          }
+          """
+          a=" assert.equal(JSON.stringify(input),before);return {got,want};"
+          assert s.count(a)==1
+          s=s.replace(a," assert.equal(JSON.stringify(input),before);checkF(got);return {got,want};",1)
+          s+="\n// Controlled reviewed B safety adaptation: unknown recipient must remain noncommittable.\ntest('C96 unknown recipient B safety DTO is read-only in F38',()=>{const got=projectPostalView({...base,review,view:'confirm',selection:{other:999},msg:'信'});assert.equal(got.reason,'存在しない店舗です。');checkF(got);});\n"
+          Path('modern/tests/c96-postal-dto.mjs').write_text(common+s)
+          PY
+          node --check "$target"
+          git diff --no-index modern/tests/r4-postal-views-source.test.mjs "$target" >"$out/postal.diff" || test "$?" = 1
+          set +e
+          node --test "$target" 2>&1 | tee "$out/postal.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          rm -f "$target"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(git -C c96-f38 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c96-b-f38-postal-source-dto
+          path: ${{ runner.temp }}/c96-postal/
+          retention-days: 30
