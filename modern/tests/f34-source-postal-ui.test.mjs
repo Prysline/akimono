@@ -40,3 +40,24 @@ test('F34 malformed projection and arbitrary form action are rejected',()=>{
  const c=inbox();c.readCommand=null;assert.equal(sourcePostalModel(c),null);
  assert.match(html,/id="postal-tab" disabled/);assert.match(app,/syncSourcePostal\(s\);/);
 });
+
+test('F36 NewLform preserves ordered recipient columns and spans both for title and message',()=>{
+ const select=(name,column)=>({type:'select',name,size:null,column,townLabel:name,options:[{value:-1,label:'宛先選択',selected:false}]});
+ const v={...base(),view:'compose',recipientColumns:2,forms:[form([
+  select('st',0),select('nt',0),select('wt',1),
+  field('text','title','題',40),field('text','msg','本文',60),field('hidden','form','check'),field('submit',null,'送信確認')])]};
+ const h=node('div');renderSourcePostal(h,sourcePostalModel(v));const all=flat(h);
+ const columns=all.filter(n=>n.className==='postal-recipient-column');
+ assert.equal(columns.length,2);
+ assert.deepEqual(flat(columns[0]).filter(n=>n.tag==='select').map(n=>n.name),['st','nt']);
+ assert.deepEqual(flat(columns[1]).filter(n=>n.tag==='select').map(n=>n.name),['wt']);
+ assert.deepEqual(all.filter(n=>n.colSpan===2).map(n=>n.children[0].name),['title','msg']);
+ assert.ok(all.filter(n=>['input','select','button'].includes(n.tag)).every(n=>n.disabled));
+ assert.ok(!all.some(n=>n.tag==='form'));
+ v.forms[0].fields[2].column=0;assert.equal(sourcePostalModel(v),null);
+ v.forms[0].fields[2].column=1;v.recipientColumns=3;assert.equal(sourcePostalModel(v),null);
+ v.recipientColumns=2;v.forms[0].fields[2].name='st';assert.equal(sourcePostalModel(v),null);
+ const full={...base(),view:'compose',remaining:0,reason:'これ以上の手紙を送ることはできません。'};
+ renderSourcePostal(h,sourcePostalModel(full));assert.ok(flat(h).some(n=>n.textContent==='請刪除已寄出的信件。'));
+ assert.ok(!flat(h).some(n=>n.tag==='input'||n.tag==='select'));
+});

@@ -157,3 +157,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F35 — C91 歷史住宅 reform=0 單格缺圖降級
 
 實讀 C91 #7284618725、B 2c5afad original-r4-shared-house.mjs / original-r4-shared-house-views.mjs 與原版 pinned hometown 契約：reader 容許 reform 0/a，建造寫 a；歷史 built 0 投影 house20.png，但核對 F34 manifest 無該圖。僅容許精確來源路徑 map/house20.png，以 128px 原住宅格及持續可見原名稱備援，不請求不存在的圖片、不替換為 a/b、不拒絕全張地圖；保留原 owner/detail link 且未接 route 仍 disabled；不改歷史存檔、不認定合法玩家可自然產生該值。F28–35 DOM 受控測試 7/7（V8 mock harness，非 Node/Chromium/正式驗收）。F30 raw 46459818982/job141992633430 actual 5876867319e182da57f197a15e46680abff7fc33/tree97ceb8c08749bf1fc56767cc891b11cf13d01732 JS1547/1547；F31 raw 46460179188/job141993937345 actual a35f4e5904778d110cf6b171fa7d520d044ee292/treebdc15779ca4af6c28d1bc35b4641690dc01327c5 JS1549/1549；兩者 D80 merge、Perl2829/2829、fail/skip/cancel/todo 0。F32–34 查時原始 log 尚不可讀，待核證。308 raster 不改。
+
+## F36 — 原版郵局 NewLform 收件者欄組
+
+實讀 B 2c5afad original-r4-postal-views.mjs 及 pinned-inc-letter-form.cgi 7293ab673685b0fa9545f43fb2924fb84ebebc9a NewLform：原 OtherDir 順序，每欄 int(N/2+0.5) 至少1，兩欄表格，標題/內容各跨兩欄，滿額刪寄件提示。依 B recipientColumns/column 驗證精確欄組、來源順序、唯一街道代碼及固定 form/check 欄位；不自行選收件人、不改文字長度判定或寄信規則、不造請求；所有操作仍 disabled。保留 40/60 input size，source preview 原文不變。新增 F36 受控回歸，F34–36 郵局 DOM V8 4/4，非 Node/真 HTTP/browser/正式驗收。D postalView publication/ACL/正式操作契約未到，不擴權。無圖片或後端修改。

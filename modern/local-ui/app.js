@@ -448,9 +448,16 @@ function sourcePostalModel(v){
       if(v.view!=='confirm'||!peer(v.preview.recipient)||!str(v.preview.title)||!str(v.preview.msg)||
          v.forms.length!==1)return null;
     }else if(v.forms.length){
-      if(!Number.isSafeInteger(v.recipientColumns)||v.recipientColumns<1||
-         !v.forms[0].fields.some(x=>x.type==='text'&&x.name==='title'&&x.size===40)||
-         !v.forms[0].fields.some(x=>x.type==='text'&&x.name==='msg'&&x.size===60))return null;
+      const fields=v.forms[0].fields,selects=fields.filter(x=>x.type==='select');
+      const rowsPerColumn=Math.max(1,Math.floor(selects.length/2+0.5));
+      if(!selects.length||v.recipientColumns!==rowsPerColumn||new Set(selects.map(x=>x.name)).size!==selects.length||
+         selects.some((x,i)=>fields[i]!==x||! /^[A-Za-z0-9_]+$/.test(x.name)||x.column!==Math.floor(i/rowsPerColumn))||
+         fields.length!==selects.length+4)return null;
+      const [title,msg,hidden,submit]=fields.slice(selects.length);
+      if(title.type!=='text'||title.name!=='title'||title.size!==40||
+         msg.type!=='text'||msg.name!=='msg'||msg.size!==60||
+         hidden.type!=='hidden'||hidden.name!=='form'||hidden.value!=='check'||
+         submit.type!=='submit'||submit.name!==null||submit.value!=='送信確認')return null;
     }
   }
   return v;
@@ -498,9 +505,24 @@ function renderSourcePostal(parent,v){
     body.append(el('div','收件者：'+p.recipient.name+'（'+p.recipient.townLabel+'）'),
       el('div','標題：「'+p.title+'」'),el('div','內容：'+p.msg));parent.append(body);
   }else if(v.forms.length){
-    parent.append(el('p','還可以寄出 '+v.remaining+' 封信。','help-text'));
+    parent.append(el('p','還可以寄出 '+v.remaining+' 封信。請遵守禮儀，站在收信人的立場著想。','help-text'));
+  }else if(v.remaining===0){
+    parent.append(el('p','請刪除已寄出的信件。','help-text'));
   }
-  for(const f of v.forms.flatMap(x=>x.fields)){
+  const fields=v.forms.flatMap(x=>x.fields);
+  // NewLform groups ordered streets into two columns, then title/message
+  // each spans both columns. The DTO supplies grouping, not the client.
+  const recipients=fields.filter(x=>x.type==='select');
+  const formLayout=recipients.length?el('table','','postal-compose-table'):null;
+  const tbody=formLayout?el('tbody'):null;
+  const columns=[];
+  if(formLayout){
+    const row=el('tr'),heading=el('th','收件者（任選一個）');
+    heading.scope='row';row.append(heading);
+    for(let i=0;i<2;i++){const column=el('td','','postal-recipient-column');columns.push(column);row.append(column);}
+    tbody.append(row);formLayout.append(tbody);parent.append(formLayout);
+  }
+  for(const f of fields){
     if(f.type==='hidden')continue;
     if(f.type==='submit'){parent.append(disabledButton(f.value));continue;}
     const label=el('label',f.type==='select'?f.townLabel:f.name==='title'?'標題（40 字以內）':'內容（400 字以內）','postal-field');
@@ -509,7 +531,13 @@ function renderSourcePostal(parent,v){
     if(f.type==='select')for(const o of f.options){
       const opt=el('option',o.label);opt.value=String(o.value);opt.selected=o.selected;field.append(opt);
     }else{field.type='text';field.value=f.value??'';field.size=f.size;}
-    label.append(field);parent.append(label);
+    if(f.type==='select'&&formLayout){
+      label.append(field);columns[f.column].append(label);
+    }else if(formLayout){
+      const row=el('tr'),heading=el('th',label.textContent),cell=el('td');
+      heading.scope='row';cell.colSpan=2;field.setAttribute('aria-label',label.textContent);
+      cell.append(field);row.append(heading,cell);tbody.append(row);
+    }else{label.append(field);parent.append(label);}
   }
 }
 function syncSourcePostal(s){

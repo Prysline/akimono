@@ -516,3 +516,10 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .postal-letter-body{width:60%;min-width:min(100%,240px);margin:6px auto;padding:6px;background:#f0e9db;border:1px solid #a99d8e;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .postal-field{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:5px auto;justify-content:center}
 .postal-field input,.postal-field select{max-width:100%}
+
+/* F36 original NewLform: ordered recipient columns, title/message span. */
+.postal-compose-table{margin:6px auto;border-collapse:collapse;max-width:100%;text-align:left}
+.postal-compose-table th,.postal-compose-table td{padding:3px 5px;vertical-align:top}
+.postal-compose-table th{font-weight:bold;white-space:nowrap}
+.postal-compose-table .postal-field{justify-content:flex-start;margin:2px 0}
+.postal-compose-table input,.postal-compose-table select{max-width:100%}
