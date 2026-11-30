@@ -352,9 +352,31 @@ function sourceDiscardPresentation(item,owned){
   }
   return {verb,prohibited,options};
 }
-function renderDiscardPresentation(item,shop,canDiscard){
+// D64 provides the exact source choices and authorizes server-side clipping.
+function discardView(s,item){
+  const owned=s?.shop&&item?s.shop.item?.[item.itemId-1]:0;
+  const base=sourceDiscardPresentation(item,owned);
+  const available=Boolean(item&&s?.shop&&Number.isSafeInteger(owned)&&owned>0&&!base.prohibited);
+  if(!Object.hasOwn(s??{},'discardOffers'))return {...base,available,reviewed:false,owned};
+  const offers=Array.isArray(s.discardOffers)?s.discardOffers:[];
+  const row=offers.find(v=>v?.itemId===item?.itemId);
+  if(!available||!row||row.owned!==owned||typeof row.human!=='boolean'||
+     !Array.isArray(row.options)||!row.options.length||
+     !row.options.every((v,i)=>Number.isSafeInteger(v?.count)&&v.count>0&&v.count<=owned&&
+       (i===0||v.count>row.options[i-1].count)&&typeof v.label==='string'))
+    return {...base,options:[base.options[0]],available:false,reviewed:true,owned};
+  return {...base,verb:row.human?'解雇':'丟棄',options:[base.options[0],...row.options],available:true,reviewed:true,owned};
+}
+function discardPayload(s,item,count){
+  const v=discardView(s,item);
+  if(!v.available||!Number.isSafeInteger(count)||count<1||
+     (!v.reviewed&&count>v.owned)||!Number.isSafeInteger(s?.world?.revision))return null;
+  return {expectedRevision:s.world.revision,itemId:item.itemId,count};
+}
+function renderDiscardPresentation(item,shop,canDiscard,s){
   const owned=shop&&item?shop.item[item.itemId-1]:0;
-  const {verb,prohibited,options}=sourceDiscardPresentation(item,owned);
+  const {verb,prohibited,options,reviewed,available}=discardView(s,item);
+  canDiscard=canDiscard&&available;
   const form=$('discard-form'),select=$('discard-options'),input=$('discard-count');
   form.hidden=!shop||!item||prohibited;
   $('discard-title').hidden=!shop||!item||prohibited;
@@ -370,7 +392,7 @@ function renderDiscardPresentation(item,shop,canDiscard){
     option.value=String(choice.count);option.textContent=choice.label;select.append(option);
   }
   select.value=sameItem&&options.some(x=>String(x.count)===oldChoice)?oldChoice:'0';
-  input.max=String(owned);
+  if(reviewed)input.removeAttribute('max');else input.max=String(owned);
   if(!sameItem){input.value='';lastDiscardItemId=item?.itemId;}
   text('discard-note',prohibited?'※'+item.name+'是無法'+verb+'的':
     !canDiscard?'此商品不可'+verb+'或沒有持有數量。':
@@ -427,7 +449,7 @@ function renderItemInfo(s){
   const canDiscard=Boolean(shop&&item&&
     shop.item[item.itemId-1]>0&&
     !item.flagRaw.split('|').includes('notrash'));
-  renderDiscardPresentation(item,shop,canDiscard);
+  renderDiscardPresentation(item,shop,canDiscard,s);
   const useList=$('use-offers');
   useList.replaceChildren();
   const useOffers=(s.useOffers??[]).filter(row=>row.itemId===selectedItemId);
@@ -1116,21 +1138,21 @@ $('discard-form').addEventListener('submit',async event=>{
   const itemId=selectedItemId;
   const raw=$('discard-count').value.trim();
   const count=Number(raw===''?$('discard-options').value:raw);
-  const item=catalogItem(snapshot,itemId),shop=snapshot?.shop;
-  const {verb,prohibited}=sourceDiscardPresentation(item,shop?.item?.[itemId-1]);
-  // Preserve D50's bounded count contract. Original over-stock clipping
-  // requires A/D's full discard runtime, not a browser-side mutation.
-  if(!item||!shop||!Number.isSafeInteger(count)||count<1||
-    count>shop.item[itemId-1]||prohibited){
+  const item=catalogItem(snapshot,itemId);
+  const {verb,reviewed}=discardView(snapshot,item);
+  const payload=discardPayload(snapshot,item,count);
+  if(!payload){
     feedback(verb+'數量不正確或此商品不可'+verb+'。',null,true);
     return;
   }
   if(!confirm('確定'+verb+' '+item.name+' × '+number(count)+
-    '？'+verb+'後無法復原，且不消耗行動時間。'))return;
-  await call('/api/discard',{
-    expectedRevision:snapshot.world.revision,itemId,count,
-  },verb+'：'+item.name,()=>{
+    '？'+verb+'後無法復原，且不消耗行動時間。'+(reviewed?'實際數量由伺服器確認。':'')))return;
+  await call('/api/discard',payload,verb+'：'+item.name,data=>{
     if(selectedItemId===itemId){$('discard-count').value='';$('discard-options').value='0';}
+    const receipt=data?.details;
+    if(data?.ok===true&&receipt?.source==='r4-frozen-item-t-no-guild.v1'&&receipt.itemId===itemId&&
+       Number.isSafeInteger(receipt.discardedCount)&&receipt.discardedCount>0)
+      text('feedback',verb+'完成：'+item.name+' × '+number(receipt.discardedCount)+'。');
   });
 });
 $('showcase-form').addEventListener('submit',async event=>{

@@ -98,3 +98,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F18 — 原版 DevelopImage 真資金/垃圾視覺投影
 實讀 D74 pinned core-inc-main.cgi 5cd020011f6676ec4a8a202ab1bb28b90515ce8d sub DevelopImage：gold=int(money/5000000) clamp0..6；bags=int(0.9+trush/1000000) clamp0..6；C附件 props 14×12 /19×27、gold242/77、袋244/142 起底列、115上列。僅顯示已提交 shop.money/trush，非離線 demo JS 或金錢/垃圾/時間變更；缺或不合法不猜。垃圾數字/清潔標籤取 D58 sweep projection；原版 sweep 熱區依真 bags 顯示且有 projection 才能進入，不新增交易。更新 F10/F14 版面契約只允許原倉庫與條件掃除兩入口。新增真 Perl DevelopImage 80組對照（待CI）及V8邊界5/5；未宣告瀏覽器或後端真交易。顧客仍缺 source-backed 事件/投影。
+
+## F19 — D64 丟棄／解雇來源契約
+實讀 D74 original-r4-discard.mjs、r4-d64-discard-sweep-http.test.mjs 與原版 core-inc-item-throw.cgi/core-item-t.cgi。state.discardOffers 存在時使用匹配 itemId/owned/human/options 的投影，缺項/不合法拒絕，不回退；只在未接 D64 的舊基底使用 F3 bounded contract。D64 正式投影允許 requestedCount 超量，由伺服器裁切；送原 CAS expectedRevision/itemId/count，不自行計算丟棄、批發、垃圾或紀錄。成功真 receipt source r4-frozen-item-t-no-guild.v1 顯示實際 discardedCount，拒絕不偽造結果。受控2/2。更新 F3 舊 bounded 靜態斷言保留未接 D64 時上限。未開放公會補助/正式帳號 HTTP。

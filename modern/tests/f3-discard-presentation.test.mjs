@@ -32,6 +32,7 @@ test('F3 t/notrash form suppression and human wording, no guessed eligibility',(
  assert.equal(view({flagRaw:''},0).options.length,1);
  const htmlTest=script.slice(script.indexOf('function renderDiscardPresentation('),script.indexOf('function renderItemInfo('));
  assert.match(htmlTest,/form.hidden=!shop\|\|!item\|\|prohibited/);
- assert.match(script,/expectedRevision:snapshot.world.revision,itemId,count/);
- assert.match(script,/count>shop.item\[itemId-1\]\|\|prohibited/);
+ assert.match(script,/expectedRevision:s.world.revision,itemId:item.itemId,count/);
+ assert.match(script,/\(!v.reviewed&&count>v.owned\)/);
+ assert.match(script,/call\('\/api\/discard',payload/);
 });
