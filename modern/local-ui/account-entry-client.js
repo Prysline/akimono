@@ -35,6 +35,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    login:({ownerName,password})=>request('login',{ownerName,password}),
    register:({expectedRevision,ownerName,shopName,icon,password,confirmation})=>
      request('register',{expectedRevision,ownerName,shopName,icon,password,confirmation}),
+   changePassword:({expectedRevision,password,confirmation})=>request('password',{expectedRevision,password,confirmation}),
    logout:()=>request('logout',{})
  });
 }

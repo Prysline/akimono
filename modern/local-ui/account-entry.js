@@ -1,16 +1,17 @@
 import {createAccountEntryClient} from './account-entry-client.js';
 const api=createAccountEntryClient();
 const $=id=>document.getElementById(id);
-const login=$('account-login'),registration=$('account-register');
-let revision=null,mode='unknown',pending=false;
+const login=$('account-login'),registration=$('account-register'),password=$('account-password');
+let revision=null,mode='unknown',pending=false,unconfirmed='';
 const notice=message=>$('account-notice').textContent=message;
 function clearSecrets(){
- for(const f of [login,registration])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
+ for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
 function paint(){
  $('account-guest').hidden=mode!=='guest';
  $('account-owner').hidden=mode!=='owner';
  for(const f of [login,registration])for(const input of f.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='guest';
+ for(const input of password.querySelectorAll('input,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
 }
@@ -25,6 +26,7 @@ function hideOwner(){
 }
 async function refresh(message=''){
  mode='unknown';revision=null;hideOwner();paint();
+ if(unconfirmed)message=unconfirmed+' '+message;
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
@@ -44,7 +46,8 @@ async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='unknown'){
    mode='unknown';revision=null;hideOwner();
-   notice(label+'結果未能確認，勿重送。請先重新讀取帳號狀態；讀取並不代表該次操作已確認。');return;
+   unconfirmed=label+'結果未能確認，勿重送。讀取帳號狀態並不代表該次操作已確認。';
+   notice(unconfirmed+' 請先重新讀取帳號狀態。');return;
  }
  if(result.kind==='denied'){
    mode='unknown';revision=null;hideOwner();
@@ -63,6 +66,11 @@ registration.addEventListener('submit',e=>{
  const data={expectedRevision:revision,ownerName:registration.elements.ownerName.value,shopName:registration.elements.shopName.value,icon,
    password:registration.elements.password.value,confirmation:registration.elements.confirmation.value};
  void exclusive(()=>mutate(()=>api.register(data),'登記'));
+});
+password.addEventListener('submit',e=>{
+ e.preventDefault();if(mode!=='owner'||pending||revision===null)return;
+ const data={expectedRevision:revision,password:password.elements.password.value,confirmation:password.elements.confirmation.value};
+ void exclusive(()=>mutate(()=>api.changePassword(data),'變更密碼'));
 });
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));

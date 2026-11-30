@@ -48,3 +48,18 @@ test('F37 separate account entry never mounts legacy ID1 flow or credential stor
  assert.match(js,/clearSecrets\(\)/);assert.match(js,/結果未能確認，勿重送/);
  assert.match(js,/mode==='owner'/);
 });
+
+test('F38 password uses D80 session and revision only, no owner identity or old secret',async()=>{
+ const calls=[];
+ const api=createAccountEntryClient(async(path,opts)=>{calls.push([path,opts]);return response(200,{ok:true,code:'COMMITTED',revision:7});});
+ assert.deepEqual(await api.changePassword({expectedRevision:6,password:'new_pw',confirmation:'new_pw',ownerName:'ignored',oldPassword:'ignored'}),{kind:'ok',revision:7});
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'/api/account/password');
+ assert.deepEqual(JSON.parse(calls[0][1].body),{expectedRevision:6,password:'new_pw',confirmation:'new_pw'});
+ assert.equal(calls[0][1].credentials,'same-origin');
+ const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../local-ui/account-entry.html',import.meta.url),'utf8');
+ assert.match(html,/id="account-password" method="post"/);assert.match(html,/size="12" maxlength="12"/);
+ assert.match(ui,/mode!=='owner'\|\|pending\|\|revision===null/);
+ assert.match(ui,/if\(unconfirmed\)message=unconfirmed/);
+ assert.match(ui,/\[login,registration,password\]/);
+});
