@@ -215,7 +215,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
-      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true)?streetModule.listUseOffers(world):[],
+      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
       warehouse:streetModule.describeWarehouse?.(world)??null,
@@ -227,7 +227,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   function useOwnerItem(input){return exchangeGiftInternal(input,true,true);}
   function exchangeGiftInternal({request,body}={},variants=false,allReviewed=false){
     assertAvailable();
-    if(!registrationReview||(allReviewed?streetModule.reviewedStableShowcaseResize!==true:(streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!registrationReview||(allReviewed?(streetModule.reviewedStableShowcaseResize!==true&&streetModule.reviewedStableBookWork!==true):(streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const fields=['expectedRevision','itemId','useId','requestedCount'];
     if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
        !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
@@ -278,5 +278,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...(streetModule.reviewedStableShowcaseResize===true?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
 }

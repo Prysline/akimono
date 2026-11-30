@@ -1,5 +1,6 @@
 import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
+import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
 import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
@@ -199,7 +200,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   enableReviewedDiscard=false,enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
-  enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,
+  enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,
   enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
@@ -493,6 +494,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const stableGiftUse=registrationReview&&originalUseSubmitSource!==null?reviewStableGiftUseSources({submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,itemDsl,rule:giftUseRule,variants:enableReviewedStableGiftVariants?giftUseVariants:null}):false;
   if(typeof enableReviewedStableShowcaseResize!=='boolean'||enableReviewedStableShowcaseResize&&!stableGiftUse)bad('stable showcase resize requires exact account USE sources');
   const stableShowcaseResize=enableReviewedStableShowcaseResize&&reviewStableShowcaseResizeUses({rules:showcaseResizeUses,itemDsl,submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,helperSource:originalItemHelperSource,logSource:originalLogSource,configSource:originalConfigSource});
+  if(typeof enableReviewedStableBookWork!=='boolean'||enableReviewedStableBookWork&&!stableGiftUse)bad('stable book work requires exact account USE sources');
+  const stableBookWork=enableReviewedStableBookWork&&reviewStableBookWorkUses({rules:bookWorkUses,itemDsl,submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,helperSource:originalItemHelperSource,logSource:originalLogSource,configSource:originalConfigSource});
   const swordUseRule=reviewedB62Map?Object.freeze({
     supported:true,itemId:reviewedB62Map.mapItemId,useId:0,
     source:reviewedB63Map?.source??reviewedB62Map.source,
@@ -593,7 +596,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         return projectOriginalBookWorkCallback({
           money:shop.money,param1:amount,count,
           shopId:shop.id,shopName:shop.shopname,
-          moneyPrefix:'¥',moneySuffix:'',
+          moneyPrefix:stableBookWork?.moneyPrefix??'¥',moneySuffix:'',
         });
       }
       if(dairyInlineUses.includes(rule)){
@@ -808,6 +811,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(stableGiftUse?{reviewedStableGiftUse:true}:{}),
     ...(enableReviewedStableGiftVariants?{reviewedStableGiftVariants:true}:{}),
     ...(stableShowcaseResize?{reviewedStableShowcaseResize:true}:{}),
+    ...(stableBookWork?{reviewedStableBookWork:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
     ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),
@@ -826,7 +830,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
         ...careerChangeUses,partyUse,selfAdvertiseUse].filter(Boolean)
-        .filter(rule=>!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63))
+        .filter(rule=>!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63)||(stableBookWork&&rule.itemId===13))
         .map(rule=>{
           const owned=shop?.item?.[rule.itemId-1]??0;
           const sourceName=model.items.find(x=>x.id===rule.itemId)?.name;
@@ -950,7 +954,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
             singleUseOnly:Boolean(rule.singleUseOnly),
             randomSampleRequired:Boolean(rule.beforeCallback)||
                Boolean(rule.inlineCallback&&
-                 rule.inlineCallback.kind!=='showcase-resize')||
+                 !['showcase-resize','book-work'].includes(rule.inlineCallback.kind))||
                [...rule.uses,...rule.creates].some(x=>
                  x.probabilityPermille>0&&x.probabilityPermille<1000),
             supported:true,canUse:reason===null,reason,

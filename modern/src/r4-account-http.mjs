@@ -41,7 +41,7 @@ const receiptFields=new Map([
  ['sweepOwnerShop',['shopId','effectiveHours','garbageRemoved','timeSpentSeconds']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
  ['exchangeOwnerGift',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem']],
- ['useOwnerItem',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem','showcaseCountBefore','showcaseCountAfter','originalFunctionReturn']],
+ ['useOwnerItem',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem','showcaseCountBefore','showcaseCountAfter','originalFunctionReturn','moneyEarned']],
 ]);
 function resultStatus(code){
  if(code==='BAD_REQUEST')return 400;

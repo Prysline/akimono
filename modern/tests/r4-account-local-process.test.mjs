@@ -143,3 +143,70 @@ test('D81 stable account source #63 expands showcase through HTTP and replays du
  assert.deepEqual(loaded.shop,after.shop);
  assert.deepEqual(loaded.warehouse,after.warehouse);
 });
+
+
+test('D82 stable account lawful book purchase, clipped work, source logs and restart',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-work-'));
+ const children=[];
+ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),c=client(await first.ready),a='/api/account';
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const initial=(await c.call(a+'/commerce')).json;
+ const workOffers=initial.useOffers.filter(x=>x.itemId===13);
+ assert.deepEqual(workOffers.map(x=>[x.useId,x.owned,x.timePerUseSeconds,x.randomSampleRequired]),[[0,0,7200,false],[1,0,14400,false]]);
+ const request={expectedRevision:initial.revision,itemId:13,useId:0,requestedCount:1};
+ assert.equal((await c.call(a+'/use',request)).status,409);
+ const q=initial.marketOffers.find(x=>x.itemId===13);
+ assert.ok(q.canBuy&&q.price===0);
+ assert.equal((await c.call(a+'/buy',{expectedRevision:initial.revision,itemId:13,requestedCount:1,marketShelf:q.shelf,expectedPrice:0})).status,200);
+ let before=(await c.call(a+'/commerce')).json;
+ assert.equal(before.useOffers.find(x=>x.itemId===13&&x.useId===0).owned,1);
+ const body={expectedRevision:before.revision,itemId:13,useId:0,requestedCount:2};
+ const outsider=client(await first.ready);
+ assert.equal((await outsider.call(a+'/use',body)).status,401);
+ for(const invalid of [{...body,shopId:100},{...body,randomDraws:[0]},{...body,requestedCount:0},{...body,useId:2},{...body,moneyEarned:99999}])
+  assert.equal((await c.call(a+'/use',invalid)).status,400);
+ assert.equal((await c.call(a+'/gift',body)).status,400);
+ assert.deepEqual((await c.call(a+'/commerce')).json,before);
+ async function work(useId,requestedCount,effectiveCount,earned,seconds){
+  const cmd={expectedRevision:before.revision,itemId:13,useId,requestedCount};
+  const r=await c.call(a+'/use',cmd);
+  assert.equal(r.status,200,JSON.stringify(r.json));
+  assert.equal(r.json.details.effectiveCount,effectiveCount);
+  assert.equal(r.json.details.moneyEarned,earned);
+  assert.equal(r.json.details.moneySpent,0);
+  assert.equal(r.json.details.timeSpentSeconds,seconds);
+  assert.deepEqual(r.json.details.originalUseItem,[]);
+  assert.deepEqual(r.json.details.originalAddItem,[]);
+  const after=(await c.call(a+'/commerce')).json;
+  assert.equal(after.revision,before.revision+1);
+  assert.equal(after.shop.money,before.shop.money+earned);
+  assert.equal(after.shop.time,before.shop.time+seconds);
+  assert.equal(after.useOffers.find(x=>x.itemId===13&&x.useId===useId).owned,1);
+  assert.equal((await c.call(a+'/use',cmd)).status,409);
+  before=after;
+ }
+ await work(0,2,2,6000,14400);
+ assert.equal(before.useOffers.find(x=>x.itemId===13&&x.useId===1).maxUseCount,1);
+ await work(1,99,1,10000,14400);
+ assert.equal((await c.call(a+'/use',{expectedRevision:before.revision,itemId:13,useId:1,requestedCount:1})).status,409);
+ assert.deepEqual((await c.call(a+'/commerce')).json,before);
+ const slots=await Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8').then(JSON.parse)));
+ const world=JSON.parse(slots.sort((a,b)=>b.generation-a.generation)[0].world);
+ const row=(mode,id,msg)=>[world.nowSeconds,mode,id,msg].join('\t')+'\n';
+ const log=world.period.disk.live['log0.cgi'].bytes;
+ assert.ok(log.startsWith(row(3,0,'source shopがバイトしたようです')+row(0,100,'バイトし、\\10,000稼ぎました')+
+ row(3,0,'source shopがバイトしたようです')+row(0,100,'バイトし、\\6,000稼ぎました')),log);
+ assert.equal(world.shops[0].item[12],1);
+ assert.deepEqual(world.shops[0].exp,{});
+ const oldCookie=c.getCookie();await first.stop();
+ const second=start(),next=client(await second.ready);next.setCookie(oldCookie);
+ assert.equal((await next.call(a+'/commerce')).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const loaded=(await next.call(a+'/commerce')).json;
+ assert.equal(loaded.revision,before.revision+1);
+ assert.deepEqual(loaded.shop,before.shop);
+ assert.deepEqual(loaded.warehouse,before.warehouse);
+});
