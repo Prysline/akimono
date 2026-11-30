@@ -354,3 +354,97 @@ jobs:
           path: ${{ runner.temp }}/c90-map/
           if-no-files-found: warn
           retention-days: 30
+
+  f29-b-source-dto:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          path: c91-f29
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate pair and run original independent B source oracles
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          git -C c91-f29 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          test "$(git rev-parse 'HEAD^{tree}')" = '4a285e715b56e536e6decafde2cfdb739b6e860e'
+          test "$(git -C c91-f29 rev-parse HEAD)" = 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          test "$(git -C c91-f29 rev-parse 'HEAD^{tree}')" = '82134a4eb16da47442e9fe79a8ea8ab2541403ad'
+          node --test modern/tests/r4-town-scenery-source.test.mjs modern/tests/r4-shared-house-views-source.test.mjs
+      - name: Cross actual source-projected DTO with unchanged F29 validation and manifest
+        run: |
+          set -euo pipefail
+          export C91_F_ROOT="$PWD/c91-f29"
+          out="$RUNNER_TEMP/c91-dto"; mkdir -p "$out"
+          town=modern/tests/c91-town-dto.mjs
+          home=modern/tests/c91-home-dto.mjs
+          test ! -e "$town" && test ! -e "$home"
+          trap 'rm -f "$town" "$home"' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('modern/tests')
+          common=r"""
+          import {join} from 'node:path';
+          const froot=process.env.C91_F_ROOT;
+          const app=readFileSync(join(froot,'modern/local-ui/app.js'),'utf8');
+          const manifest=JSON.parse(readFileSync(join(froot,'modern/local-ui/assets/manifest.json'),'utf8'));
+          const logic=app.slice(app.indexOf('function sourceMapAsset('),app.indexOf('function syncSourceMaps('));
+          assert.ok(logic.length>1000);
+          function node(tag){return {tag,children:[],style:{},dataset:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,fn){this[k]=fn}};}
+          const {sourceMapModel,renderSourceMap}=new Function('document',logic+';return {sourceMapModel,renderSourceMap};')({createElement:node});
+          const flatten=n=>[n,...n.children.flatMap(flatten)];
+          const checkDTO=(kind,dto)=>{
+            const model=sourceMapModel(kind,dto);
+            console.log('C91_DTO '+JSON.stringify({kind,accepted:!!model,stage:dto.road??dto.roadAssets,assets:(dto.tiles??dto.slots).flatMap(t=>t.assets??[t.asset]),bubbles:(dto.bubbles??dto.characters).length,committable:dto.committable}));
+            assert.ok(model,'F29 rejects actual B DTO with source oracle already matched');
+            const host=node('div');renderSourceMap(host,model,()=>{});
+            const all=flatten(host);
+            assert.equal(all.filter(n=>n.tag==='tr').length,7);
+            const imgs=all.filter(n=>n.tag==='img');
+            for(const n of imgs){const a=manifest.assets[n.src.slice(8)];assert.ok(a,n.src);assert.deepEqual([n.width,n.height],[a.width,a.height],n.src);}
+            for(const n of all.filter(n=>n.style.backgroundImage)){const a=manifest.assets[n.style.backgroundImage.slice('url("/assets/'.length,-2)];assert.ok(a,n.style.backgroundImage);}
+            assert.equal(all.filter(n=>n.tag==='button'&&!n.disabled).length,kind==='town'?2:0);
+          };
+          """
+          def once(s,a,b):
+              assert s.count(a)==1,a
+              return s.replace(a,b,1)
+          s=(root/'r4-town-scenery-source.test.mjs').read_text()
+          s=once(s,"  return got;","  checkDTO('town',got);\n  return got;")
+          (root/'c91-town-dto.mjs').write_text(common+s)
+          s=(root/'r4-shared-house-views-source.test.mjs').read_text()
+          s=once(s,"  assert.equal(JSON.stringify(input),before);return got;","  assert.equal(JSON.stringify(input),before);if(got.tiles)checkDTO('hometown',got);return got;")
+          s+="\n// Additional controlled wire boundary only: reader permits reform 0, not proof of lawful built-house creation.\ntest('C91 controlled built historical row with reform 0: original oracle versus F29',()=>{compare({view:'town',brideBytes:house.replace(/,a\\n$/,',0\\n')+pending});});\n"
+          (root/'c91-home-dto.mjs').write_text(common+s)
+          PY
+          node --check "$town"; node --check "$home"
+          git diff --no-index modern/tests/r4-town-scenery-source.test.mjs "$town" >"$out/town.diff" || test "$?" = 1
+          git diff --no-index modern/tests/r4-shared-house-views-source.test.mjs "$home" >"$out/home.diff" || test "$?" = 1
+          set +e
+          node --test "$town" "$home" 2>&1 | tee "$out/source-dto.log"
+          status=$?
+          set -e
+          rm -f "$town" "$home"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(git -C c91-f29 status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c91-b-f29-source-dto
+          path: ${{ runner.temp }}/c91-dto/
+          if-no-files-found: warn
+          retention-days: 30
