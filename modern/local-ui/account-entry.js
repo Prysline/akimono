@@ -207,7 +207,7 @@ function ownerView(shop,offer,clock){
  $('account-shop-name').textContent='店名：'+shop.shopName;
  $('account-money').textContent='資金：'+shop.money.toLocaleString('zh-TW')+' G';
  // shop.time is an absolute consumed-time marker, not an available duration.
- $('account-time').textContent=clock?'行動時間：'+clock.label:offer?'可用行動時間（整小時）：'+offer.availableHours:'行動時間尚無可顯示契約';
+ $('account-time').textContent='行動時間：'+clock.label+(offer?'（掃除可用 '+offer.availableHours+' 小時）':'');
  sweepOffer=offer??null;
  $('account-sweep-section').hidden=!sweepOffer;
  sweep.hidden=!sweepOffer?.canSweep;

@@ -9,7 +9,7 @@ test('F39 stable sweep view and exact D83 request/receipt do not expose or send 
  const calls=[];
  const api=createAccountEntryClient(async(path,opts)=>{
   calls.push([path,opts]);
-  if(path.endsWith('/commerce'))return response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1700000000},sweep:{...view,secret:'no'}});
+  if(path.endsWith('/commerce'))return response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,nowSeconds:1700043200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1700000000},sweep:{...view,secret:'no'}});
   return response(200,{ok:true,code:'COMMITTED',revision:8,details:{shopId:100,effectiveHours:1,garbageRemoved:20000,timeSpentSeconds:1440}});
  });
  assert.deepEqual((await api.commerce()).sweep,view);
@@ -20,7 +20,7 @@ test('F39 stable sweep view and exact D83 request/receipt do not expose or send 
 });
 test('F39 missing or malformed sweep view disables action; bad or unknown receipt never retries',async()=>{
  for(const sweep of [null,{...view,options:[{hours:-1,label:'bad'}]},{...view,canSweep:'yes'}]){
-  const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1},sweep}));
+  const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,nowSeconds:43201,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1},sweep}));
   assert.equal((await api.commerce()).sweep,null);
  }
  for(const r of [response(503,{ok:false,code:'ACCOUNT_PUBLICATION_UNCERTAIN',retryable:false}),response(200,{ok:true,code:'COMMITTED',revision:8,details:{shopId:1,effectiveHours:1,garbageRemoved:2,timeSpentSeconds:3}}),response(200,{ok:true,code:'COMMITTED',revision:8})]){

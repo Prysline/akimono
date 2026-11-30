@@ -16,13 +16,14 @@ test('F44 D85 source owner clock retains full duration, 72h cap and future wait;
  const api=createAccountEntryClient(async()=>response(200,v));
  for(const [remainingSeconds,displaySeconds,label] of [[43259,43259,'12小時'],[300000,259200,'3日'],[-90,90,'距離可以行動還有 1分']]){
   v={ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+remainingSeconds,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds,displaySeconds,label}};
-  assert.deepEqual((await api.commerce()).ownerClock,{remainingSeconds,displaySeconds,label});
+  assert.deepEqual((await api.commerce()).ownerClock,{source:'r4-frozen-owner-clock.v1',remainingSeconds,displaySeconds,label});
  }
- v.ownerClock.displaySeconds=91;assert.equal((await api.commerce()).ownerClock,null);
- v.ownerClock.displaySeconds=90;v.nowSeconds++;assert.equal((await api.commerce()).ownerClock,null);
- delete v.ownerClock;assert.equal(Object.hasOwn(await api.commerce(),'ownerClock'),false);
+ v.ownerClock.displaySeconds=91;assert.equal((await api.commerce()).kind,'unknown');
+ v.ownerClock.displaySeconds=90;v.nowSeconds++;assert.equal((await api.commerce()).kind,'unknown');
+ v.nowSeconds--;v.ownerClock.source='wrong';assert.equal((await api.commerce()).kind,'unknown');
+ delete v.ownerClock;assert.equal((await api.commerce()).kind,'unknown');
  const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
- assert.ok(ui.includes("clock?'行動時間：'+clock.label"));assert.ok(!ui.includes('Date.now()'));
+ assert.ok(ui.includes("'行動時間：'+clock.label"));assert.ok(!ui.includes('Date.now()'));
 });
 const staticServer=new URL('../src/r4-account-entry-static.mjs',import.meta.url);
 test('F44 actual D85+ account HTTP serves F client and registers, logs in, gifts, discards, buys and rejects stale CAS using actual frontend adapter',

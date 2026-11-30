@@ -10,7 +10,7 @@ const types=Array.from({length:10},(_,i)=>({id:i+1,name:'類'+(i+1)}));
 const marketItems=Array.from({length:79},(_,i)=>({...row,itemId:i+1,displayedStock:0,lowestPrice:null,highestPrice:null,saleWarning:null}));
 test('F45 stable warehouse details use exact source marketItems, not fabricated stock or market price',async()=>{
  let warehouse={blocked:false,types,rows:[row],marketItems};
- const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,warehouse})}));
+ const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},warehouse})}));
  assert.equal((await api.commerce()).warehouse.marketItems.length,79);
  assert.equal((await api.commerce()).warehouse.marketItems[8].marketPrice,null);
  warehouse={...warehouse,marketItems:marketItems.slice(1)};assert.equal((await api.commerce()).warehouse.marketItems,null);
@@ -18,7 +18,7 @@ test('F45 stable warehouse details use exact source marketItems, not fabricated 
 test('F45 source USE material count, holding, shortfall and proficiency are preserved',async()=>{
  const offer={itemId:79,useId:0,itemName:'禮物卷',useName:'交換',owned:1,maxUseCount:1,moneyPerUse:0,timePerUseSeconds:1800,canUse:true,singleUseOnly:true,
  materials:[{itemId:79,count:1}],materialRoutes:[{itemId:79,name:'禮物卷',required:1,owned:1,missing:0}],proficiency:20,requiredProficiency:0,maxUseCountReason:'材料最大'};
- const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,useOffers:[offer]})}));
+ const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},useOffers:[offer]})}));
  let o=(await api.commerce()).useOffers[0];assert.deepEqual(o.materials,offer.materialRoutes);assert.equal(o.proficiency,20);assert.equal(o.maxUseCountReason,'材料最大');
  offer.materialRoutes[0].required=2;assert.equal((await api.commerce()).useOffers[0].materials,null);
 });

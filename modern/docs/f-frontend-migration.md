@@ -205,3 +205,6 @@ F42 run46470571347/job142030979505 actual 0d00077，JS1579/1581，兩失敗 f14-
 
 ## F48 — B 領主邸公開財政／軍事與政務來源畫面候選
 實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-lord-views.mjs、original-r4-lord-guard.mjs、pinned-lord-public.cgi 與 core-detail GetRankMessage。保留真領主/NPC、稱號/評語、人口/政策/資金/稅/開拓/治安、免倍稅店、護衛軍/叛軍及首領；原 b/r/t.gif 依 source filled/empty、mobile 顯示（僅無效負 spacer 不畫），既有 kaobal 原圖加精確白名單。政務 quote 與六種原表單模式按 B 允許欄位呈現，所有操作 disabled，無自造金額/軍力、無 HTTP/原生 form。lordView 是提案 envelope，合法公開 projection 才開風景領主邸導覽。受控 V8 DOM 3/3、語法通過；完整 CI/真 HTTP 待證。未改素材及後端。
+
+## F49 — D92 正式帳號時鐘強制契約一致化
+收尾實讀 D92 d5649e3838f516fbbdb105bb09ef9c8fc8aa8436 / 4a0b2ffad2373891eeb04189f1a252e12352d984 的 F39 selective integration、D92 真 HTTP 測試及強制 D85 clock。F44 舊 D80 相容回退與 D92 強制 contract 衝突，故移除回退：OWNER_COMMERCE 必須同時具有真 nowSeconds、shop.time、source ownerClock 且 remaining/display 一致才可登入經營 UI；缺失/偽造/錯值拒絕整包，不僅隱藏時間。保留 source 欄及精確 label，掃除可用整時另標示。F37/39/40/41/44/45 fixtures 升級為 D85 真形狀（無改原斷言交易權威）；舊 D84 server 不再作正式帳號 UI 相容目標。D92 自有舊 fixtures 缺 nowSeconds，合併時需保留本版修正與 D92 額外測試；不修改 D 分支、不自行合併。受控 V8 21/21（含先前回歸、未執行 Node crypto/真 HTTP），完整 CI待證。無素材、後端、玩法修改。

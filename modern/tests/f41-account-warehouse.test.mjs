@@ -11,7 +11,7 @@ const types=Array.from({length:10},(_,i)=>({id:i+1,name:'類'+i}));
 test('F41 warehouse and discard read uses server rows, preserves blocked and no name authority',async()=>{
  let warehouse={blocked:false,types,rows:[row]};
  const discardOffers=[{itemId:9,owned:1,human:false,options:[{count:1,label:'1（全部）'}]}];
- const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,warehouse,discardOffers}));
+ const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},warehouse,discardOffers}));
  assert.deepEqual((await api.commerce()).warehouse,warehouse);
  assert.deepEqual((await api.commerce()).discardOffers,discardOffers);
  warehouse={blocked:true,types,rows:[]};assert.equal((await api.commerce()).warehouse.blocked,true);
@@ -19,7 +19,7 @@ test('F41 warehouse and discard read uses server rows, preserves blocked and no 
 });
 test('F41 showcase projection binds source row to zero-based shelf and actual price',async()=>{
  let showcase={source:'r4-frozen-inc-sc.v1',taxModeLabel:'',rows:[{shelf:0,itemId:9,tax:0,taxRate:0}]};
- const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,showcase}));
+ const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},showcase}));
  assert.deepEqual((await api.commerce()).showcase,{taxModeLabel:'',rows:[{shelf:0,itemId:9,price:10000,tax:0,taxRate:0}]});
  showcase={...showcase,rows:[{shelf:0,itemId:10,tax:0,taxRate:0}]};assert.equal((await api.commerce()).showcase,null);
 });
@@ -37,7 +37,7 @@ test('F41 discard/showcase exact requests and selected real receipt',async()=>{
 });
 test('F41 balance projection preserves only source-provided values',async()=>{
  const balance={source:'r4-frozen-inc-info-independent.v1',accruedMaintenance:3,shelfMaintenance:4,previousMaintenance:0,previousTax:0,baseTaxRate:0,totalExperiencePercent:2,dignity:0,rankingCount:0,foundedLabel:'1日',taxModeLabel:'',jobName:'自由業',dignityName:'一般'};
- const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,balance}));
+ const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},balance}));
  const {source,...expected}=balance;assert.deepEqual((await api.commerce()).balance,expected);
 });
 test('F41 frozen item name source exact 79 IDs and original shelf percent controls',()=>{
