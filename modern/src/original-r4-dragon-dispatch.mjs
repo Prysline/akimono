@@ -25,3 +25,20 @@ export function projectDragonDispatch({review,now,drTime}){
   trace.push('view','render');
   return {dispatch,raceCode,clock,trace,committable:false,worldStateWritten:false};
 }
+
+// Player mutation wrapper, separate review so the existing read API is unchanged.
+const writeReviews=new WeakSet();
+export function reviewDragonWriteDispatchSources(sources){
+  const pins={wrapper:'458c594aebb933486531c6234e846cae9e98e29f',dragon:'76bb00f247733630cbcc374a82f693638f653b71'};
+  for(const [k,sha] of Object.entries(pins)){
+    const s=sources?.[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
+  }
+  const token=Object.freeze({committable:false});writeReviews.add(token);return token;
+}
+export function projectDragonWriteDispatch({review,mode}){
+  if(!writeReviews.has(review)||!['dredit','jkedit','predit','rcedit','stedit'].includes(mode))fail('reviewed normal player dragon handler required');
+  // Source uses a dynamic include after CheckUserPass(). The modern caller must
+  // bind a real authenticated actor and select only the five frozen handlers.
+  return {mode,handler:'inc-dras-'+mode+'.cgi',noItem:true,noMenu:true,
+    trace:['common-lock','street-read','player-auth','inc-dragon','inc-dras-'+mode,'common-unlock','render'],committable:false,worldStateWritten:false};
+}
