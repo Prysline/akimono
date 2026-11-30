@@ -15,9 +15,19 @@ async function list(dir,prefix=''){
  }
  return paths;
 }
-test('F20 all 298 original raster bytes and dimensions match pinned user manifest',async()=>{
+test('F20/F30 original raster bytes and added map shadow dimensions match pinned user manifests',async()=>{
  assert.equal(manifest.sourceArchiveSha256,'7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0');
- const keys=Object.keys(manifest.assets);assert.equal(keys.length,298);
+ const keys=Object.keys(manifest.assets);
+ assert.equal(manifest.mapArtDelta.sourceArchiveSha256,'a87ec9efbcbc3eceed44f46067442b047e5692e90794b412b81d973d303c45f1');
+ const shadowNames=['arena-high','arena-low','army-high','army-low','consul','guild-high','guild-low','library','market','request'];
+ const shadowKeys=shadowNames.map(n=>'preview-assets/map/shadows/'+n+'.png');
+ assert.deepEqual(manifest.mapArtDelta.assets,shadowKeys);
+ assert.equal(keys.length,308);
+ assert.equal(keys.filter(k=>!shadowKeys.includes(k)).length,298);
+ for(const [i,key] of shadowKeys.entries()){
+   const meta=manifest.assets[key];
+   assert.deepEqual([meta.width,meta.height],[i===4?248:i>=8?104:120,80]);
+ }
  assert.deepEqual((await list(root)).sort(),[...keys,'manifest.json'].sort());
  for(const name of keys){
   assert.match(name,/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:png|gif)$/);

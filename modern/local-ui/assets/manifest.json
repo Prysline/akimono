@@ -1491,6 +1491,71 @@
       "sha256": "0948af376715df48da60bc2c65d8b86e26a8200560652f2c3c14ecd51448efbc",
       "width": 200,
       "height": 200
+    },
+    "preview-assets/map/shadows/arena-high.png": {
+      "sha256": "004cfaefc923347db4a0b47df2a2bd4eeaba541d264b2fbb2f7718c3fbefd362",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/arena-low.png": {
+      "sha256": "7fc362dfaafdbd290133c6ef02453bc989d146d26d51c2cfe84d5bee73e90ddd",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/army-high.png": {
+      "sha256": "6c1dd1edd1f7ab291a6964c41beedf18b74383cd0dcff89543cc5b1d9a60cdc5",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/army-low.png": {
+      "sha256": "77791ef8793007408522d0e10afc22f4c96b59bbe25a615e9ebe8557c8d73faa",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/consul.png": {
+      "sha256": "4ba68509ede53b6dc3a9e148cd451a4b5521cf694bd10d9eb3aa5078006af756",
+      "width": 248,
+      "height": 80
+    },
+    "preview-assets/map/shadows/guild-high.png": {
+      "sha256": "83b48c30ababda07445a058a548997dae6fe5e00064dc30d48aa88a972cc5028",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/guild-low.png": {
+      "sha256": "3e58fa0c645af09c18d2db50046d4af87d4d28a8c78d2fa2b66168b8d7217517",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/library.png": {
+      "sha256": "3bc6acb46b6e7bfc05f575f348b2bf3a97e9b9aa0fe6535b078fba036aa3b420",
+      "width": 120,
+      "height": 80
+    },
+    "preview-assets/map/shadows/market.png": {
+      "sha256": "8af1a48fb6873583f4b81e5c099cbff7d589944598a8c7b8462dd2972e63bbe6",
+      "width": 104,
+      "height": 80
+    },
+    "preview-assets/map/shadows/request.png": {
+      "sha256": "d2e87643847a46fa3b7f39b54a5717919ef90db8e9a134b4eb61c5e2ab1a282c",
+      "width": 104,
+      "height": 80
     }
+  },
+  "mapArtDelta": {
+    "sourceArchiveSha256": "a87ec9efbcbc3eceed44f46067442b047e5692e90794b412b81d973d303c45f1",
+    "assets": [
+      "preview-assets/map/shadows/arena-high.png",
+      "preview-assets/map/shadows/arena-low.png",
+      "preview-assets/map/shadows/army-high.png",
+      "preview-assets/map/shadows/army-low.png",
+      "preview-assets/map/shadows/consul.png",
+      "preview-assets/map/shadows/guild-high.png",
+      "preview-assets/map/shadows/guild-low.png",
+      "preview-assets/map/shadows/library.png",
+      "preview-assets/map/shadows/market.png",
+      "preview-assets/map/shadows/request.png"
+    ]
   }
 }

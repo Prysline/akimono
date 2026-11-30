@@ -134,3 +134,6 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ### F29 — 地圖圖層載入退化與原版名稱顯示
 
 原版設施名稱以 tooltip 呈現；F28 的常駐標籤改為載入備援，須待該設施所有既有 raster 成功載入才隱藏。載入未完成／缺檔保留可辨識名稱與原按鈕權限，不改位置、道路、發展度或 route。首頁風景入口取得有效投影後移除待接線提示。新增受控回歸，正式 HTTP/Chromium 尚待 D 接線及 CI。
+
+## F30 — 已提交十張新增陰影原始位元組；F27–29 CI 核證
+新版附件與 F29 delta ZIP SHA256 c10bff78b13bb569047f5660fcb42ceb093de13ae741b61a1bd0013c3680405d 實讀一致；本機 Pillow 解碼及 19/19 SHA256、尺寸、Git blob SHA1 逐檔核證。十張 shadows 透過 GitHub connector 原始 base64 建 blob，10/10 精確匹配（consul 初傳字串誤差重傳修正，錯 blob 未引用）；原 F20 298 raster 不改，manifest 新增 mapArtDelta provenance 及 10 keys，inventory test 308 全檔 hash/尺寸及 298+10 分組。9 張較大 facilities 尚未傳輸，不降畫質替代或虛構已入庫，不先把不配對的 shadows 套到舊設施圖片。原版玩法/權限/HTTP 不改。F27 raw job141947916263 actual f7016fb1716c47e1b199501e59167480d8278fce JS1541/1541；F28 job141950075263 actual e2b8b3944178585c4a4bdf1391f9f858fbb91e73 JS1544/1544；F29 job141952968951 actual e7f9e81c5b3539ec60eb9767d91cba6ee27565ed JS1547/1547；Perl各2829/2829 無fail/skip，前二與D79、F29與D80合併候選。C87 exact F27 Chromium job141954452503 原始日誌核證成功。非正式玩家驗收。
