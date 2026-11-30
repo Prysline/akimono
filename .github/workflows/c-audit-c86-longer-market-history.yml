@@ -1,0 +1,130 @@
+name: C86 audit - D69 longer market crossing history
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  longer-market-history:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '35046c65f0666697d128195f53f0abe0760c92f8'
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact D70 and parent D69
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}' 'HEAD^' 'HEAD^^{tree}'
+          test "$(git rev-parse HEAD)" = '35046c65f0666697d128195f53f0abe0760c92f8'
+          test "$(git rev-parse 'HEAD^{tree}')" = 'fd9a390874382370c0f7da8494f1424254804ca7'
+          test "$(git rev-parse 'HEAD^')" = 'c3ef30dad698842f317b21bc5b12a8742211e6b7'
+          test "$(git rev-parse 'HEAD^^{tree}')" = '2b2d223043dbdf6ed64810fed91edb83702a8fd4'
+          test "$(git hash-object modern/tests/r4-account-registration-publication.test.mjs)" = '0477a2b8a288960d87063d58c5fe9293c1f6bc09'
+          test "$(git hash-object modern/tests/r4-normal-commerce-sweep.test.mjs)" = '92cba4e9518ec914a324bb7aeacc41a66fdf6b27'
+          test "$(git hash-object modern/src/original-r4-sweep.mjs)" = 'c9ca7757e94f80e22839f424839fbacd66bd4e42'
+          test "$(git hash-object modern/src/r4-account-world-publisher.mjs)" = '1c5b397ea9d7a27d952ffca546857c8d072ff4db'
+          test "$(git hash-object modern/scripts/dev-local.mjs)" = '93f2c359e5e5bd119bb321f2941f17d1068136ac'
+          test "$(git hash-object modern/src/original-r4-cross-period-candidate.mjs)" = 'd014704c08661a238e050c2cc9da36d4bfa599f6'
+          test "$(git hash-object modern/src/original-r4-reviewed-world-time.mjs)" = '4ae692f5a69d256e202fdebcca421c5901881d16'
+          test -z "$(git status --porcelain)"
+      - name: Longer old crossing with actual RNG and legal acquisition
+        run: |
+          set -euo pipefail
+          http=modern/tests/c86-market-history.mjs
+          oldroot="$RUNNER_TEMP/c86-d69"
+          test ! -e "$http" && test ! -e "$oldroot"
+          trap 'rm -f "$http"; git worktree remove --force "$oldroot" 2>/dev/null || true' EXIT
+          git worktree add --detach "$oldroot" 'c3ef30dad698842f317b21bc5b12a8742211e6b7'
+          test "$(git -C "$oldroot" rev-parse 'HEAD^{tree}')" = '2b2d223043dbdf6ed64810fed91edb83702a8fd4'
+          cat >"$http" <<'NODE'
+          import test from 'node:test';
+          import assert from 'node:assert/strict';
+          import {spawn} from 'node:child_process';
+          import {mkdtemp,rm,readFile} from 'node:fs/promises';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          const oldRoot=process.env.C83_OLD_ROOT,newRoot=process.cwd();
+          const fixedNow='1002600';
+          const absentCarry=value=>assert.ok(!JSON.stringify(value).includes('sourceDemandBase'),'command-local carry must not enter public or persisted wire');
+          async function boot(root,dir){
+           const child=spawn(process.execPath,['scripts/dev-local.mjs'],{cwd:join(root,'modern'),env:{...process.env,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:dir,AKIMONO_E2E_FIXED_NOW:fixedNow,AKIMONO_E2E_DETERMINISTIC_RNG:'0',AKIMONO_REVIEWED_CROSS_PERIOD:'1',AKIMONO_REVIEWED_MARKET_COMMERCE:'1'},stdio:['ignore','pipe','pipe']});
+           let stderr='';child.stderr.on('data',b=>stderr+=b);
+           const stop=()=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():new Promise(resolve=>{child.once('exit',resolve);child.kill();});
+           try{
+           const url=await new Promise((resolve,reject)=>{let output='';const timeout=setTimeout(()=>reject(Error('boot timeout '+stderr)),15000);child.stdout.on('data',b=>{output+=b;const m=output.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timeout);resolve(m[0]);}});child.once('error',e=>{clearTimeout(timeout);reject(e);});child.once('exit',c=>{clearTimeout(timeout);reject(Error('exit '+c+' '+stderr));});});
+           const post=async(route,body={})=>{const r=await fetch(url+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};};
+           return {post,stop,state:async()=>await(await fetch(url+'/api/state')).json()};
+           }catch(e){await stop();throw e;}
+          }
+          const ok=(r,code='COMMITTED')=>{assert.equal(r.code,code,JSON.stringify({code:r.code,error:r.error,reason:r.details?.reason}));absentCarry(r);return r.state;};
+          const slots=dir=>Promise.all(['world-a.json','world-b.json'].map(f=>readFile(join(dir,f),'utf8')));
+          async function createCrossing(root,dir,t){
+           let server=await boot(root,dir);
+           try{
+           let state=ok(await server.post('/api/initialize'));
+           state=ok(await server.post('/api/open-shop',{expectedRevision:state.world.revision,ownerName:'來源玩家',shopName:'跨期稽核商店'}));
+           const cmd=async(route,body)=>{const r=await server.post(route,{expectedRevision:state.world.revision,...body});state=ok(r);return r;};
+           for(let n=0;n<6;n++)await cmd('/api/advance-reviewed-time',{minutes:60});
+           assert.equal(state.secondsUntilSettlement,1800);
+           const offer=state.marketOffers.find(x=>x.itemId===10&&x.canBuy);
+           assert.ok(offer,'bounded actual PLUS acquisition #10 absent; classify separately from replay');
+           const count=Math.min(20,offer.marketStock,offer.limit-state.shop.item[9],Math.floor(state.shop.money/Math.max(1,offer.price)));
+           assert.ok(count>=1,'actual legal offer count');
+           await cmd('/api/buy',{itemId:10,requestedCount:count,marketShelf:offer.shelf,expectedPrice:offer.price});
+           await cmd('/api/showcase',{itemId:10,shelf:0,per:100});
+           assert.equal(state.shop.showcase[0],10);assert.ok(state.shop.item[9]>0);
+           const saved=await server.post('/api/save',{expectedRevision:state.world.revision,expectedGeneration:0});
+           state=ok(saved,'SAVED');const first=state.world;
+           const crossing=await cmd('/api/advance-reviewed-time',{minutes:60});
+           assert.deepEqual(crossing.details.sourceTrace.slices.map(s=>[s.dateupdate,s.spanSeconds]),[[1,1800],[0,1800]]);
+           assert.equal(state.world.period.settledCount,first.period.settledCount+1);
+           const second=state.world,history=state.historyCommands;
+           const stale=await server.post('/api/advance-reviewed-time',{expectedRevision:first.revision,minutes:60});
+           assert.equal(stale.ok,false);assert.deepEqual(stale.state.world,second);assert.equal(stale.state.historyCommands,history);
+           state=ok(await server.post('/api/save',{expectedRevision:second.revision,expectedGeneration:1}),'SAVED');
+           const raw=await slots(dir);for(const x of raw)assert.ok(!x.includes('sourceDemandBase'));
+           await server.stop();server=await boot(root,dir);
+           state=ok(await server.post('/api/load'),'LOADED');
+           assert.deepEqual(state.world,second);assert.equal(state.save.generation,2);
+           assert.deepEqual(await slots(dir),raw);
+           const stats={stockAtCrossing:first.shops[0].item[9],firstRevision:first.revision,secondRevision:second.revision,boundarySales:crossing.details.settlementReceipt.naturalSaleCount,totalSales:crossing.details.naturalSaleCount,sameVersionReplay:true};
+           t.diagnostic('C83_HTTP_CROSSING '+JSON.stringify(stats));
+           return {first,second,raw,stats};
+           }finally{await server.stop();}
+          }
+          test('C86 D69 bounded 30+30 minute crossing, D70 historical replay classification',{timeout:180000},async t=>{
+           assert.ok(oldRoot);
+           const dir=await mkdtemp(join(tmpdir(),'c83-old-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+           const observed=await createCrossing(oldRoot,dir,t);
+           let server=await boot(newRoot,dir),classification;
+           try{
+           const loaded=await server.post('/api/load');absentCarry(loaded);
+           if(loaded.ok){
+             assert.equal(loaded.code,'LOADED');
+             const s=loaded.state;
+             if(s.save.generation===2){assert.deepEqual(s.world,observed.second);classification='latest-exact';}
+             else {assert.equal(s.save.generation,1);assert.deepEqual(s.world,observed.first);assert.equal(s.save.recoveryWarning,true);classification='older-generation-fallback';}
+           }else{
+             classification='load-rejected';
+             const init=await server.post('/api/initialize');assert.equal(init.ok,false);
+           }
+           assert.deepEqual(await slots(dir),observed.raw);
+           }finally{await server.stop();}
+           server=await boot(oldRoot,dir);
+           try{const restored=ok(await server.post('/api/load'),'LOADED');assert.deepEqual(restored.world,observed.second);assert.equal(restored.save.generation,2);assert.deepEqual(await slots(dir),observed.raw);}
+           finally{await server.stop();}
+           t.diagnostic('C86_ACTIVE_SALE_HISTORY '+JSON.stringify({...observed.stats,classification,saleCoverage:observed.stats.boundarySales>0?'boundary-sale-hit':observed.stats.totalSales>0?'residual-only-sale-hit':'no-sale-hit',slotBytesPreserved:true,oldVersionStillExact:true,formalCompatibilityDecision:false}));
+          });
+          
+          NODE
+          node --check "$http"
+          C83_OLD_ROOT="$oldroot" node --test "$http"
+          rm -f "$http"
+          test -z "$(git status --porcelain)"
