@@ -34,7 +34,7 @@ const conciseTimeText=seconds=>{
 const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
-const tabNames={shop:'店內',stock:'倉庫',market:'市場',
+const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
   balance:'收支',sweep:'掃除',library:'圖書館',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
@@ -84,7 +84,7 @@ function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=name==='market'?'trade':name==='library'?'info':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':name==='library'?'info':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -692,6 +692,53 @@ $('storage-inventory').addEventListener('click',event=>{
   const button=event.target.closest('[data-open-item]');
   if(button)openItem(Number(button.dataset.openItem));
 });
+let surveyPage=0;
+function sourceSurveyView(s){
+  const rows=s?.warehouse?.survey;
+  if(!s?.shop||!Array.isArray(rows)||!Number.isSafeInteger(s.marketPageRows)||s.marketPageRows<1)return null;
+  const seen=new Set(),entries=[];
+  for(const candidate of rows){
+    const row=sourceItemMarketView(s,candidate?.itemId);
+    const item=catalogItem(s,candidate?.itemId);
+    if(!row||!item||seen.has(row.itemId)||row.displayedStock<1||
+      !['soldToday','soldYesterday'].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)||
+      !['displayedStock','marketPrice','lowestPrice','highestPrice','soldToday','soldYesterday','standardPrice','supplyPoint'].every(k=>row[k]===candidate[k]))return null;
+    seen.add(row.itemId);entries.push({...row,name:item.name});
+  }
+  return entries;
+}
+function renderMarketSurvey(s){
+  const rows=sourceSurveyView(s),tab=$('survey-tab'),body=$('survey-rows');
+  tab.disabled=rows===null;tab.title=rows===null?'待原版行情投影':'原版行情調查（目前已審閱的單機範圍）';
+  body.replaceChildren();
+  const page=rows?sourcePage(rows.length,s.marketPageRows,surveyPage):null;
+  surveyPage=page?.page??0;
+  for(const id of ['survey-page-top','survey-page-bottom']){
+    const nav=$(id);nav.replaceChildren();nav.hidden=!page||page.pageMax===0;
+    if(nav.hidden)continue;
+    const link=(label,target,disabled=false)=>{
+      const button=document.createElement('button');button.type='button';button.className='text-link';button.textContent=label;button.disabled=disabled;
+      button.addEventListener('click',()=>{surveyPage=target;renderMarketSurvey(snapshot);});nav.append(button);
+    };
+    link('≪',0);link('＜',page.pagePrev,page.pagePrev<0);
+    for(const n of sourcePageNumbers(page.page,page.pageMax))link(n===page.page?'['+(n+1)+']':String(n+1),n,n===page.page);
+    link('＞',page.pageNext,page.pageNext===0);link('≫',page.pageMax);
+  }
+  if(!rows?.length){
+    const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;
+    td.textContent=rows?'目前沒有陳列且有庫存的商品':'行情資料尚未接線。';tr.append(td);body.append(tr);return;
+  }
+  for(const row of rows.slice(page.start,page.end+1)){
+    const tr=document.createElement('tr');
+    const cell=value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);return td;};
+    const name=cell(row.name);prependSourceItemIcon(name,row.itemId);
+    cell(number(row.soldToday)+'／'+number(row.soldYesterday));
+    for(const price of [row.lowestPrice,row.highestPrice,row.marketPrice])cell(row.marketPrice?money(price):'');
+    cell(money(row.standardPrice));
+    const graph=cell(row.balance.label);renderSourceMarketGraph(graph,row);
+    body.append(tr);
+  }
+}
 let marketPage=0;
 function renderMarketOffers(s){
   if(!s)return;
@@ -1095,6 +1142,7 @@ function showState(s){
   renderBalanceProjection(s);
   text('market-source',w?.market?.source??'尚未初始化');
   renderMarketOffers(s);
+  renderMarketSurvey(s);
   // Only the selected item's verified USE actions appear in item details.
   // No action is simulated in the browser.
   text('use-boundary','已接入來源審閱的禮物卷交換、劍市地圖重複使用與部分製作配方；尚未審閱的回呼、材料取得及存檔來源可能限制其他製作。');

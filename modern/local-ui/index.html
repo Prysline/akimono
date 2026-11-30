@@ -32,7 +32,8 @@
         </span>
         <span class="subgroup" data-subgroup="trade" hidden>
           <button type="button" data-tab="market">［市場］</button>
-          <button type="button" disabled title="尚未實作">［商店街］</button>
+          <button type="button" disabled title="其他商店搜尋待接線">［商店街］</button>
+          <button type="button" data-tab="survey" id="survey-tab" disabled title="待原版行情投影">［行情調查］</button>
           <button type="button" disabled title="尚未實作">［委託所］</button>
           <button type="button" disabled title="尚未實作">［宮殿］</button>
         </span>
@@ -219,6 +220,15 @@
       <nav id="market-page-bottom" class="inline-form" aria-label="市場分頁" hidden></nav>
       <p class="muted dev-panel" id="market-boundary" data-dev-panel>顯示來源可審閱的商品交易狀態。</p>
 
+    </section>
+
+    <section id="tab-survey" class="section pane" hidden>
+      <h2 class="section-title">● 商店街：行情調查</h2>
+      <p class="muted">目前僅顯示已審閱的單機街道行情；其他商店搜尋與交易尚未接線。</p>
+      <div id="survey-page-top" class="market-pages" hidden></div>
+      <div class="table-scroll"><table class="warehouse-table survey-table"><thead><tr><th>商品名</th><th>本期／前期<br>總銷售數</th><th>最低價</th><th>最高價</th><th>販售市價</th><th>標準價格</th><th>供需平衡</th></tr></thead>
+      <tbody id="survey-rows"><tr><td colspan="7">行情資料尚未接線。</td></tr></tbody></table></div>
+      <div id="survey-page-bottom" class="market-pages" hidden></div>
     </section>
 
     <section id="tab-stock" class="section pane" hidden>

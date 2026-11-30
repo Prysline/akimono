@@ -116,3 +116,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F24 — 原版店主／職業／小幫手圖片
 實讀 A43 original-r4-owner-icon.mjs 96a3c710f9615a20a0a4365f56512d64542ae56a、inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 GetTagImgKao/GetTagImgJob、A owner icon 原版差分及 F20 manifest；只依 committed shop.icon 1..25 整數、原 job 8 code 或空字串自由業，顯示 48×48 / 32×48 原圖，未知值留安全 fallback。小幫手圖只在真 ownerHelp 有值時顯示，不猜身分或選擇隨機圖示；header、店內、收支接線。F24 受控2/2，逐25 icon、9合法 job 對遠端 manifest。A 的修改頭像／登記表單仍需 D HTTP 契約，不虛構端點或修改後端。
+
+## F25 — D62 原版商店街行情調查唯讀子頁
+實讀 D74 core-shop-c.cgi 2cfdc8acbae1b2259cbf966d8e490b6a6329355f、state.warehouse.survey/marketItems 來源及附件 shop-c.html。只顯示 D62 真實陳列有庫存 rows，匹配 itemId、marketItems 欄位與 server pageRows；獨立於垃圾阻擋的倉庫列，沿用 sourcePage/pageNumbers，原供需圖及價格/銷售數。尚未開放 shop-a/shop-b 及其他店舖交易，故暫用原版交易群的明示「行情調查」入口（有真 projection 才啟用），不冒充完整商店街；無搜索或交易假表單。受控2/2；D 靜態 HTTP 與正式多人仍待，完整CI待。
