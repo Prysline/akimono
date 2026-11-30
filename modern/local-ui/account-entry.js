@@ -6,7 +6,7 @@ const sourceItemName=id=>sourceItemNames[id]??'未陳列';
 const $=id=>document.getElementById(id);
 const login=$('account-login'),registration=$('account-register'),password=$('account-password');
 const sweep=$('account-sweep');
-let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null;
+let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 const notice=message=>$('account-notice').textContent=message;
 function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
@@ -74,9 +74,14 @@ function renderCommerce(commerce){
   const row=element('div');row.className='postal-field';
   row.append(element('p',o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+o.moneyPerUse+' G／次　時間 '+o.timePerUseSeconds+' 秒／次'));
   uses.append(row);
+  if(Array.isArray(o.materials)&&o.materials.length){
+   const materials=element('ul');for(const m of o.materials)materials.append(element('li',m.name+'：需要 '+m.required+'，持有 '+m.owned+(m.missing?'（不足 '+m.missing+'）':'')));
+   row.append(materials);
+  }
+  if(o.proficiency!==undefined)row.append(element('p','熟練度：'+Math.trunc(o.proficiency/10)+'%'+(o.requiredProficiency?'／需要 '+Math.trunc(o.requiredProficiency/10)+'%':'')));
   const reviewed=o.itemId===79&&o.useId<=4||o.itemId===63&&o.useId<=7||o.itemId===13&&o.useId<=1;
   if(!reviewed||!o.canUse||o.maxUseCount<1){row.append(element('p',o.reason??'目前無法使用'));continue;}
-  row.append(element('p','最大回數：'+o.maxUseCount));
+  row.append(element('p','最大回數：'+o.maxUseCount+(o.maxUseCountReason?'（'+o.maxUseCountReason+'）':'')));
   commerceForm(row,'使用',(expectedRevision,requestedCount)=>
     (o.itemId===79?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount}),
     {single:o.singleUseOnly,max:o.maxUseCount});
@@ -111,6 +116,58 @@ function shelfForm(row,offer,shelves){
   void exclusive(()=>mutate(()=>api.showcase({expectedRevision,shelf:shelfId,itemId:offer.itemId,per:percent,priceOverride}),'陳列'));
  });
 }
+function renderWarehouseRows(commerce,wh,shelfRows){
+ wh.replaceChildren();
+ const warehouse=commerce.warehouse;
+ if(warehouse?.blocked){
+  wh.append(element('p','商品埋在垃圾裡，找不到了。請先掃除。'));
+ }else if(warehouse){
+  for(const storage of [true,false]){
+   wh.append(element('h4',storage?'保管倉庫':'販賣倉庫'));
+   if(!storage){
+    if(!warehouse.types.some(t=>t.id===warehouseType))warehouseType=0;
+    const nav=element('nav');nav.className='warehouse-categories';nav.setAttribute('aria-label','販售商品分類');
+    for(const t of [{id:0,name:'全'},...warehouse.types]){
+     const button=element('button',warehouseType===t.id?'［'+t.name+'］':t.name);button.type='button';button.className='text-link';
+     button.setAttribute('aria-pressed',String(warehouseType===t.id));
+     button.addEventListener('click',()=>{
+      if(mode!=='owner'||pending||revision===null)return;
+      warehouseType=t.id;renderWarehouseRows(commerce,wh,shelfRows);paint();
+     });nav.append(button);
+    }
+    wh.append(nav);
+   }
+   const rows=warehouse.rows.filter(r=>r.storage===storage&&(storage||warehouseType===0||r.typeId===warehouseType));
+   if(!rows.length){wh.append(element('p','沒有庫存紀錄'));continue;}
+   const headers=['名稱','標準價格','維持費','數量／最大','熟練'];
+   if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');
+   headers.push('操作');
+   const cells=rows.map(r=>{
+    const name=sourceItemName(r.itemId),actions=element('div');
+    const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
+    if(r.count>0&&discard)commerceForm(actions,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
+    if(!storage&&r.count>0&&shelfRows.length)shelfForm(actions,r,shelfRows);
+    const detail=warehouse.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.count&&m.storage===r.storage);
+    const nameCell=element('span',name);
+    if(r.count>0&&detail){
+     const panel=element('details');panel.append(element('summary',name));
+     panel.append(element('p','庫存：'+detail.count+'／'+detail.stockLimit),element('p','標準價格：'+moneyText(detail.standardPrice)),element('p','維持費：'+moneyText(detail.compiledCost)));
+     if(!detail.storage){
+      panel.append(element('p','相場：'+(detail.marketPrice?moneyText(detail.marketPrice):'沒有販售店舖')));
+      if(detail.marketPrice)panel.append(element('p','最低價：'+moneyText(detail.lowestPrice)+'／最高價：'+moneyText(detail.highestPrice)));
+      panel.append(element('p',detail.balance.label+(detail.balance.percent===null?'':' '+detail.balance.percent+'%')));
+     }
+     const warning={'not-listable':'此商品無法販售。','no-sales':'此商品即使陳列也不會售出。','rare-sales':'此商品即使陳列也幾乎不會售出。'}[detail.saleWarning];
+     if(warning)panel.append(element('p',warning));nameCell.replaceChildren(panel);
+    }
+    const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,r.experience?Math.trunc(r.experience/10)+'%':''];
+    if(!storage)result.push(r.soldToday+'／'+r.soldYesterday,shelfRows.filter(s=>s.itemId===r.itemId).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—',moneyText(r.marketPrice),r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%'));
+    return [...result,actions];
+   });
+   tableRows(wh,headers,cells);
+  }
+ }
+}
 function renderWarehouseCommerce(commerce){
  const wh=$('account-warehouse-rows'),shelves=$('account-shelves-rows'),balance=$('account-balance-rows');
  wh.replaceChildren();shelves.replaceChildren();balance.replaceChildren();
@@ -135,28 +192,7 @@ function renderWarehouseCommerce(commerce){
    shelves.append(row);
   }
  }
- if(warehouse?.blocked){
-  wh.append(element('p','商品埋在垃圾裡，找不到了。請先掃除。'));
- }else if(warehouse){
-  for(const storage of [true,false]){
-   wh.append(element('h4',storage?'保管倉庫':'販賣倉庫'));
-   const rows=warehouse.rows.filter(r=>r.storage===storage);
-   if(!rows.length){wh.append(element('p','沒有庫存紀錄'));continue;}
-   const headers=['名稱','標準價格','維持費','數量／最大','熟練'];
-   if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');
-   headers.push('操作');
-   const cells=rows.map(r=>{
-    const name=sourceItemName(r.itemId),actions=element('div');
-    const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
-    if(r.count>0&&discard)commerceForm(actions,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
-    if(!storage&&r.count>0&&shelfRows.length)shelfForm(actions,r,shelfRows);
-    const result=[name,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,r.experience?Math.trunc(r.experience/10)+'%':''];
-    if(!storage)result.push(r.soldToday+'／'+r.soldYesterday,shelfRows.filter(s=>s.itemId===r.itemId).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—',moneyText(r.marketPrice),r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%'));
-    return [...result,actions];
-   });
-   tableRows(wh,headers,cells);
-  }
- }
+ renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
  if(b)tableRows(balance,['項目','資料'],[
   ['創業',b.foundedLabel],['職業',b.jobName],['爵位',b.dignityName+'（'+b.dignity+' pt）'],
@@ -188,7 +224,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- ownerId=null;
+ ownerId=null;warehouseType=0;
  for(const id of ['market','use','warehouse','shelves','balance']){$('account-'+id).hidden=true;$('account-'+id+'-rows').replaceChildren();}
 
  sweepOffer=null;$('account-sweep-section').hidden=true;sweep.hidden=true;$('account-sweep-advice').textContent='';

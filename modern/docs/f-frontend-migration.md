@@ -193,3 +193,6 @@ D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows
 
 ## F44 — D85–D90 正式帳號精確時間及真 HTTP 測試候選
 實讀 D90 b8258364339eda3982dae366573480f7486f9c68 的 account static allowlist、dev-local-account、publisher、original-r4-settlement-menu 及 D85 real process test。消費 ownerClock source/remaining/display/label，核對 nowSeconds-shop.time 與來源72h cap/負時間等待；以來源 label 顯示、不使用瀏覽器時鐘，舊 D 無 clock 時保留 sweep.availableHours 的整時回退。新增實際同源 HTTP 測試：直接讀 served F JS，以真 client register/login/gift/discard/正價 buy/stale CAS/logout，僅在無 D85 static authority 的歷史 checkout 明示 skip；本窗未執行真 process，不冒充通過。V8 時間受控1/1、語法通過；CI 待證。F39 raw job142024205422 JS1568/1568、F41 raw job142027933513 JS1578/1578，Perl皆2829/2829，0 fail/skip；均 D84 merge checkout。F40/F42 查時仍執行，F43 未見 run。未改後端、素材、規則。
+
+## F45 — stable account 倉庫分類／來源商品詳情與 USE 材料
+D90 原版 warehouse rows/types 與 marketItems、standard-street-module 的 materials/materialRoutes/proficiency/maxUseCountReason。十類僅過濾販售倉庫、不動保管倉庫；有持有才顯示原版商品詳情，以匹配 itemId/count/storage 的來源 marketItems 顯示標準價、維持費、相場、上下價及警告。無完整79列 DTO 不捏造詳情。USE 保留每次材料需求/持有/不足、熟練度與限制理由，不推導配方或擴權。D85 靜態白名單仍只含 logo/頭像，未請求未允許的供需 GIF 或商品圖。受控 V8 3/3、語法通過，非真 DOM/HTTP；CI 待核證。

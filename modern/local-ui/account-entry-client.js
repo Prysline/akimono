@@ -39,13 +39,23 @@ function marketView(rows){
     o.form.options.every(p=>plain(p)&&integer(p.count)&&p.count>0&&label(p.label))?
     {available:o.form.available,reason:label(o.form.reason)?o.form.reason:null,options:o.form.options.map(p=>({count:p.count,label:p.label}))}:null}));
 }
+function materialView(o){
+ if(!Array.isArray(o.materials)||!Array.isArray(o.materialRoutes)||o.materials.length!==o.materialRoutes.length||
+    o.materials.some((m,i)=>!plain(m)||!itemId(m.itemId)||!integer(m.count)||m.count<1||
+      !plain(o.materialRoutes[i])||o.materialRoutes[i].itemId!==m.itemId||o.materialRoutes[i].required!==m.count||
+      !label(o.materialRoutes[i].name)||!integer(o.materialRoutes[i].owned)||!integer(o.materialRoutes[i].missing)))return null;
+ return o.materialRoutes.map(r=>({itemId:r.itemId,name:r.name,required:r.required,owned:r.owned,missing:r.missing}));
+}
 function useView(rows){
  if(!Array.isArray(rows)||rows.some(o=>!plain(o)||!itemId(o.itemId)||!integer(o.useId)||!label(o.itemName)||
     !label(o.useName)||!integer(o.owned)||!integer(o.maxUseCount)||!integer(o.moneyPerUse)||
     !integer(o.timePerUseSeconds)||typeof o.canUse!=='boolean'||typeof o.singleUseOnly!=='boolean'))return null;
  return rows.map(o=>({itemId:o.itemId,useId:o.useId,itemName:o.itemName,useName:o.useName,owned:o.owned,
    maxUseCount:o.maxUseCount,moneyPerUse:o.moneyPerUse,timePerUseSeconds:o.timePerUseSeconds,
-   canUse:o.canUse,singleUseOnly:o.singleUseOnly,reason:label(o.reason)?o.reason:null}));
+   canUse:o.canUse,singleUseOnly:o.singleUseOnly,reason:label(o.reason)?o.reason:null,
+   ...(Object.hasOwn(o,'materials')?{materials:materialView(o)}:{}),
+   ...(integer(o.proficiency)&&integer(o.requiredProficiency)?{proficiency:o.proficiency,requiredProficiency:o.requiredProficiency}:{}),
+   ...(label(o.maxUseCountReason)?{maxUseCountReason:o.maxUseCountReason}:{})}));
 }
 function commerceReceipt(path,v,payload){
  const d=v.details;
@@ -60,6 +70,18 @@ function commerceReceipt(path,v,payload){
 }
 
 const integerFields=(o,keys)=>keys.every(k=>integer(o[k]));
+function warehouseDetail(rows){
+ if(!Array.isArray(rows)||rows.length!==79||new Set(rows.map(r=>r?.itemId)).size!==79||
+    rows.some(r=>!plain(r)||!itemId(r.itemId)||typeof r.storage!=='boolean'||
+      !integerFields(r,['count','standardPrice','compiledCost','stockLimit','displayedStock'])||
+      !['marketPrice','lowestPrice','highestPrice'].every(k=>r[k]===null||integer(r[k]))||
+      ![null,'not-listable','no-sales','rare-sales'].includes(r.saleWarning)||
+      !plain(r.balance)||!label(r.balance.label)||!(r.balance.percent===null||integer(r.balance.percent))))return null;
+ return rows.map(r=>({itemId:r.itemId,storage:r.storage,count:r.count,standardPrice:r.standardPrice,
+   compiledCost:r.compiledCost,stockLimit:r.stockLimit,displayedStock:r.displayedStock,
+   marketPrice:r.marketPrice,lowestPrice:r.lowestPrice,highestPrice:r.highestPrice,saleWarning:r.saleWarning,
+   balance:{label:r.balance.label,percent:r.balance.percent}}));
+}
 function warehouseView(v){
  if(!plain(v)||typeof v.blocked!=='boolean'||!Array.isArray(v.rows)||!Array.isArray(v.types)||
     v.types.length!==10||!v.types.every((t,i)=>plain(t)&&t.id===i+1&&label(t.name))||
@@ -72,7 +94,7 @@ function warehouseView(v){
    itemId:r.itemId,storage:r.storage,typeId:r.typeId,count:r.count,experience:r.experience,soldToday:r.soldToday,
    soldYesterday:r.soldYesterday,compiledCost:r.compiledCost,stockLimit:r.stockLimit,standardPrice:r.standardPrice,
    marketPrice:r.marketPrice,balance:{label:r.balance.label,percent:r.balance.percent}
- }))};
+ })),...(Object.hasOwn(v,'marketItems')?{marketItems:warehouseDetail(v.marketItems)}:{})};
 }
 function discardView(rows){
  if(!Array.isArray(rows)||rows.some(r=>!plain(r)||!itemId(r.itemId)||!integer(r.owned)||r.owned<1||
