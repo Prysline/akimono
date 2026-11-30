@@ -210,3 +210,147 @@ jobs:
           path: ${{ runner.temp }}/c71-browser/
           if-no-files-found: warn
           retention-days: 30
+
+  f29-map-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: F29 exact tree and unchanged source-map unit tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          test "$(git rev-parse 'HEAD^{tree}')" = '82134a4eb16da47442e9fe79a8ea8ab2541403ad'
+          test -z "$(git status --porcelain)"
+          node --test modern/tests/f28-source-map-ui.test.mjs
+          mkdir -p "$RUNNER_TEMP/c90-map" "$RUNNER_TEMP/c90-pw"
+          npm install --prefix "$RUNNER_TEMP/c90-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c90-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real Chromium absent server DTO and controlled fixture raster states
+        run: |
+          set -euo pipefail
+          cat >"$RUNNER_TEMP/c90-pw/map.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {spawn} from 'node:child_process';
+          import {mkdtemp,rm,readFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {join} from 'node:path';
+          import {tmpdir} from 'node:os';
+          import {chromium} from 'playwright';
+          const out=join(process.env.RUNNER_TEMP,'c90-map'),dir=await mkdtemp(join(tmpdir(),'c90-map-'));
+          const fixtureFile=await readFile('modern/tests/f28-source-map-ui.test.mjs','utf8');
+          const start=fixtureFile.indexOf('const town=()=>'),end=fixtureFile.indexOf('const flatten=',start);
+          assert.ok(start>=0&&end>start);
+          const {town,home}=new Function(fixtureFile.slice(start,end)+';return {town,home};')();
+          const manifest=JSON.parse(await readFile('modern/local-ui/assets/manifest.json','utf8'));
+          const child=spawn(process.execPath,['scripts/dev-local.mjs'],{cwd:'modern',env:{...process.env,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:dir,AKIMONO_E2E_FIXED_NOW:'896401',AKIMONO_E2E_DETERMINISTIC_RNG:'0'},stdio:['ignore','pipe','pipe']});
+          let browser,page,timer,stderr='',stage='boot';
+          child.stderr.on('data',b=>stderr+=b);
+          const log=(k,v)=>console.log('C90 '+k+' '+JSON.stringify(v));
+          try{
+            const url=await Promise.race([new Promise((resolve,reject)=>{let s='';child.stdout.on('data',b=>{s+=b;const m=s.match(/http:\/\/127\.0\.0\.1:\d+/);if(m)resolve(m[0]);});child.once('error',reject);child.once('exit',c=>reject(Error('exit '+c+' '+stderr)));}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('boot timeout '+stderr)),30000);})]).finally(()=>clearTimeout(timer));
+            const getState=async()=>await(await fetch(url+'/api/state')).json();
+            const initial=await getState();
+            assert.equal(Object.hasOwn(initial,'townScenery'),false);
+            assert.equal(Object.hasOwn(initial,'hometownView'),false);
+            browser=await chromium.launch({headless:true});
+            const errors=[],writes=[];
+            async function open(mode){
+              const p=await browser.newPage({viewport:{width:1280,height:900}});
+              p.on('pageerror',e=>errors.push(e.message));
+              p.on('request',r=>{if(r.method()!=='GET'&&r.method()!=='HEAD')writes.push(r.method()+' '+r.url());});
+              if(mode!=='actual'){
+                await p.route('**/api/state',async route=>{
+                  const real=await route.fetch(),body=await real.json();
+                  const t=town(),h=home();
+                  if(mode==='malformed'){t.slots[0].assets[1]='../../outside.png';h.tiles[1].link.form=102;}
+                  await route.fulfill({response:real,json:{...body,townScenery:t,hometownView:h}});
+                });
+              }
+              if(mode==='failure')await p.route('**/assets/image/map/mapsignslime.png',r=>r.abort('failed'));
+              const stateResponse=p.waitForResponse(r=>r.url()===url+'/api/state');
+              await p.goto(url,{waitUntil:'domcontentloaded'});await stateResponse;
+              await p.waitForFunction(()=>document.getElementById('world-id').textContent==='尚未建立'&&document.getElementById('market-offers').textContent.includes('請先建立商店或載入存檔'));
+              return p;
+            }
+            stage='actual absent DTO';
+            page=await open('actual');
+            assert.equal(await page.locator('#town-tab').isDisabled(),true);
+            assert.equal(await page.locator('#hometown-tab').isDisabled(),true);
+            assert.equal(await page.locator('#home-town-link').isDisabled(),true);
+            assert.equal(await page.locator('#town-map table,#hometown-map table').count(),0);
+            log('ACTUAL_ABSENT_DTO',{bothDisabled:true,formalDTOIntegration:false});
+            await page.close();
+            stage='malformed DTO';
+            page=await open('malformed');
+            assert.equal(await page.locator('#town-tab').isDisabled(),true);
+            assert.equal(await page.locator('#hometown-tab').isDisabled(),true);
+            assert.equal(await page.locator('#town-map table,#hometown-map table').count(),0);
+            await page.close();
+            stage='controlled one raster fails';
+            page=await open('failure');
+            await page.locator('[data-group=info]').click();
+            await page.locator('#town-tab').click();
+            const arena=page.locator('#town-map [data-source-label="競技場"]');
+            await arena.waitFor({state:'visible'});
+            await page.waitForFunction(()=>{const a=document.querySelector('#town-map [data-source-label="競技場"]');return a&&[...a.querySelectorAll('img')].every(i=>i.complete)&&[...a.querySelectorAll('img')].filter(i=>i.naturalWidth>0).length===1;});
+            assert.equal(await arena.locator('.source-map-label').isVisible(),true);
+            assert.equal(await arena.isDisabled(),true);
+            assert.equal(await arena.getAttribute('aria-label'),'競技場');
+            await page.screenshot({path:join(out,'01-partial-failure.png')});
+            log('CONTROLLED_PARTIAL_FAILURE',{label:await arena.innerText(),loaded:1,failed:1});
+            await page.close();
+            stage='controlled healthy raster and guest navigation';
+            page=await open('healthy');
+            await page.locator('[data-group=info]').click();await page.locator('#town-tab').click();
+            await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('#town-map img,#hometown-map img')];return imgs.length>0&&imgs.every(i=>i.complete&&i.naturalWidth>0);});
+            assert.equal(await page.locator('#town-map tr').count(),7);
+            assert.equal(await page.locator('#hometown-map tr').count(),7);
+            assert.equal(await page.locator('#town-map [data-source-label="競技場"] .source-map-label').isVisible(),false);
+            assert.equal(await page.locator('#town-map button:not([disabled])').count(),2);
+            assert.equal(await page.locator('#hometown-map button:not([disabled])').count(),0);
+            assert.ok((await page.locator('#town-map').innerText()).includes('<玩家>'));
+            assert.equal(await page.locator('#town-map img[title="原文 <b>"]').count(),1);
+            assert.equal(await page.locator('#town-map b').count(),0);
+            const assets=await page.evaluate(()=>[...new Set([...document.querySelectorAll('#town-map img,#hometown-map img')].map(i=>i.getAttribute('src')).concat([...document.querySelectorAll('#town-map td.source-map-road,#hometown-map td.source-map-road')].map(e=>e.style.backgroundImage.slice(5,-2))))]);
+            for(const asset of assets){
+              assert.ok(asset.startsWith('/assets/image/map/'),asset);
+              const expected=manifest.assets[asset.slice(8)];assert.ok(expected,asset);
+              const res=await fetch(url+asset);assert.equal(res.status,200,asset);
+              assert.equal(createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('hex'),expected.sha256,asset);
+            }
+            await page.screenshot({path:join(out,'02-town.png')});
+            await page.locator('#town-map button[aria-label="市場"]').click();assert.equal(await page.locator('#tab-market').isVisible(),true);
+            await page.locator('[data-group=info]').click();await page.locator('#town-tab').click();
+            await page.locator('#town-map button[aria-label="圖書館"]').click();assert.equal(await page.locator('#tab-library').isVisible(),true);
+            await page.locator('[data-group=facility]').click();await page.locator('#hometown-tab').click();
+            assert.equal(await page.locator('#tab-hometown').isVisible(),true);
+            await page.screenshot({path:join(out,'03-hometown.png')});
+            assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+            assert.deepEqual(await getState(),initial);
+            log('CONTROLLED_HEALTHY',{assetsVerified:assets.length,townRows:7,hometownRows:7,enabledGuestLinks:2,writes:0,pageErrors:0,formalPlayerAcceptance:false,formalDTOIntegration:false});
+          }catch(e){console.error('C90 stage='+stage,e);if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});process.exitCode=1;}
+          finally{clearTimeout(timer);if(browser)await browser.close();if(child.exitCode===null&&child.signalCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill();});await rm(dir,{recursive:true,force:true});}
+          NODE
+          node --check "$RUNNER_TEMP/c90-pw/map.mjs"
+          set +e
+          node "$RUNNER_TEMP/c90-pw/map.mjs" 2>&1 | tee "$RUNNER_TEMP/c90-map/browser.log"
+          status=$?
+          set -e
+          test -z "$(git status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c90-f29-map-browser
+          path: ${{ runner.temp }}/c90-map/
+          if-no-files-found: warn
+          retention-days: 30
