@@ -390,7 +390,7 @@ jobs:
           node --test --test-concurrency=1 "$target"
           rm -f "$target"
           test -z "$(git status --porcelain)"
-  controlled-active-sale-history:
+  controlled-medicine-sale-history:
     if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -419,25 +419,13 @@ jobs:
           test "$(git hash-object modern/src/original-r4-cross-period-candidate.mjs)" = 'd014704c08661a238e050c2cc9da36d4bfa599f6'
           test "$(git hash-object modern/src/original-r4-reviewed-world-time.mjs)" = '4ae692f5a69d256e202fdebcca421c5901881d16'
           test -z "$(git status --porcelain)"
-      - name: C89 fixed world identities, unchanged source RNG and actual legal acquisition
+      - name: C94 source #30 legal market acquisition, server-generated world identity and unchanged RNG
         run: |
           set -euo pipefail
-          http=modern/tests/c89-market-history.mjs
-          oldroot="$RUNNER_TEMP/c89-d69"
-          export C89_LOADER="$RUNNER_TEMP/c89-world-id-loader.mjs"
-          test ! -e "$C89_LOADER"
-          cat >"$C89_LOADER" <<'LOADER'
-          export async function resolve(specifier,context,nextResolve){
-            if(specifier==='node:crypto' && context.parentURL?.endsWith('/modern/scripts/dev-local.mjs')){
-              const source="export * from 'node:crypto'; export const randomUUID=()=>process.env.C89_WORLD_ID;";
-              return {url:'data:text/javascript,'+encodeURIComponent(source),shortCircuit:true};
-            }
-            return nextResolve(specifier,context);
-          }
-          LOADER
-          node --check "$C89_LOADER"
+          http=modern/tests/c94-market-history.mjs
+          oldroot="$RUNNER_TEMP/c94-d69"
           test ! -e "$http" && test ! -e "$oldroot"
-          trap 'rm -f "$http" "$C89_LOADER"; git worktree remove --force "$oldroot" 2>/dev/null || true' EXIT
+          trap 'rm -f "$http"; git worktree remove --force "$oldroot" 2>/dev/null || true' EXIT
           git worktree add --detach "$oldroot" 'c3ef30dad698842f317b21bc5b12a8742211e6b7'
           test "$(git -C "$oldroot" rev-parse 'HEAD^{tree}')" = '2b2d223043dbdf6ed64810fed91edb83702a8fd4'
           cat >"$http" <<'NODE'
@@ -451,8 +439,8 @@ jobs:
           const oldRoot=process.env.C83_OLD_ROOT,newRoot=process.cwd();
           const fixedNow='1002600';
           const absentCarry=value=>assert.ok(!JSON.stringify(value).includes('sourceDemandBase'),'command-local carry must not enter public or persisted wire');
-          async function boot(root,dir,id){
-           const child=spawn(process.execPath,['--experimental-loader',process.env.C89_LOADER,'scripts/dev-local.mjs'],{cwd:join(root,'modern'),env:{...process.env,C89_WORLD_ID:id,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:dir,AKIMONO_E2E_FIXED_NOW:fixedNow,AKIMONO_E2E_DETERMINISTIC_RNG:'0',AKIMONO_REVIEWED_CROSS_PERIOD:'1',AKIMONO_REVIEWED_MARKET_COMMERCE:'1'},stdio:['ignore','pipe','pipe']});
+          async function boot(root,dir){
+           const child=spawn(process.execPath,['scripts/dev-local.mjs'],{cwd:join(root,'modern'),env:{...process.env,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:dir,AKIMONO_E2E_FIXED_NOW:fixedNow,AKIMONO_E2E_DETERMINISTIC_RNG:'0',AKIMONO_REVIEWED_CROSS_PERIOD:'1',AKIMONO_REVIEWED_MARKET_COMMERCE:'1'},stdio:['ignore','pipe','pipe']});
            let stderr='';child.stderr.on('data',b=>stderr+=b);
            const stop=()=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():new Promise(resolve=>{child.once('exit',resolve);child.kill();});
            try{
@@ -464,21 +452,22 @@ jobs:
           const ok=(r,code='COMMITTED')=>{assert.equal(r.code,code,JSON.stringify({code:r.code,error:r.error,reason:r.details?.reason}));absentCarry(r);return r.state;};
           const slots=dir=>Promise.all(['world-a.json','world-b.json'].map(f=>readFile(join(dir,f),'utf8')));
           const inventory=async(dir,rel='')=>{const rows=[];for(const name of (await readdir(join(dir,rel))).sort()){const path=join(rel,name),full=join(dir,path),st=await lstat(full);assert.ok(!st.isSymbolicLink());if(st.isDirectory()){rows.push([path,'dir',st.mode&511]);rows.push(...await inventory(dir,path));}else{assert.ok(st.isFile());rows.push([path,'file',st.mode&511,Math.floor(st.mtimeMs/1000),createHash('sha256').update(await readFile(full)).digest('hex')]);}}return rows;};
-          async function createCrossing(root,dir,t,id){
-           let server=await boot(root,dir,id);
+          async function createCrossing(root,dir,t){
+           let server=await boot(root,dir);
            try{
-           let state=ok(await server.post('/api/initialize'));assert.equal(state.world.worldId,id);
+           let state=ok(await server.post('/api/initialize'));const id=state.world.worldId;assert.match(id,/^[0-9a-f-]{36}$/i);
            state=ok(await server.post('/api/open-shop',{expectedRevision:state.world.revision,ownerName:'來源玩家',shopName:'跨期稽核商店'}));
            const cmd=async(route,body)=>{const r=await server.post(route,{expectedRevision:state.world.revision,...body});state=ok(r);return r;};
            for(let n=0;n<6;n++)await cmd('/api/advance-reviewed-time',{minutes:60});
            assert.equal(state.secondsUntilSettlement,1800);
-           const offer=state.marketOffers.find(x=>x.itemId===10&&x.canBuy);
-           if(!offer){t.diagnostic('C89_SAMPLE '+JSON.stringify({id,coverage:'no-legal-offer',compatibility:'not-tested'}));return null;}
-           const count=Math.min(20,offer.marketStock,offer.limit-state.shop.item[9],Math.floor(state.shop.money/Math.max(1,offer.price)));
-           if(count<1){t.diagnostic('C89_SAMPLE '+JSON.stringify({id,coverage:'no-affordable-legal-count',compatibility:'not-tested'}));return null;}
-           await cmd('/api/buy',{itemId:10,requestedCount:count,marketShelf:offer.shelf,expectedPrice:offer.price});
-           await cmd('/api/showcase',{itemId:10,shelf:0,per:100});
-           assert.equal(state.shop.showcase[0],10);assert.ok(state.shop.item[9]>0);
+           const offer=state.marketOffers.find(x=>x.itemId===30&&x.canBuy&&x.price>0);
+           if(!offer){t.diagnostic('C94_SAMPLE '+JSON.stringify({id,coverage:'no-legal-offer',compatibility:'not-tested'}));return null;}
+           const count=Math.min(20,offer.marketStock,offer.limit-state.shop.item[29],Math.floor(state.shop.money/Math.max(1,offer.price)));
+           if(count<1){t.diagnostic('C94_SAMPLE '+JSON.stringify({id,coverage:'no-affordable-legal-count',compatibility:'not-tested'}));return null;}
+           const purchase=await cmd('/api/buy',{itemId:30,requestedCount:count,marketShelf:offer.shelf,expectedPrice:offer.price});
+           assert.equal(purchase.details.purchasedCount,count);
+           await cmd('/api/showcase',{itemId:30,shelf:0,per:100});
+           assert.equal(state.shop.showcase[0],30);assert.equal(state.shop.item[29],count);
            const saved=await server.post('/api/save',{expectedRevision:state.world.revision,expectedGeneration:0});
            state=ok(saved,'SAVED');const first=state.world;
            const crossing=await cmd('/api/advance-reviewed-time',{minutes:60});
@@ -489,23 +478,23 @@ jobs:
            assert.equal(stale.ok,false);assert.deepEqual(stale.state.world,second);assert.equal(stale.state.historyCommands,history);
            state=ok(await server.post('/api/save',{expectedRevision:second.revision,expectedGeneration:1}),'SAVED');
            const raw=await slots(dir);for(const x of raw)assert.ok(!x.includes('sourceDemandBase'));
-           await server.stop();server=await boot(root,dir,id);
+           await server.stop();server=await boot(root,dir);
            state=ok(await server.post('/api/load'),'LOADED');
            assert.deepEqual(state.world,second);assert.equal(state.save.generation,2);
            assert.deepEqual(await slots(dir),raw);
-           const stats={id,stockAtCrossing:first.shops[0].item[9],firstRevision:first.revision,secondRevision:second.revision,boundarySales:crossing.details.settlementReceipt.naturalSaleCount,totalSales:crossing.details.naturalSaleCount,sameVersionReplay:true};
-           t.diagnostic('C83_HTTP_CROSSING '+JSON.stringify(stats));
+           const stats={id,itemId:30,paidUnitPrice:offer.price,stockAtCrossing:first.shops[0].item[29],firstRevision:first.revision,secondRevision:second.revision,boundarySales:crossing.details.settlementReceipt.naturalSaleCount,totalSales:crossing.details.naturalSaleCount,sameVersionReplay:true};
+           t.diagnostic('C94_HTTP_CROSSING '+JSON.stringify(stats));
            return {first,second,raw,stats,inventory:await inventory(dir)};
            }finally{await server.stop();}
           }
-          test('C89 controlled 12 predefined worlds: D69 actual sale, D70 exact replay or classified incompatibility',{timeout:1200000},async t=>{
+          test('C94 single predefined source medicine scenario: D69 actual sale and D70 exact replay',{timeout:1200000},async t=>{
            assert.ok(oldRoot);const results=[];
-           for(let i=1;i<=12;i++){
-           const id='c8900000-0000-4000-8000-'+String(i).padStart(12,'0');
+           // Single preregistered scenario; no chosen UUID, no reroll and no RNG injection.
+           {
            const dir=await mkdtemp(join(tmpdir(),'c83-old-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-           const observed=await createCrossing(oldRoot,dir,t,id);
-           if(!observed){results.push({id,coverage:'no-acquisition'});continue;}
-           let server=await boot(newRoot,dir,id),classification;
+           const observed=await createCrossing(oldRoot,dir,t);
+           assert.ok(observed,'C94 no legal positive-price medicine acquisition; coverage not established');
+           let server=await boot(newRoot,dir),classification;
            try{
            const loaded=await server.post('/api/load');absentCarry(loaded);
            if(loaded.ok){
@@ -519,17 +508,17 @@ jobs:
            }
            assert.deepEqual(await slots(dir),observed.raw);
            }finally{await server.stop();}
-           server=await boot(oldRoot,dir,id);
+           server=await boot(oldRoot,dir);
            try{const restored=ok(await server.post('/api/load'),'LOADED');assert.deepEqual(restored.world,observed.second);assert.equal(restored.save.generation,2);assert.deepEqual(await slots(dir),observed.raw);}
            finally{await server.stop();}
            assert.deepEqual(await inventory(dir),observed.inventory,'historical reads must preserve all persisted source files, modes and mtimes');
            const result={...observed.stats,classification,saleCoverage:observed.stats.boundarySales>0?'boundary-sale-hit':observed.stats.totalSales>0?'residual-only-sale-hit':'no-sale-hit',slotBytesPreserved:true,sourceInventoryPreserved:true,oldVersionStillExact:true,formalCompatibilityDecision:false,controlled:true};
-           results.push(result);t.diagnostic('C89_SAMPLE '+JSON.stringify(result));
+           results.push(result);t.diagnostic('C94_SAMPLE '+JSON.stringify(result));
            }
            const hits=results.filter(x=>x.totalSales>0),boundaryHits=results.filter(x=>x.boundarySales>0),incompatible=results.filter(x=>x.classification&&x.classification!=='latest-exact');
-           t.diagnostic('C89_SUMMARY '+JSON.stringify({samples:results.length,acquired:results.filter(x=>x.classification).length,hits:hits.length,boundaryHits:boundaryHits.length,incompatible:incompatible.map(x=>({id:x.id,classification:x.classification})),formalPlayerAcceptance:false}));
-           assert.ok(hits.length>0,'C89 bounded controlled sale coverage NOT HIT; no active-sale compatibility claim');
-           assert.equal(incompatible.length,0,'C89 historical compatibility defect; do not accept fallback or refusal');
+           t.diagnostic('C94_SUMMARY '+JSON.stringify({samples:results.length,acquired:results.filter(x=>x.classification).length,hits:hits.length,boundaryHits:boundaryHits.length,incompatible:incompatible.map(x=>({id:x.id,classification:x.classification})),formalPlayerAcceptance:false}));
+           assert.equal(incompatible.length,0,'C94 historical compatibility defect; do not accept fallback or refusal');
+           assert.ok(hits.length>0,'C94 controlled #30 sale coverage NOT HIT; no active-sale compatibility claim');
           });
           
           NODE
