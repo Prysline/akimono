@@ -218,3 +218,37 @@ test('D85 F38 same-origin account entry serves only approved static bytes and so
  assert.equal((await c.call(a+'/logout',{})).status,200);
  assert.equal((await c.call(a+'/commerce')).status,401);
 });
+
+test('D92 served F39 client uses real account HTTP sweep, receipt, stale revision and source clock',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-f39-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),a='/api/account';
+ const js=await fetch(origin+'/account-entry-client.js');
+ assert.equal(js.status,200);
+ const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(await js.text()).toString('base64'));
+ // Only bridge fetch's cookie jar/origin for Node; every request goes to the
+ // actual subprocess, not a synthetic DTO or mocked account publisher.
+ const api=createAccountEntryClient(async(path,opts)=>{
+   assert.equal(opts.credentials,'same-origin');
+   const x=await c.call(path,opts.body===undefined?undefined:JSON.parse(opts.body));
+   return {status:x.status,json:async()=>x.json};
+ });
+ assert.equal((await api.commerce()).kind,'denied');
+ assert.equal((await api.register({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).kind,'ok');
+ assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
+ assert.equal((await c.call(a+'/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
+ assert.equal((await c.call(a+'/discard',{expectedRevision:4,itemId:79,count:5})).status,200);
+ const before=await api.commerce();
+ assert.equal(before.kind,'ok');assert.equal(before.revision,5);
+ assert.equal(before.sweep.canSweep,true);assert.equal(before.sweep.garbageKg,1);
+ const result=await api.sweep({expectedRevision:before.revision,requestedHours:1,shopId:1});
+ assert.equal(result.kind,'ok');assert.equal(result.revision,6);
+ assert.deepEqual(result.details,{shopId:100,effectiveHours:1,garbageRemoved:10000,timeSpentSeconds:1320});
+ const after=await api.commerce();
+ assert.equal(after.sweep.garbageKg,0);assert.equal(after.sweep.canSweep,false);
+ assert.equal(after.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-1320);
+ assert.deepEqual(await api.sweep({expectedRevision:before.revision,requestedHours:1}),{kind:'denied',code:'REVISION_CONFLICT'});
+ assert.deepEqual(await api.commerce(),after);
+ assert.equal((await api.logout()).kind,'ok');
+ assert.equal((await api.commerce()).kind,'denied');
+});

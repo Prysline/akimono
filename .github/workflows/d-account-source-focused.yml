@@ -26,7 +26,7 @@ jobs:
       - name: Stable account and source-stage tests
         working-directory: modern
         run: |
-          node --test --test-name-pattern='D8[1-9]|D9[01]|F3[78]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/r4-original-turn-trigger.test.mjs
+          node --test --test-name-pattern='D8[1-9]|D9[0-2]|F3[789]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/r4-original-turn-trigger.test.mjs
   source-event-regression:
     runs-on: ubuntu-latest
     steps:
