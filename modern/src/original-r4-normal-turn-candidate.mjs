@@ -2,9 +2,9 @@
  * Connects the same source pre-EVENT and full 17-key EVENT engine; does not
  * write a WorldState, issue a player action, or persist a proof by itself.
  */
-import {projectR4SortedInventoryPreEventTurn} from './original-r4-sorted-pre-event.mjs';
+import {projectR4SortedInventoryPreEventTurn,isStableSortedPreEventReview} from './original-r4-sorted-pre-event.mjs';
 import {projectR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
-import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE} from './original-r4-multi-event-order-fixture.mjs';
+import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE,isStableMultiEventReview} from './original-r4-multi-event-order-fixture.mjs';
 import {resolveR4HashOrders} from './original-r4-perl-hash-replay.mjs';
 import {createR4TimeDraws} from './r4-time-command-draws.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
@@ -14,6 +14,9 @@ const fail=s=>{throw new RangeError('R4 normal turn candidate: '+s)};
 export function projectR4NormalTurnCandidate({world,minutes,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,expectedInterpreter=null}){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.shops?.length!==1||world.streetId!=='standard-street')fail('one reviewed source shop required');
   if(reviewedEvents?.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||!reviewedEvents.support||!reviewedEvents.instant||!reviewedEvents.loto||!reviewedEvents.happy||!reviewedEvents.iron||!reviewedEvents.sword||reviewedEvents.guildbattle!==null||reviewedEvents.rebel!==null)fail('complete normal EVENT review required');
+  const stable=isStableSortedPreEventReview(reviewedR4);
+  if(stable!==isStableMultiEventReview(reviewedEvents)||
+     (stable?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1))fail('matching source identity reviews required');
   if(reviewedEvents.eventCodes.join(',')!==reviewedHash?.declarationOrder?.join(','))fail('EVENT catalog mismatch');
   const hash=resolveR4HashOrders({reviewed:reviewedHash,world,minutes,expectedInterpreter});
   validateR4PreEventPeriod({reviewed:reviewedDataRead,period:world.period,activeOrder:hash.activeOrder});

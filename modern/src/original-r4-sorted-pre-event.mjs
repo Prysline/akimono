@@ -9,6 +9,7 @@ import {reviewOriginalSoloSort,B47_SOLO_RANK_SOURCE}
 export const R4_SORTED_PRE_EVENT_SOURCE='r4-original-single-shop-SortDT-before-PLUS';
 const fail=x=>{throw new RangeError('R4 SortDT pre-EVENT: '+x);};
 const stableReviews=new WeakSet();
+export const isStableSortedPreEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewR4SortedPreEvent({turnSource,detailSource,readSource},{stableSingleSource=false}={}){
   if(typeof stableSingleSource!=='boolean')fail('explicit stable single shop review');
   const order=[

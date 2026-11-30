@@ -192,8 +192,8 @@ const eventReview=reviewOriginalR4MultiEventFixture({
   reviewedSwordEvent:street.reviewedB61Sword});
 const project=(world,minutes)=>projectR4NormalTurnCandidate({world,minutes,street,reviewedR4,reviewedDataRead,reviewedHash:hashReview,reviewedEvents:eventReview});
 const wire=state=>Object.entries(state).flat().join(',');
-function compareNormal(world,minutes){
-  const candidate=project(world,minutes),e=candidate.evidence;
+function compareNormal(world,minutes,projector=project){
+  const candidate=projector(world,minutes),e=candidate.evidence;
   const env={...process.env,PERL_HASH_SEED:e.seed,PERL_PERTURB_KEYS:'0'};
   const run=(script,input,argv=[])=>JSON.parse(execFileSync('perl',[script,...argv],{
     cwd:path.join(root,'modern/tests/original-perl'),encoding:'utf8',env,input:JSON.stringify(input)
@@ -221,7 +221,7 @@ function compareNormal(world,minutes){
     assert.deepEqual(value,after.shop[key],key);
   }
   assert.equal(candidate.committable,false);
-  assert.deepEqual(candidate,project(world,minutes),'same world/command is restart replayable');
+  assert.deepEqual(candidate,projector(world,minutes),'same world/command is restart replayable');
   return candidate;
 }
 test('R4 normal turn candidate shares one deterministic trace and actual Perl pre-EVENT and EVENT successor across source world',()=>{
@@ -780,4 +780,38 @@ test('D84 stable ID100 source pre-EVENT SortDT and PLUS match actual Perl from e
   const idOne=structuredClone(world);idOne.shops[0].id=1;
   assert.throws(()=>projectR4SortedInventoryPreEventTurn({...input,world:idOne,shopId:1,reviewedR4:stable}),/one stable active source shop required/);
   assert.equal(JSON.stringify(world),original);
+});
+
+
+import {reviewOriginalSupportEventCallbacks} from '../src/original-b57-support-event-callbacks.mjs';
+import {reviewOriginalInstantEventCallbacks} from '../src/original-instant-event-callbacks.mjs';
+import {reviewOriginalLotoStartfunc} from '../src/original-b58-loto-startfunc.mjs';
+import {reviewOriginalB60HappyEvent} from '../src/original-b60-happy-event-nowfunc.mjs';
+test('D87 controlled stable ID100 composed normal time matches source pre-EVENT and native Perl EVENT trace',()=>{
+ const {repository}=fresh(false,false),world=structuredClone(repository.read());
+ world.shops[0].id=100;
+ const options={stableSingleSource:true};
+ const src={itemDsl:source.itemDsl,turnSource:source.originalTurnSource,compilerSource:source.originalCompilerSource,readSource:source.originalDataReadSource,compiledCatalog:street.reviewedEventCatalog};
+ const support=reviewOriginalSupportEventCallbacks(src,options);
+ const instant=reviewOriginalInstantEventCallbacks(src,options);
+ const loto=reviewOriginalLotoStartfunc({...src,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},options);
+ const happy=reviewOriginalB60HappyEvent(src,options);
+ const stableSort=reviewR4SortedPreEvent({...src,detailSource:source.originalDetailSource},options);
+ const stableEvents=reviewOriginalR4MultiEventFixture({...src,reviewedSeven:seven,
+  reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,reviewedLotoCallbacks:loto,
+  reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
+ const args={world,minutes:60,street,reviewedR4:stableSort,reviewedDataRead,reviewedHash:hashReview,reviewedEvents:stableEvents};
+ const run=(w,minutes)=>projectR4NormalTurnCandidate({...args,world:w,minutes});
+ const original=JSON.stringify(world);
+ const first=compareNormal(world,60,run);
+ assert.equal(first.shops[0].id,100);
+ assert.equal(first.committable,false);
+ assert.equal(JSON.stringify(world),original);
+ const next={...world,shops:first.shops,market:first.market,period:first.period,nowSeconds:first.nowSeconds,revision:world.revision+1};
+ const second=compareNormal(next,60,run);
+ assert.equal(second.shops[0].id,100);
+ assert.throws(()=>projectR4NormalTurnCandidate({...args,reviewedR4}),/matching source identity/);
+ assert.throws(()=>projectR4NormalTurnCandidate({...args,reviewedEvents:eventReview}),/matching source identity/);
+ assert.throws(()=>run({...world,nowSeconds:1025980},1),/period settlement/);
+ assert.equal(JSON.stringify(world),original);
 });
