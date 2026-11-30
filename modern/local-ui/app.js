@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':name==='postal'?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -388,6 +388,128 @@ function syncSourceMaps(s){
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
     renderSourceMap($(kind+'-map'),model,selectTab);
   }
+}
+// B postal view projection. Only D may supply authorized mailbox data,
+// and must publish the inbox read transaction before returning its pre-read view.
+function sourcePostalModel(v){
+  const str=x=>typeof x==='string',id=x=>Number.isSafeInteger(x)&&x>0;
+  const peer=p=>p&&str(p.street)&&/^[A-Za-z0-9_]+$/.test(p.street)&&id(p.id)&&str(p.name)&&str(p.townLabel);
+  const views=['inbox','sent','compose','confirm'];
+  if(!v||v.committable!==false||!views.includes(v.view)||v.capacity!==5||
+     v.retentionSeconds!==172800||!Number.isSafeInteger(v.remaining)||v.remaining<0||v.remaining>5||
+     !Array.isArray(v.rows)||!Array.isArray(v.forms)||!Array.isArray(v.links)||
+     !(v.reason===null||str(v.reason)))return null;
+  const list=v.view==='inbox'||v.view==='sent',inbox=v.view==='inbox';
+  if(v.links.length!==3||v.links[0]?.route!=='letter'||v.links[1]?.route!=='letter'||
+     v.links[1]?.old!=='list'||v.links[2]?.route!=='letter'||v.links[2]?.form!=='make')return null;
+  const field=f=>f&&['hidden','checkbox','submit','text','select'].includes(f.type)&&
+    (f.name===null||str(f.name))&&
+    (f.type==='select'?str(f.name)&&str(f.townLabel)&&Number.isSafeInteger(f.column)&&f.column>=0&&
+      Array.isArray(f.options)&&f.options.every(o=>o&&Number.isSafeInteger(o.value)&&
+        (o.value===-1||o.value>0)&&str(o.label)&&typeof o.selected==='boolean'):
+      (f.value===null||str(f.value)))&&
+    (f.size===null||Number.isSafeInteger(f.size)&&f.size>0);
+  // Form definitions are presentation only. No raw action URL or native form submission.
+  if(!v.forms.every(f=>f&&f.action==='action.cgi'&&f.route==='letter'&&
+      Array.isArray(f.fields)&&f.fields.every(field)))return null;
+  if(list){
+    if(v.count!==v.rows.length||!Number.isSafeInteger(v.unread)||v.unread<0||
+       v.unread!==v.rows.filter(x=>x?.unread===true).length||
+       v.forms.length!==(v.rows.length?1:0))return null;
+    const seen=new Set();
+    for(const row of v.rows){
+      if(!row||!id(row.no)||seen.has(row.no)||typeof row.unread!=='boolean'||
+         row.status!==(row.unread?'未読':inbox?'受信':'送信')||!str(row.timeLabel)||
+         !peer(row.peer)||!str(row.title)||!str(row.msg))return null;
+      seen.add(row.no);
+      if(inbox){
+        if(row.reply?.route!=='letter'||row.reply.form!=='make'||
+           row.reply.selection?.[row.peer.street]!==row.peer.id)return null;
+      }else if(row.reply!==null)return null;
+    }
+    if(inbox?v.readCommand?.kind!=='read':v.readCommand!==null||
+        v.sharedDeletionWarning!=='相手のところからも削除されます')return null;
+    if(v.forms.length){
+      const f=v.forms[0].fields,checks=f.filter(x=>x.type==='checkbox');
+      if(checks.length!==v.rows.length||checks.some((x,i)=>x.name!=='del_'+v.rows[i].no||x.value!=='1')||
+         !f.some(x=>x.type==='hidden'&&x.name==='mode'&&x.value==='delete')||
+         !f.some(x=>x.type==='submit'&&x.value==='選択した手紙を削除'))return null;
+    }
+  }else{
+    if(v.rows.length||v.forms.length>1)return null;
+    if(v.preview){
+      if(v.view!=='confirm'||!peer(v.preview.recipient)||!str(v.preview.title)||!str(v.preview.msg)||
+         v.forms.length!==1)return null;
+    }else if(v.forms.length){
+      if(!Number.isSafeInteger(v.recipientColumns)||v.recipientColumns<1||
+         !v.forms[0].fields.some(x=>x.type==='text'&&x.name==='title'&&x.size===40)||
+         !v.forms[0].fields.some(x=>x.type==='text'&&x.name==='msg'&&x.size===60))return null;
+    }
+  }
+  return v;
+}
+function renderSourcePostal(parent,v){
+  parent.replaceChildren();if(!v)return;
+  const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+  const disabledButton=(label)=>{
+    const b=el('button',label,'text-link');b.type='button';b.disabled=true;b.title='待正式郵局介面接線';return b;
+  };
+  const nav=el('div','','postal-nav');
+  for(const [view,label] of [['inbox','收信箱'],['sent','寄信箱'],['compose','寫信']]){
+    if(v.view===view||v.view==='confirm'&&view==='compose')nav.append(el('strong','［'+label+'］'));
+    else nav.append(disabledButton('［'+label+'］'));
+  }
+  parent.append(nav,el('hr'));
+  if(v.reason)parent.append(el('p',v.reason,'postal-source-error'));
+  if(v.view==='inbox'||v.view==='sent'){
+    const inbox=v.view==='inbox';
+    const summary=inbox?(v.count?'目前有 '+v.count+' 封信，其中 '+v.unread+' 封未讀。':'目前沒有收到信件。')+
+      ' 信件超過 48 小時會消失。':v.count?'已寄出 '+v.count+' 封信，其中 '+v.unread+' 封對方尚未閱讀。':
+      '目前沒有已寄出的信件，最多可寄出 '+v.capacity+' 封。';
+    parent.append(el('p',summary,'help-text'));
+    for(const row of v.rows){
+      const box=el('article','','postal-letter'),head=el('div','','postal-letter-head');
+      const check=el('input');check.type='checkbox';check.name='del_'+row.no;check.value='1';check.disabled=true;
+      check.setAttribute('aria-label','選擇信件 '+row.no);
+      head.append(check,el(row.unread?'strong':'span',(row.unread?'未讀':inbox?'收信':'寄信')+'：'+row.timeLabel+
+        ' … '+(inbox?'from：':'to：')+row.peer.name+'（'+row.peer.townLabel+'）'));
+      if(inbox)head.append(disabledButton('［回信］'));
+      const body=el('div','','postal-letter-body');
+      body.append(el('div','「'+row.title+'」'),el('div',row.msg));
+      box.append(head,body);parent.append(box,el('hr'));
+    }
+    if(v.rows.length){
+      parent.append(disabledButton('刪除所選信件'));
+      if(!inbox)parent.append(el('p','（'+v.sharedDeletionWarning+'）','muted'));
+    }
+    return;
+  }
+  if(v.preview){
+    const p=v.preview;
+    parent.append(el('p','請確認以下寄信內容。','help-text'));
+    const body=el('div','','postal-letter-body');
+    body.append(el('div','收件者：'+p.recipient.name+'（'+p.recipient.townLabel+'）'),
+      el('div','標題：「'+p.title+'」'),el('div','內容：'+p.msg));parent.append(body);
+  }else if(v.forms.length){
+    parent.append(el('p','還可以寄出 '+v.remaining+' 封信。','help-text'));
+  }
+  for(const f of v.forms.flatMap(x=>x.fields)){
+    if(f.type==='hidden')continue;
+    if(f.type==='submit'){parent.append(disabledButton(f.value));continue;}
+    const label=el('label',f.type==='select'?f.townLabel:f.name==='title'?'標題（40 字以內）':'內容（400 字以內）','postal-field');
+    const field=el(f.type==='select'?'select':'input');
+    field.disabled=true;field.name=f.name;
+    if(f.type==='select')for(const o of f.options){
+      const opt=el('option',o.label);opt.value=String(o.value);opt.selected=o.selected;field.append(opt);
+    }else{field.type='text';field.value=f.value??'';field.size=f.size;}
+    label.append(field);parent.append(label);
+  }
+}
+function syncSourcePostal(s){
+  const model=sourcePostalModel(s?.postalView);
+  $('postal-tab').disabled=!model;
+  text('postal-status',model?'郵局資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器郵局資料。');
+  renderSourcePostal($('postal-view'),model);
 }
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'||
@@ -1233,6 +1355,7 @@ function showcaseTaxText(v,shelf,itemId){
 function showState(s){
   snapshot=s;
   syncSourceMaps(s);
+  syncSourcePostal(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);

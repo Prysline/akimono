@@ -508,3 +508,11 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .source-map-palace-shadow{position:relative;display:inline-block;vertical-align:baseline;isolation:isolate;background:transparent}
 .source-map-palace-shadow>img{display:block}
 .source-map-palace-shadow-ready::before{content:"";position:absolute;left:0;bottom:0;width:calc(100% + 8px);height:80px;background:url("/assets/preview-assets/map/shadows/consul.png") left bottom no-repeat;pointer-events:none;z-index:-1}
+
+/* F34 source postal list and inline letter content. No client-side mutation. */
+.postal-nav{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.postal-letter{text-align:left;max-width:500px;margin-inline:auto}
+.postal-letter-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.postal-letter-body{width:60%;min-width:min(100%,240px);margin:6px auto;padding:6px;background:#f0e9db;border:1px solid #a99d8e;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.postal-field{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:5px auto;justify-content:center}
+.postal-field input,.postal-field select{max-width:100%}

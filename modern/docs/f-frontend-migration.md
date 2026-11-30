@@ -149,3 +149,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F33 — 正式入庫的領主邸陰影接線（純視覺）
 
 實讀新版 ZIP town.html 的 map-shadow-host CSS（240×80 sprite＋8px、height80、left/bottom0、isolation、pointer-events:none）。本機逐 SHA256 核對原 manifest consul.png ff0f5a0cb4d8df20fb33ab79fcacb350d913ffabd2b9c22bc5843c1ef2676bd4、consul2.png ba50fd21dcffb3edd840442f9c1208cda2fe8061af76a417302d21a1d673c447 與 F30 shadow 4ba68509ede53b6dc3a9e148cd451a4b5521cf694bd10d9eb3aa5078006af756 三者與新版 ZIP 完全相符。僅配對已提交的領主邸原正常/叛亂圖片；圖載入成功才啟用陰影，缺圖仍保留 F29 文字備援；不在舊 arena/army/guild/market/request/library 造配對。D 原版投影決定 consul/consul2，瀏覽器不判斷叛亂、不擴大操作權限。新增受控回歸；真 HTTP/Chromium 與完整 CI 待核證。
+
+## F34 — B 郵局來源投影前端候選（唯讀、未接正式交易）
+
+實讀 B 2c5afad original-r4-postal-views.mjs 8fd9dd30d06a35639bdad2e610e315b438b119a0 及原版 letter.cgi 85f616d09a3bf5a76e36169152eff4245e626565、inc-letter.cgi 89a5f523c47d9a4c6659a91ebf310dfac662af07、inc-letter-form.cgi 7293ab673685b0fa9545f43fb2924fb84ebebc9a。保留收信/寄信/寫信、原排序、未讀、完整標題與內容 inline（不造 detail route）、peer/town、48h/5 封來源資訊、刪除 checkbox、回信、寫信原 select/text 欄與確認/重編輯；所有未接操作 disabled，無 native form submit 或發明 endpoint。只接受 D 後續提供的 state.postalView DTO，缺/不合法則停用並清空；D 必須在 ACL 及原 read command 成功發布後才回 pre-read inbox，F 不自行判斷身分、改已讀或刪通知。此欄名是提案，非正式 API；未接郵局交易、未開真 HTTP/browser。原文內容全部 textContent，禁止 raw HTML。受控測試待完整 CI。

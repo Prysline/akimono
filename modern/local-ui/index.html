@@ -50,7 +50,7 @@
           <button type="button" data-tab="hometown" id="hometown-tab" disabled>［住宅地］</button>
         </span>
         <span class="subgroup" data-subgroup="social" hidden>
-          <button type="button" disabled>［郵局］</button>
+          <button type="button" data-tab="postal" id="postal-tab" disabled>［郵局］</button>
           <button type="button" disabled>［宅配］</button>
           <button type="button" disabled>［留言板］</button>
           <button type="button" disabled>［私訊］</button>
@@ -423,6 +423,11 @@
       <h2 class="section-title">● 住宅地</h2>
       <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
       <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-postal" class="section pane" hidden>
+      <h2 class="section-title">● 郵局</h2>
+      <p id="postal-status" role="status">尚未取得原版伺服器郵局資料。</p>
+      <div id="postal-view"></div>
     </section>
     <section id="tab-staff" class="section pane" hidden>
       <h2 class="section-title">● 開發人員名錄（開発スタッフロール）</h2>
