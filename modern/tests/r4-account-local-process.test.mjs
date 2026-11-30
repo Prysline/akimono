@@ -155,8 +155,7 @@ test('D82 stable account HTTP refuses unowned work book and empty source market 
  assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
  const before=(await c.call(a+'/commerce')).json;
  assert.deepEqual(before.useOffers.filter(x=>x.itemId===13).map(x=>[x.useId,x.owned,x.timePerUseSeconds,x.randomSampleRequired,x.canUse]),[[0,0,7200,false,false],[1,0,14400,false,false]]);
- const q=before.marketOffers.find(x=>x.itemId===13);
- assert.equal(q.price,0);assert.equal(q.marketStock,0);assert.equal(q.canBuy,false);
+ assert.equal(before.marketOffers.some(x=>x.itemId===13),false,'empty original wholesale slots are absent from visible offers');
  const body={expectedRevision:before.revision,itemId:13,useId:0,requestedCount:2};
  const outsider=client(await first.ready);
  assert.equal((await outsider.call(a+'/use',body)).status,401);
@@ -165,7 +164,7 @@ test('D82 stable account HTTP refuses unowned work book and empty source market 
  assert.equal((await c.call(a+'/gift',body)).status,400);
  assert.equal((await c.call(a+'/use',body)).status,409);
  assert.equal((await c.call(a+'/use',{...body,useId:1})).status,409);
- assert.equal((await c.call(a+'/buy',{expectedRevision:before.revision,itemId:13,requestedCount:1,marketShelf:q.shelf,expectedPrice:0})).status,409);
+ assert.equal((await c.call(a+'/buy',{expectedRevision:before.revision,itemId:13,requestedCount:1,marketShelf:0,expectedPrice:0})).status,409);
  assert.deepEqual((await c.call(a+'/commerce')).json,before);
  const oldCookie=c.getCookie();await first.stop();
  const second=start(),next=client(await second.ready);next.setCookie(oldCookie);

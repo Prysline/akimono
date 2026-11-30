@@ -41,7 +41,7 @@ const street=createStandardStreetModule(source);
 const reviewedR4=reviewR4SortedPreEvent({turnSource:source.originalTurnSource,detailSource:source.originalDetailSource,readSource:source.originalDataReadSource});
 const reviewedDataRead=reviewR4PreEventItemOverlay({itemDsl:source.itemDsl,rebelDsl:source.rebelDsl,compilerSource:source.originalCompilerSource,turnSource:source.originalTurnSource,readSource:source.originalDataReadSource});
 
-function fresh(fullMarket=false){
+function fresh(fullMarket=false,seedPlus=true){
   const period=createOriginalPeriodSeed(reviewOriginalPeriodBootstrap({
     periodSource:source.originalPeriodSource,
     adminSource:source.originalAdminInitSource,
@@ -72,7 +72,7 @@ function fresh(fullMarket=false){
   };
   command('initialize-source-market');
   command('open-shop',{shopId:1,ownerName:'來源工匠',shopName:'來源鍛造店'});
-  command('reviewed-sparse-all-plus',{timespanSeconds:3600},Array(118).fill(0));
+  if(seedPlus)command('reviewed-sparse-all-plus',{timespanSeconds:3600},Array(118).fill(0));
   if(fullMarket){
     const offer=street.quoteMarketOffer(repository.read(),10);
     assert.ok(offer.canBuy);
@@ -82,20 +82,20 @@ function fresh(fullMarket=false){
   return {repository,command};
 }
 function args(world,minutes,randomDraws,scope=street){
-  return {world,shopId:1,minutes,randomDraws,reviewed:scope.reviewedB41,
+  return {world,shopId:world.shops[0].id,minutes,randomDraws,reviewed:scope.reviewedB41,
     reviewedAllPlus:scope.reviewedAllPlus,compiled:scope.reviewedGiftMapUse,
     reviewedB59Iron:scope.reviewedB59Iron,reviewedB60Happy:scope.reviewedB60Happy,
     reviewedB61Sword:scope.reviewedB61Sword,reviewedB62Map:scope.reviewedB62Map,
     reviewedB63Map:scope.reviewedB63Map,reviewedNayuta:scope.reviewedNayuta};
 }
-function compare(world,minutes,draws=Array(121).fill(0),scope=street){
+function compare(world,minutes,draws=Array(121).fill(0),scope=street,sortReview=reviewedR4){
   const prior=JSON.stringify(world);
   const perl=JSON.parse(execFileSync('perl',['original-r4-p3-pre-event-overlay-probe.pl'],{
     cwd:path.join(root,'modern/tests/original-perl'),encoding:'utf8',
     input:JSON.stringify({shop:world.shops[0],csv:world.market.originalWholesaleCsv,
       span:minutes*60,draws,events:world.period.eventState}),
   }));
-  const result=projectR4SortedInventoryPreEventTurn({...args(world,minutes,perl.consumed,scope),reviewedR4,reviewedDataRead,activeOrder:perl.activeOrder});
+  const result=projectR4SortedInventoryPreEventTurn({...args(world,minutes,perl.consumed,scope),reviewedR4:sortReview,reviewedDataRead,activeOrder:perl.activeOrder});
   const overlay=projectR4PreEventItemOverlay({reviewed:reviewedDataRead,world,activeOrder:perl.activeOrder,saleReview:scope.reviewedB41,plusReview:scope.reviewedAllPlus});
   assert.deepEqual(overlay.plusSeconds,perl.plus);
   assert.equal(result.committable,false);assert.equal(result.receipt.originalSortApplied,true);
@@ -759,4 +759,25 @@ test('D70 A42 reviewed market crossing retains source demand within command only
   }
   const legacy=projectR4CrossPeriodCandidate({...input,street});
   assert.ok(legacy.evidence.slices.every(s=>!Object.hasOwn(s.preEvent,'sourceDemandBase')));
+});
+
+// D84: controlled identity fixture, not a registered player's acquisition,
+// full EVENT successor, or permission to commit time to an account world.
+test('D84 stable ID100 source pre-EVENT SortDT and PLUS match actual Perl from empty market',()=>{
+  const {repository}=fresh(false,false),world=structuredClone(repository.read());
+  world.shops[0].id=100;
+  assert.equal(world.market.wholesale[12],0);
+  const stable=reviewR4SortedPreEvent({turnSource:source.originalTurnSource,detailSource:source.originalDetailSource,readSource:source.originalDataReadSource},{stableSingleSource:true});
+  const original=JSON.stringify(world);
+  const actual=compare(world,60,Array(121).fill(0),street,stable);
+  assert.equal(actual.shops[0].id,100);
+  assert.equal(actual.market.wholesale[12],1);
+  assert.equal(actual.shops[0].item[12],0);
+  assert.equal(actual.committable,false);
+  assert.equal(JSON.stringify(world),original);
+  const input={...args(world,60,Array(121).fill(0)),reviewedDataRead,activeOrder:[]};
+  assert.throws(()=>projectR4SortedInventoryPreEventTurn({...input,reviewedR4}),/only one original active named shop/);
+  const idOne=structuredClone(world);idOne.shops[0].id=1;
+  assert.throws(()=>projectR4SortedInventoryPreEventTurn({...input,world:idOne,shopId:1,reviewedR4:stable}),/one stable active source shop required/);
+  assert.equal(JSON.stringify(world),original);
 });
