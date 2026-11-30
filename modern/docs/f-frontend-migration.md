@@ -172,3 +172,6 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 
 ## F39 — stable account 掃除介面候選
 實讀 D83 `101ee4e757ea5116e4947dcf54257ed53cea18ff` 的 r4-account-http.mjs、publisher、original-r4-sweep.mjs 與 frozen core-sweep.cgi（720d950c288c44b2ac664193a7c9e96c5a2b18d0）。採用真 sweep DTO garbageKg/estimatedHours/availableHours/canSweep/options，原版 preset 與自訂時數，POST /api/account/sweep 僅 expectedRevision/requestedHours，沿用單次提交、unknown/recovery/拒絕；不自行清掃或裁切。修復 F38 將絕對 shop.time 誤作可用行動時間；改顯示 source sweep.availableHours（整小時），無 DTO 不顯示假數字。提交成功顯示真 receipt effectiveHours/timeSpentSeconds，重新讀取；未改原版規則、ID1 flow、後端、素材。受控 V8 3/3（非真 HTTP/browser），完整 CI 待證。D83 靜態同源 serving 仍待 D。市場／USE／丟棄／展示架／倉庫／收支及 B 畫面未在本切片宣告完成。
+
+## F40 — stable account 市場及 USE 接線（候選）
+D83 實讀 r4-account-http/publisher/standard-street-module、dev-local-account sourcePaths、original-r4-buy-form、core-shop-m/core-item-form。實際市場 offer 保留來源順序、shelf、price、marketStock/owned/canBuy，零庫存不列假商品；D83 帳號程序未供原版 buy form sourcePaths，故無 form 時僅原版自訂數量欄，不另造數量 preset、分頁或預檢公式。來源 USE offer 保留 canUse、maxUseCount、單次旗標、費用/時間，#79/0–4 用 /gift，#63/0–7、#13/0–1 用 /use；不送 ID/世界/RNG、不擴大後端能力。真 receipt 綁定 item/use/price，另核對目前 ownerId，未知不重送，成功重新讀取。原版 USE 完整材料、說明、預設數量仍待 DTO 接線；無 D83 正式靜態 serving。受控 V8 4/4、syntax parse，CI 待證，非真 HTTP/Chromium。未改素材、規則、舊 ID1 或後端。
