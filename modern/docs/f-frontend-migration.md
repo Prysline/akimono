@@ -107,3 +107,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F21 — D62 展示架銷售稅投影
 實讀 D74 original-r4-showcase-view.mjs 5d95208a9326cdae1a7ebe393781cd5747007c4d 與 core-inc-sc.cgi 2e328443f3f83bd862f56a540e1357b31917651d，附件 main/full 的稅欄。增加原版架數、銷售稅、稅率、稅模式欄；僅採 source r4-frozen-inc-sc.v1 且全架 index/itemId/空架一致、數字合法的 state.showcaseView，缺或不符顯示—，不同架同品保持各自稅值。F21 受控2/2，未重算稅或改交易。F17/18/19 原始 CI 查核 actual37bcc6328dc30adadaee02d87c101b23ed5e793e/job141602212574 JS1515/1516（乳牛skip1）、actual d74bc75528a0ebdc5a5a1375f8ec57797e0e5bb0/job141602597009 JS1518/1518、actual c1c9472dd596118666a64b05a51c62d6c151983f/job141603022013 JS1520/1520，皆 Perl2829/2829、fail0。F20 CI 46346482310 仍待。
+
+## F22 — D62 原版倉庫行、垃圾阻擋與分類
+實讀 D74 original-r4-warehouse-view.mjs ac2b63fbb1ad1b9a605a8b7b8511b5c97438faee、core-stock.cgi 8465b8dd3c0d2ef8c81078b617806fcc9ed469ae、D62 test 與附件 stock.html。state.warehouse 有效時保留其排序、storage、typeId、compiledCost、standardPrice、count/limit、soldToday/Yesterday、EXP、marketPrice/balance；count=0 但銷售/EXP仍列名，不生成商品明細連結。10分類只過濾販售，保管不受影響。D62 blocked 遮蔽表格，已接 sweep 時可進入打掃。存在但不合法的投影不回退；只有舊未接 projection 基底顯示既有持有列。新增供需文字/市價及分類圖，不計算供需/行情/交易，圖形原版 bar 另接。受控2/2，完整CI待核證。

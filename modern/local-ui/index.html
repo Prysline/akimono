@@ -221,18 +221,23 @@
 
     <section id="tab-stock" class="section pane" hidden>
       <h2 class="section-title">● 倉庫</h2>
-      <p class="page-intro">點選商品名稱可查看明細、設定展示架或使用商品。</p>
+      <p class="page-intro">點選有庫存的商品名稱可查看明細、設定展示架或使用商品。</p>
+      <p id="stock-projection-status" role="status"></p>
+      <div id="stock-blocked" hidden class="help-text"><p>小幫手：商品被垃圾淹沒，找不到商品了。先清掃店內吧。</p><button type="button" class="text-link" id="stock-sweep" data-go-tab="sweep" disabled>［前往打掃］</button></div>
+      <div id="stock-tables">
       <h3 class="sub-title">保管倉庫</h3>
       <div class="table-scroll"><table class="warehouse-table">
         <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>持有／上限</th><th>熟練度</th></tr></thead>
         <tbody id="storage-inventory"><tr><td colspan="5">目前沒有保管商品</td></tr></tbody>
       </table></div>
       <h3 class="sub-title">販售倉庫</h3>
+      <nav id="warehouse-categories" class="warehouse-categories" aria-label="販售商品分類" hidden></nav>
       <div class="table-scroll"><table class="warehouse-table">
-        <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>數量／上限</th><th>熟練度</th><th>陳列</th></tr></thead>
-        <tbody id="inventory"><tr><td colspan="6">目前沒有販售商品</td></tr></tbody>
+        <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>數量／上限</th><th>本期／前期售出</th><th>熟練度</th><th>陳列</th><th>販售市價</th><th>供需平衡</th></tr></thead>
+        <tbody id="inventory"><tr><td colspan="9">目前沒有販售商品</td></tr></tbody>
       </table></div>
-      <p class="muted dev-panel" data-dev-panel>熟練度來源：商品 EXP，1000 點＝100%；原始 EXP 顯示於各商品百分比下方。行情與供需尚未完成，不顯示推測值。</p>
+      </div>
+      <p class="muted dev-panel" data-dev-panel>熟練度來源：商品 EXP，1000 點＝100%；原始 EXP 顯示於各商品百分比下方。行情與供需依來源投影顯示，未接時不推測。</p>
     </section>
 
     <section id="tab-item" class="section pane" hidden>

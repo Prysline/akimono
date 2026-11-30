@@ -191,7 +191,8 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
       'preview-assets/shop-c/props/newspaper.png',
       'preview-assets/shop-c/props/gold.png',
       'preview-assets/shop-c/props/garbage.png'].includes(path)||
-    /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path);
+    /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path)||
+    /^image\/item-type(?:[1-9]|10)\.png$/.test(path);
   if(!allowed)return null;
   const img=document.createElement('img');
   img.className=className;
@@ -747,6 +748,108 @@ function renderBalanceProjection(s){
 }
 // D62 frozen inc-sc view: shelf index AND item identity are required.
 // Prices and tax amounts are server read projections, not browser calculations.
+let warehouseType=0;
+// D62 read projection preserves source order, recorded sales/EXP-only rows,
+// and the original blocked state. Only the older no-projection base falls back.
+function warehousePresentation(s){
+  const shop=s?.shop,catalog=Array.isArray(s?.itemCatalog)?s.itemCatalog:[];
+  if(!shop)return {reviewed:false,valid:true,blocked:false,types:[],entries:[]};
+  if(!Object.hasOwn(s,'warehouse')){
+    const entries=shop?catalog.filter(item=>shop.item[item.itemId-1]>0)
+      .map(item=>({...item,count:shop.item[item.itemId-1]})):[];
+    return {reviewed:false,valid:true,blocked:false,types:[],entries};
+  }
+  const v=s.warehouse,bad={reviewed:true,valid:false,blocked:false,types:[],entries:[]};
+  if(!v||typeof v.blocked!=='boolean'||!Array.isArray(v.types)||v.types.length!==10||
+     !v.types.every((t,i)=>t?.id===i+1&&typeof t.name==='string')||!Array.isArray(v.rows))return bad;
+  if(v.blocked)return {...bad,valid:v.rows.length===0,blocked:true,types:v.types};
+  const entries=[],seen=new Set();
+  for(const row of v.rows){
+    const item=catalog.find(x=>x.itemId===row?.itemId);
+    if(!item||seen.has(row.itemId)||!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79||
+       typeof row.storage!=='boolean'||!Number.isSafeInteger(row.typeId)||row.typeId<0||row.typeId>10||
+       !['count','experience','soldToday','soldYesterday','stockLimit','standardPrice'].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)||
+       !Number.isSafeInteger(row.compiledCost)||row.count!==shop.item?.[row.itemId-1]||
+       !(row.marketPrice===null||Number.isSafeInteger(row.marketPrice)&&row.marketPrice>=0)||
+       !['不足','飽和','平衡'].includes(row.balance?.label)||
+       !(row.balance.percent===null||Number.isSafeInteger(row.balance.percent)&&row.balance.percent>=0))return bad;
+    seen.add(row.itemId);entries.push({...item,...row,basePrice:row.standardPrice});
+  }
+  return {reviewed:true,valid:true,blocked:false,types:v.types,entries};
+}
+function renderWarehouse(s){
+  const shop=s?.shop,v=warehousePresentation(s);
+  const entries=v.entries;
+  $('stock-blocked').hidden=!v.blocked;
+  $('stock-sweep').disabled=!sweepView(s);
+  $('stock-tables').hidden=v.blocked||!v.valid;
+  text('stock-projection-status',v.valid?'':'倉庫資料投影不完整，請重新整理。');
+  const filters=$('warehouse-categories');filters.replaceChildren();filters.hidden=!v.reviewed||!v.valid||v.blocked;
+  if(!v.reviewed||!v.types.some(t=>t.id===warehouseType))warehouseType=0;
+  if(!filters.hidden)for(const t of [{id:0,name:'全'},...v.types]){
+    const button=document.createElement('button');
+    button.type='button';button.className='text-link';button.textContent=t.id===warehouseType?'［'+t.name+'］':t.name;
+    button.setAttribute('aria-pressed',String(t.id===warehouseType));
+    if(t.id>0){const image=mountSourceRaster(button,'image/item-type'+t.id+'.png',{className:'source-item-icon'});if(image)button.prepend(image);}
+    button.addEventListener('click',()=>{warehouseType=t.id;renderWarehouse(snapshot);});
+    filters.append(button);
+  }
+  const storageBody=$('storage-inventory'),sellingBody=$('inventory');
+  storageBody.replaceChildren();sellingBody.replaceChildren();
+  const addEmpty=(body,colspan,message)=>{
+    const tr=document.createElement('tr'),td=document.createElement('td');
+    td.colSpan=colspan;td.textContent=message;tr.append(td);body.append(tr);
+  };
+  const addCell=(tr,value)=>{
+    const td=document.createElement('td');td.textContent=value;
+    tr.append(td);return td;
+  };
+  const addProficiency=(tr,item)=>{
+    const td=addCell(tr,v.reviewed?(item.experience?number(Math.trunc(item.experience/10))+'%':''):sourceProficiency(shop,item.itemId));
+    const raw=shop?.exp?.[String(item.itemId)]??0;
+    const dev=document.createElement('small');
+    dev.className='dev-panel dev-raw-value';
+    dev.textContent=Number.isSafeInteger(raw)&&raw>=0&&raw<=1000?
+      'EXP '+number(raw)+'/1000':'EXP 不合法';
+    td.append(dev);
+  };
+  const addName=(tr,item)=>{
+    const td=document.createElement('td');
+    if(item.count>0){
+      const link=document.createElement('button');
+      link.type='button';link.className='text-link item-link';
+      link.dataset.openItem=String(item.itemId);
+      link.textContent=item.name;
+      prependSourceItemIcon(link,item.itemId);
+      td.append(link);
+    }else{
+      td.textContent=item.name;prependSourceItemIcon(td,item.itemId);
+    }
+    tr.append(td);
+  };
+  const storage=entries.filter(item=>v.reviewed?item.storage:item.flagRaw.includes('s'));
+  const selling=entries.filter(item=>(v.reviewed?!item.storage:!item.flagRaw.includes('s'))&&
+    (warehouseType===0||item.typeId===warehouseType));
+  const upkeep=item=>v.reviewed?money(item.compiledCost):sourceUpkeep(item.costRaw);
+  if(!storage.length)addEmpty(storageBody,5,'目前沒有保管商品');
+  for(const item of storage){
+    const tr=document.createElement('tr');addName(tr,item);
+    for(const value of [money(item.basePrice),upkeep(item),number(item.count)+'／'+number(item.stockLimit)])addCell(tr,value);
+    addProficiency(tr,item);storageBody.append(tr);
+  }
+  if(!selling.length)addEmpty(sellingBody,9,'目前沒有販售商品');
+  for(const item of selling){
+    const tr=document.createElement('tr');addName(tr,item);
+    for(const value of [money(item.basePrice),upkeep(item),number(item.count)+'／'+number(item.stockLimit)])addCell(tr,value);
+    addCell(tr,v.reviewed&&(item.soldToday||item.soldYesterday)?number(item.soldToday)+'／'+number(item.soldYesterday):'—');
+    addProficiency(tr,item);
+    const shelves=shop.showcase.flatMap((id,index)=>id===item.itemId?['第 '+(index+1)+' 架｜'+money(shop.price[index])]:[]);
+    addCell(tr,shelves.join('、')||'—');
+    addCell(tr,v.reviewed&&item.marketPrice?money(item.marketPrice):'—');
+    addCell(tr,v.reviewed?item.balance.label+(item.balance.percent===null?'':' '+number(item.balance.percent)+'%'):'—');
+    sellingBody.append(tr);
+  }
+}
 function showcaseTaxView(s){
   const v=s?.showcaseView,shop=s?.shop;
   if(!shop||v?.source!=='r4-frozen-inc-sc.v1'||!Array.isArray(v.rows)||
@@ -913,61 +1016,7 @@ function showState(s){
     (w?.period?.eventState===null?
       '多架時間片的 EVENT 後繼尚未完成來源驗證，暫停再次快轉。':
       number(shop.showcasecount)+' 架已接入原版來源審閱的首次自然販售，後續仍須通過 EVENT 驗證。'):'');
-  const entries=shop?catalog.filter(item=>shop.item[item.itemId-1]>0)
-    .map(item=>({...item,count:shop.item[item.itemId-1]})):[];
-  const storageBody=$('storage-inventory'),sellingBody=$('inventory');
-  storageBody.replaceChildren();sellingBody.replaceChildren();
-  const addEmpty=(body,colspan,message)=>{
-    const tr=document.createElement('tr'),td=document.createElement('td');
-    td.colSpan=colspan;td.textContent=message;tr.append(td);body.append(tr);
-  };
-  const addCell=(tr,value)=>{
-    const td=document.createElement('td');td.textContent=value;
-    tr.append(td);return td;
-  };
-  const addProficiency=(tr,item)=>{
-    const td=addCell(tr,sourceProficiency(shop,item.itemId));
-    const raw=shop?.exp?.[String(item.itemId)]??0;
-    const dev=document.createElement('small');
-    dev.className='dev-panel dev-raw-value';
-    dev.textContent=Number.isSafeInteger(raw)&&raw>=0&&raw<=1000?
-      'EXP '+number(raw)+'/1000':'EXP 不合法';
-    td.append(dev);
-  };
-  const addName=(tr,item)=>{
-    const td=document.createElement('td');
-    const link=document.createElement('button');
-    link.type='button';link.className='text-link item-link';
-    link.dataset.openItem=String(item.itemId);
-    link.textContent=item.name;
-    prependSourceItemIcon(link,item.itemId);
-    td.append(link);tr.append(td);
-  };
-  const storage=entries.filter(item=>item.flagRaw.includes('s'));
-  const selling=entries.filter(item=>!item.flagRaw.includes('s'));
-  if(!storage.length)addEmpty(storageBody,5,'目前沒有保管商品');
-  for(const item of storage){
-    const tr=document.createElement('tr');
-    addName(tr,item);
-    for(const value of [money(item.basePrice),
-      sourceUpkeep(item.costRaw),
-      number(item.count)+'／'+number(item.stockLimit)])
-      addCell(tr,value);
-    addProficiency(tr,item);
-    storageBody.append(tr);
-  }
-  if(!selling.length)addEmpty(sellingBody,6,'目前沒有販售商品');
-  for(const item of selling){
-    const tr=document.createElement('tr');addName(tr,item);
-    for(const value of [money(item.basePrice),sourceUpkeep(item.costRaw),
-      number(item.count)+'／'+number(item.stockLimit)])
-      addCell(tr,value);
-    addProficiency(tr,item);
-    const shelves=shop.showcase.flatMap((id,index)=>
-      id===item.itemId?['第 '+(index+1)+' 架｜'+money(shop.price[index])]:[]);
-    addCell(tr,shelves.join('、')||'—');
-    sellingBody.append(tr);
-  }
+  renderWarehouse(s);
   renderItemInfo(s);
   if(currentTab==='use')renderUseDetail(s);
   syncStatusVisibility();

@@ -452,3 +452,9 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .shop-c-bags{position:absolute;left:244px;top:115px;display:grid;grid-template-columns:repeat(3,19px);grid-template-rows:repeat(2,27px);column-gap:1px;background:none;border:0;padding:0;z-index:3}
 .shop-c-bag-image{width:19px;height:27px;grid-row:2}
 .shop-c-bag-image:nth-child(4),.shop-c-bag-image:nth-child(5),.shop-c-bag-image:nth-child(6){grid-row:1}
+
+/* F22 original selling category links; blocked stock keeps a clear sweep entry. */
+.warehouse-categories{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;margin:8px auto}
+.warehouse-categories button[aria-pressed=true]{font-weight:bold}
+#stock-blocked{text-align:center}
+#stock-projection-status:empty{display:none}
