@@ -1,30 +1,30 @@
-name: C audit - F4 Chromium actual market and response loss
+name: C87 audit - F27 Chromium actual market and response loss
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 permissions:
   contents: read
 jobs:
-  f4-browser:
+  f27-browser:
     if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '1a9e9ad59cd91c5814e68f22a822c06c856a2a9e'
+          ref: 'baae897431dd7a2d3837265d01ac1baf6b5682e8'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify F4 exact tree and install isolated Chromium harness
+      - name: Verify F27 exact tree and install isolated Chromium harness
         run: |
           set -euo pipefail
           git rev-parse HEAD 'HEAD^{tree}'
-          test "$(git rev-parse HEAD)" = '1a9e9ad59cd91c5814e68f22a822c06c856a2a9e'
-          test "$(git rev-parse 'HEAD^{tree}')" = '146e04ae0be75ae49b2c890ccc77294c991e06a4'
-          test "$(git hash-object modern/local-ui/app.js)" = '5e10d5bc3fd27ff0b21f56ea85fc272b13c0ac31'
-          test "$(git hash-object modern/local-ui/index.html)" = 'c2275ffaaf5aab15663589c0cdb10641dd6be53e'
+          test "$(git rev-parse HEAD)" = 'baae897431dd7a2d3837265d01ac1baf6b5682e8'
+          test "$(git rev-parse 'HEAD^{tree}')" = 'a19009833430bada07730aac13ca99e55cd69b43'
+          test "$(git hash-object modern/local-ui/app.js)" = 'fbcf34ab68d05d78abd9f4db670e0f762ea2d17b'
+          test "$(git hash-object modern/local-ui/index.html)" = '4fb46134f331ff1d192de03c01f6325b4689afe4'
           test "$(git hash-object modern/scripts/dev-local.mjs)" = '4cd9936436e7e46708bbe747384026f0b6bf4655'
           test -z "$(git status --porcelain)"
           mkdir -p "$RUNNER_TEMP/c71-browser" "$RUNNER_TEMP/c71-pw"
@@ -199,14 +199,14 @@ jobs:
           node "$RUNNER_TEMP/c71-pw/test.mjs" 2>&1 | tee "$out/browser.log"
           status=$?
           set -e
-          test "$(git hash-object modern/local-ui/app.js)" = '5e10d5bc3fd27ff0b21f56ea85fc272b13c0ac31'
-          test "$(git hash-object modern/local-ui/index.html)" = 'c2275ffaaf5aab15663589c0cdb10641dd6be53e'
+          test "$(git hash-object modern/local-ui/app.js)" = 'fbcf34ab68d05d78abd9f4db670e0f762ea2d17b'
+          test "$(git hash-object modern/local-ui/index.html)" = '4fb46134f331ff1d192de03c01f6325b4689afe4'
           test -z "$(git status --porcelain)"
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c71-f4-browser-evidence
+          name: c87-f27-browser-evidence
           path: ${{ runner.temp }}/c71-browser/
           if-no-files-found: warn
           retention-days: 30

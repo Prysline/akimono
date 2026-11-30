@@ -128,3 +128,265 @@ jobs:
           C83_OLD_ROOT="$oldroot" node --test "$http"
           rm -f "$http"
           test -z "$(git status --porcelain)"
+  account-history:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'dd1e25a7b7e993e1e1cdc1d7ce3c254683913acd'
+          fetch-depth: 12
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin D79 and exact D70 ancestor
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}' '35046c65f0666697d128195f53f0abe0760c92f8^{tree}'
+          test "$(git rev-parse HEAD)" = 'dd1e25a7b7e993e1e1cdc1d7ce3c254683913acd'
+          test "$(git rev-parse 'HEAD^{tree}')" = 'd302ddc26500918786350d886c3184e873fd80ec'
+          test "$(git rev-parse '35046c65f0666697d128195f53f0abe0760c92f8^{tree}')" = 'fd9a390874382370c0f7da8494f1424254804ca7'
+          git merge-base --is-ancestor 35046c65f0666697d128195f53f0abe0760c92f8 HEAD
+          test -z "$(git status --porcelain)"
+      - name: Generate and read historical account saves without rewriting slots
+        run: |
+          set -euo pipefail
+          export C84_PRIVATE="$(mktemp -d "$RUNNER_TEMP/c84-private.XXXXXX")"
+          oldroot="$RUNNER_TEMP/c84-d70"
+          oldtest="$oldroot/modern/tests/c84-old-writer.mjs"
+          oldread="$oldroot/modern/tests/c84-old-reader.mjs"
+          newread=modern/tests/c84-new-reader.mjs
+          test ! -e "$oldroot" && test ! -e "$newread"
+          trap 'rm -f "$newread" "$oldtest" "$oldread"; git worktree remove --force "$oldroot" 2>/dev/null || true; rm -rf "$C84_PRIVATE"' EXIT
+          git worktree add --detach "$oldroot" '35046c65f0666697d128195f53f0abe0760c92f8'
+          test "$(git -C "$oldroot" rev-parse 'HEAD^{tree}')" = 'fd9a390874382370c0f7da8494f1424254804ca7'
+          test "$(git -C "$oldroot" hash-object modern/tests/r4-account-registration-publication.test.mjs)" = '0477a2b8a288960d87063d58c5fe9293c1f6bc09'
+          python3 - "$oldroot" <<'PY'
+          import sys
+          from pathlib import Path
+          old=Path(sys.argv[1])/'modern/tests'
+          new=Path('modern/tests')
+          name='r4-account-registration-publication.test.mjs'
+          shared=r"""
+          import {cp,chmod,writeFile,readdir,lstat} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const privateRoot=process.env.C84_PRIVATE;
+          const digest=x=>createHash('sha256').update(x).digest('hex');
+          const recordHash=s=>digest(JSON.stringify([s.generation,encodeMemorySnapshot(s.world),s.ownerCredentials,s.ownerDirectory,s.careerProof]));
+          const slotHashes=async directory=>Promise.all(['world-a.json','world-b.json'].map(async n=>digest(await readFile(join(directory,n)))));
+          const saveExpected=async (name,store)=>{const s=store.loadCommittedAccountState();await writeFile(join(privateRoot,name+'.json'),JSON.stringify({generation:s.generation,hash:recordHash(s)}),{mode:0o600});};
+          const inventory=async(directory,relative='')=>{
+            const rows=[];
+            for(const n of (await readdir(join(directory,relative))).sort()){
+              const rel=join(relative,n),p=join(directory,rel),s=await lstat(p);
+              assert.ok(!s.isSymbolicLink(),'unexpected symlink');
+              if(s.isDirectory()){rows.push([rel,'directory',s.mode&0o777]);rows.push(...await inventory(directory,rel));}
+              else{assert.ok(s.isFile()&&s.nlink===1,'unexpected file type');rows.push([rel,'file',s.mode&0o777,Math.floor(s.mtimeMs/1000),digest(await readFile(p))]);}
+            }
+            return rows;
+          };
+          const copyState=async(name,directory)=>{
+            const dest=join(privateRoot,name),before=await inventory(directory);
+            await cp(directory,dest,{recursive:true,preserveTimestamps:true});await chmod(dest,0o700);
+            assert.equal(digest(JSON.stringify(await inventory(dest))),digest(JSON.stringify(before)),'copy must preserve private file bytes, mode and source mtime');
+            await writeFile(join(privateRoot,name+'.inventory'),digest(JSON.stringify(before)),{mode:0o600});
+          };
+          """
+          def once(s,a,b):
+              assert s.count(a)==1, a
+              return s.replace(a,b,1)
+          base=(old/name).read_text()
+          writer=once(base,"for(const mode of ['registration','discard','sweep'])","for(const mode of ['discard'])")
+          anchor=" assert.equal(sessions.resolveAuthenticatedActor({request,world:publisher.read()}).shopId,100);"
+          writer=once(writer,anchor,anchor+"\n await saveExpected('before-discard',openStore());")
+          anchor="   assert.equal(publisher.discardOwnerItem({request,body:discardBody}).code,'REVISION_CONFLICT');"
+          writer=once(writer,anchor,anchor+"\n   await saveExpected('after-discard',openStore());await copyState('after-discard',directory);")
+          anchor=" assert.equal(openStore().loadCommittedAccountState().generation,stableSweep?7:stableDiscard?5:4);"
+          writer=once(writer,anchor,anchor+"\n await saveExpected('after-password',openStore());await copyState('after-password',directory);")
+          (old/'c84-old-writer.mjs').write_text(shared+writer)
+          reader=r"""
+           const expected=JSON.parse(await readFile(join(privateRoot,sample+'.json'),'utf8'));
+           const previous=JSON.parse(await readFile(join(privateRoot,(sample==='after-discard'?'before-discard':'after-discard')+'.json'),'utf8'));
+           const hashes=await slotHashes(directory),initialInventory=digest(JSON.stringify(await inventory(directory)));
+           assert.equal(initialInventory,await readFile(join(privateRoot,sample+'.inventory'),'utf8'),'saved source file metadata before read');
+           const store=openStore(),status=store.status();
+           let state,error=null;
+           try {state=store.loadCommittedAccountState();}catch(e){error=e;}
+           let classification;
+           if(error){
+             assert.equal(status.available,false);assert.equal(status.unreadable,true);
+             assert.match(error.message,/no authenticated account generation/);
+             classification='load-rejected';
+           }else if(state.generation===expected.generation){
+             assert.equal(recordHash(state),expected.hash);assert.equal(status.recoveryWarning,false);
+             classification='latest-exact';
+           }else{
+             assert.equal(state.generation,previous.generation);assert.equal(recordHash(state),previous.hash);
+             assert.equal(status.recoveryWarning,true);classification='older-generation-fallback';
+           }
+           assert.deepEqual(await slotHashes(directory),hashes);
+           assert.equal(digest(JSON.stringify(await inventory(directory))),initialInventory,'read must not alter any source files or slot metadata');
+           if(process.env.C84_READER==='D70')assert.equal(classification,'latest-exact');
+           else {
+             assert.equal(process.env.C84_READER,'D79');
+             assert.equal(classification,sample==='after-discard'?'older-generation-fallback':'load-rejected');
+             const makePublisher=()=>createAccountWorldPublisher({saveStore:openStore(),streetModule,historyPolicy,checkpointStore});
+             if(state){
+               const recovery=e=>e?.code==='ACCOUNT_RECOVERY_REQUIRED';
+               assert.throws(makePublisher,recovery);
+               assert.throws(()=>openStore().save(state.world,{expectedGeneration:state.generation,careerProof:state.careerProof,ownerCredentials:state.ownerCredentials,ownerDirectory:state.ownerDirectory}),recovery);
+             }else assert.throws(makePublisher,/no authenticated account generation/);
+             assert.deepEqual(await slotHashes(directory),hashes);
+             assert.equal(digest(JSON.stringify(await inventory(directory))),initialInventory);
+             t.diagnostic('C86_RECOVERY_FENCE '+JSON.stringify({sample,classification,publisherDenied:true,overwriteDenied:!!state,allSourceFilesPreserved:true}));
+           }
+           t.diagnostic('C84_ACCOUNT_HISTORY '+JSON.stringify({reader:process.env.C84_READER,sample,classification,expectedGeneration:expected.generation,loadedGeneration:state?.generation??null,recoveryWarning:status.recoveryWarning,unreadable:status.unreadable,slotBytesPreserved:true,sourceInventoryPreserved:true,formalCompatibilityDecision:false}));
+          });
+          """
+          for path,filename in [(old,'c84-old-reader.mjs'),(new,'c84-new-reader.mjs')]:
+              source=(old/name).read_text()
+              start=source.index("for(const mode of [")
+              end=source.index(" const repo=createSourceReviewedMemoryWorldAdapter")
+              prefix=source[:start]+"""for(const sample of ['after-discard','after-password'])test('C84 account old save '+sample,async t=>{
+           const mode='discard';
+          """+source[source.index(" const stableDiscard=",start):end]
+              line=" const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));"
+              prefix=once(prefix,line," const directory=join(privateRoot,sample);")
+              (path/filename).write_text(shared+prefix+reader)
+          PY
+          node --check "$oldtest"
+          node --check "$oldread"
+          node --check "$newread"
+          node --test "$oldtest"
+          C84_READER=D70 node --test "$oldread"
+          C84_READER=D79 node --test "$newread"
+          C84_READER=D70 node --test "$oldread"
+          rm -f "$newread" "$oldtest" "$oldread"
+          test -z "$(git status --porcelain)"
+          test -z "$(git -C "$oldroot" status --porcelain)"
+  d80-process-fence:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin exact D80
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          test "$(git rev-parse 'HEAD^{tree}')" = '410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2'
+          test "$(git hash-object modern/tests/r4-account-local-process.test.mjs)" = '2d5ae272ba9356b5d53a5ca8174a69120f5a0108'
+          test "$(git hash-object modern/src/r4-account-http.mjs)" = '9540cdc95947970456635365235f1fa8df708fc9'
+          test -z "$(git status --porcelain)"
+      - name: Actual process HTTP recovery and crash lock
+        run: |
+          set -euo pipefail
+          target=modern/tests/c87-account-process.mjs
+          test ! -e "$target"
+          trap 'rm -f "$target"' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path('modern/tests/r4-account-local-process.test.mjs').read_text()
+          prefix=source[:source.index("test('D80 actual local")]
+          assert prefix.count('function launch(directory){')==1
+          prefix=prefix.replace('function launch(directory){','function launch(directory,overrides={}){')
+          anchor="AKIMONO_PORT:'0'},stdio"
+          assert prefix.count(anchor)==1
+          prefix=prefix.replace(anchor,"AKIMONO_PORT:'0',...overrides},stdio")
+          Path('modern/tests/c87-account-process.mjs').write_text(prefix)
+          PY
+          cat >>"$target" <<'NODE'
+          import {lstat,rmdir} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const a='/api/account';
+          const sha=x=>createHash('sha256').update(x).digest('hex');
+          const slots=directory=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+          const latest=raw=>raw.map(JSON.parse).sort((x,y)=>y.generation-x.generation)[0];
+          async function inventory(directory,relative=''){
+            const rows=[];
+            for(const n of (await readdir(join(directory,relative))).sort()){
+              const rel=join(relative,n),p=join(directory,rel),s=await lstat(p);
+              assert.ok(!s.isSymbolicLink());
+              if(s.isDirectory()){rows.push([rel,'dir',s.mode&0o777]);rows.push(...await inventory(directory,rel));}
+              else{assert.ok(s.isFile()&&s.nlink===1);rows.push([rel,'file',s.mode&0o777,Math.floor(s.mtimeMs/1000),sha(await readFile(p))]);}
+            }
+            return rows;
+          }
+          async function registered(c){
+            assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+            assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+            const dto=(await c.call(a+'/commerce')).json;
+            assert.equal(dto.shop.id,100);assert.equal(dto.revision,3);
+            return dto;
+          }
+          test('C87 actual local account HTTP detects corrupt newest slot and fences all later publication',{timeout:120000},async t=>{
+            const directory=await mkdtemp(join(tmpdir(),'c87-live-fence-'));
+            const children=[];const start=()=>{const p=launch(directory);children.push(p);return p;};
+            t.after(async()=>{for(const p of children)await p.stop();await rm(directory,{recursive:true,force:true});});
+            const first=start(),c=client(await first.ready),before=await registered(c);
+            const raw=await slots(directory),records=raw.map(JSON.parse);
+            const newest=records[0].generation>records[1].generation?0:1;
+            assert.equal(records[newest].generation,3);
+            await writeFile(join(directory,['world-a.json','world-b.json'][newest]),'{"c87-damaged":true}\n');
+            const damaged=await slots(directory),files=await inventory(directory);
+            const expected={status:503,json:{ok:false,code:'ACCOUNT_RECOVERY_REQUIRED',retryable:false}};
+            const discard={expectedRevision:before.revision,itemId:63,count:1};
+            assert.deepEqual(await c.call(a+'/discard',discard),expected);
+            assert.deepEqual(await c.call(a+'/status'),expected);
+            assert.deepEqual(await c.call(a+'/commerce'),expected);
+            assert.deepEqual(await c.call(a+'/login',{ownerName:'owner',password:'old_pw'}),expected);
+            assert.deepEqual(await c.call(a+'/discard',discard),expected);
+            assert.deepEqual(await slots(directory),damaged);
+            assert.deepEqual(await inventory(directory),files);
+            await first.stop();
+            const next=start();assert.notEqual((await next.exited)[0],0);
+            assert.match(next.stderr(),/ACCOUNT_RECOVERY_REQUIRED/);
+            assert.deepEqual(await slots(directory),damaged);
+            assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+            t.diagnostic('C87_HTTP_FENCE '+JSON.stringify({stableId:100,priorRevision:3,initialFault:503,allLaterReadsAndMutations503:true,retryable:false,slotsAndSourceFilesPreserved:true,restartDenied:true}));
+          });
+          test('C87 process crash retains exclusive lock and exact account; fixed clock is not injected',{timeout:120000},async t=>{
+            const directory=await mkdtemp(join(tmpdir(),'c87-crash-lock-'));
+            const children=[];const start=(overrides={})=>{const p=launch(directory,overrides);children.push(p);return p;};
+            t.after(async()=>{for(const p of children)await p.stop();await rm(directory,{recursive:true,force:true});});
+            const rejected=start({AKIMONO_E2E_DETERMINISTIC_RNG:'1'});
+            assert.notEqual((await rejected.exited)[0],0);assert.match(rejected.stderr(),/rejects fixture and legacy modes/);
+            assert.deepEqual(await readdir(directory),[]);
+            const lower=Math.floor(Date.now()/1000);
+            const first=start({AKIMONO_E2E_FIXED_NOW:'1000000'}),c=client(await first.ready),before=await registered(c),token=c.getCookie();
+            const raw=await slots(directory),record=latest(raw),world=JSON.parse(record.world);
+            assert.equal(record.generation,3);assert.ok(world.nowSeconds>=lower&&world.nowSeconds<=Math.floor(Date.now()/1000));assert.notEqual(world.nowSeconds,1000000);
+            const files=await inventory(directory);
+            first.child.kill('SIGKILL');assert.equal((await first.exited)[1],'SIGKILL');
+            assert.deepEqual(await inventory(directory),files);
+            const refused=start();assert.notEqual((await refused.exited)[0],0);assert.match(refused.stderr(),/EEXIST/);
+            assert.deepEqual(await inventory(directory),files);
+            // Explicit cleanup of the empty lock in this isolated fixture only,
+            // after the actual owning process is confirmed dead.
+            const lock=join(directory,'.account-server-lock');
+            assert.deepEqual(await readdir(lock),[]);await rmdir(lock);
+            const second=start(),next=client(await second.ready);
+            next.setCookie(token);
+            assert.equal((await next.call(a+'/status')).json.revision,3);
+            assert.equal((await next.call(a+'/commerce')).status,401);
+            assert.deepEqual(await slots(directory),raw);
+            assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+            const after=(await next.call(a+'/commerce')).json;
+            assert.equal(after.revision,4);assert.equal(after.shop.id,100);assert.equal(after.shop.money,before.shop.money);assert.deepEqual(after.warehouse,before.warehouse);
+            await second.stop();assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+            t.diagnostic('C87_CRASH_LOCK '+JSON.stringify({stableId:100,fixtureRngRejected:true,fixedClockIgnored:true,crashLockRetained:true,automaticTakeoverDenied:true,privateFixtureOperatorCleanup:true,oldSessionDenied:true,exactGenerationBeforeRelogin:true,revisionAfterRelogin:4}));
+          });
+          NODE
+          node --check "$target"
+          node --test --test-concurrency=1 "$target"
+          rm -f "$target"
+          test -z "$(git status --porcelain)"
