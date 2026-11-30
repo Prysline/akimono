@@ -745,6 +745,23 @@ function renderBalanceProjection(s){
     text('balance-cost',money(v.accruedMaintenance)+' + '+money(v.shelfMaintenance));
   }
 }
+// D62 frozen inc-sc view: shelf index AND item identity are required.
+// Prices and tax amounts are server read projections, not browser calculations.
+function showcaseTaxView(s){
+  const v=s?.showcaseView,shop=s?.shop;
+  if(!shop||v?.source!=='r4-frozen-inc-sc.v1'||!Array.isArray(v.rows)||
+     !Array.isArray(shop.showcase)||v.rows.length!==shop.showcase.length||
+     !['','（免稅）','（倍稅）'].includes(v.taxModeLabel))return null;
+  if(!v.rows.every((row,i)=>row?.shelf===i&&row.itemId===shop.showcase[i]&&
+      (row.itemId===0?row.tax===null&&row.taxRate===null:
+        Number.isSafeInteger(row.tax)&&row.tax>=0&&Number.isSafeInteger(row.taxRate)&&row.taxRate>=0&&row.taxRate<=99)))return null;
+  return v;
+}
+function showcaseTaxText(v,shelf,itemId){
+  const row=v?.rows?.[shelf];
+  return row&&row.itemId===itemId&&itemId>0?
+    money(row.tax)+'（稅率 '+number(row.taxRate)+'%）':'—';
+}
 function showState(s){
   snapshot=s;
   renderOwnerHelp(s);
@@ -804,6 +821,9 @@ function showState(s){
   const shelfBody=$('showcase-shelves');
   shelfBody.replaceChildren();
   const shelfCount=shop?.showcasecount??0;
+  const taxView=showcaseTaxView(s);
+  text('shelf-tax-mode',taxView?.taxModeLabel??'');
+  text('shop-shelf-count',Number.isSafeInteger(shelfCount)&&shelfCount>0?number(shelfCount):'—');
   const shelfEditSeconds=s.showcaseEditTimeSeconds;
   text('shop-showcase-time',Number.isSafeInteger(shelfEditSeconds)?
     conciseTimeText(shelfEditSeconds):'—');
@@ -812,7 +832,7 @@ function showState(s){
      !Array.isArray(shop?.showcase)||shop.showcase.length!==shelfCount||
      !Array.isArray(shop?.price)||shop.price.length!==shelfCount){
     const tr=document.createElement('tr'),td=document.createElement('td');
-    td.colSpan=8;td.textContent=shop?'展示架資料不合法':'尚未開店';
+    td.colSpan=9;td.textContent=shop?'展示架資料不合法':'尚未開店';
     tr.append(td);shelfBody.append(tr);
   }else for(let index=0;index<shelfCount;index++){
     const itemId=shop.showcase[index]??0,hasItem=itemId>0;
@@ -833,6 +853,7 @@ function showState(s){
     }else if(hasItem&&info)prependSourceItemIcon(productCell,itemId);
     cell(hasItem?money(shop.price[index]):'—');
     cell(hasItem?money(info?.basePrice):'—');
+    cell(showcaseTaxText(taxView,index,itemId));
     cell(hasItem?number(shop.item[itemId-1]):'—');
     cell(hasItem?number(shop.itemtoday?.[itemId]??0):'—');
     cell(hasItem&&w?.period?.settledCount>0?

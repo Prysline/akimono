@@ -104,3 +104,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F20 — 正式提交 298 圖片及 manifest
 本窗實際從原始附件 F16 binary patch 還原 298 raster + manifest。容器 git apply 並對原 ZIP 逐檔 byte、SHA256、Pillow decoded dimension 全數一致（patch SHA256 2512423e6ed074ee2733c24296af7a597e7b5e73fb14221df62ae14918562ab9，ZIP SHA256 7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0）。透過 GitHub connector 分批逐 Git blob base64 建立原始二進位，299/299 回傳 SHA 與 git patch 精確一致，單次 tree/commit/FF，未透過第三方服務。manifest 路徑 modern/local-ui/assets/manifest.json；只匯入已確認 GPT 圖片及清冊，不含示範 HTML/JS 或第三方原版。新增真 Node asset byte/hash/size/inventory 驗證測試，CI 待證實。D 靜態 HTTP 尚需收錄；不聲稱遊戲已可讀取。F17–19 前端候選依原版 projection，另見對應測試；本批不改規則、後端或 workflow。
+
+## F21 — D62 展示架銷售稅投影
+實讀 D74 original-r4-showcase-view.mjs 5d95208a9326cdae1a7ebe393781cd5747007c4d 與 core-inc-sc.cgi 2e328443f3f83bd862f56a540e1357b31917651d，附件 main/full 的稅欄。增加原版架數、銷售稅、稅率、稅模式欄；僅採 source r4-frozen-inc-sc.v1 且全架 index/itemId/空架一致、數字合法的 state.showcaseView，缺或不符顯示—，不同架同品保持各自稅值。F21 受控2/2，未重算稅或改交易。F17/18/19 原始 CI 查核 actual37bcc6328dc30adadaee02d87c101b23ed5e793e/job141602212574 JS1515/1516（乳牛skip1）、actual d74bc75528a0ebdc5a5a1375f8ec57797e0e5bb0/job141602597009 JS1518/1518、actual c1c9472dd596118666a64b05a51c62d6c151983f/job141603022013 JS1520/1520，皆 Perl2829/2829、fail0。F20 CI 46346482310 仍待。
