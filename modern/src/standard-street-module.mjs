@@ -198,7 +198,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   enableReviewedDiscard=false,enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
-  enableReviewedAccountRegistration=false,originalNameSource=null,
+  enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,
   enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
@@ -488,7 +488,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     resultOk:giftMap.resultOk,marketCodec:'gift',
     scope:giftMap.limitations,
   });
-  const stableGiftUse=registrationReview&&originalUseSubmitSource!==null?reviewStableGiftUseSources({submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,itemDsl,rule:giftUseRule}):false;
+  if(typeof enableReviewedStableGiftVariants!=='boolean'||enableReviewedStableGiftVariants&&(!registrationReview||originalUseSubmitSource===null))bad('stable gift variants require exact account USE sources');
+  const stableGiftUse=registrationReview&&originalUseSubmitSource!==null?reviewStableGiftUseSources({submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,itemDsl,rule:giftUseRule,variants:enableReviewedStableGiftVariants?giftUseVariants:null}):false;
   const swordUseRule=reviewedB62Map?Object.freeze({
     supported:true,itemId:reviewedB62Map.mapItemId,useId:0,
     source:reviewedB63Map?.source??reviewedB62Map.source,
@@ -801,6 +802,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(registrationReview?{reviewedAccountRegistration:true}:{}),
     ...(registrationReview&&reviewedVoucher?{reviewedStableMarketBuy:true,reviewedStableShowcase:true}:{}),
     ...(stableGiftUse?{reviewedStableGiftUse:true}:{}),
+    ...(enableReviewedStableGiftVariants?{reviewedStableGiftVariants:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
     ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),

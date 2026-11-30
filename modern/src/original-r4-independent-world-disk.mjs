@@ -123,10 +123,10 @@ export function createIndependentDiskProjection({sources,sort,street}){
     if(sourceShowcase)newRows.unshift(projectOriginalShowcaseLog({reviewed:showcaseLog,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
     if(sourceBuy)newRows.unshift(projectOriginalWholesaleBuyLog({reviewed:buyLog,before:before.shops[0],command,receipt:applied.receipt,nowSeconds:now}));
     // Frozen item-s.cgi has no generic USE PushLog; the exact first gift
-    // recipe has no callbacks. Retain old local fixture logs in ID1 mode.
+    // recipes have no callbacks. Retain old local fixture logs in ID1 mode.
     const sourceGift=stableAccount&&command.kind==='use-item';
     if(sourceGift&&(!isStableGiftUseCommand(command,street)||applied.receipt.action!=='use-item'||
-       applied.receipt.shopId!==command.shopId||applied.receipt.itemId!==79||applied.receipt.useId!==0||
+       applied.receipt.shopId!==command.shopId||applied.receipt.itemId!==79||applied.receipt.useId!==command.useId||
        applied.receipt.randomDrawsUsed!==0||Object.hasOwn(applied.receipt,'originalInlineLogCalls')))
       fail('stable gift use log boundary');
     if(!sourceShowcase&&!sourceBuy&&!sourceGift&&['edit-showcase','market-buy','use-item'].includes(command.kind))
