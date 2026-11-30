@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf','church'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church','request'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate,churchAvailable=false){
+function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate,churchAvailable=false){
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church');
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list');
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -784,6 +784,109 @@ function syncSourceHouse(s){
   $('church-tab').disabled=!model;
   text('church-status',model?'教會及住宅資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器教會資料。');
   renderSourceHouse($('church-view'),model);
+}
+// B request-board views. This is an inert rendering contract, not a request transaction.
+function sourceRequestModel(v){
+ const str=x=>typeof x==='string',nat=x=>Number.isSafeInteger(x)&&x>=0,id=x=>nat(x)&&x>0;
+ const side=s=>s&&id(s.count)&&str(s.name)&&str(s.amountLabel)&&
+  (s.kind==='money'?s.id===-1&&s.listPrice===null&&s.listPriceLabel===null:
+   s.kind==='item'&&id(s.id)&&s.id<=79&&str(s.scale)&&nat(s.listPrice)&&str(s.listPriceLabel));
+ if(!v||v.committable!==false||!['list','detail','new'].includes(v.view)||v.heading!=='依頼所'||
+  !Array.isArray(v.headers)||v.headers.join('|')!=='依頼品|報酬品|依頼者|状態|期限'||
+  !(v.reason===null||str(v.reason))||!Array.isArray(v.messages)||!v.messages.every(str)||
+  !Array.isArray(v.rows)||!Array.isArray(v.forms))return null;
+ const seen=new Set();
+ for(const r of v.rows){
+  if(!r||!id(r.no)||seen.has(r.no)||!id(r.ownerId)||!str(r.ownerName)||
+   typeof r.owned!=='boolean'||typeof r.fulfilled!=='boolean'||!(r.fulfillerId===null||id(r.fulfillerId))||
+   !side(r.requested)||!side(r.reward)||!nat(r.expiresAt)||!nat(r.remainingSeconds)||!str(r.remainingLabel))return null;
+  if(v.view==='list'&&r.link!==null){
+   const l=r.link;
+   if(!l||(r.owned&&r.fulfillerId?l.route!=='req-s'||l.mode!=='thank'||l.idx!==r.no||Object.keys(l).length!==3:
+    l.route!=='req-l'||l.no!==r.no||Object.keys(l).length!==2))return null;
+  }
+  seen.add(r.no);
+ }
+ const field=f=>f&&['hidden','text','checkbox','select','submit'].includes(f.type)&&
+  (f.name===null||str(f.name))&&(f.size===null||id(f.size))&&
+  (f.type==='select'?f.size===1&&Array.isArray(f.options)&&f.options.every(o=>o&&id(o.value)&&o.value<=79&&str(o.label)):
+   f.value===null||str(f.value));
+ if(!v.forms.every(f=>f&&f.action==='action.cgi'&&['req-f','req-s'].includes(f.route)&&Array.isArray(f.fields)&&f.fields.every(field)))return null;
+ const is=(f,type,name,value)=>f?.type===type&&f.name===name&&f.value===value;
+ if(v.view==='list'){
+  if(v.forms.length>1)return null;
+  if(v.forms.length){const f=v.forms[0];if(f.route!=='req-f'||f.fields.length!==2||!is(f.fields[0],'hidden','key','req-f')||!is(f.fields[1],'submit',null,'新しい依頼書を作成する'))return null;}
+ }else if(v.view==='detail'){
+  if(v.rows.length>1||v.forms.length>1||(!v.rows.length&&!v.reason))return null;
+  if(v.forms.length){
+   const r=v.rows[0],f=v.forms[0],a=f.fields;
+   if(!r||r.fulfilled||f.route!=='req-s'||a.length!==5||!is(a[0],'hidden','key','req-s')||
+    !is(a[1],'hidden','mode',r.owned?'end':'plus')||a[2].type!=='hidden'||a[2].name!=='id'||!/^\d+$/.test(a[2].value)||
+    !is(a[3],'hidden','idx',String(r.no))||!is(a[4],'submit',null,r.owned?'取り下げる':'達成する'))return null;
+  }
+ }else{
+  const c=v.conditions;
+  if(v.rows.length||v.forms.length!==3||!c||c.capacity!==1||c.limitSeconds!==172800||!str(c.limitLabel)||
+   !nat(c.taxRate)||c.taxRate>40||!str(c.currencyUnit))return null;
+  const titles=['交換タイプ','販売タイプ','買取タイプ'];
+  const tails=[['select:prn','text:pr','select:it','text:num'],['select:it','text:num','text:pr','checkbox:unit','hidden:prn'],['select:prn','text:pr','text:num','hidden:it','checkbox:unit']];
+  for(const [i,f] of v.forms.entries()){
+   const a=f.fields,tail=a.slice(3,-1);
+   if(f.route!=='req-s'||f.title!==titles[i]||!is(a[0],'hidden','key','req-s')||!is(a[1],'hidden','mode','new')||
+    a[2]?.type!=='hidden'||a[2].name!=='id'||!/^\d+$/.test(a[2].value)||!is(a.at(-1),'submit',null,'作成')||
+    tail.map(x=>x.type+':'+x.name).join('|')!==tails[i].join('|')||
+    tail.some(x=>x.type==='text'&&x.size!==7||x.type==='hidden'&&x.value!=='-1'||x.type==='checkbox'&&x.value!==null))return null;
+  }
+ }
+ return v;
+}
+function renderSourceRequest(parent,v){
+ parent.replaceChildren();if(!v)return;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const button=label=>{const b=el('button',label,'text-link');b.type='button';b.disabled=true;return b;};
+ const labels={'新しい依頼書を作成する':'建立新委託書','取り下げる':'撤回委託','達成する':'完成委託','作成':'建立','交換タイプ':'交換型','販売タイプ':'販賣型','買取タイプ':'收購型'};
+ if(v.reason)parent.append(el('p',v.reason,'postal-source-error'));
+ for(const s of v.messages)parent.append(el('p',s));
+ if(v.rows.length){
+  const table=el('table','','warehouse-table'),head=el('tr');
+  for(const s of ['委託品','報酬品','委託者','狀態','期限'])head.append(el('th',s));table.append(head);
+  const renderSide=s=>{
+   const td=el('td');if(s.kind==='item')mountSourceRaster(td,'image/item-no-'+s.id+'.png',{alt:''});
+   td.append(el('span',s.name+' '+s.amountLabel));if(s.listPriceLabel!==null)td.append(el('small','（'+s.listPriceLabel+'）'));return td;
+  };
+  for(const r of v.rows){
+   const tr=el('tr'),status=el('td',r.fulfilled?'已達成':'未達成');
+   if(r.link)status.append(button(r.link.route==='req-s'?'致謝':'詳細'));
+   tr.append(renderSide(r.requested),renderSide(r.reward),el('td',r.ownerName),status,el('td',r.remainingLabel));table.append(tr);
+  }
+  parent.append(table);
+ }
+ if(v.conditions){
+  const c=v.conditions;
+  parent.append(el('p','委託上限 '+c.capacity+' 件；期限 '+c.limitLabel+'；稅率 '+c.taxRate+'%。'));
+ }
+ for(const f of v.forms){
+  const box=el('section','','postal-letter');
+  if(f.title)box.append(el('h3',labels[f.title]??f.title));
+  const title=f.title;
+  for(const field of f.fields){
+   if(field.type==='hidden')continue;
+   if(field.type==='submit'){box.append(button(labels[field.value]??field.value));continue;}
+   const caption=field.name==='prn'?'委託品':field.name==='it'?'報酬品':field.name==='pr'?(title==='販売タイプ'?'貨款':'委託數量'):field.name==='num'?(title==='買取タイプ'?'貨款':'報酬數量'):'單價';
+   const label=el('label',caption,'postal-field'),input=el(field.type==='select'?'select':'input');
+   input.disabled=true;input.name=field.name;if(field.size!==null)input.size=field.size;
+   if(field.type==='select')for(const o of field.options){const opt=el('option',o.label);opt.value=String(o.value);input.append(opt);}
+   else{input.type=field.type;input.value=field.value??'';}
+   label.append(input);box.append(label);
+  }
+  parent.append(box);
+ }
+}
+function syncSourceRequest(s){
+ const model=sourceRequestModel(s?.requestView);
+ $('request-tab').disabled=!model;
+ text('request-status',model?'委託資料由伺服器提供；切換及交易尚待正式介面。':'尚未取得原版伺服器委託資料。');
+ renderSourceRequest($('request-view'),model);
 }
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
@@ -1632,6 +1735,7 @@ function showState(s){
   syncSourcePostal(s);
   syncSourceDwarf(s);
   syncSourceHouse(s);
+  syncSourceRequest(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);

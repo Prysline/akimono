@@ -34,7 +34,7 @@
           <button type="button" data-tab="market">［市場］</button>
           <button type="button" disabled title="其他商店搜尋待接線">［商店街］</button>
           <button type="button" data-tab="survey" id="survey-tab" disabled title="待原版行情投影">［行情調查］</button>
-          <button type="button" disabled title="尚未實作">［委託所］</button>
+          <button type="button" data-tab="request" id="request-tab" disabled>［委託所］</button>
           <button type="button" disabled title="尚未實作">［宮殿］</button>
         </span>
         <span class="subgroup" data-subgroup="info" hidden>
@@ -424,6 +424,11 @@
       <h2 class="section-title">● 住宅地</h2>
       <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
       <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-request" class="section pane" hidden>
+      <h2 class="section-title">● 委託所</h2>
+      <p id="request-status" role="status">尚未取得原版伺服器委託資料。</p>
+      <div id="request-view"></div>
     </section>
     <section id="tab-church" class="section pane" hidden>
       <h2 class="section-title">● 教會／住宅</h2>

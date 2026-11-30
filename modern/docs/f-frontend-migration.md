@@ -199,3 +199,6 @@ D90 原版 warehouse rows/types 與 marketItems、standard-street-module 的 mat
 
 ## F46 — F42 原始 CI 紅燈修正
 F42 run46470571347/job142030979505 actual 0d00077，JS1579/1581，兩失敗 f14-shop-c-fixtures / local-original-ui-layout 仍限定2個 hotspot；Perl未執行。原版 C scene 既有矮人宅急便圖層與 B 已審閱 dwarfView 支援合法第三入口，故更新兩測試為精確 dwarf/stock/sweep 順序、原始 disabled，保留幾何、其他入口禁止、無交易副作用等全部原斷言；另新增實際 syncSourceDwarf 有效/缺失/不合法/清除四態測試，受控 F42+F46 4/4。無放寬交易/後端/素材。F40 raw run46469017389/job142025488053 JS1571/1572、0 fail、1 skip P4 牛隻自然死亡未命中，Perl2829/2829；D84 merge。F42 修正版完整 CI 待證，不掩蓋歷史紅燈。
+
+## F47 — B 委託所來源畫面候選
+實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-request-board-views.mjs。清單保留商品/資金、來源價、委託者、狀態、期限及 raw mode owner thank link；詳細頁保留撤回／達成與已達成區分；新委託三原版交換／販賣／收購表單、容量1、48h、真來源稅率、單價及數量欄位。requestView 是提案 envelope；合法 list 才開風景 req 導覽，所有非正式切換及寫入仍 disabled、無原生 form/action、無自行計價。受控 V8 DOM 3/3，語法通過，Node/Perl CI待核證；不改原規則、後端、素材。
