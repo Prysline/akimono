@@ -161,3 +161,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F36 — 原版郵局 NewLform 收件者欄組
 
 實讀 B 2c5afad original-r4-postal-views.mjs 及 pinned-inc-letter-form.cgi 7293ab673685b0fa9545f43fb2924fb84ebebc9a NewLform：原 OtherDir 順序，每欄 int(N/2+0.5) 至少1，兩欄表格，標題/內容各跨兩欄，滿額刪寄件提示。依 B recipientColumns/column 驗證精確欄組、來源順序、唯一街道代碼及固定 form/check 欄位；不自行選收件人、不改文字長度判定或寄信規則、不造請求；所有操作仍 disabled。保留 40/60 input size，source preview 原文不變。新增 F36 受控回歸，F34–36 郵局 DOM V8 4/4，非 Node/真 HTTP/browser/正式驗收。D postalView publication/ACL/正式操作契約未到，不擴權。無圖片或後端修改。
+
+## F37 — D80 帳號入口候選（獨立於 ID1）
+
+實讀 D80 exact 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08 r4-account-http.mjs / r4-account-world-publisher.mjs / registration command / D80 actual process test，及原版 index.cgi 508b5cc、sindex.html 1234593、custom/inc-new.cgi b58cb54、inc-menu.cgi 53e8e64：新增 account-entry.html/js 與 client 固定 D80 status/commerce/register/login/logout，原名稱/密碼、店名/頭像/確認欄與登出；不把舊 dev:local 當帳號權威。只用同源 HttpOnly session，不保存原版明文 cookie，不把 token/ID 傳入 body，不以零元工具代替登記。確認成功後重新讀取，5xx/壞 envelope/連線錯誤一律未知且不重送；拒絕與未知均需手動重新讀取才解鎖，伺服器決定 ACL/版本。正式名額/隨機頭像預選未有 DTO，不自造；1..25 explicit approved manifest icons。僅顯示真 commerce 的店主/店名/資金/時間；完整 shop UI 不冒充已接。D80 尚不提供靜態頁/asset route，D 待選擇性收錄 serving；不更改舊 UI、伺服器、規則或存檔。F37 V8 受控 4/4（非 Node 真 HTTP/Chromium，完整 CI 待）。F33 原始 CI 46460696669/job141995792231 actual 03ffe16e2925bccd24c8f6e01f8a2803d7c699f3/tree8f8389ff25ce683d76826a1c50c5610cddb080c5 D80 merge JS1551/1551 Perl2829/2829、0 fail/skip/cancel/todo。

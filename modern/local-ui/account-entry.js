@@ -1,0 +1,83 @@
+import {createAccountEntryClient} from './account-entry-client.js';
+const api=createAccountEntryClient();
+const $=id=>document.getElementById(id);
+const login=$('account-login'),registration=$('account-register');
+let revision=null,mode='unknown',pending=false;
+const notice=message=>$('account-notice').textContent=message;
+function clearSecrets(){
+ for(const f of [login,registration])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
+}
+function paint(){
+ $('account-guest').hidden=mode!=='guest';
+ $('account-owner').hidden=mode!=='owner';
+ for(const f of [login,registration])for(const input of f.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='guest';
+ $('account-logout').disabled=pending||mode!=='owner';
+ $('account-refresh').disabled=pending;
+}
+function ownerView(shop){
+ $('account-owner-name').textContent='店主：'+shop.ownerName;
+ $('account-shop-name').textContent='店名：'+shop.shopName;
+ $('account-money').textContent='資金：'+shop.money.toLocaleString('zh-TW')+' G';
+ $('account-time').textContent='行動時間：'+Math.floor(shop.time/3600)+' 小時 '+Math.floor(shop.time%3600/60)+' 分鐘';
+}
+function hideOwner(){
+ for(const id of ['account-owner-name','account-shop-name','account-money','account-time'])$(id).textContent='';
+}
+async function refresh(message=''){
+ mode='unknown';revision=null;hideOwner();paint();
+ const status=await api.status();
+ if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
+ const commerce=await api.commerce();
+ if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';ownerView(commerce.shop);}
+ else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){revision=status.revision;mode='guest';}
+ notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'));
+}
+async function exclusive(fn){
+ if(pending)return;pending=true;paint();
+ try{await fn();}finally{pending=false;paint();}
+}
+function rejection(code){
+ return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
+   code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
+}
+async function mutate(call,label){
+ const result=await call();clearSecrets();
+ if(result.kind==='unknown'){
+   mode='unknown';revision=null;hideOwner();
+   notice(label+'結果未能確認，勿重送。請先重新讀取帳號狀態；讀取並不代表該次操作已確認。');return;
+ }
+ if(result.kind==='denied'){
+   mode='unknown';revision=null;hideOwner();
+   notice(rejection(result.code));return;
+ }
+ await refresh(label+'已由伺服器確認。');
+}
+login.addEventListener('submit',e=>{
+ e.preventDefault();if(mode!=='guest'||pending)return;
+ const data={ownerName:login.elements.ownerName.value,password:login.elements.password.value};
+ void exclusive(()=>mutate(()=>api.login(data),'登入'));
+});
+registration.addEventListener('submit',e=>{
+ e.preventDefault();if(mode!=='guest'||pending||revision===null)return;
+ const icon=Number(registration.elements.icon.value);if(!Number.isSafeInteger(icon)||icon<1||icon>25)return;
+ const data={expectedRevision:revision,ownerName:registration.elements.ownerName.value,shopName:registration.elements.shopName.value,icon,
+   password:registration.elements.password.value,confirmation:registration.elements.confirmation.value};
+ void exclusive(()=>mutate(()=>api.register(data),'登記'));
+});
+$('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
+$('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
+for(let i=1;i<=25;i++){
+ const option=document.createElement('option');option.value=String(i);option.textContent='圖片'+i;
+ registration.elements.icon.append(option);
+}
+$('account-icons').addEventListener('click',()=>{
+ const list=$('account-icon-list');list.hidden=!list.hidden;
+ if(list.children.length)return;
+ for(let i=1;i<=25;i++){
+   const label=document.createElement('span');label.textContent='圖片'+i+' ';
+   const image=document.createElement('img');image.alt='';image.width=48;image.height=48;
+   // The approved owner image manifest is the only source for these IDs.
+   image.src='/assets/image/kao/kao'+i+'.png';label.append(image);list.append(label);
+ }
+});
+void exclusive(()=>refresh());

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>商人物語｜標準街</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
+</head>
+<body><main class="shell">
+<header class="site-heading"><h1>商人物語 <span class="town-name">標準街</span></h1></header>
+<section class="section street-home">
+<h2>商人物語・標準街</h2>
+<div class="street-home-brand"><img src="/assets/logo.gif" alt="商人物語" width="350" height="70"></div>
+<p id="account-notice" class="help-text" role="status" aria-live="polite">正在確認帳號服務。</p>
+<button id="account-refresh" type="button" disabled>重新讀取帳號狀態</button>
+<div id="account-guest" hidden>
+<form id="account-login" method="post" class="inline-form">
+<label>名稱 <input name="ownerName" autocomplete="username" required disabled></label>
+<label>密碼 <input name="password" type="password" autocomplete="current-password" required disabled></label>
+<button type="submit" disabled>進入店舖</button>
+</form>
+<p class="muted">不在網頁保存名稱或密碼；登入 Cookie 由伺服器管理。</p>
+<h3>【開設新店舖】</h3>
+<p>參加前請閱讀遊戲規則。每人僅限一間店舖。剩餘名額尚無正式顯示契約。</p>
+<form id="account-register" method="post" class="postal-field">
+<label>名稱 <input name="ownerName" required disabled></label>
+<label>店名 <input name="shopName" required disabled></label>
+<label>頭像 <select name="icon" required disabled><option value="">請選擇頭像</option></select></label>
+<button type="button" id="account-icons" disabled>頭像一覽</button>
+<div id="account-icon-list" hidden></div>
+<label>密碼 <input name="password" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
+<label>再次輸入密碼 <input name="confirmation" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
+<button type="submit" disabled>登記</button>
+</form>
+<small>請避免容易被視為破壞遊戲秩序的名稱，並使用他人難以猜測的密碼。隨機頭像預選尚待伺服器來源介面。</small>
+</div>
+<div id="account-owner" hidden>
+<h3>● 店舖</h3>
+<p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p>
+<button id="account-logout" type="button" disabled>LogOut</button>
+<p class="muted">經營頁與帳號服務的完整整合尚未開放。</p>
+</div>
+</section>
+</main></body></html>
