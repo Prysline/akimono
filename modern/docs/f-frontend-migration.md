@@ -110,3 +110,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F22 — D62 原版倉庫行、垃圾阻擋與分類
 實讀 D74 original-r4-warehouse-view.mjs ac2b63fbb1ad1b9a605a8b7b8511b5c97438faee、core-stock.cgi 8465b8dd3c0d2ef8c81078b617806fcc9ed469ae、D62 test 與附件 stock.html。state.warehouse 有效時保留其排序、storage、typeId、compiledCost、standardPrice、count/limit、soldToday/Yesterday、EXP、marketPrice/balance；count=0 但銷售/EXP仍列名，不生成商品明細連結。10分類只過濾販售，保管不受影響。D62 blocked 遮蔽表格，已接 sweep 時可進入打掃。存在但不合法的投影不回退；只有舊未接 projection 基底顯示既有持有列。新增供需文字/市價及分類圖，不計算供需/行情/交易，圖形原版 bar 另接。受控2/2，完整CI待核證。
+
+## F23 — D62 原版商品詳情及供需圖
+實讀 D74 core-item-detail.cgi 9b4db56d6702d6b3475af0331fdcf1a27ed8d3c8、D62 warehouse marketItems、原版 GetMarketStatusGraph 差分測試及附件 item.html。一般販售商品顯示來源市價／最低／最高，無市價依原版顯示沒有販售店舖；保管商品隱藏行情，照來源 saleWarning 顯示不可/幾乎不可販售。實際 row count/price/cost/limit/scale 來自已提交 snapshot，類別圖原 ID。供需圖使用 D62 graph type/left/bar/right 與原 b/r/t.gif、標籤順序，僅將原始負 spacer 轉為不顯示的無效 CSS 長度，不改 source point/percent；庫存與詳情共享投影。不創建價格或交易權威。受控2/2；完整CI及真 HTTP/browser 待核證。

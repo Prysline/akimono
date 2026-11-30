@@ -458,3 +458,9 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .warehouse-categories button[aria-pressed=true]{font-weight:bold}
 #stock-blocked{text-align:center}
 #stock-projection-status:empty{display:none}
+
+/* F23 source supply/demand graph uses the actual 1×12 bar raster and projected lengths. */
+.source-market-graph{display:inline-flex;align-items:center;white-space:nowrap;vertical-align:middle;gap:0}
+.source-market-bar{height:12px;max-width:none;object-fit:fill;flex:none}
+.source-market-graph>span{padding:0 2px}
+#item-sale-warning{text-align:center}

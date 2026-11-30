@@ -192,7 +192,7 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
       'preview-assets/shop-c/props/gold.png',
       'preview-assets/shop-c/props/garbage.png'].includes(path)||
     /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path)||
-    /^image\/item-type(?:[1-9]|10)\.png$/.test(path);
+    /^image\/item-type(?:[1-9]|10)\.png$/.test(path)||['image/b.gif','image/r.gif','image/t.gif'].includes(path);
   if(!allowed)return null;
   const img=document.createElement('img');
   img.className=className;
@@ -399,6 +399,79 @@ function renderDiscardPresentation(item,shop,canDiscard,s){
     !canDiscard?'此商品不可'+verb+'或沒有持有數量。':
     '不消耗行動時間；'+verb+'後無法復原。');
 }
+// D62 market graph uses exact server-projected widths. Source point 0..9
+// can produce a negative left spacer; only invalid CSS length is bounded.
+function sourceMarketGraphSegments(row){
+  const g=row?.graph,b=row?.balance;
+  if(!g||![0,1,2].includes(g.type)||
+     ![g.left,g.bar,g.right].every(Number.isSafeInteger)||g.left< -5||g.left>50||
+     g.right<0||g.right>50||g.bar<0||g.bar>55||
+     !['飽和','不足','平衡'].includes(b?.label)||
+     !(b.percent===null||Number.isSafeInteger(b.percent)&&b.percent>=0))return null;
+  if(g.type===0&&(g.left!==50||g.right!==50||g.bar!==0||b.label!=='平衡')||
+     g.type===1&&(g.left!==50||g.bar+g.right!==50||b.label!=='飽和')||
+     g.type===2&&(g.right!==50||g.left+g.bar!==50||b.label!=='不足'))return null;
+  const segments=[],img=(kind,width)=>{if(width>0)segments.push({kind,width});};
+  img('t',g.left);
+  if(g.type===0)segments.push({label:'均衡'});
+  else if(g.type===1){segments.push({label:'飽和'});img('b',g.bar);}
+  else{img('r',g.bar);segments.push({label:'不足'});}
+  img('t',g.right);
+  return segments;
+}
+function renderSourceMarketGraph(parent,row){
+  const segments=sourceMarketGraphSegments(row);
+  if(!segments)return false;
+  parent.replaceChildren();
+  const graph=document.createElement('span');
+  graph.className='source-market-graph';
+  graph.setAttribute('aria-label',row.balance.label+(row.balance.percent===null?'':' '+number(row.balance.percent)+'%'));
+  for(const s of segments){
+    if(s.label){const label=document.createElement('span');label.textContent=s.label;graph.append(label);}
+    else{const image=mountSourceRaster(graph,'image/'+s.kind+'.gif',{className:'source-market-bar'});
+      if(image){image.width=s.width;image.height=12;}}
+  }
+  parent.append(graph);return true;
+}
+function sourceItemMarketView(s,itemId){
+  const rows=s?.warehouse?.marketItems,shop=s?.shop;
+  if(!shop||!Array.isArray(rows)||rows.length!==79||
+     !Number.isSafeInteger(itemId)||itemId<1||itemId>79)return null;
+  const matches=rows.filter(row=>row?.itemId===itemId);
+  if(matches.length!==1)return null;
+  const row=matches[0];
+  if(typeof row.storage!=='boolean'||row.count!==shop.item?.[itemId-1]||
+     !Number.isSafeInteger(row.typeId)||row.typeId<0||row.typeId>10||
+     !Number.isSafeInteger(row.compiledCost)||
+     !['standardPrice','stockLimit','count','displayedStock'].every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)||
+     !['marketPrice','lowestPrice','highestPrice'].every(k=>row[k]===null||Number.isSafeInteger(row[k])&&row[k]>=0)||
+     ![null,'not-listable','no-sales','rare-sales'].includes(row.saleWarning)||
+     (!row.storage&&!sourceMarketGraphSegments(row)))return null;
+  return row;
+}
+function renderItemMarketView(s,item){
+  const row=sourceItemMarketView(s,item?.itemId);
+  const show=Boolean(row&&!row.storage);
+  $('item-market-price-row').hidden=!show;
+  $('item-market-low-row').hidden=!show||!row.marketPrice;
+  $('item-market-high-row').hidden=!show||!row.marketPrice;
+  $('item-market-graph-row').hidden=!show;
+  text('item-market-price',show?(row.marketPrice?money(row.marketPrice):'沒有販售店舖'):'—');
+  text('item-market-low',show&&row.marketPrice?money(row.lowestPrice):'—');
+  text('item-market-high',show&&row.marketPrice?money(row.highestPrice):'—');
+  text('item-market-graph','—');
+  if(show)renderSourceMarketGraph($('item-market-graph'),row);
+  const messages={'not-listable':'此商品無法販售。','no-sales':'此商品即使陳列也不會售出。','rare-sales':'此商品即使陳列也幾乎不會售出。'};
+  const warning=row?.saleWarning?messages[row.saleWarning]:'';
+  $('item-sale-warning').hidden=!warning;text('item-sale-warning',warning);
+  if(row){
+    text('item-detail-owned',number(row.count)+(typeof item.scale==='string'?' '+item.scale:''));
+    text('item-detail-price',money(row.standardPrice));
+    text('item-detail-cost',money(row.compiledCost));
+    text('item-detail-limit',number(row.stockLimit));
+    if(row.typeId>0)mountSourceRaster($('item-detail-name'),'image/item-type'+row.typeId+'.png',{className:'source-item-icon'});
+  }
+}
 function renderItemInfo(s){
   const item=catalogItem(s,selectedItemId);
   const shop=s.shop;
@@ -410,6 +483,7 @@ function renderItemInfo(s){
   text('item-detail-cost',sourceUpkeep(item?.costRaw));
   text('item-detail-info',item?.info??'—');
   text('item-detail-limit',item?number(item.stockLimit):'—');
+  renderItemMarketView(s,item);
   const displayed=shop&&item?shop.showcase.flatMap((id,index)=>
     id===item.itemId?['第 '+(index+1)+' 架（'+money(shop.price[index])+'）']:[]):[];
   text('item-detail-shelf',item?
@@ -846,7 +920,8 @@ function renderWarehouse(s){
     const shelves=shop.showcase.flatMap((id,index)=>id===item.itemId?['第 '+(index+1)+' 架｜'+money(shop.price[index])]:[]);
     addCell(tr,shelves.join('、')||'—');
     addCell(tr,v.reviewed&&item.marketPrice?money(item.marketPrice):'—');
-    addCell(tr,v.reviewed?item.balance.label+(item.balance.percent===null?'':' '+number(item.balance.percent)+'%'):'—');
+    const graphCell=addCell(tr,v.reviewed?item.balance.label+(item.balance.percent===null?'':' '+number(item.balance.percent)+'%'):'—');
+    if(v.reviewed)renderSourceMarketGraph(graphCell,item);
     sellingBody.append(tr);
   }
 }
