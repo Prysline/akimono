@@ -35,3 +35,14 @@ test('F42 rejects unreviewed DTO, wrong selections, remote paths, and enables on
  const c=compose();c.forms[0].action='https://example.com';assert.equal(sourceDwarfModel(c),null);
  assert.equal(sourceDwarfModel({...base(),committable:true}),null);assert.ok(html.includes('id="dwarf-tab" disabled'));assert.ok(app.includes('syncSourceDwarf(s);'));
 });
+
+test('F46 actual dwarf sync keeps both entry points disabled without valid source and clears stale data',()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,node('div'));return nodes.get(id);};
+ const start=app.indexOf('function syncSourceDwarf('),end=app.indexOf('function sourceHouseModel(',start);
+ const sync=new Function('$','text','sourceDwarfModel','renderSourceDwarf',app.slice(start,end)+';return syncSourceDwarf;')(get,(id,value)=>get(id).textContent=value,sourceDwarfModel,renderSourceDwarf);
+ for(const s of [{},{dwarfView:{...base(),committable:true}},{dwarfView:list()},{}]){
+  sync(s);const expected=s.dwarfView?.committable===false;
+  assert.equal(get('dwarf-tab').disabled,!expected);assert.equal(get('shop-c-dwarf').disabled,!expected);
+  assert.equal(get('dwarf-view').children.length>0,expected);
+ }
+});

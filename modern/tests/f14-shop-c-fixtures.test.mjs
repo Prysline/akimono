@@ -25,9 +25,10 @@ test('C fixed fixture art matches three supplied scene states; unavailable links
   }
   for(const path of ['characters/c-s6.png','props/unknown.png'])assert.equal(mountSourceRaster($('none'),'preview-assets/shop-c/'+path),null);
 });
-test('scene source geometry and one real stock hotspot; fixed art is not a transaction',()=>{
+test('scene source geometry and exact stock/sweep/dwarf hotspots; fixed art is not a transaction',()=>{
   const scene=html.match(/<section id="shop-c-view"[\s\S]*?<\/section>/)[0];
-  assert.equal((scene.match(/data-go-tab=/g)??[]).length,2);
+  assert.deepEqual([...scene.matchAll(/data-go-tab="([^"]+)"/g)].map(m=>m[1]),['dwarf','stock','sweep']);
+  assert.match(scene,/id="shop-c-dwarf"[^>]*data-go-tab="dwarf"[^>]*disabled/);
   assert.match(scene,/id="shop-c-bags"[^>]*data-go-tab="sweep"[^>]*hidden disabled/);
   assert.match(scene,/data-go-tab="stock" aria-label="倉庫"/);
   for(const rule of [/left:133px;top:54px/,/left:247px;right:auto;top:18px;width:47px;height:52px/,/left:309px;bottom:1px/,/left:52px;top:35px/,/left:211px;top:35px/,/left:74px;top:89px;width:156px/])assert.match(css,rule);

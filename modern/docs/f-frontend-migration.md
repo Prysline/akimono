@@ -196,3 +196,6 @@ D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows
 
 ## F45 — stable account 倉庫分類／來源商品詳情與 USE 材料
 D90 原版 warehouse rows/types 與 marketItems、standard-street-module 的 materials/materialRoutes/proficiency/maxUseCountReason。十類僅過濾販售倉庫、不動保管倉庫；有持有才顯示原版商品詳情，以匹配 itemId/count/storage 的來源 marketItems 顯示標準價、維持費、相場、上下價及警告。無完整79列 DTO 不捏造詳情。USE 保留每次材料需求/持有/不足、熟練度與限制理由，不推導配方或擴權。D85 靜態白名單仍只含 logo/頭像，未請求未允許的供需 GIF 或商品圖。受控 V8 3/3、語法通過，非真 DOM/HTTP；CI 待核證。
+
+## F46 — F42 原始 CI 紅燈修正
+F42 run46470571347/job142030979505 actual 0d00077，JS1579/1581，兩失敗 f14-shop-c-fixtures / local-original-ui-layout 仍限定2個 hotspot；Perl未執行。原版 C scene 既有矮人宅急便圖層與 B 已審閱 dwarfView 支援合法第三入口，故更新兩測試為精確 dwarf/stock/sweep 順序、原始 disabled，保留幾何、其他入口禁止、無交易副作用等全部原斷言；另新增實際 syncSourceDwarf 有效/缺失/不合法/清除四態測試，受控 F42+F46 4/4。無放寬交易/後端/素材。F40 raw run46469017389/job142025488053 JS1571/1572、0 fail、1 skip P4 牛隻自然死亡未命中，Perl2829/2829；D84 merge。F42 修正版完整 CI 待證，不掩蓋歷史紅燈。
