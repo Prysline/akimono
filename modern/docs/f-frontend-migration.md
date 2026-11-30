@@ -153,3 +153,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F34 — B 郵局來源投影前端候選（唯讀、未接正式交易）
 
 實讀 B 2c5afad original-r4-postal-views.mjs 8fd9dd30d06a35639bdad2e610e315b438b119a0 及原版 letter.cgi 85f616d09a3bf5a76e36169152eff4245e626565、inc-letter.cgi 89a5f523c47d9a4c6659a91ebf310dfac662af07、inc-letter-form.cgi 7293ab673685b0fa9545f43fb2924fb84ebebc9a。保留收信/寄信/寫信、原排序、未讀、完整標題與內容 inline（不造 detail route）、peer/town、48h/5 封來源資訊、刪除 checkbox、回信、寫信原 select/text 欄與確認/重編輯；所有未接操作 disabled，無 native form submit 或發明 endpoint。只接受 D 後續提供的 state.postalView DTO，缺/不合法則停用並清空；D 必須在 ACL 及原 read command 成功發布後才回 pre-read inbox，F 不自行判斷身分、改已讀或刪通知。此欄名是提案，非正式 API；未接郵局交易、未開真 HTTP/browser。原文內容全部 textContent，禁止 raw HTML。受控測試待完整 CI。
+
+## F35 — C91 歷史住宅 reform=0 單格缺圖降級
+
+實讀 C91 #7284618725、B 2c5afad original-r4-shared-house.mjs / original-r4-shared-house-views.mjs 與原版 pinned hometown 契約：reader 容許 reform 0/a，建造寫 a；歷史 built 0 投影 house20.png，但核對 F34 manifest 無該圖。僅容許精確來源路徑 map/house20.png，以 128px 原住宅格及持續可見原名稱備援，不請求不存在的圖片、不替換為 a/b、不拒絕全張地圖；保留原 owner/detail link 且未接 route 仍 disabled；不改歷史存檔、不認定合法玩家可自然產生該值。F28–35 DOM 受控測試 7/7（V8 mock harness，非 Node/Chromium/正式驗收）。F30 raw 46459818982/job141992633430 actual 5876867319e182da57f197a15e46680abff7fc33/tree97ceb8c08749bf1fc56767cc891b11cf13d01732 JS1547/1547；F31 raw 46460179188/job141993937345 actual a35f4e5904778d110cf6b171fa7d520d044ee292/treebdc15779ca4af6c28d1bc35b4641690dc01327c5 JS1549/1549；兩者 D80 merge、Perl2829/2829、fail/skip/cancel/todo 0。F32–34 查時原始 log 尚不可讀，待核證。308 raster 不改。

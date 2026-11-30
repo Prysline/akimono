@@ -277,13 +277,14 @@ function sourceMapModel(kind,v,nowSeconds=null){
         if(t.label!=='教会'||t.asset!=='map/house1d.png'||link?.route!=='bride'||
            Object.keys(link).length!==1)return null;
       }else{
-        if(!str(t.label)||!['map/housez.png','map/house2a.png','map/house2b.png'].includes(t.asset))return null;
+        if(!str(t.label)||!['map/housez.png','map/house2a.png','map/house2b.png','map/house20.png'].includes(t.asset))return null;
         if(link!==null&&(!link||link.route!=='bride'||(t.asset==='map/housez.png'?
            link.form!==code||!positive(link.idx)||Object.keys(link).length!==3:
            !positive(link.no)||Object.keys(link).length!==2)))return null;
       }
       return {label:code===100?'教會':t.label==='住宅用地'?'住宅用地':t.label??'',
-        sourceLabel:t.label,assets:[sourceMapAsset(t.asset)],route:link,leadingSpace:code===100?16:0};
+        sourceLabel:t.label,assets:t.asset==='map/house20.png'?[]:[sourceMapAsset(t.asset)],
+        missingAsset:t.asset==='map/house20.png'?t.asset:null,route:link,leadingSpace:code===100?16:0};
     });
     if(tiles.some(t=>!t))return null;
     return {kind,stage:v.road,tiles,bubbles:v.characters.map(b=>({slot:b.slot,message:b.message,
@@ -319,6 +320,12 @@ function renderSourceMap(parent,model,navigate){
       else host.title=t.label+'（待正式介面接線）';
     }else host.title=t.label;
     if(t.sourceLabel)host.dataset.sourceLabel=t.sourceLabel;
+    // Original historical built reform=0 names house20.png, which is not in
+    // the approved asset manifest. Preserve this tile without inventing art.
+    if(t.missingAsset==='map/house20.png'){
+      host.dataset.missingAsset=t.missingAsset;
+      host.style.minWidth='128px';
+    }
     // Original names are tooltips; retain a visible label until every raster loads.
     // A partial or failed request must never erase the facility's identity.
     const caption=t.label?el('span','source-map-label'):null;

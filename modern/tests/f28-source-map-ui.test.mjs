@@ -107,3 +107,22 @@ test('F33 palace shadow is the only paired committed shadow; source normal/rebel
  }
  assert.equal(sourceMapModel('town',{...town(),palace:{route:'lord',asset:'other.png'}}),null);
 });
+
+test('F35 historical built reform zero keeps only that tile in source-name fallback',()=>{
+ const v=home();v.tiles[1]={position:1,code:101,label:'甲&乙宅',asset:'map/house20.png',link:{route:'bride',no:8}};
+ const m=sourceMapModel('hometown',v);assert.ok(m);
+ assert.deepEqual(m.tiles[1].route,{route:'bride',no:8});
+ assert.deepEqual(m.tiles[1].assets,[]);
+ assert.equal(m.tiles[1].missingAsset,'map/house20.png');
+ const host=node('div');renderSourceMap(host,m,()=>assert.fail('not connected'));
+ const all=flatten(host),tile=all.find(n=>n.dataset.missingAsset==='map/house20.png');
+ assert.ok(tile);assert.equal(tile.style.minWidth,'128px');assert.equal(tile.disabled,true);
+ const caption=tile.children.find(n=>n.className==='source-map-label');
+ assert.equal(caption.textContent,'甲&乙宅');assert.ok(!caption.hidden);
+ assert.equal(all.filter(n=>n.tag==='tr').length,7);
+ assert.ok(!all.some(n=>n.src?.endsWith('/house20.png')));
+ for(const n of all.filter(n=>n.tag==='img'))assert.ok(manifest.assets[n.src.slice(8)]);
+ v.tiles[1].link={route:'bride',form:101,idx:8};assert.equal(sourceMapModel('hometown',v),null);
+ v.tiles[1].link=null;assert.ok(sourceMapModel('hometown',v));
+ v.tiles[1].asset='map/house2evil.png';assert.equal(sourceMapModel('hometown',v),null);
+});
