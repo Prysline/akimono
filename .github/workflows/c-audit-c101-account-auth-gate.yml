@@ -1,0 +1,242 @@
+name: C101 audit - historical account authentication gate and D87 strict load
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  d80-d87-account-upgrade:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          path: d80
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '604cac1a48b3509792e6f0b7e2b2a336ebd6fc37'
+          path: d87
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd8d5b609cfb7abcd8bf03f8a6d52e6bce86bda47'
+          path: d81
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '861341d0e41a0309608a1434376989f7f806d8bf'
+          path: d84
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify all four exact source trees
+        run: |
+          set -euo pipefail
+          git -C d80 rev-parse HEAD 'HEAD^{tree}'
+          git -C d87 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d80 rev-parse HEAD)" = '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          test "$(git -C d80 rev-parse 'HEAD^{tree}')" = '410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2'
+          test "$(git -C d87 rev-parse HEAD)" = '604cac1a48b3509792e6f0b7e2b2a336ebd6fc37'
+          test "$(git -C d87 rev-parse 'HEAD^{tree}')" = '33a3e66de739220910cefa4655f986ccf94b9b3a'
+          test "$(git -C d81 rev-parse HEAD)" = 'd8d5b609cfb7abcd8bf03f8a6d52e6bce86bda47'
+          test "$(git -C d81 rev-parse 'HEAD^{tree}')" = '59a6b91d3695d08fe0b77f87dc44b19dcc2d2e50'
+          test "$(git -C d84 rev-parse HEAD)" = '861341d0e41a0309608a1434376989f7f806d8bf'
+          test "$(git -C d84 rev-parse 'HEAD^{tree}')" = 'c446e917b3251f2c543c4cc8a22919415b14e9f8'
+          test -z "$(git -C d81 status --porcelain)"
+          test -z "$(git -C d84 status --porcelain)"
+          test -z "$(git -C d80 status --porcelain)"
+          test -z "$(git -C d87 status --porcelain)"
+      - name: Historical account generated with D80, exact D87 process and ACL
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c101-account"
+          cat >"$RUNNER_TEMP/c101-account/upgrade.mjs" <<'NODE'
+          import test from 'node:test';
+          import assert from 'node:assert/strict';
+          import {fork} from 'node:child_process';
+          import {once} from 'node:events';
+          import {mkdtemp,cp,rm,readFile,readdir,lstat} from 'node:fs/promises';
+          import {tmpdir} from 'node:os';
+          import {join,resolve} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import {pathToFileURL} from 'node:url';
+          const roots=[resolve('d80'),resolve('d87')];
+          const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const diagnostic=(key,value)=>console.log('C101 '+key+' '+JSON.stringify(value));
+          async function inventory(root,prefix=''){
+            const entries=await readdir(join(root,prefix),{withFileTypes:true});
+            const result={};
+            for(const e of entries.sort((a,b)=>a.name.localeCompare(b.name))){
+              const relative=join(prefix,e.name),p=join(root,relative);
+              const st=await lstat(p);
+              assert.ok(!st.isSymbolicLink(),'unexpected link in isolated test save');
+              if(e.isDirectory())Object.assign(result,await inventory(root,relative));
+              else if(e.isFile())result[relative]={sha256:hash(await readFile(p)),mode:st.mode&0o777,mtime:st.mtimeMs};
+              else assert.fail('unexpected save entry');
+            }
+            return result;
+          }
+          // Read-only authentication diagnostic: calculate each exact runtime's own
+          // identity using the actual entrypoint source list and actual exported verifier.
+          // Never pass another version's fingerprint, resign, log MACs or publish a slot.
+          async function observeAuth(version,directory){
+            const root=resolve(version.toLowerCase()),entrypoint=join(root,'modern/scripts/dev-local-account.mjs');
+            const entry=await readFile(entrypoint,'utf8');
+            const block=entry.match(/const sourcePaths=\{([\s\S]*?)\n\};/);
+            assert.ok(block,'exact literal source path table');
+            const token=/([A-Za-z]\w*):'([^']+)'/g;
+            const pairs=[...block[1].matchAll(token)];
+            assert.ok(pairs.length>30);
+            assert.equal(block[1].replace(token,'').replace(/[\s,]/g,''),'');
+            assert.equal(new Set(pairs.map(p=>p[1])).size,pairs.length);
+            assert.ok(entry.includes("sources:['D80-account-local.v1',...Object.values(sources)]"));
+            const load=path=>import(pathToFileURL(join(root,'modern/src',path)).href);
+            const {normalizeLocalSourceText}=await load('local-source-text.mjs');
+            const {fingerprintReviewedCheckpointRuntime,createReviewedHistoryCheckpointStore}=await load('reviewed-history-checkpoint-store.mjs');
+            const sources=await Promise.all(pairs.map(p=>readFile(join(root,p[2]),'utf8').then(normalizeLocalSourceText)));
+            const identity=fingerprintReviewedCheckpointRuntime({sourceDirectory:join(root,'modern/src'),entrypoint,sources:['D80-account-local.v1',...sources]});
+            const store=createReviewedHistoryCheckpointStore({directory,...identity,crossPeriod:true});
+            const rows=[];
+            for(const slot of ['world-a.json','world-b.json']){
+              const record=JSON.parse(await readFile(join(directory,slot),'utf8'));
+              let verified=true,reason=null;
+              try{store.verifyAccountRecord(record);}catch(e){
+                verified=false;
+                assert.match(e.message,/account save authentication failed/);
+                reason='account-save-authentication-failed';
+              }
+              rows.push({slot,generation:record.generation,verified,reason});
+            }
+            return {identity,rows};
+          }
+          function launch(index,directory){
+            const child=fork(join(roots[index],'modern/scripts/dev-local-account.mjs'),[],{
+              env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0'},stdio:['ignore','pipe','pipe','ipc']});
+            let stdout='',stderr='';
+            child.stdout.on('data',b=>stdout+=b);
+            child.stderr.on('data',b=>stderr+=b);
+            const exited=once(child,'exit');
+            const ready=new Promise((resolve,reject)=>{
+              child.stdout.on('data',()=>{const m=stdout.match(/AKIMONO_ACCOUNT_READY (http:\/\/127\.0\.0\.1:\d+)\n/);if(m)resolve(m[1]);});
+              exited.then(([code])=>reject(Error('account process exited '+code+' '+stderr)),reject);
+            });
+            ready.catch(()=>{});
+            return {ready,exited,async stop(){if(child.connected)child.disconnect();await exited;}};
+          }
+          function client(origin){
+            let cookie='';
+            return {getCookie:()=>cookie,setCookie:v=>cookie=v,async call(path,body,headers={}){
+              const res=await fetch(origin+'/api/account/'+path,{method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),
+               ...(body===undefined?{}:{origin,'content-type':'application/json'}),...headers},
+               ...(body===undefined?{}:{body:JSON.stringify(body)})});
+              const json=await res.json();
+              const issued=res.headers.get('set-cookie');
+              if(issued?.startsWith('akimono_owner='))cookie=issued.includes('Max-Age=0')?'':issued.split(';')[0];
+              const wire=JSON.stringify(json);
+              for(const secret of ['old_pw','new_pw','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash'])assert.ok(!wire.includes(secret),secret);
+              return {status:res.status,json};
+            }};
+          }
+          const ok=(r)=>{assert.equal(r.status,200,JSON.stringify({status:r.status,code:r.json.code}));return r.json;};
+          test('C101 genuine D80 paid account history -> D87 exact upgrade and stable owner procedure',{timeout:240000},async t=>{
+            const root=await mkdtemp(join(tmpdir(),'c101-account-')),old=join(root,'d80-save'),copy=join(root,'d87-copy');
+            const children=[];
+            const start=(n,dir)=>{const p=launch(n,dir);children.push(p);return p;};
+            t.after(async()=>{for(const p of children)await p.stop();await rm(root,{recursive:true,force:true});});
+            const first=start(0,old),a=client(await first.ready);
+            assert.deepEqual(ok(await a.call('status')),{ok:true,revision:1});
+            ok(await a.call('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}));
+            ok(await a.call('login',{ownerName:'owner',password:'old_pw'}));
+            ok(await a.call('gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1}));
+            ok(await a.call('discard',{expectedRevision:4,itemId:9,count:1}));
+            const offer=ok(await a.call('commerce')).marketOffers.find(x=>x.itemId===9);
+            assert.ok(offer?.canBuy&&offer.price>0);
+            const paid=ok(await a.call('buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price}));
+            assert.equal(paid.details.totalPaid,offer.price);
+            ok(await a.call('password',{expectedRevision:6,password:'new_pw',confirmation:'new_pw'}));
+            ok(await a.call('login',{ownerName:'owner',password:'new_pw'}));
+            const before=ok(await a.call('commerce')),oldCookie=a.getCookie();
+            assert.equal(before.revision,8);assert.equal(before.shop.id,100);
+            await first.stop();
+            const source=await inventory(old);
+            await cp(old,copy,{recursive:true,preserveTimestamps:true,errorOnExist:true});
+            const saved=await inventory(copy);
+            assert.deepEqual(Object.fromEntries(Object.entries(saved).map(([k,v])=>[k,[v.sha256,v.mode]])),
+              Object.fromEntries(Object.entries(source).map(([k,v])=>[k,[v.sha256,v.mode]])));
+            const oldAuth=await observeAuth('D80',copy);
+            assert.ok(oldAuth.rows.every(r=>r.verified),'same-version envelope authentication must succeed');
+            diagnostic('AUTH_GATE',{reader:'D80',sameRuntimeIdentity:true,rows:oldAuth.rows});
+            for(const version of ['D81','D84','D87']){
+              const read=await observeAuth(version,copy);
+              diagnostic('AUTH_GATE',{reader:version,sameRuntimeIdentity:read.identity.sourceFingerprint===oldAuth.identity.sourceFingerprint,
+                sameInterpreter:read.identity.interpreter===oldAuth.identity.interpreter,rows:read.rows});
+            }
+            assert.deepEqual(await inventory(copy),saved,'authentication observation must not write files');
+            assert.deepEqual(await inventory(old),source);
+            const second=start(1,copy);
+            let origin;
+            try{origin=await second.ready;}
+            catch(e){
+              await second.stop();assert.deepEqual(await inventory(copy),saved);
+              assert.deepEqual(await inventory(old),source);
+              diagnostic('UPGRADE_REFUSED_PRESERVED',{message:String(e.message).slice(0,300),files:Object.keys(saved).length,formalPlayerAcceptance:false});
+              assert.fail('D87 historical D80 account failed exact startup; isolated copy unchanged; no fallback permitted');
+            }
+            assert.deepEqual(await inventory(copy),saved,'startup may not rewrite historical save');
+            const c=client(origin);c.setCookie(oldCookie);
+            assert.equal(ok(await c.call('status')).revision,before.revision);
+            assert.equal((await c.call('commerce')).status,401);
+            assert.equal((await c.call('login',{ownerName:'owner',password:'old_pw'})).status,401);
+            assert.deepEqual(await inventory(copy),saved,'denials may not mutate historical save');
+            ok(await c.call('login',{ownerName:'owner',password:'new_pw'}));
+            const after=ok(await c.call('commerce'));
+            assert.equal(after.revision,before.revision+1);
+            assert.deepEqual(after.shop,before.shop);
+            assert.deepEqual(after.warehouse,before.warehouse);
+            const body={expectedRevision:after.revision,itemId:63,useId:1,requestedCount:1};
+            const guest=client(origin);
+            const prior=await inventory(copy);
+            assert.equal((await guest.call('use',body)).status,401);
+            assert.equal((await c.call('use',{...body,shopId:100})).status,400);
+            assert.equal((await c.call('use',{...body,expectedRevision:before.revision})).status,409);
+            assert.deepEqual(ok(await c.call('commerce')),after);
+            assert.deepEqual(await inventory(copy),prior);
+            const expanded=ok(await c.call('use',body));
+            assert.equal(expanded.details.shopId,100);
+            assert.equal(expanded.details.showcaseCountAfter,2);
+            assert.equal(expanded.details.moneySpent,20000);
+            const final=ok(await c.call('commerce'));
+            assert.equal(final.shop.money,after.shop.money-20000);
+            assert.equal(final.shop.showcaseCount,2);
+            await second.stop();
+            const third=start(1,copy),next=client(await third.ready);
+            ok(await next.call('login',{ownerName:'owner',password:'new_pw'}));
+            const reloaded=ok(await next.call('commerce'));
+            assert.deepEqual(reloaded.shop,final.shop);
+            assert.deepEqual(reloaded.warehouse,final.warehouse);
+            assert.deepEqual(await inventory(old),source,'original D80 evidence must remain intact');
+            diagnostic('UPGRADE_EXACT',{sourceRevision:before.revision,loadedRevision:after.revision,finalRevision:reloaded.revision,
+              paidPrice:offer.price,sourceFiles:Object.keys(source).length,ownerId:100,formalPlayerAcceptance:false});
+          });
+          NODE
+          node --check "$RUNNER_TEMP/c101-account/upgrade.mjs"
+          set +e
+          node --test "$RUNNER_TEMP/c101-account/upgrade.mjs" 2>&1 | tee "$RUNNER_TEMP/c101-account/upgrade.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C d80 status --porcelain)"
+          test -z "$(git -C d87 status --porcelain)"
+          test -z "$(git -C d81 status --porcelain)"
+          test -z "$(git -C d84 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c101-d80-d87-account-upgrade
+          path: ${{ runner.temp }}/c101-account/
+          retention-days: 30
