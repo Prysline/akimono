@@ -139,6 +139,8 @@ $('owner-help-library').addEventListener('click',()=>{
 function renderOwnerHelp(s){
   const help=s.ownerHelp;
   $('owner-help').hidden=!help;
+  const art=$('owner-help-art');art.replaceChildren();
+  if(help)mountSourceRaster(art,'image/kao/kaohelp.png',{className:'source-owner-portrait'});
   const lines=$('owner-help-lines');lines.replaceChildren();
   text('owner-help-speaker',help?help.speaker+'：':'');
   for(const line of help?.lines??[]){
@@ -192,7 +194,9 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
       'preview-assets/shop-c/props/gold.png',
       'preview-assets/shop-c/props/garbage.png'].includes(path)||
     /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path)||
-    /^image\/item-type(?:[1-9]|10)\.png$/.test(path)||['image/b.gif','image/r.gif','image/t.gif'].includes(path);
+    /^image\/item-type(?:[1-9]|10)\.png$/.test(path)||['image/b.gif','image/r.gif','image/t.gif','image/kao/kaohelp.png'].includes(path)||
+    /^image\/kao\/kao(?:[1-9]|1[0-9]|2[0-5])\.png$/.test(path)||
+    /^image\/job\/job(?:armor|book|cow|drug|material|peddle|tool|weapon)?\.gif$/.test(path);
   if(!allowed)return null;
   const img=document.createElement('img');
   img.className=className;
@@ -213,6 +217,30 @@ function prependSourceItemIcon(parent,itemId){
   });
   if(img)parent.prepend(img);
   return img;
+}
+// The original GetTagImgKao/GetTagImgJob read committed icon/job fields.
+// Never select a random portrait in the browser or trust a path from state.
+function sourceOwnerArtwork(s){
+  const shop=s?.shop;if(!shop)return {portrait:null,job:null};
+  const icon=shop.icon,job=shop.job??'';
+  return {portrait:Number.isSafeInteger(icon)&&icon>=1&&icon<=25?'image/kao/kao'+icon+'.png':null,
+    job:typeof job==='string'&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(job)?
+      'image/job/job'+job+'.gif':null};
+}
+function renderIdentityArtwork(s){
+  const art=sourceOwnerArtwork(s);
+  for(const id of ['owner-portrait','balance-portrait']){
+    const parent=$(id);parent.replaceChildren();
+    const fallback=document.createElement('span');fallback.className='portrait-placeholder';fallback.textContent='店';
+    fallback.setAttribute('aria-hidden','true');parent.append(fallback);
+    if(art.portrait)mountSourceRaster(parent,art.portrait,{
+      className:'source-owner-portrait',alt:'',onLoad:()=>{fallback.hidden=true;}
+    });
+  }
+  for(const id of ['header-job-art','balance-job-art']){
+    const parent=$(id);parent.replaceChildren();
+    if(art.job)mountSourceRaster(parent,art.job,{className:'source-owner-job',alt:''});
+  }
 }
 function initSourceArtwork(){
   mountSourceRaster($('street-home-art'),'logo.gif',{
@@ -942,6 +970,7 @@ function showcaseTaxText(v,shelf,itemId){
 }
 function showState(s){
   snapshot=s;
+  renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);
   renderSweep(s);

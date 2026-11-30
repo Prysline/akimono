@@ -113,3 +113,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F23 — D62 原版商品詳情及供需圖
 實讀 D74 core-item-detail.cgi 9b4db56d6702d6b3475af0331fdcf1a27ed8d3c8、D62 warehouse marketItems、原版 GetMarketStatusGraph 差分測試及附件 item.html。一般販售商品顯示來源市價／最低／最高，無市價依原版顯示沒有販售店舖；保管商品隱藏行情，照來源 saleWarning 顯示不可/幾乎不可販售。實際 row count/price/cost/limit/scale 來自已提交 snapshot，類別圖原 ID。供需圖使用 D62 graph type/left/bar/right 與原 b/r/t.gif、標籤順序，僅將原始負 spacer 轉為不顯示的無效 CSS 長度，不改 source point/percent；庫存與詳情共享投影。不創建價格或交易權威。受控2/2；完整CI及真 HTTP/browser 待核證。
+
+## F24 — 原版店主／職業／小幫手圖片
+實讀 A43 original-r4-owner-icon.mjs 96a3c710f9615a20a0a4365f56512d64542ae56a、inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 GetTagImgKao/GetTagImgJob、A owner icon 原版差分及 F20 manifest；只依 committed shop.icon 1..25 整數、原 job 8 code 或空字串自由業，顯示 48×48 / 32×48 原圖，未知值留安全 fallback。小幫手圖只在真 ownerHelp 有值時顯示，不猜身分或選擇隨機圖示；header、店內、收支接線。F24 受控2/2，逐25 icon、9合法 job 對遠端 manifest。A 的修改頭像／登記表單仍需 D HTTP 契約，不虛構端點或修改後端。

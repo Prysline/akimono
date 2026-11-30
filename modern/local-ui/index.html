@@ -13,6 +13,7 @@
     <header class="site-heading">
       <div class="heading-top"><span>商人物語 Standard Street</span><button id="dev-toggle" type="button" aria-pressed="false" title="顯示或隱藏目前頁面的測試工具">開發工具：關</button></div>
       <h1>商人物語 <span class="town-name">標準街</span></h1>
+      <div id="header-job-art" class="header-job-art" aria-hidden="true"></div>
       <nav class="menu-main" aria-label="原版主選單">
         <button type="button" data-group="self" class="selected" aria-pressed="true">【自店】</button>
         <button type="button" data-group="trade" aria-pressed="false">【交易】</button>
@@ -117,6 +118,7 @@
     <section id="tab-shop" class="section pane">
       <h2 class="section-title">● <span id="shop-title">店內</span></h2>
       <section id="owner-help" class="help-text" hidden aria-label="原版小幫手">
+        <div id="owner-help-art" class="owner-help-art" aria-hidden="true"></div>
         <strong id="owner-help-speaker"></strong>
         <div id="owner-help-lines"></div>
         <button type="button" class="text-link" id="owner-help-library" hidden>［遊戲遊玩］</button>
@@ -140,7 +142,7 @@
       </section>
       <div class="shop-c-overview-info"><h3 class="sub-title">店家資訊</h3>
       <div class="table-scroll"><table class="shop-info-table"><tbody>
-        <tr><td rowspan="6" class="shop-icon-cell"><span class="portrait-placeholder" aria-hidden="true">店</span></td><th scope="row">店名</th><td id="shop-info-name">尚未開店</td></tr>
+        <tr><td rowspan="6" class="shop-icon-cell"><div id="owner-portrait"><span class="portrait-placeholder" aria-hidden="true">店</span></div></td><th scope="row">店名</th><td id="shop-info-name">尚未開店</td></tr>
         <tr><th scope="row">店主</th><td id="owner-name">—</td></tr>
         <tr><th scope="row">資金</th><td id="shop-info-money">—</td></tr>
         <tr><th scope="row">行動時間</th><td id="shop-info-time">—</td></tr>
@@ -373,6 +375,7 @@
 
     <section id="tab-balance" class="section pane" hidden>
       <h2 class="section-title">● 收支／店舖資訊</h2>
+      <div class="balance-identity-art" aria-hidden="true"><div id="balance-portrait"><span class="portrait-placeholder">店</span></div><div id="balance-job-art"></div></div>
       <table class="balance-table"><tbody>
         <tr><th scope="row">店名</th><td id="balance-name">—</td><th scope="row">店主</th><td id="balance-owner">—</td></tr>
         <tr><th scope="row">資金</th><td id="balance-money">—</td><th scope="row">行動時間</th><td id="balance-time">—</td></tr>

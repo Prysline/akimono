@@ -464,3 +464,12 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 .source-market-bar{height:12px;max-width:none;object-fit:fill;flex:none}
 .source-market-graph>span{padding:0 2px}
 #item-sale-warning{text-align:center}
+
+/* F24 original 48×48 portrait and 32×48 job imagery. */
+.source-owner-portrait{display:inline-block;width:48px;height:48px;object-fit:contain;image-rendering:pixelated}
+.source-owner-job{display:inline-block;width:32px;height:48px;object-fit:contain;image-rendering:pixelated}
+.header-job-art{float:left;line-height:0;margin:0 4px 0 0}
+.site-heading::after{content:'';display:block;clear:both}
+.owner-help-art{float:left;line-height:0;margin-right:6px}
+#owner-help::after{content:'';display:block;clear:both}
+.balance-identity-art{display:flex;justify-content:center;align-items:center;gap:8px;margin:3px 0}
