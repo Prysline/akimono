@@ -101,3 +101,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F19 — D64 丟棄／解雇來源契約
 實讀 D74 original-r4-discard.mjs、r4-d64-discard-sweep-http.test.mjs 與原版 core-inc-item-throw.cgi/core-item-t.cgi。state.discardOffers 存在時使用匹配 itemId/owned/human/options 的投影，缺項/不合法拒絕，不回退；只在未接 D64 的舊基底使用 F3 bounded contract。D64 正式投影允許 requestedCount 超量，由伺服器裁切；送原 CAS expectedRevision/itemId/count，不自行計算丟棄、批發、垃圾或紀錄。成功真 receipt source r4-frozen-item-t-no-guild.v1 顯示實際 discardedCount，拒絕不偽造結果。受控2/2。更新 F3 舊 bounded 靜態斷言保留未接 D64 時上限。未開放公會補助/正式帳號 HTTP。
+
+## F20 — 正式提交 298 圖片及 manifest
+本窗實際從原始附件 F16 binary patch 還原 298 raster + manifest。容器 git apply 並對原 ZIP 逐檔 byte、SHA256、Pillow decoded dimension 全數一致（patch SHA256 2512423e6ed074ee2733c24296af7a597e7b5e73fb14221df62ae14918562ab9，ZIP SHA256 7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0）。透過 GitHub connector 分批逐 Git blob base64 建立原始二進位，299/299 回傳 SHA 與 git patch 精確一致，單次 tree/commit/FF，未透過第三方服務。manifest 路徑 modern/local-ui/assets/manifest.json；只匯入已確認 GPT 圖片及清冊，不含示範 HTML/JS 或第三方原版。新增真 Node asset byte/hash/size/inventory 驗證測試，CI 待證實。D 靜態 HTTP 尚需收錄；不聲稱遊戲已可讀取。F17–19 前端候選依原版 projection，另見對應測試；本批不改規則、後端或 workflow。
