@@ -43,7 +43,7 @@
           <button type="button" data-tab="library">［圖書館］</button>
         </span>
         <span class="subgroup" data-subgroup="facility" hidden>
-          <button type="button" disabled>［領主邸］</button>
+          <button type="button" data-tab="lord" id="lord-tab" disabled>［領主邸］</button>
           <button type="button" disabled>［公會］</button>
           <button type="button" disabled>［競技場］</button>
           <button type="button" disabled>［傭兵所］</button>
@@ -424,6 +424,11 @@
       <h2 class="section-title">● 住宅地</h2>
       <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
       <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-lord" class="section pane" hidden>
+      <h2 class="section-title">● 領主邸</h2>
+      <p id="lord-status" role="status">尚未取得原版伺服器領主資料。</p>
+      <div id="lord-view"></div>
     </section>
     <section id="tab-request" class="section pane" hidden>
       <h2 class="section-title">● 委託所</h2>

@@ -202,3 +202,6 @@ F42 run46470571347/job142030979505 actual 0d00077，JS1579/1581，兩失敗 f14-
 
 ## F47 — B 委託所來源畫面候選
 實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-request-board-views.mjs。清單保留商品/資金、來源價、委託者、狀態、期限及 raw mode owner thank link；詳細頁保留撤回／達成與已達成區分；新委託三原版交換／販賣／收購表單、容量1、48h、真來源稅率、單價及數量欄位。requestView 是提案 envelope；合法 list 才開風景 req 導覽，所有非正式切換及寫入仍 disabled、無原生 form/action、無自行計價。受控 V8 DOM 3/3，語法通過，Node/Perl CI待核證；不改原規則、後端、素材。
+
+## F48 — B 領主邸公開財政／軍事與政務來源畫面候選
+實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-lord-views.mjs、original-r4-lord-guard.mjs、pinned-lord-public.cgi 與 core-detail GetRankMessage。保留真領主/NPC、稱號/評語、人口/政策/資金/稅/開拓/治安、免倍稅店、護衛軍/叛軍及首領；原 b/r/t.gif 依 source filled/empty、mobile 顯示（僅無效負 spacer 不畫），既有 kaobal 原圖加精確白名單。政務 quote 與六種原表單模式按 B 允許欄位呈現，所有操作 disabled，無自造金額/軍力、無 HTTP/原生 form。lordView 是提案 envelope，合法公開 projection 才開風景領主邸導覽。受控 V8 DOM 3/3、語法通過；完整 CI/真 HTTP 待證。未改素材及後端。
