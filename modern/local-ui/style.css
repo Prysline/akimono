@@ -503,3 +503,8 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 /* F32 frozen transparent spacer geometry and board time. */
 .source-map-spacer{display:inline-block;height:16px;flex:none;vertical-align:middle}
 .source-map-board-time{font-size:11px;align-self:flex-end;white-space:nowrap}
+
+/* F33 revised source town.html: palace sprite with its paired decorative shadow. */
+.source-map-palace-shadow{position:relative;display:inline-block;vertical-align:baseline;isolation:isolate;background:transparent}
+.source-map-palace-shadow>img{display:block}
+.source-map-palace-shadow-ready::before{content:"";position:absolute;left:0;bottom:0;width:calc(100% + 8px);height:80px;background:url("/assets/preview-assets/map/shadows/consul.png") left bottom no-repeat;pointer-events:none;z-index:-1}

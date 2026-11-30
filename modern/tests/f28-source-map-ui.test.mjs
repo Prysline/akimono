@@ -90,3 +90,20 @@ test('F32 board time follows frozen UTC+9 and strict 12-hour/same-day conditions
  assert.equal(m.slots[2].leadingSpace,16);
  assert.equal(sourceMapModel('hometown',home()).tiles[0].leadingSpace,16);
 });
+
+test('F33 palace shadow is the only paired committed shadow; source normal/rebel sprite remains authoritative',()=>{
+ for(const name of ['consul.png','consul2.png']){
+   const v=town();v.palace.asset=name;
+   const model=sourceMapModel('town',v);
+   const host=node('div');renderSourceMap(host,model,()=>{});
+   const all=flatten(host),layers=all.filter(n=>n.className==='source-map-palace-shadow');
+   assert.equal(layers.length,1);
+   const image=layers[0].children[0];assert.equal(image.src,'/assets/image/map/'+name);
+   assert.ok(manifest.assets['image/map/'+name]);assert.ok(manifest.assets['preview-assets/map/shadows/consul.png']);
+   assert.equal(layers[0].className,'source-map-palace-shadow');
+   image.load();
+   assert.equal(layers[0].className,'source-map-palace-shadow source-map-palace-shadow-ready');
+   assert.ok(all.filter(n=>n.className?.includes('source-map-palace-shadow')).length===1);
+ }
+ assert.equal(sourceMapModel('town',{...town(),palace:{route:'lord',asset:'other.png'}}),null);
+});

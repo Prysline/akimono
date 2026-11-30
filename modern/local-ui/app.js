@@ -258,7 +258,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
         leadingSpace:[2,3,8].includes(i)?16:0,boardTime:i===9?sourceBoardTime(v.boardMtime,nowSeconds):null}:null;
     });
     if(slots.some(s=>!s))return null;
-    return {kind,stage,slots,palace:{label:'領主邸',assets:[sourceMapAsset(v.palace.asset)],route:'lord'},
+    return {kind,stage,slots,palace:{label:'領主邸',assets:[sourceMapAsset(v.palace.asset)],route:'lord',shadow:'consul'},
       shoppingStreet:{label:'商店街',assets:v.shoppingStreet.assets.map(sourceMapAsset),route:'shop-a'},
       bubbles:v.bubbles.map(b=>({slot:b.slot,message:b.message,asset:sourceMapAsset('c-a'+b.character+'.png')})),
       activeText:v.activeText,boardMtime:v.boardMtime};
@@ -325,9 +325,18 @@ function renderSourceMap(parent,model,navigate){
     if(caption){caption.textContent=t.label;host.append(caption);}
     let loaded=0;
     spacer(host,t.leadingSpace);
-    for(const a of t.assets)picture(host,a,t.label,()=>{
-      if(++loaded===t.assets.length&&caption)caption.hidden=true;
-    });
+    for(const a of t.assets){
+      // The new archive pairs only these committed palace sprites with this
+      // shadow. Other facility shadows wait for their matching images.
+      const palaceShadow=t.shadow==='consul'&&t.assets.length===1&&
+        ['image/map/consul.png','image/map/consul2.png'].includes(a.path);
+      const layer=palaceShadow?el('span','source-map-palace-shadow'):host;
+      if(palaceShadow)host.append(layer);
+      picture(layer,a,t.label,()=>{
+        if(palaceShadow)layer.className='source-map-palace-shadow source-map-palace-shadow-ready';
+        if(++loaded===t.assets.length&&caption)caption.hidden=true;
+      });
+    }
     if(t.boardTime!==undefined&&t.boardTime!==null){
       const stamp=el('span','source-map-board-time');stamp.textContent=t.boardTime;host.append(stamp);
     }
