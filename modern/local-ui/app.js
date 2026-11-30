@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate){
+function renderSourceMap(parent,model,navigate,churchAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate){
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab);
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church');
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -672,6 +672,118 @@ function syncSourceDwarf(s){
   $('shop-c-dwarf').setAttribute('aria-label',$('shop-c-dwarf').title);
   text('dwarf-status',model?'宅配資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器宅配資料。');
   renderSourceDwarf($('dwarf-view'),model);
+}
+// B church / shared-house source views. Forms remain inert until D supplies
+// authorized reads and separately reviewed write endpoints.
+function sourceHouseModel(v){
+  const str=x=>typeof x==='string',nat=x=>Number.isSafeInteger(x)&&x>=0,id=x=>nat(x)&&x>0;
+  const status=x=>['プロポーズ','共用倉庫','一戸建て'].includes(x);
+  const couple=x=>Array.isArray(x)&&x.length===2&&x.every(str);
+  if(!v||v.committable!==false||!['church','propose','construct','detail'].includes(v.view)||
+    !(v.reason===null||str(v.reason))||!Array.isArray(v.messages)||!v.messages.every(str)||
+    !Array.isArray(v.rows)||!Array.isArray(v.links)||!Array.isArray(v.forms))return null;
+  if(v.view==='church'){
+    if(v.forms.length||v.house||v.links.length>1||v.links.some(l=>l?.route!=='bride'||l.form!=='pro'||Object.keys(l).length!==2))return null;
+    const seen=new Set();let rank=0;
+    for(const r of v.rows){
+      if(!r||!id(r.no)||seen.has(r.no)||!id(r.rank)||r.rank<=rank||!Number.isSafeInteger(r.point)||
+         !status(r.status)||!couple(r.couple)||typeof r.owned!=='boolean'||!str(r.ageLabel)||!str(r.moneyBand)||
+         !Array.isArray(r.storedItemIds)||r.storedItemIds.length>7||r.storedItemIds.some(i=>!nat(i)||i>79)||
+         !(r.link===null||r.link?.route==='bride'&&r.link.no===r.no&&Object.keys(r.link).length===2))return null;
+      seen.add(r.no);rank=r.rank;
+    }
+    return v;
+  }
+  if(v.rows.length||v.links.length)return null;
+  const field=f=>f&&['hidden','select','text','submit'].includes(f.type)&&(f.name===null||str(f.name))&&
+    (f.size===null||id(f.size))&&(f.type==='select'?Array.isArray(f.options)&&f.options.every(o=>o&&Number.isSafeInteger(o.value)&&o.value>=-1&&str(o.label)):
+      f.value===null||str(f.value));
+  const modes=['new','con','agree','dis','end','divorce','plus','minus','more'];
+  for(const f of v.forms){
+    if(!f||f.action!=='action.cgi'||f.route!=='bride'||!Array.isArray(f.fields)||!f.fields.every(field)||
+       !str(f.title??'')||['feeEach','fee','cost'].some(k=>f[k]!==undefined&&!nat(f[k]))||
+       f.warning!==undefined&&!str(f.warning)||f.requiresMember!==undefined&&f.requiresMember!==true)return null;
+    const hidden=f.fields.filter(x=>x.type==='hidden'),mode=hidden.find(x=>x.name==='mode');
+    if(hidden.some(x=>!['id','idx','no','place','mode','d'].includes(x.name))||
+       mode&&!modes.includes(mode.value)||!mode&&!hidden.some(x=>x.name==='d'&&x.value==='1')||
+       f.fields.at(-1)?.type!=='submit'||f.fields.filter(x=>x.type==='submit').length!==1||
+       f.fields.some(x=>x.type==='select'&&!['tg','it'].includes(x.name)||x.type==='text'&&(x.name!=='num'||x.size!==5)))return null;
+    if(v.view==='propose'&&mode?.value!=='new'||v.view==='construct'&&mode?.value!=='con'||
+       v.view==='detail'&&['new','con'].includes(mode?.value))return null;
+  }
+  if(v.view==='detail'&&v.house){
+    const h=v.house;
+    if(!id(h.no)||!status(h.status)||!couple(h.couple)||typeof h.member!=='boolean')return null;
+    if(h.slots!==undefined){
+      if(!h.member||!Array.isArray(h.slots)||h.slots.length>7||!nat(h.money)||!nat(h.moneyLimit)||!str(h.moneyLabel)||!str(h.moneyLimitLabel)||
+         h.slots.some((s,i)=>!s||s.slot!==i||!nat(s.itemId)||s.itemId>79||!nat(s.count)||!str(s.name)||!str(s.scale)||!nat(s.limit)))return null;
+    }
+  }else if(v.house)return null;
+  return v;
+}
+function renderSourceHouse(parent,v){
+  parent.replaceChildren();if(!v)return;
+  const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+  const button=label=>{const b=el('button',label,'text-link');b.type='button';b.disabled=true;return b;};
+  const labels={'プロポーズ':'求婚','共用倉庫':'共用倉庫','一戸建て':'獨棟住宅','誓います':'我願意',
+    '建築する':'興建住宅','ごめんなさい':'拒絕求婚','取りやめます':'取消求婚','離婚する':'離婚',
+    '保管する':'存入','取り出す':'取出','増築する':'擴建'};
+  const translate=s=>labels[s]??s;
+  const messages={
+    '結婚についてご存知ですか？':'您知道結婚的事情嗎？',
+    '結婚して住宅を建てると，そこに持ち物を置くことができるのですよ。':'結婚並建造住宅後，可以將物品存放在住宅裡。',
+    '住宅を持つまでの間は，この教会の持ち物置き場を使ってかまいません。':'在擁有住宅以前，可以使用教會的物品存放處。',
+    'でも大事なのは，やはり二人の強い絆でしょうね。':'不過，最重要的仍然是兩人堅定的羈絆。'
+  };
+  if(v.reason)parent.append(el('p',v.reason,'postal-source-error'));
+  for(const s of v.messages)parent.append(el('p',messages[s]??s));
+  if(v.view==='church'){
+    if(v.links.length)parent.append(button('［求婚］'));
+    parent.append(el('h3','夫婦名錄','sub-title'));
+    const table=el('table','','warehouse-table'),head=el('tr');
+    for(const s of ['順位','店舖','狀態','點數','時間','共有資金','保管物品'])head.append(el('th',s));
+    table.append(head);
+    for(const r of v.rows){
+      const row=el('tr');
+      const names=el('td');names.append(r.link?button(r.couple.join(' ＆ ')):el('span',r.couple.join(' ＆ ')));
+      row.append(el('td',String(r.rank)),names,el('td',translate(r.status)),el('td',String(r.point)),el('td',r.ageLabel),el('td',r.moneyBand));
+      const items=el('td');
+      for(const id of r.storedItemIds){if(id)mountSourceRaster(items,'image/item-no-'+id+'.png',{alt:'商品 '+id});else items.append(el('span','空')); }
+      row.append(items);table.append(row);
+    }
+    parent.append(table);return;
+  }
+  if(v.house){
+    const h=v.house;
+    parent.append(el('h3',h.couple.join(' ＆ ')+'　'+translate(h.status),'sub-title'));
+    if(h.slots){
+      parent.append(el('p','共有資金：'+h.moneyLabel+'／'+h.moneyLimitLabel));
+      for(const s of h.slots)parent.append(el('p','倉位 '+(s.slot+1)+'：'+(s.itemId?s.name+' '+s.count+s.scale+'／'+s.limit:'空')));
+    }
+  }
+  for(const f of v.forms){
+    const box=el('section','','postal-letter');
+    if(f.title)box.append(el('h3',translate(f.title)));
+    for(const [key,label] of [['feeEach','每人費用'],['fee','費用'],['cost','費用']])if(f[key]!==undefined)box.append(el('p',label+'：'+String(f[key])));
+    if(f.warning)box.append(el('p',f.warning,'postal-source-error'));
+    for(const field of f.fields){
+      if(field.type==='hidden')continue;
+      if(field.type==='submit'){box.append(button(translate(field.value)));continue;}
+      const label=el('label',field.name==='tg'?'對象':field.name==='it'?'資金／商品':'數量','postal-field');
+      const input=el(field.type==='select'?'select':'input');input.disabled=true;input.name=field.name;
+      if(field.size!==null)input.size=field.size;
+      if(field.type==='select')for(const o of field.options){const opt=el('option',o.label);opt.value=String(o.value);input.append(opt);}
+      else{input.type='text';input.value=field.value??'';}
+      label.append(input);box.append(label);
+    }
+    parent.append(box);
+  }
+}
+function syncSourceHouse(s){
+  const model=sourceHouseModel(s?.houseView);
+  $('church-tab').disabled=!model;
+  text('church-status',model?'教會及住宅資料由伺服器提供；寫入及切換尚待正式介面。':'尚未取得原版伺服器教會資料。');
+  renderSourceHouse($('church-view'),model);
 }
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
@@ -1519,6 +1631,7 @@ function showState(s){
   syncSourceMaps(s);
   syncSourcePostal(s);
   syncSourceDwarf(s);
+  syncSourceHouse(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);

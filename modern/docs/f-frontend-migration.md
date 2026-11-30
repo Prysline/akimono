@@ -184,3 +184,9 @@ D83 readOwnerCommerce 的 warehouse/storage/rows、discardOffers、showcase rows
 - 依 B `2c5afad2ae00909502f64f3b2361dab13cba2041` 的 `original-r4-dwarf-views.mjs`、來源差分測試及其 DTO：收件/寄件清單、到期標籤、四種狀態圖片、可選收取/拒收/刪除列、寄送表單、確認與滿額拒絕。保留順序、數量/貨款來源；不在前端計價或推導權威。
 - `dwarfView` 未提供或不合法時禁用選單與店內宅配入口；表單唯讀且不建立原生 form/action、沒有交易送出。D 尚未接正式授權 DTO/路由，不能宣稱整合完成。
 - 既有四張 dwfsign 原圖直接使用；未新增或改寫素材。受控 V8 DOM 3/3、語法檢查；Node/Perl CI 與真實瀏覽器待證。
+
+
+### F43 — B 教會、共用倉庫與住宅來源畫面候選
+- B `2c5afad2ae00909502f64f3b2361dab13cba2041` 的 `original-r4-shared-house-views.mjs`：教會介紹、夫婦名錄（原始順位缺口、點數、狀態、保管物品）、求婚、建築、會員共用倉庫與動作表單。費用、資金、上限由來源投影提供，不在前端推導；會員欄位與不合法 DTO 拒絕。
+- `houseView` 是提案 envelope；住宅地教會入口僅於合法 church DTO 開放，其他房屋/空地連結及表單保持禁用，不發出請求；不宣稱授權讀取、建築、結婚或離婚交易已整合。
+- 沿用已入庫素材；受控 V8 DOM 3/3、語法檢查，Node/Perl CI 與真實瀏覽器待證。
