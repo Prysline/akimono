@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',town:'風景',hometown:'住宅地',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -85,7 +85,7 @@ function selectTab(name,libraryChapter=null){
   if(['town','hometown'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':['library','town'].includes(name)?'info':name==='hometown'?'facility':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':name==='hometown'?'facility':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -345,7 +345,7 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
       'preview-assets/shop-c/props/gold.png',
       'preview-assets/shop-c/props/garbage.png'].includes(path)||
     /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path)||
-    /^image\/item-type(?:[1-9]|10)\.png$/.test(path)||['image/b.gif','image/r.gif','image/t.gif','image/kao/kaohelp.png'].includes(path)||
+    /^image\/item-type(?:[1-9]|10)\.png$/.test(path)||['image/b.gif','image/r.gif','image/t.gif','image/kao/kaohelp.png','image/kao/kaoguide.png'].includes(path)||
     /^image\/kao\/kao(?:[1-9]|1[0-9]|2[0-5])\.png$/.test(path)||
     /^image\/job\/job(?:armor|book|cow|drug|material|peddle|tool|weapon)?\.gif$/.test(path);
   if(!allowed)return null;
@@ -394,6 +394,7 @@ function renderIdentityArtwork(s){
   }
 }
 function initSourceArtwork(){
+  mountSourceRaster($('staff-guide'),'image/kao/kaoguide.png',{className:'source-owner-portrait',alt:'案內人'});
   mountSourceRaster($('street-home-art'),'logo.gif',{
     className:'street-home-logo',alt:'標準街店面',
     onLoad:()=>{$('street-home-logo-fallback').hidden=true;}

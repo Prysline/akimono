@@ -137,3 +137,7 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 
 ## F30 — 已提交十張新增陰影原始位元組；F27–29 CI 核證
 新版附件與 F29 delta ZIP SHA256 c10bff78b13bb569047f5660fcb42ceb093de13ae741b61a1bd0013c3680405d 實讀一致；本機 Pillow 解碼及 19/19 SHA256、尺寸、Git blob SHA1 逐檔核證。十張 shadows 透過 GitHub connector 原始 base64 建 blob，10/10 精確匹配（consul 初傳字串誤差重傳修正，錯 blob 未引用）；原 F20 298 raster 不改，manifest 新增 mapArtDelta provenance 及 10 keys，inventory test 308 全檔 hash/尺寸及 298+10 分組。9 張較大 facilities 尚未傳輸，不降畫質替代或虛構已入庫，不先把不配對的 shadows 套到舊設施圖片。原版玩法/權限/HTTP 不改。F27 raw job141947916263 actual f7016fb1716c47e1b199501e59167480d8278fce JS1541/1541；F28 job141950075263 actual e2b8b3944178585c4a4bdf1391f9f858fbb91e73 JS1544/1544；F29 job141952968951 actual e7f9e81c5b3539ec60eb9767d91cba6ee27565ed JS1547/1547；Perl各2829/2829 無fail/skip，前二與D79、F29與D80合併候選。C87 exact F27 Chromium job141954452503 原始日誌核證成功。非正式玩家驗收。
+
+## F31 — 原版開發人員名錄及 skin 著作權標示
+
+實讀 B exact/frozen custom/staff.cgi a784fefb17c75b5f0f40158e5c09f21c6ae1a648 與 skin.pl a20135286747afed155775df03dd0ad350cc9409。保留所有原版製作、原作、商品 icon、logo/job、追加 icon、地圖人物、音樂及背景作者與歷史 URL；footer 固定入口不受 shop/session 影響，與原 staff guest 可閱及不得移除/淡化連結的要求一致。案內人使用已核准的 GPT kaoguide.png，缺圖仍有文字。外鏈僅使用來源固定 URL，不傳 query/密碼、noopener noreferrer/no-referrer，沒有外部請求或音樂自動播放；不宣稱連結現仍有效或第三方原素材授權。另標明本移植使用 GPT 替代圖片，原版名錄仍保留。無新增後端路由或交易。新增靜態契約測試，完整 CI 待核證。
