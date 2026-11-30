@@ -479,3 +479,13 @@ summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline
 
 /* F26: keep the original sweep hotspot visible before the asset loads or if it fails. */
 .shop-c-bag-fallback{position:absolute;left:0;bottom:0;white-space:nowrap;background:#fff;color:#333;text-decoration:underline;font-size:12px}
+
+/* F28 source scenery, no demo controls or inferred town state. */
+.source-map-scroll{max-width:100%;overflow-x:auto}
+table.source-map-scene{border-collapse:collapse;border-spacing:0;width:max-content;max-width:none;margin:8px auto;background:#a7b58c url("/assets/preview-assets/map/grass.png") repeat}
+.source-map-scene tr,.source-map-scene td{background-color:transparent;border:0;padding:0;text-align:center;vertical-align:bottom}
+.source-map-scene td.source-map-road{height:32px;min-width:32px;background-repeat:repeat;vertical-align:middle}
+.source-map-tile{display:inline-flex;align-items:flex-end;justify-content:center;position:relative;min-height:80px;padding:0;border:0;background:transparent;color:#302d28;font:inherit;white-space:nowrap}
+.source-map-tile:disabled{opacity:1;cursor:default}
+.source-map-image{image-rendering:pixelated;max-width:none;object-fit:contain;vertical-align:middle}
+.source-map-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#f0e9dbdd;padding:0 3px;font-size:11px;white-space:nowrap}

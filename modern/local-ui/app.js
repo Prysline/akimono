@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',town:'風景',hometown:'住宅地',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,9 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
+  if(['town','hometown'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey'].includes(name)?'trade':name==='library'?'info':'self';
+  currentGroup=['market','survey'].includes(name)?'trade':['library','town'].includes(name)?'info':name==='hometown'?'facility':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -183,6 +184,145 @@ function showcaseSlotDescription(s,index){
     catalogItem(s,itemId)?.name??'未知商品';
 }
 // F13: only fixed approved source rasters or original item IDs, never a server-supplied URL.
+// F28: consume B's noncommittable, source-reviewed map DTO only.
+function sourceMapAsset(name){
+  if(typeof name!=='string')return null;
+  const key=name.startsWith('map/')?name.slice(4):name;
+  const dimensions={
+    'house1a.png':[112,80],'house1b.png':[112,80],'house1c.png':[112,80],'house1d.png':[112,80],
+    'house2a.png':[128,80],'house2b.png':[128,80],'housez.png':[128,80],
+    'tree1.png':[128,80],'tree2.png':[128,80],'mapshop.png':[96,80],
+    'consul.png':[240,80],'consul2.png':[240,80],'mapboard.png':[32,32],
+    'mapsignslime.png':[16,64],'mapsignrequest.png':[16,64],'mapsignmarket.png':[16,64],
+    'mapsignguild.png':[16,64],'mapsignarmy.png':[16,64],
+  };
+  const size=Object.hasOwn(dimensions,key)?dimensions[key]:
+    /^c-(?:a[abcde]|b[abcd])[12]\.png$/.test(key)?[24,32]:null;
+  return size?{path:'image/map/'+key,width:size[0],height:size[1]}:null;
+}
+function sourceMapModel(kind,v){
+  if(!v||v.committable!==false)return null;
+  const list=(x,n)=>Array.isArray(x)&&x.length===n;
+  const str=x=>typeof x==='string';
+  const bubble=(b,limit,prefix,idKey)=>b&&Number.isSafeInteger(b.slot)&&b.slot>=0&&b.slot<limit&&
+    str(b[idKey])&&str(b.message)&&sourceMapAsset('c-'+prefix+b[idKey]+'.png');
+  if(kind==='town'){
+    const labels=['競技場',null,'依頼所','市場',null,'ギルド',null,'兵士駐屯所','図書館','掲示板'];
+    const routes=['slime',null,'req','shop-m',null,'gd',null,'army','action.cgi?key=library','treebbs'];
+    const localized=['競技場',null,'委託所','市場',null,'商會',null,'傭兵所','圖書館','留言板'];
+    if(!list(v.slots,10)||!list(v.roadAssets,3)||!Array.isArray(v.bubbles)||
+       !Array.isArray(v.activeShops)||!v.activeShops.every(str)||!str(v.activeText)||
+       !Number.isSafeInteger(v.boardMtime)||v.boardMtime<0||
+       v.palace?.route!=='lord'||!['consul.png','consul2.png'].includes(v.palace.asset)||
+       v.shoppingStreet?.route!=='shop-a'||!list(v.shoppingStreet.assets,2)||
+       !v.shoppingStreet.assets.every(a=>a==='mapshop.png'))return null;
+    const stage=[1,2,3].find(n=>v.roadAssets.every((a,i)=>a==='maproad'+n+'abc'[i]+'.png'));
+    if(!stage||!v.bubbles.every(b=>bubble(b,8,'a','character')))return null;
+    const slots=v.slots.map((s,i)=>{
+      if(!s||s.index!==i||s.label!==labels[i]||
+         !(s.route===null||s.route===routes[i])||!Array.isArray(s.assets))return null;
+      const a=s.assets,tree=x=>['tree1.png','tree2.png'].includes(x),
+        house=x=>['house1a.png','house1b.png'].includes(x);
+      const valid=[0,5,7].includes(i)?list(a,2)&&a[0]===({0:'mapsignslime.png',5:'mapsignguild.png',7:'mapsignarmy.png'})[i]&&house(a[1]):
+        [2,3].includes(i)?list(a,2)&&a[0]===(i===2?'mapsignrequest.png':'mapsignmarket.png')&&a[1]==='mapshop.png':
+        list(a,1)&&([1,4,6].includes(i)?tree(a[0]):a[0]===(i===8?'house1c.png':'mapboard.png'));
+      return valid?{label:localized[i]??'',sourceLabel:s.label,assets:a.map(sourceMapAsset),route:s.route}:null;
+    });
+    if(slots.some(s=>!s))return null;
+    return {kind,stage,slots,palace:{label:'領主邸',assets:[sourceMapAsset(v.palace.asset)],route:'lord'},
+      shoppingStreet:{label:'商店街',assets:v.shoppingStreet.assets.map(sourceMapAsset),route:'shop-a'},
+      bubbles:v.bubbles.map(b=>({slot:b.slot,message:b.message,asset:sourceMapAsset('c-a'+b.character+'.png')})),
+      activeText:v.activeText,boardMtime:v.boardMtime};
+  }
+  if(kind==='hometown'){
+    const codes=[100,101,0,102,103,0,104,105,106,107,108,0,109,110,0,0];
+    if(v.view!=='town'||![1,2,3].includes(v.road)||v.tree!==(v.road===3?2:1)||
+       !list(v.tiles,16)||!Array.isArray(v.characters)||
+       !v.characters.every(b=>bubble(b,9,'b','id')))return null;
+    const tiles=v.tiles.map((t,i)=>{
+      if(!t||t.position!==i||t.code!==codes[i])return null;
+      const code=t.code,link=t.link,positive=n=>Number.isSafeInteger(n)&&n>0;
+      if(code===0){
+        if(t.label!==null||t.asset!=='map/tree'+v.tree+'.png'||link!==null)return null;
+      }else if(code===100){
+        if(t.label!=='教会'||t.asset!=='map/house1d.png'||link?.route!=='bride'||
+           Object.keys(link).length!==1)return null;
+      }else{
+        if(!str(t.label)||!['map/housez.png','map/house2a.png','map/house2b.png'].includes(t.asset))return null;
+        if(link!==null&&(!link||link.route!=='bride'||(t.asset==='map/housez.png'?
+           link.form!==code||!positive(link.idx)||Object.keys(link).length!==3:
+           !positive(link.no)||Object.keys(link).length!==2)))return null;
+      }
+      return {label:code===100?'教會':t.label==='住宅用地'?'住宅用地':t.label??'',
+        sourceLabel:t.label,assets:[sourceMapAsset(t.asset)],route:link};
+    });
+    if(tiles.some(t=>!t))return null;
+    return {kind,stage:v.road,tiles,bubbles:v.characters.map(b=>({slot:b.slot,message:b.message,
+      asset:sourceMapAsset('c-b'+b.id+'.png')}))};
+  }
+  return null;
+}
+function renderSourceMap(parent,model,navigate){
+  parent.replaceChildren();
+  if(!model)return;
+  const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
+  const table=el('table','source-map-scene'),body=el('tbody');
+  table.append(body);
+  const row=()=>{const tr=el('tr');body.append(tr);return tr;};
+  const cell=(tr,span=1)=>{const td=el('td');td.colSpan=span;tr.append(td);return td;};
+  const picture=(host,a,label='')=>{
+    if(!a)return;
+    const img=el('img','source-map-image');img.width=a.width;img.height=a.height;
+    img.alt=label;img.title=label;img.src='/assets/'+a.path;host.append(img);
+  };
+  const tile=(td,t)=>{
+    const isLink=t.route!==null&&t.route!==undefined;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':null;
+    const host=el(isLink?'button':'span','source-map-tile');
+    if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
+      if(tab)host.addEventListener('click',()=>navigate(tab));
+      else host.title=t.label+'（待正式介面接線）';
+    }else host.title=t.label;
+    if(t.sourceLabel)host.dataset.sourceLabel=t.sourceLabel;
+    for(const a of t.assets)picture(host,a,t.label);
+    if(t.label){const caption=el('span','source-map-label');caption.textContent=t.label;host.append(caption);}
+    td.append(host);
+  };
+  const road=(td,type,slot=null)=>{
+    td.className='source-map-road source-map-road-'+type;
+    td.style.backgroundImage='url("/assets/image/map/maproad'+model.stage+type+'.png")';
+    for(const b of model.bubbles.filter(b=>b.slot===slot))picture(td,b.asset,b.message);
+  };
+  const roadRow=(left,right)=>{
+    const tr=row();road(cell(tr,2),'a',left);road(cell(tr),'c');road(cell(tr,2),'a',right);
+  };
+  const four=(items,slot)=>{
+    const tr=row();tile(cell(tr),items[0]);tile(cell(tr),items[1]);
+    road(cell(tr),'b',slot);tile(cell(tr),items[2]);tile(cell(tr),items[3]);
+  };
+  if(model.kind==='town'){
+    const tr=row();tile(cell(tr),model.slots[0]);tile(cell(tr,3),model.palace);tile(cell(tr),model.slots[1]);
+    roadRow(0,1);four(model.slots.slice(2,6),2);roadRow(3,4);
+    four(model.slots.slice(6,10),5);roadRow(6,7);
+    const last=row();tile(cell(last,2),model.shoppingStreet);
+    const active=cell(last,3),heading=el('strong');heading.textContent='現在活動中的店舖';
+    const names=el('div');names.textContent=model.activeText;active.append(heading,names);
+  }else{
+    four(model.tiles.slice(0,4),null);
+    for(let i=0;i<3;i++){roadRow(i*3,i*3+1);four(model.tiles.slice(4+i*4,8+i*4),i*3+2);}
+  }
+  parent.append(table);
+}
+function syncSourceMaps(s){
+  // DTO envelope names proposed to D; absent data is deliberately not synthesized.
+  for(const [kind,view] of [['town',s?.townScenery],['hometown',s?.hometownView]]){
+    const model=sourceMapModel(kind,view);
+    $(kind+'-tab').disabled=!model;
+    if(kind==='town')$('home-town-link').disabled=!model;
+    text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
+    renderSourceMap($(kind+'-map'),model,selectTab);
+  }
+}
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
@@ -1025,6 +1165,7 @@ function showcaseTaxText(v,shelf,itemId){
 }
 function showState(s){
   snapshot=s;
+  syncSourceMaps(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);

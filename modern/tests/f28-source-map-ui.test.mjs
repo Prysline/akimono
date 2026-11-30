@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../local-ui/index.html',import.meta.url),'utf8');
+const manifest=JSON.parse(readFileSync(new URL('../local-ui/assets/manifest.json',import.meta.url),'utf8'));
+const logic=app.slice(app.indexOf('function sourceMapAsset('),app.indexOf('function syncSourceMaps('));
+const {sourceMapModel,renderSourceMap}=new Function('document',logic+';return {sourceMapModel,renderSourceMap};')({createElement:tag=>node(tag)});
+function node(tag){
+ return {tag,children:[],style:{},dataset:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},
+ setAttribute(k,v){this[k]=v},addEventListener(k,fn){this[k]=fn}};
+}
+const town=()=>({committable:false,slots:[
+ ['競技場',['mapsignslime.png','house1b.png'],'slime'],[null,['tree1.png'],null],
+ ['依頼所',['mapsignrequest.png','mapshop.png'],'req'],['市場',['mapsignmarket.png','mapshop.png'],'shop-m'],
+ [null,['tree1.png'],null],['ギルド',['mapsignguild.png','house1b.png'],'gd'],[null,['tree1.png'],null],
+ ['兵士駐屯所',['mapsignarmy.png','house1b.png'],null],['図書館',['house1c.png'],'action.cgi?key=library'],
+ ['掲示板',['mapboard.png'],null]
+ ].map(([label,assets,route],index)=>({index,label,assets,route})),
+ roadAssets:['maproad1a.png','maproad1b.png','maproad1c.png'],palace:{asset:'consul.png',route:'lord'},
+ shoppingStreet:{assets:['mapshop.png','mapshop.png'],route:'shop-a'},activeShops:['<玩家>'],activeText:'<玩家>',
+ boardMtime:1,bubbles:[{slot:0,character:'e1',message:'原文 <b>'}]});
+const home=()=>({committable:false,view:'town',road:3,tree:2,characters:[{slot:3,id:'a1',message:'わーい'}],
+ tiles:[100,101,0,102,103,0,104,105,106,107,108,0,109,110,0,0].map((code,position)=>({
+ position,code,label:code===0?null:code===100?'教会':'住宅用地',
+ asset:code===0?'map/tree2.png':code===100?'map/house1d.png':'map/housez.png',
+ link:code===100?{route:'bride'}:code===101?{route:'bride',form:101,idx:8}:null}))});
+const flatten=n=>[n,...n.children.flatMap(flatten)];
+test('F28 source scene keeps fixed layout, committed image keys, original bubble/active text and guest links',()=>{
+ const m=sourceMapModel('town',town());assert.ok(m);
+ const host=node('div'),nav=[];renderSourceMap(host,m,x=>nav.push(x));
+ const all=flatten(host);assert.equal(all.filter(n=>n.tag==='tr').length,7);
+ for(const n of all.filter(n=>n.tag==='img'))assert.ok(manifest.assets[n.src.slice(8)],n.src);
+ assert.ok(all.some(n=>n.textContent==='<玩家>'));
+ assert.ok(all.some(n=>n.title==='原文 <b>'));
+ const links=all.filter(n=>n.tag==='button'&&!n.disabled);
+ assert.equal(links.length,2);links.forEach(n=>n.click());assert.deepEqual(nav,['market','library']);
+ assert.ok(all.some(n=>n.tag==='button'&&n.disabled&&n['aria-label']==='領主邸'));
+ assert.equal(m.slots[7].route,null);
+});
+test('F28 source house layout retains lot identity and only source link, without unauthorized navigation',()=>{
+ const m=sourceMapModel('hometown',home());assert.ok(m);
+ assert.deepEqual(m.tiles[1].route,{route:'bride',form:101,idx:8});
+ const host=node('div');renderSourceMap(host,m,()=>assert.fail('house routes not integrated'));
+ const all=flatten(host);assert.equal(all.filter(n=>n.tag==='tr').length,7);
+ for(const n of all.filter(n=>n.tag==='img'))assert.ok(manifest.assets[n.src.slice(8)],n.src);
+ assert.equal(all.filter(n=>n.tag==='button').length,2);
+ assert.ok(all.filter(n=>n.tag==='button').every(n=>n.disabled));
+});
+test('F28 missing/malformed DTO or arbitrary image/route fails closed; existing menus gated',()=>{
+ for(const invalid of [undefined,{}, {...town(),committable:true}])assert.equal(sourceMapModel('town',invalid),null);
+ const a=town();a.slots[0].assets[1]='../../other.png';assert.equal(sourceMapModel('town',a),null);
+ const b=town();b.slots[0].route='https://example.com';assert.equal(sourceMapModel('town',b),null);
+ const c=town();c.roadAssets[1]='maproad2b.png';assert.equal(sourceMapModel('town',c),null);
+ const d=home();d.tiles[1].link.form=102;assert.equal(sourceMapModel('hometown',d),null);
+ for(const kind of ['town','hometown'])assert.match(html,new RegExp('id="'+kind+'-tab" disabled'));
+ assert.match(app,/\$\(kind\+'-tab'\)\.disabled=!model/);
+ assert.match(app,/syncSourceMaps\(s\);/);
+});

@@ -38,7 +38,7 @@
           <button type="button" disabled title="尚未實作">［宮殿］</button>
         </span>
         <span class="subgroup" data-subgroup="info" hidden>
-          <button type="button" disabled>［風景］</button>
+          <button type="button" data-tab="town" id="town-tab" disabled>［風景］</button>
           <button type="button" disabled>［新聞］</button>
           <button type="button" data-tab="library">［圖書館］</button>
         </span>
@@ -47,7 +47,7 @@
           <button type="button" disabled>［公會］</button>
           <button type="button" disabled>［競技場］</button>
           <button type="button" disabled>［傭兵所］</button>
-          <button type="button" disabled>［住宅地］</button>
+          <button type="button" data-tab="hometown" id="hometown-tab" disabled>［住宅地］</button>
         </span>
         <span class="subgroup" data-subgroup="social" hidden>
           <button type="button" disabled>［郵局］</button>
@@ -77,7 +77,7 @@
       <h2 id="street-home-title">商人物語・標準街</h2>
       <nav class="street-home-links" aria-label="街道">
         <span>街道 &gt;</span>
-        <button type="button" class="text-link" disabled title="待正式風景介面接線">［風景］</button>
+        <button type="button" class="text-link" id="home-town-link" data-go-tab="town" disabled title="待正式風景介面接線">［風景］</button>
         <button type="button" class="text-link" disabled title="待正式新聞介面接線">［新聞］</button>
         <button type="button" class="text-link" data-go-tab="library">［圖書館］</button>
       </nav>
@@ -414,6 +414,16 @@
       </article>
     </section>
 
+    <section id="tab-town" class="section pane" hidden>
+      <h2 class="section-title">● 風景</h2>
+      <p id="town-status" class="muted">尚未取得原版伺服器地圖資料。</p>
+      <div id="town-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-hometown" class="section pane" hidden>
+      <h2 class="section-title">● 住宅地</h2>
+      <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
+      <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
     <section id="tab-pending" class="section pane" hidden>
       <h2 id="pending-title" class="section-title">尚未實作</h2>
       <p class="help-text">保留原版選單位置，這個分類的功能尚未連接到新版 Core，不能操作。</p>
