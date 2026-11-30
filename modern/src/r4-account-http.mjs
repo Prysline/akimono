@@ -2,7 +2,7 @@
  * durable authority. No generic commands, raw worlds, reset, UI or proxy trust.
  * Startup owns the account store and wires session readers to request DTOs. */
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
-import {AccountPublicationUncertainError} from './local-world-save-store.mjs';
+import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
 const cookieName='akimono_owner';
 const cookiePrefix=cookieName+'=';
 const cookieAttrs='; Path=/api/account; HttpOnly; SameSite=Strict';
@@ -79,7 +79,7 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
      if(!exact(payload,'ownerName,password'))return deny(res,400,'BAD_REQUEST');
      let issued;
      try{issued=await sessions.issue({...request,credentials:payload});}
-     catch(error){if(error instanceof AccountPublicationUncertainError)throw error;return deny(res,401,'OWNER_LOGIN_DENIED');}
+     catch(error){if(error instanceof AccountPublicationUncertainError||error instanceof AccountRecoveryRequiredError)throw error;return deny(res,401,'OWNER_LOGIN_DENIED');}
      if(!tokenPattern.test(issued?.token??''))throw new Error('invalid session authority output');
      return send(res,200,{ok:true,code:'OWNER_LOGIN',revision:publisher.status().revision},cookiePrefix+issued.token+cookieAttrs);
    }
@@ -97,6 +97,7 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
   }catch(error){
    if(res.headersSent){res.destroy();return;}
    if(error instanceof AccountPublicationUncertainError)return send(res,503,{ok:false,code:'ACCOUNT_PUBLICATION_UNCERTAIN',retryable:false});
+   if(error instanceof AccountRecoveryRequiredError)return send(res,503,{ok:false,code:'ACCOUNT_RECOVERY_REQUIRED',retryable:false});
    return deny(res,500,'ACCOUNT_REQUEST_FAILED');
   }
  };

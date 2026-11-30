@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createPeriodMemoryWorld,encodeMemorySnapshot} from '../src/game-core-contract.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
-import {createLocalWorldSaveStore,LOCAL_SAVE_FORMAT,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
+import {createLocalWorldSaveStore,LOCAL_SAVE_FORMAT,AccountPublicationUncertainError,AccountRecoveryRequiredError} from '../src/local-world-save-store.mjs';
 import {createReviewedHistoryCheckpointStore,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
 import {createOwnerCredentialRecord,rebindOwnerCredentialForRename,verifyOwnerCredential,createCommittedOwnerCredentialReader} from '../src/r4-owner-credential-record.mjs';
 
@@ -88,6 +88,10 @@ test('LC-D1 account generation atomically recovers matching world and private re
  assert.equal(encodeMemorySnapshot(recovered.world),encodeMemorySnapshot(first));
  assert.deepEqual(recovered.ownerCredentials,[record]);
  assert.equal(readRecord({world:second,binding:nextBinding}),null);
+ const damaged=await readFile(newSlot,'utf8');
+ assert.throws(()=>restarted.save(second,options(1,proof2,successor)),AccountRecoveryRequiredError);
+ assert.equal(await readFile(newSlot,'utf8'),damaged);
+ assert.equal(await readFile(oldSlot,'utf8'),before);
 });
 test('LC-D1 account storage refuses lost key, runtime drift and legacy-mode reset or import',async t=>{
  const {directory,record,successor}=await fixture(t);

@@ -31,6 +31,11 @@ export class AccountPublicationUncertainError extends Error{
     this.attemptedRevision=attemptedRevision;
   }
 }
+/** A backup may be readable for diagnostics, but a damaged account pair
+ * must never silently become live authority or be overwritten. */
+export class AccountRecoveryRequiredError extends Error{
+  constructor(){super('Account recovery required; preserve both save slots');this.name='AccountRecoveryRequiredError';this.code='ACCOUNT_RECOVERY_REQUIRED';}
+}
 function safeInt(value,label,min=0){
   if(!Number.isSafeInteger(value)||value<min)fail(label);
   return value;
@@ -252,6 +257,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     const before=scan();
     if(!before.latest&&before.corrupt.length)
       fail('all existing save records are invalid; refusing overwrite');
+    if(accountMode&&before.corrupt.length)throw new AccountRecoveryRequiredError();
     const previous=before.latest;
     const generation=previous?.generation??0;
     if(expectedGeneration!==generation)

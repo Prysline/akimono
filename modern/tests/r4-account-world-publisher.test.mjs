@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createStandardStreetModule} from '../src/standard-street-module.mjs';
@@ -10,7 +10,7 @@ import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/ori
 import {beginReviewedWorldHistory,appendReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
 import {createReviewedHistoryCheckpointStore} from '../src/reviewed-history-checkpoint-store.mjs';
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
-import {createLocalWorldSaveStore,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
+import {createLocalWorldSaveStore,AccountPublicationUncertainError,AccountRecoveryRequiredError} from '../src/local-world-save-store.mjs';
 import {createOwnerCredentialRecord,createCommittedOwnerCredentialReader} from '../src/r4-owner-credential-record.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
@@ -92,4 +92,19 @@ test('D60 existing GameCore CAS publishes ordinary source command and private ac
  assert.deepEqual(recovered.readCommittedSnapshot().ownerCredentials,[record]);
  assert.equal(await readFile(nextSlot,'utf8'),secondBytes);
  assert.equal(recovered.commit(edit(3)).code,'REVISION_CONFLICT');
+ // A previously valid latest generation becomes unreadable. The low-level
+ // backup remains diagnostic, never automatically a new live account authority.
+ await writeFile(oldSlot,'{"damaged":true}\n');
+ const damaged=await readFile(oldSlot,'utf8'),backup=await readFile(nextSlot,'utf8');
+ const diagnostic=openStore();
+ assert.equal(diagnostic.status().recoveryWarning,true);
+ assert.equal(diagnostic.load().generation,2);
+ const needsRecovery=fn=>assert.throws(fn,e=>e instanceof AccountRecoveryRequiredError&&e.code==='ACCOUNT_RECOVERY_REQUIRED');
+ needsRecovery(()=>makePublisher(openStore()));
+ needsRecovery(()=>recovered.commit(edit(4)));
+ needsRecovery(()=>recovered.read());
+ needsRecovery(()=>recovered.readCommittedSnapshot());
+ needsRecovery(()=>recovered.status());
+ assert.equal(await readFile(oldSlot,'utf8'),damaged);
+ assert.equal(await readFile(nextSlot,'utf8'),backup);
 });

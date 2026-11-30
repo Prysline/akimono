@@ -11,7 +11,7 @@ import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owne
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from './original-r4-account-registration-command.mjs';
 import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
-import {AccountPublicationUncertainError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
+import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
 export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null}={}){
@@ -27,10 +27,12 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
   const initial=saveStore.loadCommittedAccountState();
+  const startupStatus=saveStore.status();
+  if(startupStatus.recoveryWarning||startupStatus.generation!==initial.generation)throw new AccountRecoveryRequiredError();
   let ownerCredentials=validateCommittedOwnerCredentials({world:initial.world,records:initial.ownerCredentials});
   let ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only reviewed login replaces it
   let generation=initial.generation,proof=initial.careerProof;
-  let busy=false,pending=null,fenced=null;
+  let busy=false,pending=null,fenced=null,recoveryBlocked=false;
   const policy={streetModule,createInitialWorld:historyPolicy.createInitialWorld,
     isOrdinaryCommand:historyPolicy.isOrdinaryCommand,verifyOrdinaryDraws:historyPolicy.verifyOrdinaryDraws};
   const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:initial.world,streetModule,
@@ -46,6 +48,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }});
   function assertAvailable(){
     if(fenced)throw new AccountPublicationUncertainError(fenced.generation,fenced.revision);
+    if(recoveryBlocked)throw new AccountRecoveryRequiredError();
     if(busy)throw new RangeError('Account publisher: transaction in progress');
   }
   function read(){assertAvailable();return repository.read();}
@@ -91,6 +94,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
         fenced={generation:pending?.generation??error.attemptedGeneration,revision:pending?.revision??error.attemptedRevision};
         throw new AccountPublicationUncertainError(fenced.generation,fenced.revision);
       }
+      if(error instanceof AccountRecoveryRequiredError){recoveryBlocked=true;throw error;}
       // Only failures before a successful disk rename can reach this path.
       // Return no filesystem or credential details.
       return Object.freeze({ok:false,code:'PERSISTENCE_REJECTED',world:repository.read(),details:null});
