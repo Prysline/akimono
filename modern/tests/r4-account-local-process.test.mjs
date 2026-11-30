@@ -252,3 +252,38 @@ test('D92 served F39 client uses real account HTTP sweep, receipt, stale revisio
  assert.equal((await api.logout()).kind,'ok');
  assert.equal((await api.commerce()).kind,'denied');
 });
+
+test('D93 served F40/F41 client uses real account market, USE, warehouse and showcase contracts',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-f41-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin);
+ const js=await fetch(origin+'/account-entry-client.js');assert.equal(js.status,200);
+ const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(await js.text()).toString('base64'));
+ const api=createAccountEntryClient(async(path,opts)=>{
+   assert.equal(opts.credentials,'same-origin');
+   const x=await c.call(path,opts.body===undefined?undefined:JSON.parse(opts.body));
+   return {status:x.status,json:async()=>x.json};
+ });
+ assert.equal((await api.register({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).kind,'ok');
+ assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
+ let v=await api.commerce();assert.equal(v.kind,'ok');assert.equal(v.revision,3);
+ assert.ok(v.warehouse&&!v.warehouse.blocked);assert.ok(v.balance);assert.equal(v.showcase.rows.length,1);
+ assert.equal(v.marketOffers.some(o=>o.itemId===13),false);
+ assert.equal(v.useOffers.find(o=>o.itemId===13&&o.useId===0).canUse,false);
+ const denied=await api.use({expectedRevision:v.revision,itemId:13,useId:0,requestedCount:1});assert.equal(denied.kind,'denied');
+ assert.deepEqual(await api.commerce(),v);
+ const gift=await api.gift({expectedRevision:v.revision,itemId:79,useId:0,requestedCount:1});assert.equal(gift.kind,'ok');assert.equal(gift.details.shopId,100);
+ v=await api.commerce();assert.ok(v.discardOffers.find(o=>o.itemId===9&&o.owned>=1));
+ const discarded=await api.discard({expectedRevision:v.revision,itemId:9,count:1});assert.equal(discarded.kind,'ok');assert.equal(discarded.details.discardedCount,1);
+ v=await api.commerce();const o=v.marketOffers.find(x=>x.itemId===9);assert.ok(o.canBuy&&o.price>0);
+ const before=v;const bought=await api.buy({expectedRevision:v.revision,itemId:9,requestedCount:1,marketShelf:o.shelf,expectedPrice:o.price});
+ assert.equal(bought.kind,'ok');assert.equal(bought.details.totalPaid,o.price);
+ v=await api.commerce();assert.equal(v.shop.money,before.shop.money-bought.details.totalPaid);
+ assert.equal(v.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-bought.details.timeConsumedSeconds);
+ assert.equal((await api.buy({expectedRevision:before.revision,itemId:9,requestedCount:1,marketShelf:o.shelf,expectedPrice:o.price})).kind,'denied');
+ assert.deepEqual(await api.commerce(),v);
+ const resize=await api.use({expectedRevision:v.revision,itemId:63,useId:1,requestedCount:1});
+ assert.equal(resize.kind,'ok');assert.equal(resize.details.moneySpent,20000);
+ v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.find(o=>o.itemId===63&&o.useId===1).owned,0);
+ assert.equal((await api.logout()).kind,'ok');assert.equal((await api.commerce()).kind,'denied');
+});
