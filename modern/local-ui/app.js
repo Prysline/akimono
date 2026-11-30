@@ -188,7 +188,9 @@ function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
     ['preview-assets/shop-c/characters/c-s0.png',
       'preview-assets/shop-c/characters/c-s11.png',
       'preview-assets/shop-c/props/mailbox.png',
-      'preview-assets/shop-c/props/newspaper.png'].includes(path)||
+      'preview-assets/shop-c/props/newspaper.png',
+      'preview-assets/shop-c/props/gold.png',
+      'preview-assets/shop-c/props/garbage.png'].includes(path)||
     /^image\/item-no-(?:[1-9]|[1-7][0-9])\.png$/.test(path);
   if(!allowed)return null;
   const img=document.createElement('img');
@@ -271,6 +273,31 @@ function sourceSceneItems(s){
       target:sourceShelfItemTarget(s,shelf)});
   }
   return result;
+}
+// Frozen core-inc-main.cgi DevelopImage: count only visual props, not currency,
+// garbage or time mutations. The scene reads the committed shop snapshot.
+function sourceSceneProps(s){
+  const money=s?.shop?.money,trush=s?.shop?.trush;
+  const gold=Number.isSafeInteger(money)?Math.max(0,Math.min(6,Math.trunc(money/5000000))):0;
+  const bags=Number.isSafeInteger(trush)&&trush>=0?Math.min(6,Math.trunc(0.9+trush/1000000)):0;
+  return {gold,bags};
+}
+function renderSceneProps(s){
+  const {gold,bags}=sourceSceneProps(s);
+  const coins=$('shop-c-gold'),garbage=$('shop-c-bags');
+  coins.replaceChildren();garbage.replaceChildren();
+  for(let i=0;i<gold;i++){
+    mountSourceRaster(coins,'preview-assets/shop-c/props/gold.png',{className:'shop-c-gold-image'});
+  }
+  garbage.hidden=bags===0;
+  garbage.disabled=!sweepView(s);
+  garbage.title=garbage.disabled?'待伺服器清掃投影':'打掃';
+  for(let i=0;i<bags;i++){
+    mountSourceRaster(garbage,'preview-assets/shop-c/props/garbage.png',{className:'shop-c-bag-image'});
+  }
+  text('shop-garbage',Number.isSafeInteger(s?.sweep?.garbageKg)&&s.sweep.garbageKg>=0&&
+    typeof s.sweep.cleanLabel==='string'?number(s.sweep.garbageKg)+' kg（'+s.sweep.cleanLabel+'）':'—');
+  text('balance-garbage',$('shop-garbage').textContent);
 }
 function renderShopScene(s){
   const items=sourceSceneItems(s);
@@ -701,6 +728,7 @@ function showState(s){
   renderOwnerHelp(s);
   renderShopScene(s);
   renderSweep(s);
+  renderSceneProps(s);
   const w=s.world,shop=s.shop,offers=s.marketOffers??[];
   const catalog=s.itemCatalog??[];
   text('world-id',w?.worldId??'尚未建立');

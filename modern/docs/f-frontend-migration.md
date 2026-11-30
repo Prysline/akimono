@@ -95,3 +95,6 @@ F15 初版誤採 HTML class i 16px 舊樣式；附件 theme.css 的實際 cascad
 
 ## F17 — D63 收支來源投影
 實讀 D74 original-r4-balance-view.mjs、D63 HTTP test 與 core-inc-info.cgi d365aa83da571ce3029589f4c547d0940310e6f3，對照附件 balance.html。消費 state.balance source r4-frozen-inc-info-independent.v1：創業經過時間、累計+展示架維護費、前期費/稅、基本稅率及模式、熟練度合計、爵位/經驗、職業、優勝回數，點數仍既有 shopSummary。缺 projection 不捏造新增欄位，保留舊基底既有收支；不改帳本或稅計算。F17 受控2/2。F10/F12/F13/F14/F15/F16 原始 CI 已重查，實際均 D74 合併候選，JS1506/1506、1508/1508、1510/1510、1511/1512（乳牛死亡實驗無命中 skip1）、1514/1514、1514/1514；Perl皆2829/2829，fail0。F16 actual03c1363087c5fcc73148554d8bc4814081912f0b/job141432377558。非 F17 CI 或正式玩家證據。
+
+## F18 — 原版 DevelopImage 真資金/垃圾視覺投影
+實讀 D74 pinned core-inc-main.cgi 5cd020011f6676ec4a8a202ab1bb28b90515ce8d sub DevelopImage：gold=int(money/5000000) clamp0..6；bags=int(0.9+trush/1000000) clamp0..6；C附件 props 14×12 /19×27、gold242/77、袋244/142 起底列、115上列。僅顯示已提交 shop.money/trush，非離線 demo JS 或金錢/垃圾/時間變更；缺或不合法不猜。垃圾數字/清潔標籤取 D58 sweep projection；原版 sweep 熱區依真 bags 顯示且有 projection 才能進入，不新增交易。更新 F10/F14 版面契約只允許原倉庫與條件掃除兩入口。新增真 Perl DevelopImage 80組對照（待CI）及V8邊界5/5；未宣告瀏覽器或後端真交易。顧客仍缺 source-backed 事件/投影。

@@ -181,11 +181,12 @@ test('shop overview and shelf restore original compact data tables without dupli
   assert.match(script,/cell\(Number\.isSafeInteger\(offer\.timeSeconds\)\?\s*conciseTimeText\(offer\.timeSeconds\):'—'\)/);
   assert.match(script,/\$\('showcase-shelves'\)\.addEventListener\('click'/);
   assert.match(script,/expectedRevision:snapshot\.world\.revision,itemId:0,per:100,shelf/);
-  // The supplied C scene has one source-backed warehouse hotspot; all other
-  // redundant in-shop navigation remains prohibited.
+  // The supplied C scene has a warehouse hotspot and a conditional sweep
+  // hotspot from DevelopImage; all other redundant in-shop navigation is prohibited.
   const scene=shop.match(/<section id="shop-c-view"[\s\S]*?<\/section>/)?.[0]??'';
   assert.match(scene,/class="shop-c-stock"[\s\S]*?data-go-tab="stock"/);
-  assert.equal((scene.match(/data-go-tab=/g)??[]).length,1);
+  assert.match(scene,/id="shop-c-bags"[^>]*data-go-tab="sweep"[^>]*hidden disabled/);
+  assert.equal((scene.match(/data-go-tab=/g)??[]).length,2);
   assert.doesNotMatch(shop.replace(scene,''),/data-go-tab=/,
     'top navigation replaces all other redundant in-shop links');
   assert.match(css,/#tab-shop \.shop-info-table,#tab-shop \.shelf-table/);
