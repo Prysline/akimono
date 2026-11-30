@@ -1,0 +1,145 @@
+/** Explicit desktop loopback account entry. No legacy ID1 API or reset. */
+import http from 'node:http';
+import fs from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
+import {checkRuntimeEnvironment} from '../src/runtime-environment.mjs';
+import {createStandardStreetModule} from '../src/standard-street-module.mjs';
+import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/original-period-world-seed.mjs';
+import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
+import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
+import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime} from '../src/reviewed-history-checkpoint-store.mjs';
+import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
+import {createLocalWorldSaveStore,AccountRecoveryRequiredError} from '../src/local-world-save-store.mjs';
+import {createIndependentPeriodDiskStore} from '../src/r4-independent-period-disk-store.mjs';
+import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator} from '../src/r4-owner-credential-record.mjs';
+import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
+import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
+import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
+
+const root=new URL('../../',import.meta.url);
+const sourcePaths={
+ itemDsl:'custom/inc-item-data.cgi',rebelDsl:'custom/inc-rebel-data.cgi',originalConfigSource:'_config.cgi',
+ originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
+ originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
+ originalDataWriteSource:'modern/tests/original-perl/write.cgi',
+ originalTurnSource:'modern/tests/original-perl/inc-turn.cgi',
+ originalWholeSource:'modern/tests/original-perl/whole.cgi',
+ originalCompilerSource:'modern/tests/original-perl/inc-makeitem.cgi',
+ originalBuySource:'modern/tests/original-perl/buy-s.cgi',
+ originalBuyItemSource:'modern/tests/original-perl/item.cgi',
+ originalBuyCalcSource:'modern/tests/original-perl/calc.cgi',
+ originalMarketSource:'modern/tests/original-perl/market.cgi',
+ originalItemSource:'modern/tests/original-perl/item.cgi',
+ originalDetailSource:'modern/tests/original-perl/core-detail.cgi',
+ originalPeriodSource:'modern/tests/original-perl/period.cgi',
+ originalUseSource:'modern/tests/original-perl/use.cgi',
+ originalItemHelperSource:'modern/tests/original-perl/core-inc-item.cgi',
+ originalNewSource:'modern/tests/original-perl/new.cgi',
+ originalCustomSource:'modern/tests/original-perl/pinned-custom.cgi',
+ originalLogSource:'modern/tests/original-perl/pinned-log.cgi',
+ originalShowcaseSource:'modern/tests/original-perl/sc-s.cgi',
+ coreLocaleSource:'modern/tests/original-perl/pinned-core-zh_TW.po',localLocaleSource:'locale/zh_TW.po',localeLoaderSource:'custom/inc-locale.cgi',
+ originalMembershipSource:'modern/tests/original-perl/pinned-membership-user.cgi',
+ originalLoginSource:'modern/tests/original-perl/pinned-login.cgi',
+ originalIpSource:'modern/tests/original-perl/pinned-ip.cgi',
+ originalLoginMainSource:'modern/tests/original-perl/core-main.cgi',
+ originalNameSource:'modern/tests/original-perl/core-name.cgi',
+ originalStockViewSource:'modern/tests/original-perl/core-stock.cgi',
+ originalMarketSurveySource:'modern/tests/original-perl/core-shop-c.cgi',
+ originalItemDetailViewSource:'modern/tests/original-perl/core-item-detail.cgi',
+ originalShowcaseViewSource:'modern/tests/original-perl/core-inc-sc.cgi',
+ originalBalanceViewSource:'modern/tests/original-perl/core-balance.cgi',
+ originalInfoViewSource:'modern/tests/original-perl/core-inc-info.cgi',
+ originalUseSubmitSource:'modern/tests/original-perl/core-item-s.cgi',
+ originalDiscardFormSource:'modern/tests/original-perl/core-inc-item-throw.cgi',
+ originalDiscardSubmitSource:'modern/tests/original-perl/core-item-t.cgi',
+ originalSweepFormSource:'modern/tests/original-perl/core-sweep.cgi',
+ originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
+};
+const env=process.env;
+if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
+if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
+ throw Error('account mode rejects fixture and legacy modes');
+const port=Number(env.AKIMONO_PORT??'4173');
+if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
+const runtime=checkRuntimeEnvironment();
+const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
+const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
+ enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
+ enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
+ enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true});
+if(streetModule.capabilities.includes('open-shop')||
+ !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
+ throw Error('account source capabilities missing');
+const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
+ readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
+const historyPolicy={streetModule,createInitialWorld,isOrdinaryCommand:c=>isReviewedOrdinaryCommand(c,streetModule),
+ verifyOrdinaryDraws:(_world,c)=>!Object.hasOwn(c,'randomDraws')};
+const directory=path.resolve(env.AKIMONO_SAVE_DIR);
+const identity=fingerprintReviewedCheckpointRuntime({sourceDirectory:fileURLToPath(new URL('modern/src/',root)),
+ entrypoint:fileURLToPath(import.meta.url),sources:['D80-account-local.v1',...Object.values(sources)]});
+if(identity.interpreter!==runtime.interpreter)throw Error('native interpreter changed during account startup');
+// One local process owns the account publisher. Crash leaves a lock for
+// explicit operator inspection; never steal it or remove it on startup.
+try{fs.mkdirSync(directory,{mode:0o700});}catch(error){if(error.code!=='EEXIST')throw error;}
+const stat=fs.lstatSync(directory);
+if(!stat.isDirectory()||stat.isSymbolicLink()||(process.platform!=='win32'&&(stat.mode&0o077)!==0))
+ throw Error('account save directory must be real and private');
+const lock=path.join(directory,'.account-server-lock');
+fs.mkdirSync(lock,{mode:0o700});
+let ownsLock=true;
+function release(){if(ownsLock){fs.rmdirSync(lock);ownsLock=false;}}
+let server;
+try{
+ const checkpointStore=createReviewedHistoryCheckpointStore({directory,...identity,crossPeriod:true});
+ const periodDiskStore=createIndependentPeriodDiskStore({directory});
+ const saveStore=createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,
+  verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...historyPolicy})}});
+ const status=saveStore.status();
+ if(status.recoveryWarning||status.unreadable)throw new AccountRecoveryRequiredError();
+ if(!status.available){
+  // Missing slots with existing key, disk generation or unrelated data
+  // are not a fresh world. Do not create a replacement key or slot.
+  if(fs.readdirSync(directory).some(name=>name!=='.account-server-lock'))throw new AccountRecoveryRequiredError();
+  const initialWorld=createInitialWorld({worldId:randomUUID(),nowSeconds:Math.floor(Date.now()/1000)});
+  const seed=createSourceReviewedMemoryWorldAdapter({initialWorld,streetModule});
+  const initial=executeMemoryCommand({repository:seed,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});
+  if(!initial.ok)throw Error('original market initialization rejected');
+  saveStore.save(initial.world,{expectedGeneration:0,careerProof:beginReviewedWorldHistory(initial.world),ownerCredentials:[],ownerDirectory:[]});
+ }
+ let publisher;
+ const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
+ const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource:sources.originalLoginSource,
+  readWorld:()=>publisher.read(),authenticateOwner:createCredentialOwnerAuthenticator({readCredentialRecord:reader,readCredentials:r=>r.credentials}),
+  readSessionToken:r=>r.token,publishAuthenticatedLogin:ticket=>publisher.publishAuthenticatedLogin(ticket)});
+ const source={mainSource:sources.originalLoginMainSource,configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,
+  writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,
+  detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
+  loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
+ publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,
+  passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
+ let handler;
+ server=http.createServer((req,res)=>handler(req,res));
+ server.listen(port,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
+ handler=createAccountHttpHandler({publisher,sessions,origin});
+ let stopping=false;
+ function stop(){
+  if(stopping)return;stopping=true;
+  server.close(()=>{release();});
+ }
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ // Supervisor disconnect is a graceful process lifecycle, not a game API.
+ if(process.connected)process.once('disconnect',stop);
+ console.log('AKIMONO_ACCOUNT_READY '+origin);
+}catch(error){
+ if(server?.listening)await new Promise(resolve=>server.close(resolve));
+ release();throw error;
+}

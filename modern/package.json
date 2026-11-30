@@ -46,6 +46,7 @@
     "demo:original-natural-plus": "node scripts/demo-original-natural-sale-plus.mjs",
     "demo:original-nayuta-functurn": "node scripts/demo-original-nayuta-functurn.mjs",
     "demo:original-market-init": "node scripts/demo-original-sparse-market.mjs",
-    "dev:local": "node scripts/dev-local.mjs"
+    "dev:local": "node scripts/dev-local.mjs",
+    "dev:account": "node scripts/dev-local-account.mjs"
   }
 }
