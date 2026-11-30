@@ -14,13 +14,14 @@ sub GetTagImgItemType {''}
 sub DataRead {}
 sub CheckUserPass {}
 sub OutSkin {}
-sub OutError {die "SOURCE_REFUSAL:$_[0]"}
+my $reason;
+sub OutError {$reason=$_[0];die "SOURCE_REFUSAL\n"}
 sub RequireFile {my($n)=@_;my $ok=do "./pinned-$n";die "$@ $!" unless $ok;}
 open my $f,'>:encoding(UTF-8)',GetPath('dwarf') or die $!;print {$f}$in->{dwarfBytes};close $f;
 require './calc.cgi';
 open my $src,'<:encoding(UTF-8)','./inc-func.cgi' or die $!;my $s=do{local $/;<$src>};
 for my $name(qw(Get02D GetTime2HMS GetMoneyString)){my($code)=$s=~/^(sub $name\b.*?^\})/ms;die "missing $name" unless $code;eval $code;die $@ if $@;}
 if($in->{view} ne 'list'){%Q=(form=>$in->{view} eq 'confirm'?'check':'make',to=>$in->{to}//-1,item=>$in->{item}//0,num=>$in->{num}//'',price=>$in->{price}//'',unit=>$in->{unit}?1:0,notice=>$in->{notice}?1:0);}
-my $ok=eval {do './pinned-dwarf.cgi'};my $err=$@;my $reason;
-if(!$ok){die $err unless $err=~/SOURCE_REFUSAL:(.*?) at /s;$reason=$1;}
+my $ok=eval {require './pinned-dwarf.cgi';1};my $err=$@;
+if(!$ok){die ($err || 'unexpected original dwarf failure') unless defined $reason;}
 print JSON::PP->new->utf8->encode({html=>$disp,reason=>$reason});
