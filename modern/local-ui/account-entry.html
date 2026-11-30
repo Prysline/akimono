@@ -45,7 +45,17 @@
 <button type="submit" disabled>變更密碼</button>
 </form>
 <p class="muted">變更成功後須重新登入。其他手續尚未接線。</p>
-<p class="muted">經營頁與帳號服務的完整整合尚未開放。</p>
+<hr>
+<section id="account-sweep-section" hidden>
+<h3>● 掃除</h3>
+<p id="account-sweep-advice"></p>
+<form id="account-sweep" method="post" class="inline-form" hidden>
+<label>時間指定 <select name="preset" disabled><option value="0">請選擇</option></select> 小時</label>
+<label>或 <input name="hours" inputmode="numeric" size="7" disabled> 小時</label>
+<button type="submit" disabled>掃除</button>
+</form>
+</section>
+<p class="muted">其他經營頁與帳號服務的完整整合尚未開放。</p>
 </div>
 </section>
 </main></body></html>

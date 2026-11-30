@@ -169,3 +169,6 @@ B pin 2c5afad2ae00909502f64f3b2361dab13cba2041：original-r4-town-scenery.mjs bl
 ## F38 — 原版手續 repass 接 D80 既有密碼更新端點
 
 實讀 D80 pinned/core-other.cgi 2463a62fb4cac2364a7c8c7f8f0823d619396157（pw1/pw2 兩欄 size/max12）、original-r4-account-password-command.mjs 6c3511c、publisher changePassword：只在真 commerce session 與 revision 下送 D80 /api/account/password 的 expectedRevision/password/confirmation，成功後 server 清除 session cookie，重讀後回登入；不送舊密碼、owner ID、token，不自行校驗原版密碼規則。清除三表單密碼欄，未知操作提示跨手動讀取仍保留，避免把 GET 當成特定 mutation 成功。其餘手續（評語、改頭像、改名、再出發、閉店）未有 D80 正式 HTTP 不發明。不改既有 ID1 或後端。F37–38 V8 5/5、browser JS 語法解析通過；實際帳號 UI serving/Chromium/完整 CI 待。F38 不變更任何 raster。
+
+## F39 — stable account 掃除介面候選
+實讀 D83 `101ee4e757ea5116e4947dcf54257ed53cea18ff` 的 r4-account-http.mjs、publisher、original-r4-sweep.mjs 與 frozen core-sweep.cgi（720d950c288c44b2ac664193a7c9e96c5a2b18d0）。採用真 sweep DTO garbageKg/estimatedHours/availableHours/canSweep/options，原版 preset 與自訂時數，POST /api/account/sweep 僅 expectedRevision/requestedHours，沿用單次提交、unknown/recovery/拒絕；不自行清掃或裁切。修復 F38 將絕對 shop.time 誤作可用行動時間；改顯示 source sweep.availableHours（整小時），無 DTO 不顯示假數字。提交成功顯示真 receipt effectiveHours/timeSpentSeconds，重新讀取；未改原版規則、ID1 flow、後端、素材。受控 V8 3/3（非真 HTTP/browser），完整 CI 待證。D83 靜態同源 serving 仍待 D。市場／USE／丟棄／展示架／倉庫／收支及 B 畫面未在本切片宣告完成。

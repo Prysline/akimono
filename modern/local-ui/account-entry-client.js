@@ -4,13 +4,28 @@ const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>plain(v)&&Object.keys(v).sort().join(',')===keys;
 const uncertain=()=>({kind:'unknown'});
+function sweepView(s){
+ if(!plain(s)||!integer(s.garbageKg)||!integer(s.estimatedHours)||!integer(s.availableHours)||
+    typeof s.canSweep!=='boolean'||!Array.isArray(s.options)||
+    s.options.some(o=>!plain(o)||!integer(o.hours)||o.hours<1||typeof o.label!=='string'))return null;
+ return {garbageKg:s.garbageKg,estimatedHours:s.estimatedHours,availableHours:s.availableHours,
+   canSweep:s.canSweep,options:s.options.map(o=>({hours:o.hours,label:o.label}))};
+}
+function sweepReceipt(v){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&integer(v.revision)&&
+   exact(d,'effectiveHours,garbageRemoved,shopId,timeSpentSeconds')&&integer(d.shopId)&&d.shopId>=100&&
+   integer(d.effectiveHours)&&d.effectiveHours>0&&integer(d.garbageRemoved)&&integer(d.timeSpentSeconds)?
+   {kind:'ok',revision:v.revision,details:{shopId:d.shopId,effectiveHours:d.effectiveHours,garbageRemoved:d.garbageRemoved,timeSpentSeconds:d.timeSpentSeconds}}:uncertain();
+}
 const success=(path,v)=>{
+ if(path==='sweep')return sweepReceipt(v);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop;
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time}}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
@@ -36,6 +51,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    register:({expectedRevision,ownerName,shopName,icon,password,confirmation})=>
      request('register',{expectedRevision,ownerName,shopName,icon,password,confirmation}),
    changePassword:({expectedRevision,password,confirmation})=>request('password',{expectedRevision,password,confirmation}),
+   sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),
    logout:()=>request('logout',{})
  });
 }
