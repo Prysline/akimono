@@ -7,6 +7,8 @@ import {parseDsl} from './parse-dsl.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {sourcePage,sourcePageNumbers} from './shared-source-news-query.mjs';
 import {reviewOriginalNewsAwards,formatOriginalNewsMoney,describeOriginalNewsPopularity} from './original-r4-news-awards.mjs';
+import {readOriginalDignityConfig,sourceDignityLevel} from './original-r4-balance-view.mjs';
+import {projectOriginalOwnerClockFields} from './original-r4-settlement-menu.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 const pins={
  rankingSource:'874c006b7cb51eebd0ace80916b09266d5986154',
@@ -111,11 +113,12 @@ function shelves(reviewed,shop){
   const t=item?.typeId??0;
   type=type!==-1&&t!==type?0:t;
   // Original ranking shows assigned shelf even if its stock has fallen to 0.
-  if(item)rows.push({slot,...item,typeName:reviewed.types[t],price});
+  if(item)rows.push({slot,...item,typeName:reviewed.types[t]});
  }
  const first=rows[0]?.slot===0?rows[0]:null;
+ const firstPrice=first?integer(shop.price[0],'representative price',{empty:true}):null;
  return {showcase:rows,specialtyTypeId:type||null,specialtyTypeName:type?reviewed.types[type]:null,
-  representative:first?{itemId:first.itemId,name:first.name,price:first.price,priceText:formatOriginalNewsMoney(reviewed.awards,first.price)}:null};
+  representative:first?{itemId:first.itemId,name:first.name,price:firstPrice,priceText:formatOriginalNewsMoney(reviewed.awards,firstPrice)}:null};
 }
 function row(reviewed,entry,index,nowSeconds,guest,mobile,homepage,guildNames){
  const {shop,id,shopName,ownerName,icon}=entry;
@@ -139,7 +142,7 @@ function row(reviewed,entry,index,nowSeconds,guest,mobile,homepage,guildNames){
   guild:guild?{code:guild,name:Object.hasOwn(guildNames,guild)&&typeof guildNames[guild]==='string'&&guildNames[guild]?guildNames[guild]:reviewed.labels['不明']}:null,
   popularity:describeOriginalNewsPopularity(reviewed.awards,shop.rank,mobile),
   salesToday:sales,salesTodayText:formatOriginalNewsMoney(reviewed.awards,sales),wealth:wealth(reviewed,money),
-  experiencePercent:Math.trunc(expTotal/10),...shelves(reviewed,shop),foundedSeconds,foundedText:founding(reviewed,foundedSeconds),
+  experiencePercent:Math.trunc(expTotal/10),...shelves(reviewed,shop),foundedText:founding(reviewed,foundedSeconds),
   comment:txt(shop.comment,'comment',true),wins:winMarker(reviewed,integer(shop.rankingcount,'rankingcount',{empty:true}),mobile),
   // No password/session query. Original homepage's shop.cgi is absent in frozen Core.
   shopLink:guest?null:homepage?{kind:'unavailable-original-handler',handler:'shop.cgi',shopId:id}:{kind:'shop-b',shopId:id}};
@@ -157,4 +160,44 @@ export function describeOriginalNewsRanking({reviewed,shops,nowSeconds,guest=tru
   headings:homepage||!mobile?desktopKeys.map(k=>reviewed.labels[k]):[],
   mobileLabels:!homepage&&mobile?Object.fromEntries(mobileKeys.map(k=>[k,reviewed.labels[k]+':'])):{},
   detailLink:homepage?{kind:'news-ranking',t:4}:null,rows};
+}
+
+const informationReviews=new WeakSet();
+/** Separate source review so the existing ranking contract remains compatible. */
+export function reviewOriginalNewsInformation(sources){
+ const ranking=reviewOriginalNewsRanking(sources);
+ for(const [key,sha] of Object.entries({dignitySource:'d2228182c15278cb73b68617261ae3ba618fdc46',ownerInfoSource:'cd05f0a0a65c1d8be7e242d4d92754123ce72b1a'})){
+  const s=sources[key];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
+ }
+ const dignity=readOriginalDignityConfig(sources.configSource),labels={};
+ for(const key of ['新聞：爵位リスト','爵位','時間#A','行動可能まであと %1','秒','分']){
+  const marker='msgid '+JSON.stringify(key)+'\nmsgstr ',i=sources.localeSource.indexOf(marker);
+  if(i<0)fail('source locale '+key);
+  labels[key]=JSON.parse(sources.localeSource.slice(i+marker.length).split('\n')[0]);
+ }
+ const result=Object.freeze({ranking,dignity,labels:Object.freeze(labels)});informationReviews.add(result);return result;
+}
+export function describeOriginalNewsDignity({reviewed,shops}){
+ if(!informationReviews.has(reviewed))fail('reviewed information source');
+ const entries=ordered(reviewed.ranking,shops),{names,points}=reviewed.dignity;
+ const groups=points.slice(1).map((minimum,i)=>({level:i+1,name:names[i+1],minimum,shops:[]}));
+ for(const {shop,shopName} of entries){
+  const dignity=integer(shop.dignity,'dignity',{empty:true});
+  const level=sourceDignityLevel(dignity,points);
+  if(level)groups[level-1].shops.push(shopName);
+ }
+ return {source:'r4-frozen-news-dignity.v1',title:reviewed.labels['新聞：爵位リスト'],headings:[reviewed.labels['爵位'],reviewed.ranking.labels['店名']],rows:groups.reverse().map(g=>({...g,shopNamesText:g.shops.join('， ')}))};
+}
+/** ownerId must be resolved by D's authenticated actor, never a public query parameter. */
+export function describeOriginalNewsOwnerInfo({reviewed,shops,ownerId,nowSeconds,guest=true,mobile=false}){
+ if(!informationReviews.has(reviewed)||typeof guest!=='boolean'||typeof mobile!=='boolean')fail('reviewed owner source');
+ if(guest||mobile)return null;
+ const entries=ordered(reviewed.ranking,shops),id=integer(ownerId,'authenticated owner id');
+ const index=entries.findIndex(e=>e.id===id);if(index<0)fail('owner outside street');
+ const {shop,shopName}=entries[index];
+ const now=integer(nowSeconds,'owner now'),time=integer(shop.time,'owner time',{signed:true});
+ const clock=projectOriginalOwnerClockFields({nowSeconds:now,time});
+ const money=integer(shop.money,'owner money',{signed:true,empty:true});
+ return {source:'r4-frozen-news-owner-info.v1',shopId:id,rankPosition:index+1,shopName,point:point(shop),money,moneyText:formatOriginalNewsMoney(reviewed.ranking.awards,money),clock,
+  labels:{rank:'RANK',shopName:reviewed.ranking.labels['店名'],point:reviewed.ranking.labels['点数'],money:reviewed.ranking.labels['資金'],time:reviewed.labels['時間#A'].replaceAll('#A','')}};
 }

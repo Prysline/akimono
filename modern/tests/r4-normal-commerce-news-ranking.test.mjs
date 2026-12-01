@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {reviewOriginalNewsRanking,describeOriginalNewsRanking} from '../src/original-r4-news-ranking.mjs';
+import {reviewOriginalNewsRanking,describeOriginalNewsRanking,reviewOriginalNewsInformation,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from '../src/original-r4-news-ranking.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const fixture=p=>read('./original-perl/'+p);
 const sources={
@@ -13,25 +13,29 @@ const sources={
  pageSource:fixture('core-page.cgi'),timeSource:fixture('core-time.cgi'),imageSource:fixture('core-img.cgi'),
  itemDsl:read('../../custom/inc-item-data.cgi'),compilerSource:fixture('inc-makeitem.cgi'),showcaseSource:fixture('sc-s.cgi'),turnSource:fixture('inc-turn.cgi'),
 };
+sources.dignitySource=fixture('core-inc-html-ranking-2.cgi');
+sources.ownerInfoSource=fixture('core-inc-html-ownerinfo.cgi');
 const reviewed=reviewOriginalNewsRanking(sources);
+const information=reviewOriginalNewsInformation(sources);
 const shop=(id,extra={})=>({id,status:1,name:'店長'+id,shopname:'店鋪'+id,icon:id,rank:5010,rankingcount:0,rankingyesterday:0,
  money:100000,saletoday:10000,taxtoday:200,paytoday:100,profitstock:1000,foundation:100,showcasecount:1,showcase:[0],price:[0],exp:{},job:'',guild:'',comment:'評語'+id,pass:'PRIVATE',user:{private:'PRIVATE'},...extra});
 const perl=[
  'use utf8;use JSON::PP;no strict;no warnings;local $/;my $in=decode_json(<STDIN>);',
  'sub l {my ($k,@v)=@_;my $s=$in->{labels}{$k}//$k;$s=~s/%1/$v[0]/g if @v;return $s;}',
- 'for my $name (qw(GetMoneyString GetTagImgKao GetTagImgJob GetDTPoint GetTagA GetMenuTag)){my ($sub)=$in->{sources}{readSource}=~/(^sub \\Q$name\\E\\n\\{\\n.*?^\\})/ms;die "helper $name" if !$sub;eval $sub;die $@ if $@;}',
- 'for my $k (qw(detailSource pageSource timeSource imageSource)){eval $in->{sources}{$k};die $@ if $@;}',
+ 'for my $name (qw(GetMoneyString GetTagImgKao GetTagImgJob GetDTPoint GetTagA GetMenuTag GetTime2HMS Get02D)){my ($sub)=$in->{sources}{readSource}=~/(^sub \\Q$name\\E\\n\\{\\n.*?^\\})/ms;die "helper $name" if !$sub;eval $sub;die $@ if $@;}',
+ 'for my $k (qw(detailSource pageSource timeSource imageSource customSource)){eval $in->{sources}{$k};die $@ if $@;}',
  'my ($s)=$in->{sources}{configSource}=~/(\\@term=\\([\\s\\S]*?\\);)/;die "config term" if !$s;eval $s;die $@ if $@;',
- '@DT=@{$in->{shops}};foreach(@DT){$_->{point}=GetDTPoint($_);}$DTusercount=@DT;',
+ '@DIGNITY=@{$in->{dignityNames}};@DIG_POINT=@{$in->{dignityPoints}};$MAX_STOCK_TIME=72*3600;',
+ '@DT=@{$in->{shops}};foreach(0..$#DT){$DT[$_]{point}=GetDTPoint($DT[$_]);$id2idx{$DT[$_]{id}}=$_;}$DTusercount=@DT;$DT=$DT[$id2idx{$in->{ownerId}}] if defined $in->{ownerId};',
  '@ITEM=({},map{{no=>$_->{itemId},type=>$_->{typeId},name=>$_->{name},code=>$_->{code},existimage=>0}}@{$in->{items}});',
  '@ITEMTYPE=@{$in->{types}};%JOBTYPE=%{$in->{jobs}};$GUILDIDX_name=0;%GUILD=map{($_,[$in->{guildNames}{$_}])}keys %{$in->{guildNames}};',
  '$IMAGE_URL="/original";$COMMON_URL="/guild";$IMAGE_EXT=".gif";$ICON_SIZE="WIDTH=48 HEIGHT=48";$USERPASSURL="TESTTOKEN";',
- '$TB="<table>";$TR="<ROW>";$TDB="<td>";$TDNW="<td nowrap>";$TD="<td>";$TRE="</ROW>";$TBE="</table>";',
+ '$TB="<table>";$TR="<ROW>";$TDB="<td>";$TDNW="<td nowrap>";$TD="<td>";$TRE="</ROW>";$TBE="</table>";$TDE="</td>";',
  '$RANKING_PAGE_ROWS=10;$TOP_RANKING_PAGE_ROWS=5;$Q{pg}=$in->{page};$Q{key}="log";$NOW_TIME=$in->{now};$MOBILE=$in->{mobile};$GUEST_USER=$in->{guest};',
  '$disp="";eval $in->{sources}{$in->{source}};die $@ if $@;print encode_json($disp);',
 ].join('\n');
 function html(source,shops,opts={}){
- return JSON.parse(execFileSync('perl',['-e',perl],{encoding:'utf8',input:JSON.stringify({source,sources,shops,labels:reviewed.labels,items:Object.values(reviewed.items),types:reviewed.types,jobs:reviewed.jobs,
+ return JSON.parse(execFileSync('perl',['-e',perl],{encoding:'utf8',input:JSON.stringify({source,sources,shops,labels:{...reviewed.labels,...information.labels},dignityNames:information.dignity.names,dignityPoints:information.dignity.points,items:Object.values(reviewed.items),types:reviewed.types,jobs:reviewed.jobs,
  guildNames:{g:'真公會'},now:1000000,page:0,mobile:false,guest:true,...opts})}));
 }
 function expectedRankingRow(r,mobile,guest,homepage=false){
@@ -68,6 +72,7 @@ test('A45 ranking and source homepage preserve DataRead order, page bounds, sour
   assert.equal(view.rows[0].shopId,page?20:30);
   assert.ok(!JSON.stringify(view).includes('PRIVATE'));
   assert.equal(Object.hasOwn(view.rows[0],'money'),false);
+  assert.ok(view.rows.every(r=>!Object.hasOwn(r,'foundedSeconds')&&r.showcase.every(s=>!Object.hasOwn(s,'price'))));
  }
  const top=describeOriginalNewsRanking({reviewed,shops,nowSeconds:1000000,guest:false,homepage:true,guildNames:{g:'真公會'}});
  assert.equal(top.rows.length,5);assert.equal(top.rows[0].shopLink.kind,'unavailable-original-handler');
@@ -76,4 +81,30 @@ test('A45 ranking and source homepage preserve DataRead order, page bounds, sour
  assert.deepEqual(describeOriginalNewsRanking({reviewed,shops:[],nowSeconds:1000000}).rows,[]);
  assert.throws(()=>describeOriginalNewsRanking({reviewed,shops:[shops[0],shops[0]],nowSeconds:1000000}),/duplicate/);
  assert.throws(()=>reviewOriginalNewsRanking({...sources,rankingSource:sources.rankingSource+'\n'}),/source drift/);
+});
+
+test('A46 dignity uses descending source groups, persisted order, and omits zero',()=>{
+ const shops=[shop(7,{dignity:32}),shop(3,{dignity:1}),shop(1,{dignity:0}),shop(2,{dignity:33}),shop(5,{dignity:7}),shop(6,{dignity:2})];
+ const before=structuredClone(shops),view=describeOriginalNewsDignity({reviewed:information,shops});
+ const actual=html('dignitySource',shops);
+ const rows=view.rows.map(g=>'<ROW><td><IMG class="i" SRC="/original/dig'+g.level+'.gif" ALT="'+g.name+'">'+g.name+'<td>'+g.shopNamesText+'</ROW>');
+ assert.deepEqual(actual.match(/<ROW><td><IMG[^]*?<\/ROW>/g),rows);
+ assert.deepEqual(view.rows[0].shops,['店鋪7','店鋪2']);
+ assert.equal(view.rows.length,6);assert.ok(!view.rows.some(r=>r.shops.includes('店鋪1')));
+ assert.ok(describeOriginalNewsDignity({reviewed:information,shops:[]}).rows.every(r=>r.shops.length===0));
+ assert.deepEqual(shops,before);
+});
+test('A46 owner desktop rank, signed cash and available time match source header',()=>{
+ const now=1000000;
+ for(const time of [now+125,now,now-3601,now-999999]){
+  const shops=[shop(8),shop(2,{time,money:-12345})],view=describeOriginalNewsOwnerInfo({reviewed:information,shops,ownerId:2,nowSeconds:now,guest:false});
+  const actual=html('ownerInfoSource',shops,{ownerId:2,guest:false,now});
+  for(const value of ['<SPAN>RANK</SPAN> '+view.rankPosition,view.labels.shopName+'：</SPAN>'+view.shopName,view.labels.point+'：</SPAN>'+view.point,view.labels.money+'：</SPAN>'+view.moneyText,view.labels.time+'：</SPAN>'+view.clock.label])assert.ok(actual.includes(value),value+' absent');
+  assert.equal(view.rankPosition,2);
+  assert.equal(describeOriginalNewsOwnerInfo({reviewed:information,shops,guest:true}),null);
+  assert.equal(describeOriginalNewsOwnerInfo({reviewed:information,shops,guest:false,mobile:true}),null);
+  assert.equal(html('ownerInfoSource',shops,{ownerId:2,guest:true,now}),'');
+  assert.equal(html('ownerInfoSource',shops,{ownerId:2,guest:false,mobile:true,now}),'');
+  assert.throws(()=>describeOriginalNewsOwnerInfo({reviewed:information,shops,guest:false,ownerId:99,nowSeconds:now}),/outside street/);
+ }
 });

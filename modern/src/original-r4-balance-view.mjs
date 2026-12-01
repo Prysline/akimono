@@ -17,9 +17,7 @@ export function reviewOriginalBalanceView(sources){
  const d=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.find(b=>b.kind==='DEFINE');
  const jobs=Object.fromEntries(d.fields.job.map(r=>r.value.trim().split(/\s+/)));
  if(Object.keys(jobs).length!==8)fail('frozen job definitions');
- const names=[...sources.configSource.match(/@DIGNITY=\([\s\S]*?\);/)?.[0].matchAll(/"([^"]+)"/g)??[]].map(x=>x[1]);
- const points=sources.configSource.match(/@DIG_POINT=\([^\n]*\n\s*([\d,]+)\s*\);/)?.[1].split(',').map(Number);
- if(names.length!==7||points?.length!==7||points.some((v,i)=>!safe(v)||i&&v<=points[i-1])||points[0]!==0)fail('frozen dignity arrays');
+ const {names,points}=readOriginalDignityConfig(sources.configSource);
  const review=Object.freeze({shelfCosts:ledger.showcaseMaintenanceCosts,jobs:Object.freeze(jobs),names:Object.freeze(names),points:Object.freeze(points)});
  reviews.add(review);return review;
 }
@@ -44,9 +42,23 @@ export function describeOriginalBalance({reviewed,world}){
  const sourceTax=Number(world.market.originalBootstrapMeta.split(',')[3]);
  if(sourceTax!==0)fail('unreviewed independent base tax');
  const baseTaxRate=Object.hasOwn(world.period.eventState,'rebel')||taxMode===1?0:taxMode===2?sourceTax*2:sourceTax;
- let level=0;
- for(let i=1;i<reviewed.points.length;i++){if(dignity<reviewed.points[i])break;level=i;}
+ const level=sourceDignityLevel(dignity,reviewed.points);
  return {source:'r4-frozen-inc-info-independent.v1',foundedSeconds:world.nowSeconds-s.foundation,foundedLabel:formatOriginalBalanceDuration(world.nowSeconds-s.foundation),
   accruedMaintenance,shelfMaintenance,previousMaintenance,previousTax,baseTaxRate,taxModeLabel:['','（免稅）','（倍稅）'][taxMode],
   totalExperiencePercent:Math.trunc(exp.reduce((a,b)=>a+b,0)/10),jobName:job?reviewed.jobs[job]:'自由業',dignityName:reviewed.names[level],dignity,rankingCount};
+}
+
+/** Shared pinned dignity definitions, including the common zero level. */
+export function readOriginalDignityConfig(configSource){
+ if(typeof configSource!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(configSource)+'\0').update(configSource).digest('hex')!==pins.configSource)fail('source drift configSource');
+ const names=[...configSource.match(/@DIGNITY=\([\s\S]*?\);/)?.[0].matchAll(/"([^"]+)"/g)??[]].map(x=>x[1]);
+ const points=configSource.match(/@DIG_POINT=\([^\n]*\n\s*([\d,]+)\s*\);/)?.[1].split(',').map(Number);
+ if(names.length!==7||points?.length!==7||points.some((v,i)=>!safe(v)||i&&v<=points[i-1])||points[0]!==0)fail('frozen dignity arrays');
+ return Object.freeze({names:Object.freeze(names),points:Object.freeze(points)});
+}
+export function sourceDignityLevel(dignity,points){
+ if(!safe(dignity)||!Array.isArray(points)||points.length!==7)fail('source dignity points');
+ let level=0;
+ for(let i=1;i<points.length;i++){if(dignity<points[i])break;level=i;}
+ return level;
 }

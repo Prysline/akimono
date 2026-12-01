@@ -39,9 +39,13 @@ export function reviewOriginalOwnerClock({reviewed,incMainSource,infoSource}){
 export function describeOriginalOwnerClock({reviewed,world}){
   if(!ownerReviews.has(reviewed))fail('reviewed owner clock');
   if(!world||world.shops?.length!==1||world.shops[0].id!==1||world.shops[0].status!==1)return null;
-  const s=world.shops[0],remaining=world.nowSeconds-s.time;
-  if(![world.nowSeconds,s.time,remaining].every(Number.isSafeInteger))fail('source owner clock values');
-  const displaySeconds=remaining<0?-remaining:Math.min(remaining,reviewed.maxStockSeconds);
+  return projectOriginalOwnerClockFields({nowSeconds:world.nowSeconds,time:world.shops[0].time,maxStockSeconds:reviewed.maxStockSeconds});
+}
+/** Shared owner-only clock presentation. Not an authorization or time mutation. */
+export function projectOriginalOwnerClockFields({nowSeconds,time,maxStockSeconds=72*3600}){
+  const remaining=nowSeconds-time;
+  if(![nowSeconds,time,remaining,maxStockSeconds].every(Number.isSafeInteger)||maxStockSeconds<0)fail('source owner clock values');
+  const displaySeconds=remaining<0?-remaining:Math.min(remaining,maxStockSeconds);
   const label=formatOriginalBalanceDuration(displaySeconds);
   return {source:'r4-frozen-owner-clock.v1',remainingSeconds:remaining,displaySeconds,
     label:remaining<0?'距離可以行動還有 '+label:label};
