@@ -99,3 +99,13 @@ export function describeOriginalNewsAwards({reviewed,shops,mobile=false}){
  }
  return result;
 }
+
+/** Shared original newspaper formats; source review is still required. */
+export function formatOriginalNewsMoney(reviewed,value){
+ if(!reviews.has(reviewed))fail('reviewed display source required');
+ return display(reviewed,'money',integer(value,'money',{signed:true,empty:true}),false).text;
+}
+export function describeOriginalNewsPopularity(reviewed,value,mobile=false){
+ if(!reviews.has(reviewed)||typeof mobile!=='boolean')fail('reviewed display source required');
+ return display(reviewed,'rank',integer(value,'rank',{empty:true}),mobile);
+}
