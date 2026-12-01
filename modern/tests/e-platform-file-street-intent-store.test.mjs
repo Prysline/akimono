@@ -154,3 +154,33 @@ test('E2.3 disk: actual rename followed by reported failure preserves committed 
  assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
  assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
 });
+
+test('E2.5 disk: registry changed after temporary fsync is never overwritten',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const sync=fs.fsyncSync;let injected=false;
+ const m=t.mock.method(fs,'fsyncSync',fd=>{sync(fd);if(!injected){injected=true;fs.writeFileSync(join(directory,file),'foreign bytes')}});
+ try{await assert.rejects(reserve(s,b),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}finally{m.mock.restore()}
+ assert.equal(await readFile(join(directory,file),'utf8'),'foreign bytes');
+ assert.equal((await readdir(directory)).filter(n=>n.endsWith('.tmp')).length,1);
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+});
+test('E2.5 disk: foreign file appearing during initial temp preparation cannot be replaced',async t=>{
+ const directory=await temp(t),sync=fs.fsyncSync;let calls=0;
+ const m=t.mock.method(fs,'fsyncSync',fd=>{sync(fd);if(++calls===(process.platform==='win32'?1:2))fs.writeFileSync(join(directory,file),'foreign initial bytes')});
+ try{assert.throws(()=>create(directory),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}finally{m.mock.restore()}
+ assert.equal(await readFile(join(directory,file),'utf8'),'foreign initial bytes');
+ assert.equal((await readdir(directory)).filter(n=>n.endsWith('.tmp')).length,1);
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+});
+test('E2.5 disk: changed namespace after rename fences even if registry reload would match',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const rename=fs.renameSync;
+ const m=t.mock.method(fs,'renameSync',(from,to)=>{rename(from,to);fs.writeFileSync(join(directory,'foreign'),'preserve')});
+ try{await assert.rejects(reserve(s,b),{code:'STREET_INTENT_PUBLICATION_UNCERTAIN'})}finally{m.mock.restore()}
+ const saved=JSON.parse(await readFile(join(directory,file),'utf8'));
+ assert.equal(saved.rows.length,2);assert.equal(saved.rows[1].worldId,b.worldId);
+ assert.equal(await readFile(join(directory,'foreign'),'utf8'),'preserve');
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+});

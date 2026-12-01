@@ -107,18 +107,38 @@ export function createFileStreetIntentStore({directory,mode}={}){
  }
  function publish(snapshot){
   const next=encode(snapshot),tmp=path.join(dir,'.street-intents-'+randomUUID()+'.tmp');
-  let created=false,attempted=false;
+  let created=false,attempted=false,tempStat=null;
+  const assertNamespace=names=>{
+   ownLock();
+   if(JSON.stringify(fs.readdirSync(dir).sort())!==JSON.stringify(names.sort()))fail('STREET_INTENT_DIRECTORY_CHANGED');
+  };
+  const assertOwnedTemp=()=>{
+   const live=fs.lstatSync(tmp);
+   if(!tempStat||!live.isFile()||live.isSymbolicLink()||live.nlink!==1||live.dev!==tempStat.dev||live.ino!==tempStat.ino)
+    fail('UNSAFE_STREET_INTENT_FILE');
+  };
   try{
    const fd=fs.openSync(tmp,fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_WRONLY|(fs.constants.O_NOFOLLOW??0),0o600);
    created=true;
-   try{fs.writeFileSync(fd,next,'utf8');fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
-   ownLock();attempted=true;fs.renameSync(tmp,file);syncDirectory(dir);
+   try{tempStat=fs.fstatSync(fd);fs.writeFileSync(fd,next,'utf8');fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+   // The earlier readCurrent check predates temp preparation. Detect intervening
+   // namespace or registry changes rather than replacing foreign bytes.
+   try{
+    assertNamespace(raw===null?[LOCK,path.basename(tmp)]:[LOCK,FILE,path.basename(tmp)]);
+    if(raw!==null&&readVerified(file).raw!==raw)fail('STREET_INTENT_STORE_CHANGED');
+    assertOwnedTemp();
+    if(readVerified(tmp).raw!==next)fail('STREET_INTENT_RELOAD_MISMATCH');
+    ownLock();
+   }catch{fenced=true;publicationUncertain=true;fail('STREET_INTENT_RECOVERY_REQUIRED')}
+   attempted=true;fs.renameSync(tmp,file);syncDirectory(dir);
+   assertNamespace([LOCK,FILE]);
    const checked=readVerified(file);
    if(checked.raw!==next)fail('STREET_INTENT_RELOAD_MISMATCH');
    current=checked.snapshot;raw=checked.raw;
   }catch(error){
    if(attempted){fenced=true;publicationUncertain=true;fail('STREET_INTENT_PUBLICATION_UNCERTAIN')}
-   if(created){try{fs.unlinkSync(tmp)}catch{fenced=true;fail('STREET_INTENT_RECOVERY_REQUIRED')}}
+   if(publicationUncertain)throw error;
+   if(created){try{ownLock();assertOwnedTemp();fs.unlinkSync(tmp)}catch{fenced=true;publicationUncertain=true;fail('STREET_INTENT_RECOVERY_REQUIRED')}}
    throw error;
   }
  }
