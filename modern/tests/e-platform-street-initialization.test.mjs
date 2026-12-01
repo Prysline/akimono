@@ -138,3 +138,32 @@ test('E2 controlled adapter: failed durable reservation does not poison same coo
  assert.equal(result.receipt.worldId,b.worldId);
  assert.equal(initCount(f,'street-a'),1);
 });
+
+test('E2.4 authorization: revoked while waiting for lease cannot reserve or inspect',async()=>{
+ const f=fixture();let allowed=true,enter,release;
+ const started=new Promise(r=>{enter=r}),gate=new Promise(r=>{release=r});
+ const store={...f.store,async withStreetLease(id,action){enter();await gate;return f.store.withStreetLease(id,action)}};
+ const c=createStreetInitializationCoordinator({registry:createPlatformRegistry({authorizeAdministrator:x=>x===admin&&allowed}),intentStore:store,worldAdapter:f.adapter});
+ const pending=c.prepare(admin,a);await started;allowed=false;release();
+ await assert.rejects(pending,{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.equal(f.rows.size,0);assert.deepEqual(f.calls,[]);
+});
+test('E2.4 authorization: revoked during durable intent recheck cannot initialize',async()=>{
+ const f=fixture();let allowed=true,reserves=0;
+ const store={...f.store,async reserve(identity){const row=await f.store.reserve(identity);if(++reserves===2)allowed=false;return row}};
+ const c=createStreetInitializationCoordinator({registry:createPlatformRegistry({authorizeAdministrator:x=>x===admin&&allowed}),intentStore:store,worldAdapter:f.adapter});
+ await assert.rejects(c.prepare(admin,a),{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.equal(f.rows.get('street-a').state,'pending');assert.equal(initCount(f,'street-a'),0);assert.equal(f.worlds.size,0);
+ allowed=true;await c.prepare(admin,a);assert.equal(initCount(f,'street-a'),1);
+});
+test('E2.4 authorization: revoked during receipt recheck cannot complete and authorized retry reconciles',async()=>{
+ const f=fixture();let allowed=true,reserves=0;
+ f.faults.initialize='after';
+ await assert.rejects(f.make().prepare(admin,a),{code:'INITIALIZE_UNCERTAIN'});
+ f.faults.initialize=null;
+ const store={...f.store,async reserve(identity){const row=await f.store.reserve(identity);if(++reserves===2)allowed=false;return row}};
+ const c=createStreetInitializationCoordinator({registry:createPlatformRegistry({authorizeAdministrator:x=>x===admin&&allowed}),intentStore:store,worldAdapter:f.adapter});
+ await assert.rejects(c.prepare(admin,a),{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.equal(f.rows.get('street-a').state,'pending');assert.equal(initCount(f,'street-a'),1);
+ allowed=true;assert.equal((await c.prepare(admin,a)).state,'initialization-verified');assert.equal(initCount(f,'street-a'),1);
+});

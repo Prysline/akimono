@@ -34,16 +34,18 @@ export function createStreetInitializationCoordinator({registry,intentStore,worl
     // No storage or world call before the registry's trusted administrator gate.
     // Validation must not create a parallel in-memory reservation before the durable CAS.
     const expected = identity(registry.validateStreetRequest(context,request));
+    const requireCurrentAdmin = () => registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
+      settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
     return intentStore.withStreetLease(expected.operatingStreetId,async () => {
+      // The lease may have queued behind another operation; admission can change meanwhile.
+      requireCurrentAdmin();
       // reserve must durably enforce BOTH unique operatingStreetId and unique worldId,
       // including across processes and coordinator restarts, before any game write.
       const intent = await intentStore.reserve(expected);
       checkIntent(intent,expected);
-      registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
-        settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
+      requireCurrentAdmin();
       async function recheckIntent() {
-        registry.validateStreetRequest(context,{operatingStreetId:expected.operatingStreetId,
-          settingsVersionId:expected.settingsVersionId,worldId:expected.worldId});
+        requireCurrentAdmin();
         const fresh = await intentStore.reserve(expected);
         checkIntent(fresh,expected);
         if (fresh.state !== intent.state || (fresh.state === 'verified' && !sameReceipt(fresh.receipt,intent.receipt)))
@@ -56,11 +58,15 @@ export function createStreetInitializationCoordinator({registry,intentStore,worl
         // "absent" must mean proven fresh, not missing/unreadable slots.
         // Any uncertain error is propagated. A later call inspects before retrying.
         await recheckIntent();
+        // Recheck in the caller's synchronous segment AFTER the awaited durable check.
+        requireCurrentAdmin();
         await worldAdapter.initialize(expected);
+        requireCurrentAdmin();
         observed = await worldAdapter.inspect(expected);
         checkInspection(observed);
       }
       await recheckIntent();
+      requireCurrentAdmin();
       const verified = receipt(observed,expected);
       if (intent.state === 'verified') {
         if (!sameReceipt(intent.receipt,verified)) fail('STREET_RECEIPT_MISMATCH');
@@ -71,6 +77,7 @@ export function createStreetInitializationCoordinator({registry,intentStore,worl
         if (completed.state !== 'verified' || !sameReceipt(completed.receipt,verified)) fail('STREET_INTENT_CONFLICT');
       }
       // No active/open state and no game or account authority is exposed by this candidate.
+      requireCurrentAdmin();
       return Object.freeze({state:'initialization-verified',receipt:verified});
     });
   }
