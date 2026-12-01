@@ -46,7 +46,7 @@
           <button type="button" data-tab="lord" id="lord-tab" disabled>［領主邸］</button>
           <button type="button" disabled>［公會］</button>
           <button type="button" disabled>［競技場］</button>
-          <button type="button" disabled>［傭兵所］</button>
+          <button type="button" data-tab="army" id="army-tab" disabled>［傭兵所］</button>
           <button type="button" data-tab="hometown" id="hometown-tab" disabled>［住宅地］</button>
           <button type="button" data-tab="church" id="church-tab" disabled>［教會］</button>
         </span>
@@ -429,6 +429,11 @@
       <h2 class="section-title">● 領主邸</h2>
       <p id="lord-status" role="status">尚未取得原版伺服器領主資料。</p>
       <div id="lord-view"></div>
+    </section>
+    <section id="tab-army" class="section pane" hidden>
+      <h2 class="section-title">● 傭兵所</h2>
+      <p id="army-status" role="status">尚未取得原版伺服器傭兵資料。</p>
+      <div id="army-view"></div>
     </section>
     <section id="tab-request" class="section pane" hidden>
       <h2 class="section-title">● 委託所</h2>

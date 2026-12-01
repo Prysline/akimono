@@ -214,3 +214,6 @@ D94 exact 4f07d6c24a69e5fbb9ad09c9fa1c9bdb22bc7b08 / 7b3a5592a8c7d3b9cad1925f043
 
 ## F51 — 原版進貨表單存在時的 fail-closed 契約
 實讀 D94 original-r4-buy-form.mjs、standard-street-module quoteMarketOffer、dev-local-account sourcePaths；正式帳號尚未提供 originalBuyFormSource，D94 缺 form 時仍保留既有自訂數量契約。F 原有 marketView 將不合法的已提供 form 與缺欄位混同，會錯誤退回可進貨自訂欄。現在核對 r4-frozen-buy-form.v1、可用旗標、來源理由、遞增唯一正整數選項及市場存量；保留來源標籤與順序，不自行產生 preset/計價。不合法 form 只停用受影響列、不送買入；明示重新讀取；合法拒絕仍停用、真正缺 form 維持 D94 bounded custom。新增 client/renderCommerce regression。V8 controlled adapter 8 checks passed；完整 Node/HTTP/Chromium 待核證。D 待啟用同一 source form pins，F 不修改後端。
+
+## F52 — B 傭兵所來源候選
+實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-army-view.mjs、original-r4-army-conflict.mjs、原版 army.cgi ed89b1213ec236eb224dac048314be4073c30566。armyView={facility,conflict?} 為提案 envelope；保留爵位經驗、最大兵力、實際兵力、狀態、來源單價、招募/解雇可用旗標與原順序數量選項；可選 conflict 來源才顯示蜂起、加勢、護衛協力已核對資格的表單，全 disabled、無 native form/HTTP。原版爵位稱號及 hire 最大標籤（headroom/affordable 分別）尚未由 B DTO 提供，不猜；B facility 僅受控 ID1 independent，非正式帳號授權。沿用已入庫 kaoarmy 與原風景 army 路徑，未加圖或錯配陰影。V8 DOM 2/2、移除既有 import 的語法解析通過；真 HTTP/browser、Node/Perl CI 待證。

@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf','church','request','lord'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church','request','lord','army'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false){
+function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvai
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal));
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)));
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -1000,8 +1000,75 @@ function syncSourceLord(s){
  text('lord-status',model?'領主資料由伺服器提供；政務操作尚待正式介面。':'尚未取得原版伺服器領主資料。');
  renderSourceLord($('lord-view'),model);
 }
+// B independent facility and optional conflict projections. No native form or action.
+function sourceArmyModel(v){
+ const nat=n=>Number.isSafeInteger(n)&&n>=0, bool=x=>typeof x==='boolean';
+ const q=v?.facility,c=v?.conflict;
+ if(!q||q.source!=='r4-frozen-army-facility-view.v1'||q.committable!==false||
+    !['dignity','maximum','count','hireMaximum','fireMaximum'].every(k=>nat(q[k]))||
+    !['riot','rebellion','canHire','canFire'].every(k=>bool(q[k]))||
+    !Number.isSafeInteger(q.stockTimeSeconds)||q.stockTimeSeconds>259200||
+    q.hireTimeSeconds!==2400||q.fireTimeSeconds!==600||q.unitPrice!==(q.rebellion?1500:1000)||
+    q.maximum!==q.dignity*1000||q.fireMaximum!==q.count||
+    ![null,'dignity-capacity','funds','time'].includes(q.hireReason)||
+    ![null,'no-army','time'].includes(q.fireReason)||
+    q.canHire!==(q.hireReason===null)||q.canFire!==(q.fireReason===null))return null;
+ const options=(a,max,enabled)=>Array.isArray(a)&&(!enabled?a.length===0:
+   a.every((n,i)=>nat(n)&&n>0&&n<=max&&(i===0||n>a[i-1])));
+ if(!options(q.hireOptions,q.hireMaximum,q.canHire)||!options(q.fireOptions,q.fireMaximum,q.canFire))return null;
+ if(c!==undefined&&c!==null&&(
+    c.source!=='r4-frozen-army-conflict-command-candidate.v1'||c.committable!==false||
+    !['canStart','canJoin','canDispatch','isLeader'].every(k=>bool(c[k]))||
+    c.armyCount!==q.count||c.riot!==q.riot||c.rebellion!==q.rebellion||
+    c.stockTimeSeconds!==q.stockTimeSeconds||c.canJoin!==c.canDispatch||
+    (c.canStart&&(c.rebellion||c.isLeader||q.count<2500||q.stockTimeSeconds<1800))||
+    (c.canJoin&&(!c.rebellion||c.riot||q.count===0||q.stockTimeSeconds<1200))))return null;
+ return {facility:q,conflict:c??null};
+}
+function renderSourceArmy(parent,v){
+ parent.replaceChildren();if(!v)return;
+ const q=v.facility,c=v.conflict;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaoarmy.png',{alt:''});
+ guide.append(el('p','案內人：矮人兵士聚集在這裡尋找雇主。集合兵士發動叛亂，或保護領主，取決於雇主。'));parent.append(guide);
+ const t=el('table','','warehouse-table');
+ for(const [label,value] of [['爵位經驗',q.dignity+'pt'],['雇用最大數',q.maximum+'人'],['雇用費用','@'+q.unitPrice+' G'],['雇用數',q.count+'人'],['狀態',q.riot?'叛亂':'待機']]){
+  const tr=el('tr');tr.append(el('th',label),el('td',value));t.append(tr);
+ }
+ parent.append(t);
+ const button=label=>{const b=el('button',label);b.type='button';b.disabled=true;return b;};
+ const reasons={'dignity-capacity':'雇用兵士需要提升爵位。',funds:'資金不足。',time:'時間不足。','no-army':'沒有兵士。'};
+ function personnel(title,available,reason,options,seconds,label){
+  const section=el('section','','postal-letter');section.append(el('h3',title));
+  if(!available)section.append(el('p',reasons[reason]));
+  else{
+   const select=el('select');select.name='cnt1';select.disabled=true;
+   for(const n of [0,...options]){const op=el('option',n?String(n):'');op.value=String(n);select.append(op);}
+   const input=el('input');input.name='cnt2';input.type='text';input.size=7;input.disabled=true;
+   section.append(select,el('span','人，或'),input,el('span','人'),button(label),el('p','消耗時間：'+seconds/60+'分鐘'));
+  }
+  parent.append(section);
+ }
+ personnel('兵士雇用',q.canHire,q.hireReason,q.hireOptions,q.hireTimeSeconds,'雇用');
+ if(q.count>0)personnel('兵士解雇',q.canFire,q.fireReason,q.fireOptions,q.fireTimeSeconds,'解雇');
+ if(!c){parent.append(el('p','武裝蜂起／加勢／護衛協力的來源資格尚未接線。'));return;}
+ function conflict(title,label,seconds,command){
+  const section=el('section','','postal-letter');section.append(el('h3',title));
+  if(command){const input=el('input');input.name='cmd';input.type='text';input.size=10;input.disabled=true;section.append(input,el('span','（輸入 rebel）'));}
+  section.append(button(label),el('p','消耗時間：'+seconds/60+'分鐘'));parent.append(section);
+ }
+ if(c.canStart)conflict('武裝蜂起','開始',1800,true);
+ if(c.canJoin)conflict('叛亂加勢','呼應',1200,true);
+ if(c.canDispatch)conflict('護衛協力','派遣',1200,false);
+}
+function syncSourceArmy(s){
+ const model=sourceArmyModel(s?.armyView);
+ $('army-tab').disabled=!model;
+ text('army-status',model?'原版傭兵資料；全部操作尚待正式介面。':'尚未取得原版伺服器傭兵資料。');
+ renderSourceArmy($('army-view'),model);
+}
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
-  const allowed=path==='logo.gif'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
+  const allowed=path==='logo.gif'||path==='image/kao/kaoarmy.png'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
     path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
     ['preview-assets/shop-c/characters/c-s0.png',
@@ -1849,6 +1916,7 @@ function showState(s){
   syncSourceHouse(s);
   syncSourceRequest(s);
   syncSourceLord(s);
+  syncSourceArmy(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);
