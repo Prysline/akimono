@@ -51,7 +51,9 @@ export function reviewTargetCommerceCallbacks(sources){
 }
 const moneyString=n=>'\\'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 export function projectTargetCommerceCallback({reviewed,itemId,useId,shops,actorIndex,targetIndex=null,town,events,nowSeconds,guildNames={},randomDraws}){
-  if(!reviews.has(reviewed)||!Object.hasOwn(reviewed.rules,itemId+':'+useId)||!Array.isArray(shops)||shops.length<1||shops.length>12||
+  // DataRead supplies the complete ordered street @DT. Registration limits
+  // belong to the world authority, not this post-consumption callback.
+  if(!reviews.has(reviewed)||!Object.hasOwn(reviewed.rules,itemId+':'+useId)||!Array.isArray(shops)||shops.length<1||
      !int(actorIndex,0,shops.length-1)||!int(nowSeconds)||!plain(town)||!int(town.safety)||!plain(events)||
      Object.values(events).some(v=>!int(v))||!plain(guildNames)||!Array.isArray(randomDraws)||
      randomDraws.length>1||randomDraws.some(n=>!int(n,0,999999)))fail('bounded callback inputs');

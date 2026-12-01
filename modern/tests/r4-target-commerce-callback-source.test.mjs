@@ -71,3 +71,23 @@ test('R4 guild advertising source callback follows membership order, no invented
   assert.throws(()=>projectTargetCommerceCallback({reviewed:review,...base,randomDraws:[]}),/missing exact source draw/);
   assert.throws(()=>reviewTargetCommerceCallbacks({...sources,itemDsl:sources.itemDsl+' '}),/source drift/);
 });
+
+test('R4 target callbacks preserve complete standard-street shop order and targets past the old 12-shop scope',()=>{
+  // _config.cgi MAX_USER=50; original DataRead and target forms iterate
+  // all street shops. This is a controlled callback fixture, not registration.
+  const shops=Array.from({length:50},(_,i)=>shop(i+1,{guild:[0,12,20,49].includes(i)?'g':'other'}));
+  shops[49]=stocked(50,{40:20,64:1},[40],{guild:'g',rank:9900});
+  const context={shops,actorIndex:20};
+  const advert=compare({...context,itemId:62,useId:2,targetIndex:null,guildNames:{g:'Guild'},randomDraws:[]});
+  assert.deepEqual(advert.shops.filter((s,i)=>s.rank!==shops[i].rank).map(s=>s.id),[1,13,21,50]);
+  assert.equal(advert.logs.length,5);
+  assert.equal(advert.shops[49].rank,9910);
+  const rumor=compare({...context,targetIndex:49,randomDraws:[0]});
+  assert.equal(rumor.shops[49].rank,6600);
+  const theft=compare({...context,useId:1,targetIndex:49,randomDraws:[]});
+  assert.equal(theft.shops[49].item[63],0);
+  assert.equal(theft.shops[20].money,-400000);
+  assert.equal(theft.shops[49].money,600000);
+  const industry=compare({...context,useId:2,targetIndex:49,randomDraws:[0]});
+  assert.deepEqual(industry.events,{'kill-ken':1028800});
+});
