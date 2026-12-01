@@ -15,6 +15,7 @@ function safe(n,key,min=0){
   return n;
 }
 const stableSingleReviews=new WeakSet();
+export const isStableSoloSortReview=reviewed=>stableSingleReviews.has(reviewed);
 export function reviewOriginalSoloSort({detailSource,readSource},{stableSingleSource=false}={}){
   if(typeof stableSingleSource!=='boolean')fail('explicit stable single shop review');
   const markersDetail=[

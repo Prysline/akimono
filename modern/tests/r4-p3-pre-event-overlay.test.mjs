@@ -192,14 +192,14 @@ const eventReview=reviewOriginalR4MultiEventFixture({
   reviewedSwordEvent:street.reviewedB61Sword});
 const project=(world,minutes)=>projectR4NormalTurnCandidate({world,minutes,street,reviewedR4,reviewedDataRead,reviewedHash:hashReview,reviewedEvents:eventReview});
 const wire=state=>Object.entries(state).flat().join(',');
-function compareNormal(world,minutes,projector=project){
+function compareNormal(world,minutes,projector=project,spanSeconds=minutes*60){
   const candidate=projector(world,minutes),e=candidate.evidence;
   const env={...process.env,PERL_HASH_SEED:e.seed,PERL_PERTURB_KEYS:'0'};
   const run=(script,input,argv=[])=>JSON.parse(execFileSync('perl',[script,...argv],{
     cwd:path.join(root,'modern/tests/original-perl'),encoding:'utf8',env,input:JSON.stringify(input)
   }));
   const pre=run('original-r4-p3-pre-event-overlay-probe.pl',{
-    shop:world.shops[0],csv:world.market.originalWholesaleCsv,span:minutes*60,
+    shop:world.shops[0],csv:world.market.originalWholesaleCsv,span:spanSeconds,
     draws:e.preEventDraws,events:world.period.eventState,eventWire:wire(world.period.eventState)});
   assert.deepEqual(pre.activeOrder,e.activeOrder);
   assert.equal(pre.used,e.preEventDraws.length);
@@ -207,7 +207,7 @@ function compareNormal(world,minutes,projector=project){
   assert.equal(candidate.market.originalWholesaleCsv,pre.csv);
   const after=run('original-r4-mixed-support-gate-probe.pl',{
     shop:pre.shop,eventWire:wire(world.period.eventState),startSeconds:world.nowSeconds,
-    spanSeconds:minutes*60,samples:e.eventSamples},['--normal-turn']);
+    spanSeconds,samples:e.eventSamples},['--normal-turn']);
   assert.deepEqual(after.activeOrder,e.activeOrder);
   assert.deepEqual(after.eventOrder,e.eventOrder);
   assert.deepEqual(after.nowOrder,e.nowOrder);
@@ -868,4 +868,64 @@ test('D89 stable ID100 source boundary and residual, private prize log identity 
  assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
  const next=continueR4CrossPeriodCandidate({previous:result,minutes:1});
  assert.equal(next.shops[0].id,100);assert.equal(next.period.settledCount,1);
+});
+
+test('D98 stable source normal Turn consumes exact 301 seconds with native Perl parity',()=>{
+ const {repository}=fresh(false,false),world=structuredClone(repository.read());
+ world.shops[0].id=100;
+ const input={world,street,reviewedDataRead,reviewedHash:hashReview,...stableTimeReviews()};
+ const before=JSON.stringify(world);
+ const result=compareNormal(world,undefined,w=>projectR4NormalTurnCandidate({...input,world:w,exactSeconds:301}),301);
+ assert.equal(result.nowSeconds,world.nowSeconds+301);
+ assert.equal(result.evidence.preEventReceipt.elapsedSeconds,301);
+ assert.equal(result.committable,false);
+ assert.equal(JSON.stringify(world),before);
+ const minute=projectR4NormalTurnCandidate({...input,minutes:5});
+ const seconds=projectR4NormalTurnCandidate({...input,exactSeconds:300});
+ assert.equal(minute.evidence.seed,seconds.evidence.seed);
+ assert.deepEqual(minute.evidence.preEventDraws,seconds.evidence.preEventDraws);
+ assert.deepEqual(minute.evidence.eventSamples,seconds.evidence.eventSamples);
+ assert.deepEqual(minute.shops,seconds.shops);
+ for(const extra of [{exactSeconds:0},{exactSeconds:3601},{exactSeconds:1.5},{minutes:5,exactSeconds:300}]){
+   assert.throws(()=>projectR4NormalTurnCandidate({...input,...extra}),/bounded/);
+ }
+ const legacy=structuredClone(world);legacy.shops[0].id=1;
+ assert.throws(()=>projectR4NormalTurnCandidate({...input,world:legacy,reviewedR4,reviewedEvents:eventReview,exactSeconds:301}),/stable source candidate/);
+});
+
+test('D98 stable exact-second crossing retains one native hash and draw sequence',()=>{
+ const {repository}=fresh(true),world=structuredClone(repository.read());
+ world.nowSeconds=1025700;
+ world.period.eventState={'plusup-tetu':1025990,'happy':1030000};
+ Object.assign(world.shops[0],{id:100,blocklogin:'',dignity:0});
+ const reviewedPeriod=reviewOriginalSoloPeriodPhaseChain({...boundarySources,includeReviewedSaleTax:true},{stableSingleSource:true});
+ const input={world,exactSeconds:301,street,reviewedDataRead,reviewedHash:hashReview,reviewedPeriod,...stableTimeReviews()};
+ const before=JSON.stringify(world),result=projectR4CrossPeriodCandidate(input),e=result.evidence.slices;
+ assert.deepEqual(e.map(s=>[s.dateupdate,s.spanSeconds]),[[1,300],[0,1]]);
+ assert.equal(result.nowSeconds,1026001);
+ const actual=JSON.parse(execFileSync('perl',['original-r4-mixed-support-gate-probe.pl','--cross-period-turn'],{
+   cwd:perlDir,encoding:'utf8',env:{...process.env,PERL_HASH_SEED:result.evidence.seed,PERL_PERTURB_KEYS:'0'},
+   input:JSON.stringify({eventWire:wire(world.period.eventState),startSeconds:world.nowSeconds,shop:world.shops[0],
+     csv:world.market.originalWholesaleCsv,settlement:{town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:result.nowSeconds},
+     slices:e.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples:e.flatMap(s=>[...s.preEventDraws,...s.eventSamples])})
+ }));
+ assert.equal(actual.nowSeconds,result.nowSeconds);
+ for(const [i,s] of e.entries()){
+   const a=actual.slices[i];
+   assert.equal(a.preEvent.preEventDrawCount,s.preEventDraws.length);
+   assert.deepEqual(a.preEvent.wholesale,s.preEvent.market.wholesale);
+   assert.deepEqual(a.ranges,s.eventDrawRanges);
+   assert.deepEqual(a.logs,s.eventLogs);
+   assert.deepEqual(a.eventState,s.eventState);
+   for(const [key,value] of Object.entries(s.shop)){
+     if(key==='costtoday'){assert.ok(Math.abs(value-a.shop[key])<1e-8);continue;}
+     assert.deepEqual(value,a.shop[key],key);
+   }
+ }
+ assert.equal(result.committable,false);assert.equal(result.worldStateWritten,false);
+ assert.equal(JSON.stringify(world),before);
+ assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
+ const next=continueR4CrossPeriodCandidate({previous:result,exactSeconds:301});
+ assert.equal(next.nowSeconds,result.nowSeconds+301);
+ assert.equal(next.period.settledCount,1);
 });

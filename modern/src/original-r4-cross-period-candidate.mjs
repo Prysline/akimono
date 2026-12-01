@@ -3,6 +3,7 @@
  * The B50 disk tail/commit is NOT yet included. Never publish as WorldState.
  */
 import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate,projectR4PostSettlementPreEventCandidate,validateP3Inventory,hasReviewedMarketDemandCarry} from './original-b41-playable-sale.mjs';
+import {sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {projectR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
 import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE,isStableMultiEventReview} from './original-r4-multi-event-order-fixture.mjs';
@@ -25,12 +26,12 @@ export function projectR4SettledPeriodCandidate(args){
 }
 // Only the exact returned object can continue. Its mutable public payload
 // is never trusted as input: use the private cloned source successor.
-export function continueR4CrossPeriodCandidate({previous,minutes}){
+export function continueR4CrossPeriodCandidate({previous,minutes,exactSeconds}){
   const prior=lineage.get(previous);
   if(!prior)fail('source candidate lineage required');
-  return projectCandidate({...prior,world:structuredClone(prior.world),minutes},true);
+  return projectCandidate({...prior,world:structuredClone(prior.world),minutes,exactSeconds},true);
 }
-function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,expectedInterpreter=null},candidateSettled){
+function projectCandidate({world,minutes,exactSeconds,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,expectedInterpreter=null},candidateSettled){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.shops?.length!==1||
      world.streetId!=='standard-street'||reviewedR4?.source!==R4_SORTED_PRE_EVENT_SOURCE||
      reviewedR4.committable!==false||reviewedEvents?.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||
@@ -40,12 +41,14 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
   const stable=isStableSortedPreEventReview(reviewedR4);
   if(stable!==isStableMultiEventReview(reviewedEvents)||stable!==isStableSoloPeriodReview(reviewedPeriod)||
      (stable?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1))fail('matching crossing source identity reviews required');
+  if(exactSeconds!==undefined&&!stable)fail('exact seconds require stable source candidate');
+  const duration=sourceTimeDuration({minutes,exactSeconds});
   if(reviewedEvents.eventCodes.join(',')!==reviewedHash?.declarationOrder?.join(','))fail('EVENT catalog mismatch');
-  const tape=createR4CrossPeriodDraws({world,minutes});
-  const plan=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+minutes*60});
+  const tape=createR4CrossPeriodDraws({world,minutes,exactSeconds});
+  const plan=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+duration.seconds});
   if(plan.effectiveSlices.length<1||plan.effectiveSlices.length>2||(!plan.crossesSettlement&&!candidateSettled)||plan.effectiveSlices[0].dateupdate!==(plan.crossesSettlement?1:0))
     fail('one actual source settlement required');
-  const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,minutes,expectedInterpreter});
+  const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,minutes,exactSeconds,expectedInterpreter});
   validateR4PreEventPeriod({reviewed:reviewedDataRead,period:world.period,activeOrder:initialHash.initialOrder,candidateSettled});
   const overlay=projectR4PreEventItemOverlay({reviewed:reviewedDataRead,world,activeOrder:initialHash.initialOrder,saleReview:street.reviewedB41,plusReview:street.reviewedAllPlus,candidateSettled});
   const steps=[],slices=[];let cursor=world,hash=initialHash,used=0,settlement=null;
@@ -53,7 +56,7 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
   // to buypeoplebase. Never retain it in lineage, WorldState, or the wire.
   let sourceDemandBase=hasReviewedMarketDemandCarry(street.reviewedB41)?{}:null;
   for(const [i,part] of plan.effectiveSlices.entries()){
-    const args={world:cursor,minutes,shopId:cursor.shops[0].id,reviewed:street.reviewedB41,
+    const args={world:cursor,minutes,exactSeconds,shopId:cursor.shops[0].id,reviewed:street.reviewedB41,
       reviewedAllPlus:street.reviewedAllPlus,compiled:street.reviewedGiftMapUse,
       reviewedB59Iron:street.reviewedB59Iron,reviewedB60Happy:street.reviewedB60Happy,
       reviewedB61Sword:street.reviewedB61Sword,reviewedB62Map:street.reviewedB62Map,
@@ -91,7 +94,7 @@ function projectCandidate({world,minutes,street,reviewedR4,reviewedDataRead,revi
       randomDrawProvider:(index,range)=>range===LOTO_RANGE?tape.lottery(used+index):tape.unit(used+index),
       resolveNowOrder:({expired,started,activeUntilSeconds})=>{
         const op={expired:[...expired],started:started.map(code=>[code,activeUntilSeconds[code]])};
-        finalHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,minutes,steps:[...steps,op],expectedInterpreter:hash.interpreter});
+        finalHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,minutes,exactSeconds,steps:[...steps,op],expectedInterpreter:hash.interpreter});
         if(finalHash.steps.at(-1).prior.join(',')!==hash.nowOrder.join(',')||finalHash.eventOrder.join(',')!==hash.eventOrder.join(','))fail('native command hash lineage');
         steps.push(op);return finalHash.nowOrder;
       }
