@@ -237,12 +237,26 @@ test('D92 served F39 client uses real account HTTP sweep, receipt, stale revisio
  assert.equal((await api.register({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).kind,'ok');
  assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
  assert.equal((await c.call(a+'/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
- assert.equal((await c.call(a+'/discard',{expectedRevision:4,itemId:79,count:5})).status,200);
+ // Frozen #79 USE0 consumes two of the five original gift vouchers.
+ // item-t clamps the request to three owned vouchers, at 10000/5 each.
+ const discarded=await c.call(a+'/discard',{expectedRevision:4,itemId:79,count:5});
+ assert.equal(discarded.status,200);assert.equal(discarded.json.details.discardedCount,3);
+ assert.equal(discarded.json.details.garbageAdded,6000);
+ const below=await api.commerce();
+ assert.equal(below.kind,'ok');assert.equal(below.revision,5);
+ assert.equal(below.sweep.canSweep,false);assert.equal(below.sweep.garbageKg,0);
+ // Two maps legally obtained from the same gift, each original price 10000.
+ // Do not inject garbage or alter the original 10000 form threshold.
+ for(const [revision,itemId] of [[5,9],[6,14]]){
+  const map=await c.call(a+'/discard',{expectedRevision:revision,itemId,count:1});
+  assert.equal(map.status,200);assert.equal(map.json.details.discardedCount,1);
+  assert.equal(map.json.details.garbageAdded,2000);
+ }
  const before=await api.commerce();
- assert.equal(before.kind,'ok');assert.equal(before.revision,5);
+ assert.equal(before.kind,'ok');assert.equal(before.revision,7);
  assert.equal(before.sweep.canSweep,true);assert.equal(before.sweep.garbageKg,1);
  const result=await api.sweep({expectedRevision:before.revision,requestedHours:1,shopId:1});
- assert.equal(result.kind,'ok');assert.equal(result.revision,6);
+ assert.equal(result.kind,'ok');assert.equal(result.revision,8);
  assert.deepEqual(result.details,{shopId:100,effectiveHours:1,garbageRemoved:10000,timeSpentSeconds:1320});
  const after=await api.commerce();
  assert.equal(after.sweep.garbageKg,0);assert.equal(after.sweep.canSweep,false);
