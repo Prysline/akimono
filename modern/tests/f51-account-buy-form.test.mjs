@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
+const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+test('F51 frozen buy form preserves exact source options; malformed present form never falls back to custom entry',async()=>{
+ const shop={id:100,shopName:'店',ownerName:'主',money:100000,time:1};
+ const offer={itemId:9,name:'地圖',price:10000,marketStock:3,shelf:0,owned:0,canBuy:true};
+ const form={source:'r4-frozen-buy-form.v1',available:true,reason:null,options:[{count:1,label:'1'},{count:3,label:'3（倉庫最多）'}]};
+ let row=offer;
+ const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:43201,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},marketOffers:[row]})}));
+ assert.equal((await api.commerce()).marketOffers[0].form,null);
+ assert.equal((await api.commerce()).marketOffers[0].formInvalid,undefined);
+ row={...offer,form};assert.deepEqual((await api.commerce()).marketOffers[0].form,form);
+ row={...offer,form:{...form,available:false,reason:'倉庫已滿',options:[]}};
+ assert.equal((await api.commerce()).marketOffers[0].form.available,false);
+ for(const malformed of [null,{...form,source:'foreign'},{...form,options:[form.options[0],form.options[0]]},
+   {...form,options:[{count:4,label:'4'}]},{...form,options:[...form.options].reverse()},{...form,available:false}]){
+  row={...offer,form:malformed};
+  const result=(await api.commerce()).marketOffers[0];assert.equal(result.form,null);assert.equal(result.formInvalid,true);
+ }
+});
+test('F51 actual renderCommerce refuses malformed or denied form, keeps valid source presets and D94 custom-only',()=>{
+ const start=ui.indexOf('function renderCommerce('),end=ui.indexOf('function tableRows(',start);
+ assert.ok(start>=0&&end>start);
+ const host={};const forms=[];
+ const node=(tag,textContent='')=>({tag,textContent,children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+ const render=new Function('$','element','commerceForm','api',ui.slice(start,end)+';return renderCommerce')(
+  id=>host[id]??(host[id]=node('div')),node,(_row,label,_submit,opts)=>forms.push({label,opts}),{});
+ const base={itemId:9,name:'地圖',price:10000,marketStock:3,shelf:0,owned:0,canBuy:true,form:null};
+ const view=o=>render({marketOffers:[o],useOffers:[]});
+ view({...base,formInvalid:true});assert.equal(forms.length,0);
+ view({...base,form:{available:false,reason:'倉庫已滿',options:[]}});assert.equal(forms.length,0);
+ view(base);assert.deepEqual(forms.pop().opts,{options:[]});
+ const options=[{count:1,label:'1'},{count:3,label:'3（倉庫最多）'}];
+ view({...base,form:{available:true,reason:null,options}});assert.deepEqual(forms.pop().opts,{options});
+});

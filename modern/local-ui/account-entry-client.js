@@ -29,15 +29,24 @@ function sweepReceipt(v){
 
 const itemId=n=>integer(n)&&n>=1&&n<=79;
 const label=v=>typeof v==='string';
+// A missing form denotes D94's bounded custom-quantity contract. A supplied
+// malformed or foreign form is NOT that contract and must not re-enable it.
+function marketFormView(o){
+ const f=o.form;
+ if(!plain(f)||f.source!=='r4-frozen-buy-form.v1'||typeof f.available!=='boolean'||
+    !(f.reason===null||label(f.reason))||!Array.isArray(f.options)||
+    (!f.available&&f.options.length!==0)||(f.available&&!o.canBuy)||
+    f.options.some((p,i)=>!plain(p)||!integer(p.count)||p.count<1||p.count>o.marketStock||
+      (i>0&&p.count<=f.options[i-1].count)||!label(p.label)))return null;
+ return {source:f.source,available:f.available,reason:f.reason,options:f.options.map(p=>({count:p.count,label:p.label}))};
+}
 function marketView(rows){
  if(!Array.isArray(rows)||rows.some(o=>!plain(o)||!itemId(o.itemId)||!label(o.name)||
     !(o.price===null||integer(o.price))||!integer(o.marketStock)||!integer(o.owned)||
     !(o.shelf===null||integer(o.shelf)&&o.shelf<=79)||typeof o.canBuy!=='boolean'))return null;
  return rows.map(o=>({itemId:o.itemId,name:o.name,price:o.price,marketStock:o.marketStock,owned:o.owned,
    shelf:o.shelf,canBuy:o.canBuy,reason:label(o.reason)?o.reason:null,
-   form:plain(o.form)&&typeof o.form.available==='boolean'&&Array.isArray(o.form.options)&&
-    o.form.options.every(p=>plain(p)&&integer(p.count)&&p.count>0&&label(p.label))?
-    {available:o.form.available,reason:label(o.form.reason)?o.form.reason:null,options:o.form.options.map(p=>({count:p.count,label:p.label}))}:null}));
+   form:marketFormView(o),...(Object.hasOwn(o,'form')&&marketFormView(o)===null?{formInvalid:true}:{})}));
 }
 function materialView(o){
  if(!Array.isArray(o.materials)||!Array.isArray(o.materialRoutes)||o.materials.length!==o.materialRoutes.length||

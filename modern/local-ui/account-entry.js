@@ -63,6 +63,7 @@ function renderCommerce(commerce){
   const row=element('div');row.className='postal-field';
   row.append(element('p',o.name+'　@'+(o.price===null?'未有正式報價':o.price+' G')+'　剩餘 '+o.marketStock+'　持有 '+o.owned));
   market.append(row);
+  if(o.formInvalid){row.append(element('p','進貨表單來源無法確認，請重新讀取。'));continue;}
   if(!o.canBuy||o.price===null||o.shelf===null||o.form?.available===false){
    row.append(element('p',o.form?.reason??o.reason??'目前無法購買'));continue;
   }
