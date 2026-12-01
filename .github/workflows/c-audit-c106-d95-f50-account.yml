@@ -1,0 +1,75 @@
+name: C106 audit - D95 and F50 real sweep and commerce regression
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  d95-f50-account:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '1166193278b1fe0ae3ca4703340ab547a1aca3a0'
+          path: d95
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'e2f3979af81d3a1e7fff796da92569e74c5a8544'
+          path: f50
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and test pins
+        run: |
+          set -euo pipefail
+          git -C d95 rev-parse HEAD 'HEAD^{tree}'
+          git -C f50 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d95 rev-parse HEAD)" = '1166193278b1fe0ae3ca4703340ab547a1aca3a0'
+          test "$(git -C d95 rev-parse 'HEAD^{tree}')" = '16335e88ba9f44cc91d916c12fbf138323abdd98'
+          test "$(git -C f50 rev-parse HEAD)" = 'e2f3979af81d3a1e7fff796da92569e74c5a8544'
+          test "$(git -C f50 rev-parse 'HEAD^{tree}')" = 'c2f1990ecd21185fdfb196ceedba066f17f6bb4c'
+          test "$(git -C d95 hash-object modern/tests/r4-account-local-process.test.mjs)" = '6be4585bad7e1fd5a493d4da7c887156477ab0be'
+          test "$(git -C f50 hash-object modern/tests/f50-account-integration.test.mjs)" = 'd4bb44e6d32fa5b5207bc309ad7e9797c1a0fb98'
+          test "$(git -C d95 hash-object custom/inc-item-data.cgi)" = '7a18185e98b32aee82ca1ce30d6f3c395157dbcb'
+          test "$(git -C f50 hash-object custom/inc-item-data.cgi)" = '7a18185e98b32aee82ca1ce30d6f3c395157dbcb'
+          test -z "$(git -C d95 status --porcelain)"
+          test -z "$(git -C f50 status --porcelain)"
+      - name: Actual D95 original account tests and independent F50 intake
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c106-account"
+          mkdir -p "$out"
+          cp f50/modern/tests/f50-account-integration.test.mjs d95/modern/tests/c106-f50-intake.mjs
+          trap 'rm -f d95/modern/tests/c106-f50-intake.mjs' EXIT
+          test "$(git -C d95 hash-object modern/tests/c106-f50-intake.mjs)" = 'd4bb44e6d32fa5b5207bc309ad7e9797c1a0fb98'
+          test -f d95/modern/src/r4-account-entry-static.mjs
+          set +e
+          node --test --test-name-pattern='D92 served|D93 served' d95/modern/tests/r4-account-local-process.test.mjs 2>&1 | tee "$out/d95.log"
+          ds=${PIPESTATUS[0]}
+          node --test d95/modern/tests/c106-f50-intake.mjs 2>&1 | tee "$out/f50-intake.log"
+          fs=${PIPESTATUS[0]}
+          set -e
+          printf 'D95=%s F50-intake=%s\n' "$ds" "$fs"
+          rm -f d95/modern/tests/c106-f50-intake.mjs
+          trap - EXIT
+          test -z "$(git -C d95 status --porcelain)"
+          test -z "$(git -C f50 status --porcelain)"
+          test "$ds" = 0 && test "$fs" = 0
+          for log in "$out/d95.log" "$out/f50-intake.log"; do
+            grep -Fx '# tests 2' "$log"
+            grep -Fx '# pass 2' "$log"
+            grep -Fx '# fail 0' "$log"
+            grep -Fx '# skipped 0' "$log"
+            grep -Fx '# cancelled 0' "$log"
+            grep -Fx '# todo 0' "$log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c106-d95-f50-real-account
+          path: ${{ runner.temp }}/c106-account/
+          retention-days: 30
