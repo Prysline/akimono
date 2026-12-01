@@ -217,3 +217,7 @@ D94 exact 4f07d6c24a69e5fbb9ad09c9fa1c9bdb22bc7b08 / 7b3a5592a8c7d3b9cad1925f043
 
 ## F52 — B 傭兵所來源候選
 實讀 B 2c5afad2ae00909502f64f3b2361dab13cba2041 original-r4-army-view.mjs、original-r4-army-conflict.mjs、原版 army.cgi ed89b1213ec236eb224dac048314be4073c30566。armyView={facility,conflict?} 為提案 envelope；保留爵位經驗、最大兵力、實際兵力、狀態、來源單價、招募/解雇可用旗標與原順序數量選項；可選 conflict 來源才顯示蜂起、加勢、護衛協力已核對資格的表單，全 disabled、無 native form/HTTP。原版爵位稱號及 hire 最大標籤（headroom/affordable 分別）尚未由 B DTO 提供，不猜；B facility 僅受控 ID1 independent，非正式帳號授權。沿用已入庫 kaoarmy 與原風景 army 路徑，未加圖或錯配陰影。V8 DOM 2/2、移除既有 import 的語法解析通過；真 HTTP/browser、Node/Perl CI 待證。
+
+
+## F53 — B 公會大廳來源畫面候選及 D95/C106 回證
+實讀 B original-r4-guild-hall-view.mjs 97097d5c128485ab05db6c639583be9043242f5b、gd.cgi 8eea04ea3109a3751186c505e70561dec099c1ff；guildView={hall} 提案，保留 list/headquarters/forming、原順序/rank、赤字、支配、攻防來源 bar、收支、折扣/會費、會員與原文；內部 repairNeededCodes 不傳入 renderer，不觸發修復、無 raw URL/HTML；負 bar 不設非法寬度，來源值仍文字；對抗戰保留來源秒數（未取得原格式 label），source 分頁、詳細/HP/所有操作 disabled；公會徽章/完整指令尚缺契約，不猜。沿用已入庫四張 guild 圖及 b/t.gif。V8 DOM 2/2、移除既有 import 語法解析通過，非 HTTP/Chromium。D95 raw 46693286665/job142806262526 stable-source 37/37、0 fail/skip；C106 raw 46693869083/job142808362646 exact D95 2/2 + F50 test intake 2/2 零 fail/skip，真 HTTP，非 F52/53 renderer。D95 已獨立修正 #9/#14，F50 #9/#12 另證；整合保留 D95 原測試、D93、D85/D94 其他項，不重複計數。F51 client/renderCommerce 2/2 V8 執行通過。308 raster 尚未修改；F29 delta ZIP 未取得。

@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',guild:'公會',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf','church','request','lord','army'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church','request','lord','army','guild'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army','guild'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false){
+function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false,guildAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvai
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':guildAvailable&&t.route==='gd'?'guild':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)));
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)),Boolean(sourceGuildModel(s?.guildView)));
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -1067,8 +1067,85 @@ function syncSourceArmy(s){
  text('army-status',model?'原版傭兵資料；全部操作尚待正式介面。':'尚未取得原版伺服器傭兵資料。');
  renderSourceArmy($('army-view'),model);
 }
+// B's public guild hall projection; never publish repair intentions or authorize actions.
+function sourceGuildModel(v){
+ const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
+  code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x),bool=x=>typeof x==='boolean';
+ if(!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
+  q.commandsVisible!==(q.mode==='headquarters')||!Array.isArray(q.menu)||!Array.isArray(q.rows))return null;
+ const query={gd:[''], 'gd-m':['','&mode=submit'],'gd-f':[''],'gd-bbs':[''],'gd-i':['&cmd=info'],'gd-e':['&mode=submit','&mode=leave']};
+ if(q.menu.length===0||q.menu[0]?.route!=='gd'||q.menu.some(m=>!m||!str(m.label)||!str(m.route)||
+  !Object.hasOwn(query,m.route)||!query[m.route].includes(m.query)))return null;
+ const menu=q.menu.map(m=>({route:m.route,label:m.label,query:m.query}));
+ if(q.mode==='forming'){
+  if(!str(q.actorShopName)||q.guildName!==null||q.battleSeconds!==null||q.pageInfo!==null||q.rows.length)return null;
+  return {mode:q.mode,menu,actorShopName:q.actorShopName,guildName:null,battleSeconds:null,pageInfo:null,rows:[],commandsVisible:false};
+ }
+ if(q.actorShopName!==null||(q.mode==='headquarters'?!str(q.guildName):q.guildName!==null)||
+  !(q.battleSeconds===null||int(q.battleSeconds))||!Array.isArray(q.pageInfo)||q.pageInfo.length!==6||
+  !q.pageInfo.every(int))return null;
+ const [page,start,end,next,prev,max]=q.pageInfo;
+ if(!nat(page)||!nat(start)||end<start-1||!nat(max)||page>max||
+  next!==(page<max?page+1:0)||prev!==(page>0?page-1:-1)||q.rows.length>Math.max(0,end-start+1))return null;
+ const seen=new Set(),rows=[];
+ for(let i=0;i<q.rows.length;i++){
+  const r=q.rows[i];
+  if(!r||r.rank!==start+i+1||!code(r.code)||seen.has(r.code)||!str(r.name)||!bool(r.dominion)||
+   !int(r.money)||r.deficit!==(r.money<0)||!int(r.attackWidth)||r.attackWidth>100||
+   !int(r.defenseWidth)||r.defenseWidth>100||!int(r.income)||!int(r.outgo)||
+   !Number.isFinite(r.dealPercent)||!Number.isFinite(r.feePercent)||!str(r.member)||!nat(r.memberCount)||
+   !bool(r.homepage)||!str(r.comment))return null;
+  seen.add(r.code);
+  const {rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment}=r;
+  rows.push({rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment});
+ }
+ return {mode:q.mode,menu,actorShopName:null,guildName:q.guildName,battleSeconds:q.battleSeconds,pageInfo:[...q.pageInfo],rows,commandsVisible:q.commandsVisible};
+}
+function renderSourceGuild(parent,v){
+ parent.replaceChildren();if(!v)return;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const btn=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
+ const menu=el('div','','postal-letter');for(const m of v.menu)menu.append(btn(m.label));parent.append(menu);
+ const guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaoguild.png',{alt:''});
+ if(v.mode==='forming'){
+  guide.append(el('p','公會接待處：'+v.actorShopName+'的公會目前正在成立中。'),el('p','成立後立即捐贈可能尚無效果。'));parent.append(guide);return;
+ }
+ guide.append(el('p',v.mode==='headquarters'?'公會接待處：'+v.guildName+'本部。':'公會接待處：目前的公會一覽。'));parent.append(guide);
+ if(v.battleSeconds!==null)parent.append(el('p','公會對抗戰結束剩餘時間（來源秒數）：'+v.battleSeconds));
+ const [page,,,next,prev,max]=v.pageInfo;
+ function pages(){
+  if(max===0)return;
+  const p=el('div','','postal-letter');p.append(btn('≪'),btn('＜'),el('span',(page+1)+' / '+(max+1)),btn('＞'),btn('≫'));parent.append(p);
+ }
+ function bar(cell,icon,width,label){
+  const p=el('div');mountSourceRaster(p,icon,{alt:label});
+  // Keep the source value, but never turn negative or oversized widths into CSS.
+  if(width>0){const img=mountSourceRaster(p,'image/b.gif',{alt:''});if(img){img.width=width;img.height=12;}}
+  if(width!==100){const w=100-width;if(Number.isSafeInteger(w)&&w>0&&w<=100){const img=mountSourceRaster(p,'image/t.gif',{alt:''});if(img){img.width=w;img.height=12;}}}
+  p.append(el('span',label+' '+width));cell.append(p);
+ }
+ pages();
+ const t=el('table','','warehouse-table'),head=el('tr');
+ for(const label of ['名次','公會／資金','攻擊／防禦','收入／支出','折扣增率／會費率','會員／評語'])head.append(el('th',label));t.append(head);
+ for(const r of v.rows){
+  const tr=el('tr'),name=el('td'),stats=el('td'),members=el('td');
+  name.append(btn(r.name));if(r.dominion)mountSourceRaster(name,'image/guildprize.png',{alt:'支配公會'});
+  name.append(el('p','資金 '+r.money+' G'+(r.deficit?'（赤字）':'')));
+  bar(stats,'image/guild-a.png',r.attackWidth,'攻擊');bar(stats,'image/guild-b.png',r.defenseWidth,'防禦');
+  members.append(el('p',r.member+' '+r.memberCount+'名'));if(r.homepage)members.append(btn('[HP]'));members.append(el('p',r.comment));
+  tr.append(el('td','No.'+r.rank),name,stats,el('td',r.income+' G / '+r.outgo+' G'),el('td',r.dealPercent+'% / '+r.feePercent+'%'),members);t.append(tr);
+ }
+ parent.append(t);pages();
+ if(v.commandsVisible)parent.append(el('p','公會指令尚待正式來源表單與權限介面。'));
+}
+function syncSourceGuild(s){
+ const model=sourceGuildModel(s?.guildView);
+ $('guild-tab').disabled=!model;
+ text('guild-status',model?'原版公會資料；詳細頁、換頁及操作尚待正式介面。':'尚未取得原版伺服器公會資料。');
+ renderSourceGuild($('guild-view'),model);
+}
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
-  const allowed=path==='logo.gif'||path==='image/kao/kaoarmy.png'|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
+  const allowed=path==='logo.gif'||['image/kao/kaoarmy.png','image/kao/kaoguild.png','image/guild-a.png','image/guild-b.png','image/guildprize.png'].includes(path)|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
     path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
     ['preview-assets/shop-c/characters/c-s0.png',
@@ -1917,6 +1994,7 @@ function showState(s){
   syncSourceRequest(s);
   syncSourceLord(s);
   syncSourceArmy(s);
+  syncSourceGuild(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);
