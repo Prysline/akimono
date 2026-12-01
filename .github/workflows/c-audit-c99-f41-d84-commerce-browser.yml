@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: '40e0a85cabf7c37772572225821fbd3a2dccd84d'
+          ref: '40e0a85cabf7c37772572225821fbd3a2dccd81d'
           path: f41
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -30,7 +30,7 @@ jobs:
           git -C f41 rev-parse HEAD 'HEAD^{tree}'
           test "$(git -C d84 rev-parse HEAD)" = '861341d0e41a0309608a1434376989f7f806d8bf'
           test "$(git -C d84 rev-parse 'HEAD^{tree}')" = 'c446e917b3251f2c543c4cc8a22919415b14e9f8'
-          test "$(git -C f41 rev-parse HEAD)" = '40e0a85cabf7c37772572225821fbd3a2dccd84d'
+          test "$(git -C f41 rev-parse HEAD)" = '40e0a85cabf7c37772572225821fbd3a2dccd81d'
           test "$(git -C f41 rev-parse 'HEAD^{tree}')" = 'f9d6c760c50ced0b6d5f593474a2b4bb6e100bc9'
           test -z "$(git -C d84 status --porcelain)"
           test -z "$(git -C f41 status --porcelain)"
