@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readdir,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +21,7 @@ function launch(directory){
   exited.then(([code])=>reject(Error('D account process exited '+code+' '+stderr)),reject);
  });
  ready.catch(()=>{});
- return {ready,async stop(){if(child.connected)child.disconnect();await exited}};
+ return {ready,exited,stderr:()=>stderr,async stop(){if(child.connected)child.disconnect();await exited}};
 }
 function client(origin){
  let cookie='';
@@ -107,4 +107,55 @@ test('E2 actual D account process/HTTP isolation control: same source rules, ind
  await Promise.all([nextA.stop(),nextB.stop()]);
  assert.equal((await readSavedWorld(dirA)).worldId,worldA.worldId);
  assert.equal((await readSavedWorld(dirB)).worldId,worldB.worldId);
+});
+
+test('E2.6 actual D processes: damaged A generation cannot reset A or block B legal market transaction and restart',{timeout:240000},async t=>{
+ const directories=[],children=[];
+ t.after(async()=>{for(const child of children)await child.stop();for(const dir of directories)await rm(dir,{recursive:true,force:true})});
+ const dirA=await mkdtemp(join(tmpdir(),'akimono-e-damaged-a-'));directories.push(dirA);
+ const dirB=await mkdtemp(join(tmpdir(),'akimono-e-healthy-b-'));directories.push(dirB);
+ const start=dir=>{const proc=launch(dir);children.push(proc);return proc};
+ const pa=start(dirA),pb=start(dirB);
+ const [urlA,urlB]=await Promise.all([pa.ready,pb.ready]);
+ const a=client(urlA),b=client(urlB);
+ for(const c of [a,b]){
+  assert.deepEqual((await c.call('status')).json,{ok:true,revision:1});
+  assert.equal((await c.call('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'owner_pw',confirmation:'owner_pw'})).status,200);
+  assert.equal((await c.call('login',{ownerName:'owner',password:'owner_pw'})).status,200);
+ }
+ const worldA=await readSavedWorld(dirA),worldB=await readSavedWorld(dirB);
+ assert.notEqual(worldA.worldId,worldB.worldId);
+ await pa.stop();
+ const paths=['world-a.json','world-b.json'].map(name=>join(dirA,name));
+ const prior=await Promise.all(paths.map(path=>readFile(path,'utf8')));
+ const newest=JSON.parse(prior[0]).generation>JSON.parse(prior[1]).generation?0:1;
+ await writeFile(paths[newest],'{"damaged":true}\n');
+ const damaged=await Promise.all(paths.map(path=>readFile(path,'utf8')));
+ const refused=start(dirA);
+ assert.notEqual((await refused.exited)[0],0);
+ await assert.rejects(refused.ready,/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.match(refused.stderr(),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await Promise.all(paths.map(path=>readFile(path,'utf8'))),damaged);
+ const before=(await b.call('commerce')).json;
+ assert.equal(before.revision,3);
+ assert.equal((await b.call('gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
+ assert.equal((await b.call('discard',{expectedRevision:4,itemId:9,count:1})).status,200);
+ const offer=(await b.call('commerce')).json.marketOffers.find(row=>row.itemId===9);
+ assert.ok(offer.canBuy&&offer.price>0);
+ const paid=await b.call('buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+ assert.equal(paid.status,200);assert.equal(paid.json.details.totalPaid,offer.price);
+ const after=(await b.call('commerce')).json;
+ assert.equal(after.revision,6);
+ await pb.stop();
+ const nextB=start(dirB),cb=client(await nextB.ready);
+ assert.equal((await cb.call('status')).json.revision,6);
+ assert.equal((await cb.call('commerce',undefined,b.cookie())).status,401);
+ assert.equal((await cb.call('login',{ownerName:'owner',password:'owner_pw'})).status,200);
+ const restored=(await cb.call('commerce')).json;
+ assert.equal(restored.revision,7);assert.deepEqual(restored.shop,after.shop);
+ assert.deepEqual(restored.warehouse,after.warehouse);
+ assert.deepEqual(restored.marketOffers,after.marketOffers);
+ await nextB.stop();
+ assert.equal((await readSavedWorld(dirB)).worldId,worldB.worldId);
+ assert.deepEqual(await Promise.all(paths.map(path=>readFile(path,'utf8'))),damaged);
 });
