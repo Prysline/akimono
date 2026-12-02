@@ -5,6 +5,7 @@
  */
 import {randomBytes,scrypt,timingSafeEqual,createHash} from 'node:crypto';
 import {promisify} from 'node:util';
+import {validatePlatformRegistrationBinding} from './r4-platform-registration-binding.mjs';
 import {validateMemoryWorld,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 const derive=promisify(scrypt),schema='r4-owner-scrypt.v2';
 const options=Object.freeze({N:131072,r:8,p:1,maxmem:192*1024*1024});
@@ -26,27 +27,37 @@ const hex32=s=>typeof s==='string'&&s.length===64&&!/[^a-f0-9]/.test(s);
 const hex16=s=>typeof s==='string'&&s.length===32&&!/[^a-f0-9]/.test(s);
 const bindingText=b=>JSON.stringify(bindingKeys.map(k=>b[k]));
 const stableText=b=>JSON.stringify([b.worldId,b.streetId,b.shopId]);
-const validRecord=r=>exact(r,['schema','binding','salt','hash'])&&r.schema===schema&&
-  validBinding(r.binding)&&hex16(r.salt)&&hex32(r.hash);
+function validRecord(r){
+  const managed=Object.hasOwn(r??{},'platformBinding');
+  if(!exact(r,managed?['schema','binding','salt','hash','platformBinding']:['schema','binding','salt','hash'])||
+     r.schema!==schema||!validBinding(r.binding)||!hex16(r.salt)||!hex32(r.hash))return false;
+  if(managed){try{validatePlatformRegistrationBinding(r.platformBinding,r.binding);}catch{return false;}}
+  return true;
+}
 const copyBinding=b=>Object.freeze(Object.fromEntries(bindingKeys.map(k=>[k,b[k]])));
-const copyRecord=r=>Object.freeze({schema,binding:copyBinding(r.binding),salt:r.salt,hash:r.hash});
+const copyRecord=r=>Object.freeze({schema,binding:copyBinding(r.binding),salt:r.salt,hash:r.hash,
+  ...(r.platformBinding?{platformBinding:validatePlatformRegistrationBinding(r.platformBinding,r.binding)}:{})});
 function saltFor(b,salt){
   // Bind the verifier to the stable identity, not name or row index alone.
   return Buffer.concat([Buffer.from(schema+'\0'+stableText(b)+'\0','utf8'),Buffer.from(salt,'hex')]);
 }
 const sourcePin=s=>typeof s==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')==='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7';
 const membershipPin=s=>typeof s==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')==='8e817c535d4cd17e68d65f0e2f67846a344b5094';
-async function deriveRecord(binding,password){
+async function deriveRecord(binding,password,platformBinding=null){
   const copied=copyBinding(binding);
   const salt=randomBytes(16).toString('hex');
   const hash=(await derive(password,saltFor(copied,salt),32,options)).toString('hex');
-  return Object.freeze({schema,binding:copied,salt,hash});
+  return copyRecord({schema,binding:copied,salt,hash,...(platformBinding?{platformBinding}:{})});
 }
-export async function createOwnerCredentialRecord({newSource,binding,password}={}){
+export async function createOwnerCredentialRecord({newSource,binding,password,platformBinding=null}={}){
   // Source password alphabet/length and distinct name are registration rules;
   // scrypt and stable identity binding are modern private security measures.
   if(!sourcePin(newSource)||!validBinding(binding)||!registrationPassword(password)||password===binding.ownerName)fail();
-  return deriveRecord(binding,password);
+  if(platformBinding!==null){
+    platformBinding=validatePlatformRegistrationBinding(platformBinding,binding);
+    if(platformBinding.initialOwnerName!==binding.ownerName)fail();
+  }
+  return deriveRecord(binding,password,platformBinding);
 }
 /** Private successor only: caller must authorize the source rename, validate
  * both worlds and commit the new metadata with the world under the same CAS.
@@ -63,7 +74,7 @@ export function rebindOwnerCredentialForRename({membershipSource,record,binding,
 export async function changeOwnerCredentialPassword({membershipSource,record,binding,password,confirmation}={}){
   if(!membershipPin(membershipSource)||!validRecord(record)||!validBinding(binding)||
     bindingText(record.binding)!==bindingText(binding)||!passwordShape(password)||password!==confirmation)fail();
-  return deriveRecord(binding,password);
+  return deriveRecord(binding,password,record.platformBinding??null);
 }
 export async function verifyOwnerCredential({record,binding,password}={}){
   if(!validBinding(binding)||!passwordShape(password)||!validRecord(record)||
@@ -100,7 +111,7 @@ export function createCredentialOwnerAuthenticator({readCredentialRecord,readCre
  * The returned records are private; never put them in WorldState, receipts,
  * history, logs, or a public API response.
  */
-export function validateCommittedOwnerCredentials({world,records}={}){
+export function validateCommittedOwnerCredentials({world,records,generation=null}={}){
   const w=validateMemoryWorld(world);
   if(w.schema!==PERIOD_WORLD_SCHEMA||!bounded(w.worldId)||!bounded(w.streetId)||
     !Array.isArray(records)||records.length!==w.shops.length)
@@ -112,11 +123,18 @@ export function validateCommittedOwnerCredentials({world,records}={}){
       (Object.hasOwn(shop,'pass')&&shop.pass!==''))fail();
     byId.set(shop.id,b);names.add(shop.name);
   }
-  const seen=new Set(),result=[];
+  const seen=new Set(),operations=new Set(),accounts=new Set(),result=[];
+  if(generation!==null&&(!Number.isSafeInteger(generation)||generation<1))fail();
   for(const r of records){
     if(!validRecord(r))fail();
     const id=r.binding.shopId,b=byId.get(id);
     if(!b||seen.has(id)||bindingText(r.binding)!==bindingText(b))fail();
+    if(r.platformBinding){
+      const p=validatePlatformRegistrationBinding(r.platformBinding,r.binding);
+      if(operations.has(p.operationId)||accounts.has(p.accountId)||p.createdRevision>w.revision||
+         (generation!==null&&p.createdGeneration>generation))fail();
+      operations.add(p.operationId);accounts.add(p.accountId);
+    }
     seen.add(id);result.push(copyRecord(r));
   }
   return Object.freeze(result.sort((a,b)=>a.binding.shopId-b.binding.shopId));

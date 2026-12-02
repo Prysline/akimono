@@ -1,4 +1,5 @@
 import {reviewedHistoryLineageCompatible,MAX_REVIEWED_HISTORY_WIRE_BYTES} from './reviewed-world-time-history.mjs';
+import {platformRegistrationLineageCompatible} from './r4-platform-registration-binding.mjs';
 import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
@@ -124,7 +125,7 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
       fail('non-canonical WorldState JSON');
     let ownerCredentials=null,ownerDirectory=null;
     if(accountMode){
-      ownerCredentials=validateCommittedOwnerCredentials({world,records:JSON.parse(privateWire)});
+      ownerCredentials=validateCommittedOwnerCredentials({world,records:JSON.parse(privateWire),generation:record.generation});
       if(JSON.stringify(ownerCredentials)!==privateWire)fail('non-canonical private account wire');
       ownerDirectory=validateOwnerDirectory(JSON.parse(directoryWire));
       if(JSON.stringify(ownerDirectory)!==directoryWire)fail('non-canonical private owner index');
@@ -145,6 +146,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
   if(typeof accountMode!=='boolean'||(accountMode&&!isReviewedHistoryCheckpointStore(historyReplay.checkpointStore)))
     fail('trusted account save authority required');
   const compatible=(older,newer)=>reviewedHistoryLineageCompatible(older,newer,historyReplay.checkpointStore)&&
+    (!accountMode||platformRegistrationLineageCompatible(older,newer))&&
     (!accountMode||older.world.revision!==newer.world.revision||
       (encodeMemorySnapshot(older.world)===encodeMemorySnapshot(newer.world)&&
        JSON.stringify(older.ownerCredentials)===JSON.stringify(newer.ownerCredentials)&&
@@ -223,7 +225,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     const proofText=careerProof===null?null:JSON.stringify(careerProof);
     if(proofText!==null&&Buffer.byteLength(proofText,'utf8')>MAX_REVIEWED_HISTORY_WIRE_BYTES)fail('career history too large');
     if(!accountMode&&(ownerCredentials!==undefined||ownerDirectory!==undefined))fail('private account persistence disabled');
-    const records=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials}):null;
+    const records=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials,generation}):null;
     const privateWire=records===null?null:JSON.stringify(records);
     const directoryWire=accountMode?JSON.stringify(validateOwnerDirectory(ownerDirectory)):null;
     const envelope={format:LOCAL_SAVE_FORMAT,generation,
@@ -266,9 +268,9 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       fail('已存在不同世界存檔，禁止用新世界覆寫');
     if(previous&&previous.world.revision>world.revision)
       fail('不能以較舊的 WorldState 覆寫新版存檔');
-    const nextRecords=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials}):null;
+    const nextRecords=accountMode?validateCommittedOwnerCredentials({world,records:ownerCredentials,generation:expectedGeneration+1}):null;
     const nextDirectory=accountMode?validateOwnerDirectory(ownerDirectory):null;
-    if(previous&&!compatible(previous,{world,proof:careerProof,ownerCredentials:nextRecords,ownerDirectory:nextDirectory}))
+    if(previous&&!compatible(previous,{world,proof:careerProof,ownerCredentials:nextRecords,ownerDirectory:nextDirectory,generation:expectedGeneration+1}))
       fail(accountMode?'career history prefix, private account revision or legacy anchor mismatch':'career history prefix or legacy anchor mismatch');
     const nextGen=safeInt(generation+1,'next save generation',1);
     const {encoded,proofText,record,privateWire,directoryWire}=prepareRecord(world,{generation:nextGen,careerProof,ownerCredentials:accountMode?nextRecords:ownerCredentials,ownerDirectory:accountMode?nextDirectory:ownerDirectory,signAccount:true});
