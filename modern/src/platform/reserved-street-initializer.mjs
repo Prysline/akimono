@@ -115,6 +115,11 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    try{
     checkRoot();
     registry.listStreets(context);
+    // Startup awaited D. Recheck the actual durable intent before exposing
+    // its live handle. Another healthy street may have committed meanwhile;
+    // compare this row rather than freezing the entire catalog revision.
+    const current=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+    if(!current||JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
     const receipt=opened.receipt;
     if(!exact(receipt,['worldId','ruleModuleId','settingsVersionId','generation','revision','reloadVerified'])||
        receipt.worldId!==row.worldId||receipt.ruleModuleId!==row.ruleModuleId||

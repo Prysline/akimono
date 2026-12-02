@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readdir,readFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin,prepareReservedAccountWorld,startReservedAccountServer} from '../../scripts/dev-local-account.mjs';
 import {createReservedStreetInitializer} from '../../src/platform/reserved-street-initializer.mjs';
@@ -14,9 +15,9 @@ async function setup(t){
  await mkdir(metadataDirectory,{mode:0o700});await mkdir(worldRoot,{mode:0o700});
  const runtimePin=await getAccountWorldRuntimePin(),services=[],handles=[];
  t.after(async()=>{for(const h of handles)await h.close();for(const s of services)s.close();await rm(root,{recursive:true,force:true})});
- const open=metadataMode=>{const s=createReservedStreetInitializer({authorizeAdministrator:x=>x===admin,metadataDirectory,metadataMode,worldRoot,runtimePin});services.push(s);return s;};
+ const open=(metadataMode,authorizeAdministrator=x=>x===admin)=>{const s=createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin});services.push(s);return s;};
  const serve=async(s,r)=>{const h=await s.serveVerifiedStreet(admin,{operatingStreetId:r.operatingStreetId});handles.push(h);return h;};
- return {open,serve,worldRoot,runtimePin};
+ return {open,serve,worldRoot,metadataDirectory,runtimePin};
 }
 function client(origin){
  let cookie='';
@@ -90,4 +91,27 @@ test('E2.10 reserved launch never bootstraps a missing world or accepts wrong id
  assert.deepEqual(await readFile(slot),bytes);
  await assert.rejects(s.serveVerifiedStreet(admin,{operatingStreetId:a.operatingStreetId,worldId:other}),{code:'INVALID_STREET_SERVE_REQUEST'});
  const live=await f.serve(s,a);assert.equal(live.receipt.worldId,r.receipt.worldId);await live.close();
+});
+
+test('E2.10.1 actual D serving is closed when durable E intent changes before handle publication',{timeout:120000},async t=>{
+ const f=await setup(t);
+ const metadata=join(f.metadataDirectory,'street-intents.json');
+ let armed=false,checks=0;
+ const damaged='{"external":"changed"}\n';
+ const s=f.open('create',context=>{
+  if(armed&&++checks===3)writeFileSync(metadata,damaged,{mode:0o600});
+  return context===admin;
+ });
+ const r=await s.openStreet(admin,a),directory=join(f.worldRoot,a.operatingStreetId);
+ const slot=join(directory,'world-b.json'),before=await readFile(slot);
+ armed=true;
+ await assert.rejects(s.serveVerifiedStreet(admin,{operatingStreetId:a.operatingStreetId}),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.equal(checks,3);
+ assert.equal(await readFile(metadata,'utf8'),damaged);
+ assert.deepEqual(await readFile(slot),before);
+ assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+ // D itself can still authenticate the unchanged generation; E cannot
+ // publish a serving handle from the now-fenced intent store.
+ assert.equal((await prepareReservedAccountWorld({directory,worldId:r.receipt.worldId,runtimePin:f.runtimePin,initialize:false})).generation,1);
+ assert.throws(()=>s.listOpeningIntents(admin),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
 });
