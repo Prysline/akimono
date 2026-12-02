@@ -24,7 +24,7 @@ const extract=(s,n)=>{const i=s.indexOf('sub '+n+'\n{'),j=s.indexOf('\n}',i);ass
 const start=sources.submitSource.indexOf('my $count=$USE->{result}->{count};'),end=sources.submitSource.indexOf('\n\tRenewLog();',start);assert.ok(start>=0&&end>start);
 const perl=[
  'use utf8;use JSON::PP;no strict;no warnings;local $/;my $in=decode_json(<STDIN>);',
- 'sub l{my($s,@args)=@_;$s=$in->{labels}{$s}//$s;$s=~s/%(\d+)/$args[$1-1]/ge if @args;return $s;}',
+ 'sub l{my($s,@args)=@_;$s=$in->{labels}{$s}//$s;$s=~s/%([1-9])/$args[$1-1]/ge if @args;return $s;}',
  extract(sources.readSource,'GetMoneyString'),extract(sources.readSource,'Get02D'),extract(sources.readSource,'GetTime2HMS'),extract(sources.calcSource,'GetItemUseTime'),
  '@term=(chr(92),"");@ITEM=@{$in->{items}};$DT=$in->{shop};$USE=$in->{use};$disp="";',
  'eval $in->{handler};die $@ if $@;print encode_json($disp);'
@@ -41,9 +41,16 @@ test('A50 original item-s result preserves ordered messages, overflow and final 
  for(const receipt of cases){
   const before=structuredClone({receipt,shop}),view=describeOriginalUseResult({reviewed,receipt,shop});
   const expected='<BIG>●'+view.title+'</BIG><br><br>'+view.lines.map(l=>l.text+(view.performed?(l.kind==='time'?'<BR><BR>':'<BR>'):'')).join('');
-  assert.equal(expected,original(receipt,shop));
+  const actual=original(receipt,shop);
+  assert.equal(expected,actual);
+  assert.ok(!actual.includes('剩下%1'));
+  if(receipt===base){assert.ok(actual.includes('剩下100'));assert.ok(actual.includes('剩下2'));}
   assert.deepEqual({receipt,shop},before);assert.ok(!JSON.stringify(view).includes('PRIVATE'));
  }
+ const emptyShop={...shop,item:Array(79).fill(0)},emptyView=describeOriginalUseResult({reviewed,receipt:base,shop:emptyShop});
+ const emptyHtml=original(base,emptyShop);
+ assert.equal('<BIG>●'+emptyView.title+'</BIG><br><br>'+emptyView.lines.map(l=>l.text+(l.kind==='time'?'<BR><BR>':'<BR>')).join(''),emptyHtml);
+ assert.equal((emptyHtml.match(/剩下0/g)??[]).length,3);
  assert.throws(()=>describeOriginalUseResult({reviewed,receipt:base,shop:{...shop,id:102}}),/committed full-commerce/);
  assert.throws(()=>describeOriginalUseResult({reviewed,receipt:{...base,timeSpentSeconds:1},shop}),/committed full-commerce/);
  for(const key of Object.keys(sources))assert.throws(()=>reviewOriginalUseResult({...sources,[key]:sources[key]+'\n'}),/source drift/);
