@@ -90,8 +90,8 @@ function renderCommerce(commerce){
 }
 
 function tableRows(container,header,rows){
- const table=element('table');const top=element('tr');
- for(const h of header)top.append(element('th',h));table.append(top);
+ const table=element('table');
+ if(header.length){const top=element('tr');for(const h of header)top.append(element('th',h));table.append(top);}
  for(const row of rows){
   const tr=element('tr');for(const cell of row){const td=element('td');if(typeof cell==='string')td.textContent=cell;else td.append(cell);tr.append(td);}table.append(tr);
  }
@@ -183,9 +183,10 @@ function renderWarehouseCommerce(commerce){
 }
 function renderAccountShelves(parent,commerce){
  const view=commerce.showcase,full=view.source==='r4-frozen-inc-sc-owner.v1',rows=view.rows;
+ const mobile=full&&view.mobile===true;
  if(commerce.balance)parent.append(element('p','目前 '+rows.length+' 架，維持費 '+moneyText(commerce.balance.shelfMaintenance)));
  const remove=r=>{
-  const button=element('button','停止陳列');button.type='button';
+  const button=element('button',mobile?'下架':'停止陳列');button.type='button';
   button.addEventListener('click',()=>{
    if(mode!=='owner'||pending||revision===null)return;
    const expectedRevision=revision;
@@ -213,10 +214,12 @@ function renderAccountShelves(parent,commerce){
    nameCell.replaceChildren(d);
   }
   if(r.removeLink)actions.append(remove(r));
-  return ['架'+(r.shelf+1),nameCell,moneyText(r.price),moneyText(r.standardPrice),moneyText(r.tax)+'（稅率 '+r.taxRate+'%）',
-   String(r.stock),String(r.soldToday),String(r.soldYesterday),actions];
+  const values=[moneyText(r.price),moneyText(r.standardPrice),moneyText(r.tax)+'（稅率 '+r.taxRate+'%）',String(r.stock),String(r.soldToday),String(r.soldYesterday)];
+  // Frozen inc-sc mobile uses per-cell source labels, not a desktop header.
+  const labels=['售價:','標準:','稅額:','庫存:','本售:','昨售:'];
+  return ['架'+(r.shelf+1),nameCell,...(mobile?values.map((v,i)=>labels[i]+v):values),actions];
  });
- tableRows(parent,['棚No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數','本期銷售數','前期銷售數','操作'],cells);
+ tableRows(parent,mobile?[]:['棚No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數','本期銷售數','前期銷售數','操作'],cells);
 }
 function renderAccountBalance(parent,b){
  const full=b.source==='r4-frozen-inc-info-owner.v1';
