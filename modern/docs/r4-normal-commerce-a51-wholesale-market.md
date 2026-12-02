@@ -1,0 +1,5 @@
+# A51 — 公開市場原版清單及手機分頁
+
+實讀 frozen shop-m.cgi 0f40e0939c5376deb5257632feef39abfdf7a096、plug/whole.cgi 778badaf157326bcfd1f8fa1e310d94f94995eb3、buy.cgi 79ec6f92d873883dddc5e6442dcb4694638515d2、buy-s.cgi 6ba8df9a733ed16c490389414cd94934fe1185ca、balance.cgi 718143b91788fdc0551dcb974c2ae4a8a47f06e2、other.cgi 2463a62fb4cac2364a7c8c7f8f0823d619396157、icon.cgi 9bd8213168fdb4925de3279d0326997b0a97983e。既有 A 買入表單/明細/日誌有真 Perl 差分，F4 已候選成功後續入口，不重做。B/D 跨店／公會交易另計。other 的評論/頭像已候選，改名/密碼/再出發/閉店依 A33/B/D 帳號權威，icon list 資產由 F 負責。
+
+真正缺口：原版 guest 可看公開市場但不能點 buy，手機每頁5、桌面25；既有 listMarketOffers 是正式購買 quote 介面（含 canBuy 等），不應直接當 public read。新增 describeOriginalWholesaleMarket，依 GetWholeStore 非零 stock、ITEM compiler sort、原架位、BASE 價、零價、數量單位、owned 行與 buy=0!shelf!item / bk=m!page 資料欄，訪客不含 owner stock 或 buy link；D 提供可信同街 snapshot 與 owner，不接 HTTP 或建立交易權威。共享 calculateSourceWholesalePrice，把既有 quote 的原 BASE 算式抽出、不改其權限或零價 guard、時間公式。交易 registry blob 變更，D 選擇性接入時核對 fingerprint/存檔相容，不能解封舊檔。測試執行真 GetWholeStore+shop-m+page/img helper 比對表格/分頁，非正式玩家。A51 新 CI 待核證。

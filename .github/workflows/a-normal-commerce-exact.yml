@@ -1,0 +1,35 @@
+name: A normal commerce focused exact source differential
+on:
+  push:
+    branches:
+      - work/r4-normal-commerce-completeness
+permissions:
+  contents: read
+jobs:
+  source-differential:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact A candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git log -1 --format='HEAD=%H%nTREE=%T'
+          test "$(git hash-object modern/tests/original-perl/core-item-submit.cgi)" = "bf895cb9c4672fe984cc9be352d52a856d3ac4e3"
+          test "$(git hash-object modern/tests/original-perl/pinned-log.cgi)" = "0f9143c49d1552233f27754e3937e1cdc2740f0a"
+          test "$(git hash-object modern/tests/original-perl/core-letter-read.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A50-A55 focused source tests (not full regression)
+        working-directory: modern
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/r4-normal-commerce-use-result.test.mjs tests/r4-normal-commerce-wholesale-market.test.mjs tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-street-owner-help.test.mjs tests/r4-normal-commerce-news-query.test.mjs
