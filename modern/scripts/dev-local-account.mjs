@@ -65,13 +65,13 @@ const sourcePaths={
 };
 const SETTINGS_VERSION='standard-street-source-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-async function loadAccountRuntime({enableReviewedOwnerInformation=false}={}){
+async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
- enableReviewedOwnerInformation,
+ enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
@@ -94,8 +94,8 @@ export async function getAccountWorldRuntimePin(){
  return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:'standard-street',...identity});
 }
 
-async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false}){
- const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({enableReviewedOwnerInformation});
+async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}){
+ const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
     !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||
     runtimePin.settingsVersionId!==SETTINGS_VERSION||runtimePin.ruleModuleId!==streetModule.id||
@@ -197,6 +197,7 @@ const env=process.env;
 // The reserved-world factory and runtime-pin discovery never read this flag.
 if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
 if(env.AKIMONO_REVIEWED_USE_RESULT!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_USE_RESULT))throw Error('invalid USE result review mode');
+if(env.AKIMONO_REVIEWED_CAREER_CHANGE!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_CAREER_CHANGE))throw Error('invalid career change review mode');
 if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -205,7 +206,7 @@ if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('inval
 let server,opened;
 try{
  const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
- opened=await openAccountWorld({directory:env.AKIMONO_SAVE_DIR,enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1'});
+ opened=await openAccountWorld({directory:env.AKIMONO_SAVE_DIR,enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',enableReviewedStableCareerChange:env.AKIMONO_REVIEWED_CAREER_CHANGE==='1'});
  const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
  const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  let publisher;

@@ -22,13 +22,13 @@ import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
 
-for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http'])test(mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
+for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','f70-career'])test(mode==='f70-career'?'F70 controlled authentic account source market guide acquisition, career USE, ACL, CAS and durable replay':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const career=mode==='f70-career',sourceTimeHttp=mode==='source-time-http'||career,exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
  const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
- const opts={...sources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants||stableHttp,enableReviewedStableBookWork:stableWork,enableReviewedStableSourceTime:exactTime,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
+ const opts={...sources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants||stableHttp,enableReviewedStableBookWork:stableWork,enableReviewedStableCareerChange:career,enableReviewedStableSourceTime:exactTime,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
  const streetModule=createStandardStreetModule(opts);
  assert.equal(streetModule.capabilities.includes('advance-reviewed-world-time'),exactTime);
  assert.equal(streetModule.capabilities.includes('open-shop'),false);assert.equal(streetModule.capabilities.includes('market-buy'),stableBuy);assert.equal(streetModule.capabilities.includes('edit-showcase'),stableBuy);assert.equal(streetModule.capabilities.includes('use-item'),stableGift||stableVariants);
@@ -38,12 +38,12 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
  const checkpointStore=createReviewedHistoryCheckpointStore({directory,sourceFingerprint:'a'.repeat(64),interpreter:'controlled-registration-source',crossPeriod:true});
  const periodDiskStore=createIndependentPeriodDiskStore({directory});
  const openStore=()=>createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...historyPolicy})}});
- const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:'registration-fixture',nowSeconds:exactTime?1025399:1000000}),streetModule});
+ const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:'registration-fixture',nowSeconds:career?1000000:exactTime?1025399:1000000}),streetModule});
  const initial=executeMemoryCommand({repository:repo,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});assert.equal(initial.ok,true,JSON.stringify(initial.details));
  const store=openStore();
  const stale=[{ownerName:'retired',shopName:'reserved shop',shopId:99,ip:'192.0.2.5',userAgent:'old fixture'}];
  store.save(initial.world,{expectedGeneration:0,careerProof:beginReviewedWorldHistory(initial.world),ownerCredentials:[],ownerDirectory:stale});
- let observedNow=exactTime?1025399:1000000;
+ let observedNow=career?1000000:exactTime?1025399:1000000;
  let publisher,client={ip:'192.0.2.6',userAgent:'controlled fixture',mobile:false};
  const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
  const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource,
@@ -74,6 +74,48 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    };
    assert.equal((await call('register',body)).status,200);
    assert.equal((await call('login',{ownerName:'owner',password:'old_pw'})).status,200);
+   if(career){
+    assert.equal(publisher.read().nowSeconds,1000000);
+    const initial=await call('commerce');assert.equal(initial.status,200);
+    assert.equal(initial.body.revision,3);
+    assert.equal(initial.body.useOffers.filter(o=>o.itemId===78).length,14);
+    assert.ok(initial.body.useOffers.filter(o=>o.itemId===78).every(o=>!o.canUse));
+    const useBody={expectedRevision:3,itemId:78,useId:11,requestedCount:1};
+    assert.equal((await call('use',useBody)).status,409);
+    assert.equal(publisher.read().revision,3);
+    // Real original PLUS, full observed-clock transaction, no injected
+    // stock, funds, proficiency, RNG or direct save construction.
+    observedNow=1003600;
+    const supplied=await call('commerce');assert.equal(supplied.status,200,JSON.stringify(supplied.body));
+    assert.equal(supplied.body.revision,4);
+    const offer=supplied.body.marketOffers.find(o=>o.itemId===78);
+    assert.ok(offer?.canBuy&&offer.price>0);
+    const bought=await call('buy',{expectedRevision:4,itemId:78,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+    assert.equal(bought.status,200,JSON.stringify(bought.body));
+    const prior=publisher.read(),snapshot=encodeMemorySnapshot(prior),saveStatus=publisher.status();
+    assert.equal(prior.shops[0].item[77],1);
+    const body78={expectedRevision:prior.revision,itemId:78,useId:11,requestedCount:1};
+    const validCookie=cookie;cookie='';
+    assert.equal((await call('use',body78)).status,401);cookie=validCookie;
+    for(const body of [{...body78,shopId:100},{...body78,randomDraws:[0]},{...body78,requestedCount:2},{...body78,expectedRevision:4}]){
+     const denied=await call('use',body);assert.ok([400,409].includes(denied.status),JSON.stringify(denied.body));
+    }
+    assert.deepEqual(publisher.status(),saveStatus);assert.equal(encodeMemorySnapshot(publisher.read()),snapshot);
+    const committed=await call('use',body78);assert.equal(committed.status,200,JSON.stringify(committed.body));
+    assert.equal(committed.body.revision,prior.revision+1);assert.equal(committed.body.details.shopId,100);
+    assert.equal(committed.body.details.timeSpentSeconds,10800);assert.match(committed.body.details.originalFunctionReturn,/酪農家/);
+    const after=publisher.read();assert.equal(after.shops[0].job,'cow');assert.equal(after.shops[0].item[77],0);
+    assert.equal(after.shops[0].money,prior.shops[0].money);
+    assert.equal(after.shops[0].exp['25'],0);
+    assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith(after.nowSeconds+'\t0\t100\t米諾陶洛斯♀的熟練度從 0% 變成 0% 了\n'));
+    assert.equal((await call('use',body78)).status,409);
+    const loaded=openStore().loadCommittedAccountState();
+    assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(after));
+    assert.deepEqual(loaded.careerProof.commands.at(-1),{kind:'use-item',expectedRevision:prior.revision,shopId:100,itemId:78,useId:11,requestedCount:1});
+    const reopened=createAccountWorldPublisher({saveStore:openStore(),streetModule,historyPolicy,checkpointStore});
+    assert.equal(encodeMemorySnapshot(reopened.read()),encodeMemorySnapshot(after));
+    return;
+   }
    assert.equal(publisher.read().nowSeconds,1025399);
    assert.equal(publisher.commit({kind:'advance-reviewed-world-time',expectedRevision:3,exactSeconds:301}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
    observedNow=1025699;

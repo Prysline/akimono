@@ -307,7 +307,12 @@ async function mutate(call,label){
   const panel=$('account-use-result');
   if(result.useResultStatus==='available'&&panel&&mode==='owner'&&ownerId===committedOwner){
    panel.append(element('h3','● '+result.useResult.title),element('small','本次已提交版本：'+result.useResult.revision));
-   for(const line of result.useResult.lines)panel.append(element('p',line.text));
+   for(const line of result.useResult.lines){
+    // #78 callback uses literal source <br> separators; only split that
+    // exact token, never parse HTML or execute any markup.
+    const parts=result.useResult.itemId===78&&line.kind==='message'?line.text.split('<br>'):[line.text];
+    for(const part of parts)panel.append(element('p',part));
+   }
    panel.hidden=false;
   }else notice($('account-notice').textContent+' 本次交易已提交；原版結果未能呈現，請勿重送。');
  }

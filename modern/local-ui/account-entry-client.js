@@ -83,7 +83,7 @@ function useResultView(v,d,revision){
   if(!Array.isArray(l.rows)||!l.rows.length||l.rows.some(r=>!plain(r)||!itemId(r.itemId)||!integer(r.count)||!integer(r.remaining)||
      !label(r.name)||!label(r.scale)||!label(r.remainingText)))return null;
  }
- return {revision,title:v.title,lines:v.lines.map(l=>({kind:l.kind,text:l.text}))};
+ return {revision,title:v.title,lines:v.lines.map(l=>({kind:l.kind,text:l.text})),itemId:v.itemId};
 }
 function commerceReceipt(path,v,payload){
  const d=v.details;

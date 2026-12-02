@@ -6,19 +6,19 @@ import {parseDsl} from './parse-dsl.mjs';
 export function createAccountUseResultPresenter(sources){
  const reviewed=reviewOriginalUseResult(sources);
  // The original compiler clears the message on each USE; unlike scale,
- // ngmsg does not carry. The reviewed D stable 13/63/79 rules have none.
+ // ngmsg does not carry. The reviewed D stable 13/63/79 and candidate 78 rules have none.
  // Do not invent a missing message for an unrelated future USE.
  const blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks;
  const absent=new Set();
  for(const item of blocks.filter(b=>b.kind==='ITEM')){
   const id=Number(item.fields.no?.at(-1)?.value);
-  if(![13,63,79].includes(id))continue;
+  if(![13,63,78,79].includes(id))continue;
   for(const [useId,use] of blocks.filter(b=>b.kind==='USE'&&b.ownerItemLine===item.startLine).entries()){
    if(use.fields.ngmsg?.length)throw new RangeError('stable USE message boundary changed');
    absent.add(id+':'+useId);
   }
  }
- if(absent.size!==15)throw new RangeError('stable USE source scope changed');
+ if(absent.size!==29)throw new RangeError('stable USE source scope changed');
  return result=>{
   const receipt=result.details,world=result.world;
   if(result.ok!==true||result.code!=='COMMITTED'||!Number.isSafeInteger(world?.revision)||receipt?.action!=='use-item')
