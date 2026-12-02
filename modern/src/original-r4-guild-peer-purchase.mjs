@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {quoteUnguildedPurchase} from './economy-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
+import {describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 const pins=Object.freeze({
   buy:'6ba8df9a733ed16c490389414cd94934fe1185ca',
   calc:'586354a9a300e26d0e12a4efa512fa25760e3197',
@@ -52,6 +53,61 @@ function checkShop(s){
   if(!plain(s)||!int(s.id,1)||s.status!==1||typeof s.guild!=='string'||!signed(s.money)||!signed(s.time)||
      !Array.isArray(s.item)||s.item.length!==79||!s.item.every(x=>int(x)))fail('explicit active shop');
 }
+function peerPrice(buyer,seller,definitions,ledgers,baseprice){
+  let type=buyer.guild&&seller.guild?(buyer.guild===seller.guild?1:2):0;
+  const deal=type?definitions[seller.guild].dealrate:0;
+  if(!signed(baseprice*deal))fail('margin overflow');
+  let margin=type?Math.trunc(baseprice*deal/1000):0;
+  const rate=1000+(type===1?-deal:type===2?deal:0);
+  if(type===1&&margin&&ledgers[buyer.guild].money<10000){type=-1;margin=0;}
+  const saleprice=baseprice+(type===1?-margin:margin);
+  if(!int(saleprice))fail('sale price overflow');
+  return {type,rate,margin,saleprice};
+}
+function peerTransport(review,buyer,sendItemTime){
+  let effectiveSendItemTime=sendItemTime;
+  if(buyer.item[review.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
+  if(buyer.job==='peddle')effectiveSendItemTime=Math.trunc(effectiveSendItemTime/2);
+  return effectiveSendItemTime;
+}
+
+/** Read-only peer buy.cgi candidate. Trusted seller/actor selection and bk,
+ * auth, ACL and buy-s revalidation belong to the single D runtime.
+ * Reuse A/D's exact count-choice and form-gate implementation.
+ */
+export function describeGuildPeerBuyForm({reviewed,reviewedForm,before,definitions,shelf,itemId,nowSeconds,sendItemTime}){
+  const review=models.get(reviewed);
+  if(!review||!plain(before)||!plain(definitions)||!plain(before.ledgers)||
+     !sameKeys(definitions,before.ledgers)||!int(nowSeconds,259200)||sendItemTime!==1200||
+     !int(shelf,0,7)||!int(itemId,1,79))fail('explicit reviewed peer form context');
+  const {buyer,seller,ledgers}=before;
+  checkShop(buyer);checkShop(seller);
+  if(buyer.id===seller.id)fail('distinct peer form actors');
+  if(!int(seller.showcasecount,1,8)||!Array.isArray(seller.showcase)||
+     seller.showcase.length!==seller.showcasecount||!Array.isArray(seller.price)||
+     seller.price.length!==seller.showcasecount||!seller.price.every(p=>int(p)))fail('reviewed peer form shelves');
+  for(const [id,def] of Object.entries(definitions)){
+    if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(id)||['constructor','prototype'].includes(id)||
+       !plain(def)||!int(def.dealrate,0,1000)||!plain(ledgers[id])||!signed(ledgers[id].money))fail('definition or ledger mismatch');
+  }
+  for(const s of [buyer,seller])if(s.guild&&!Object.hasOwn(definitions,s.guild))fail('unknown membership');
+  const closed=reason=>({source:'r4-peer-buy-form-candidate.v1',committable:false,quote:null,form:{available:false,reason,options:[]},submit:null});
+  if(shelf>=seller.showcasecount)return closed('invalid shelf');
+  const displayed=seller.showcase[shelf];
+  if(!displayed||!seller.item[displayed-1])return closed('empty shelf');
+  if(displayed!==itemId)return closed('stale item');
+  if(!review.limits.has(itemId))return closed('outside reviewed normal peer catalog');
+  const baseprice=seller.price[shelf],limit=review.limits.get(itemId);
+  const {type,rate,margin,saleprice}=peerPrice(buyer,seller,definitions,ledgers,baseprice);
+  const item=review.model.items.find(x=>x.id===itemId);
+  const timeSeconds=Math.trunc(peerTransport(review,buyer,sendItemTime)*Math.max(0.5,Math.min(2,2-baseprice/item.price)));
+  const stock=seller.item[itemId-1],owned=buyer.item[itemId-1];
+  const quote={sellerId:seller.id,shelf,itemId,baseprice,price:saleprice,type,rate,margin,stock,owned,limit,timeSeconds};
+  const form=describeOriginalBuyForm({reviewed:reviewedForm,offer:{canBuy:true,price:saleprice,marketStock:stock,owned,limit,timeSeconds},shop:buyer,nowSeconds});
+  const submit=form.available?{key:'buy-s',id:seller.id,pr:saleprice,sc:shelf,it:itemId,countFields:['num1','num2']}:null;
+  return {source:'r4-peer-buy-form-candidate.v1',committable:false,quote,form,submit};
+}
+
 export function projectGuildPeerPurchase({reviewed,before,definitions,command,nowSeconds,townTaxRate,sendItemTime,rankDraws=[],rebelActive=false}){
   const review=models.get(reviewed);
   if(!review||!plain(before)||!plain(definitions)||!plain(before.ledgers)||!sameKeys(definitions,before.ledgers)||
@@ -81,22 +137,13 @@ export function projectGuildPeerPurchase({reviewed,before,definitions,command,no
   let count=Math.min(command.requestedCount,limit-buyer.item[index]);
   if(count<=0)return refusal('quantity');
   const baseprice=seller.price[shelf];
-  let type=buyer.guild&&seller.guild?(buyer.guild===seller.guild?1:2):0;
-  const deal=type?definitions[seller.guild].dealrate:0;
-  if(!signed(baseprice*deal))fail('margin overflow');
-  let margin=type?Math.trunc(baseprice*deal/1000):0;
-  const rate=1000+(type===1?-deal:type===2?deal:0);
-  if(type===1&&margin&&ledgers[buyer.guild].money<10000){type=-1;margin=0;}
-  const saleprice=baseprice+(type===1?-margin:margin);
-  if(!int(saleprice))fail('sale price overflow');
+  const {type,rate,margin,saleprice}=peerPrice(buyer,seller,definitions,ledgers,baseprice);
   if(seller.showcase[shelf]!==itemId||command.offeredPrice!==saleprice||!seller.item[index])return refusal('stale quote or stock');
   count=Math.min(count,seller.item[index],saleprice?Math.max(0,Math.trunc(buyer.money/saleprice)):Number.MAX_SAFE_INTEGER);
   if(!count)return refusal('cash or stock');
   if(nowSeconds<buyer.time)return refusal('time debt');
   if(!signed(baseprice*count)||!signed(saleprice*count)||!signed(margin*count))fail('total overflow');
-  let effectiveSendItemTime=sendItemTime;
-  if(buyer.item[review.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
-  if(buyer.job==='peddle')effectiveSendItemTime=Math.trunc(effectiveSendItemTime/2);
+  const effectiveSendItemTime=peerTransport(review,buyer,sendItemTime);
   const q=quoteUnguildedPurchase(model,{...buyer,guild:'',money:baseprice*count},{...seller,guild:''},{
     shelf,itemId,offeredPrice:baseprice,requestedCount:count,itemLimit:limit,
     baseTaxRate:rebelActive||seller.taxmode===1?0:seller.taxmode===2?2*townTaxRate:townTaxRate,sendItemTime:effectiveSendItemTime,
