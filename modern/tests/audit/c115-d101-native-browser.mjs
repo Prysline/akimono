@@ -122,7 +122,8 @@ try{
   let state=await readCommerce();
   assert.equal(state.revision,3);
   assert.equal(state.ownerClock.remainingSeconds,43200);
-  assert.equal(await page.locator('#account-time').innerText(),'行動時間：'+state.ownerClock.label);
+  assert.equal(state.ownerClock.remainingSeconds,state.nowSeconds-state.shop.time);
+  assert.equal(await page.locator('#account-time').innerText(),state.ownerClock.label+(state.sweep?'（掃除可用 '+state.sweep.availableHours+' 小時）':''));
   assert.equal(state.warehouse.blocked,false);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,5);
   assert.equal(state.shop.showcaseCount,1);
