@@ -1,0 +1,52 @@
+name: C115 audit - exact D101 native playable browser
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c0fc6626e92bb6b2c329cd245e5066722bb79b48'
+          path: d101
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees and real Chromium
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C d101 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d101 rev-parse HEAD)" = 'c0fc6626e92bb6b2c329cd245e5066722bb79b48'
+          test "$(git -C d101 rev-parse 'HEAD^{tree}')" = '3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8'
+          test -z "$(git -C d101 status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/c115-pw" "$RUNNER_TEMP/c115-browser"
+          npm install --prefix "$RUNNER_TEMP/c115-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c115-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Native D101 served frontend, no overlay or interception
+        run: |
+          set -euo pipefail
+          cp audit/modern/tests/audit/c115-d101-native-browser.mjs "$RUNNER_TEMP/c115-pw/account.mjs"
+          node --check "$RUNNER_TEMP/c115-pw/account.mjs"
+          set +e
+          node "$RUNNER_TEMP/c115-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/c115-browser/browser.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C d101 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c115-d101-native-browser
+          path: ${{ runner.temp }}/c115-browser/
+          retention-days: 30

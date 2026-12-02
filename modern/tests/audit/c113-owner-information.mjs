@@ -70,7 +70,7 @@ test('C113 actual A49 fiscal DTO through exact F client and renderer versus froz
   assert.equal(rows['公會會費（決算時徵收）'],!c.mobile&&b.guildFee?b.guildFee.amount+' G／銷售額 '+b.guildFee.ratePercent+'%':undefined);
   assert.ok(!JSON.stringify(b).includes('PRIVATE'));assert.ok(!JSON.stringify(actual).includes('PRIVATE'));assert.deepEqual(s,before);
   for(const edit of [v=>v.balance.shopId=100,v=>v.balance.ownerName='other',v=>v.balance.money=0,v=>v.balance.clock.label='wrong',v=>v.balance.garbage=0]){
-   const bad=structuredClone(dto);edit(bad);assert.equal((await client(bad).commerce()).balance,null);
+   const bad=JSON.parse(JSON.stringify(dto));edit(bad);assert.equal((await client(bad).commerce()).balance,null);
   }
  }
  assert.deepEqual(rates,[13,0,26,0,0]);t.diagnostic('C113_FISCAL '+JSON.stringify({cases:cases.length,rates,controlled:true}));
