@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
+assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
 const log=(key,value)=>console.log('C115 '+key+' '+JSON.stringify(value));
 let child,exited,browser,stage='boot';
@@ -104,6 +105,7 @@ try{
     await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
     assert.equal(await page.locator('#account-owner').isVisible(),true,'successful receipt and refresh must remain owner-visible');
     assert.ok((await page.locator('#account-notice').innerText()).includes('已由伺服器確認'));
+    log('OPERATION',{stage,endpoint,revision:result.revision,code:result.code});
     return result;
   }
   const useAt=async(offer,endpoint,revision)=>{
@@ -146,6 +148,7 @@ try{
   assert.equal(result.details.discardedCount,1);assert.equal(result.details.stockAfter,0);
   state=await readCommerce();
   stage='live market quote and paid purchase';
+  const beforeBuy=state;
   const offer=state.marketOffers.find(x=>x.itemId===9);
   assert.ok(offer?.canBuy&&offer.price>0&&offer.marketStock>0);
   const market=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
@@ -155,7 +158,10 @@ try{
   assert.equal(result.details.totalPaid,offer.price);assert.equal(result.details.purchasedCount,1);
   state=await readCommerce();
   assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
+  assert.equal(state.shop.money,beforeBuy.shop.money-result.details.totalPaid);
+  assert.equal(state.ownerClock.remainingSeconds,beforeBuy.ownerClock.remainingSeconds-result.details.timeConsumedSeconds);
   stage='source legal shelf listing and removal';
+  const beforeListing=state;
   const gift=itemRow('禮物卷');
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).storage,false);
   assert.equal(await gift.getByRole('button',{name:'陳列',exact:true}).count(),1);
@@ -164,17 +170,26 @@ try{
   result=await mutateAt(gift.getByRole('button',{name:'陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:79,per:100,priceOverride:0});
   assert.equal(result.details.displayedItemId,79);
   state=await readCommerce();
-  assert.equal(state.shop.showcase[0],79);assert.equal(state.shop.prices[0],result.details.unitPrice);
+  assert.equal(state.shop.showcase[0],79);assert.equal(result.details.unitPrice,10000);assert.equal(state.shop.prices[0],10000);
+  assert.equal(state.shop.money,beforeListing.shop.money);
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,beforeListing.warehouse.rows.find(x=>x.itemId===79).count);
+  assert.equal(state.shop.time,beforeListing.shop.time+600);
   stage='source legal repricing';
+  const beforeReprice=state;
   await gift.locator('select[aria-label="展示架"]').selectOption('0');
   await gift.locator('select[aria-label="標準價格百分比"]').selectOption('110');
   result=await mutateAt(gift.getByRole('button',{name:'陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:79,per:110,priceOverride:0});
   assert.equal(result.details.displayedItemId,79);
-  state=await readCommerce();assert.equal(state.shop.prices[0],result.details.unitPrice);
+  state=await readCommerce();assert.equal(result.details.unitPrice,11000);assert.equal(state.shop.prices[0],11000);
+  assert.equal(state.shop.money,beforeReprice.shop.money);
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,beforeReprice.warehouse.rows.find(x=>x.itemId===79).count);
+  assert.equal(state.shop.time,beforeReprice.shop.time+600);
+  const beforeRemove=state;
   result=await mutateAt(page.locator('#account-shelves-rows').getByRole('button',{name:'停止陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:0,per:100,priceOverride:0});
   assert.equal(result.details.displayedItemId,0);
   state=await readCommerce();
-  assert.equal(state.shop.showcase[0],0);
+  assert.equal(state.shop.showcase[0],0);assert.equal(state.shop.prices[0],0);
+  assert.equal(state.shop.money,beforeRemove.shop.money);assert.equal(state.shop.time,beforeRemove.shop.time+600);
   stage='reviewed #63 expansion';
   const resize=state.useOffers.find(o=>o.itemId===63&&o.useId===1);
   result=await useAt(resize,'use',state.revision);
@@ -197,10 +212,17 @@ try{
   const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
   assert.ok(retained?.httpOnly);
   const before=state;
+  const slotGeneration=async()=>{
+    const slots=await Promise.all(['world-a.json','world-b.json'].map(async name=>JSON.parse(await readFile(join(directory,name),'utf8'))));
+    assert.ok(slots.every(x=>Number.isSafeInteger(x.generation)&&x.generation>0));
+    return Math.max(...slots.map(x=>x.generation));
+  };
+  const generationBefore=await slotGeneration();
   await secretFree(page);
   await context.close();await stop();
   stage='restart actual D101';
   origin=await boot();assert.equal(await status(origin),before.revision);
+  assert.equal(await slotGeneration(),generationBefore);
   context=await browser.newContext();await context.addCookies([{...retained,domain:'127.0.0.1'}]);
   page=await pageFor(origin,context);
   assert.equal(await page.locator('#account-owner').isVisible(),false);
@@ -211,11 +233,16 @@ try{
   assert.deepEqual(state.showcase,before.showcase);assert.deepEqual(state.balance,before.balance);
   await secretFree(page);
   stage='continued purchase after restart';
+  const beforeContinuedBuy=state;
   const nextOffer=state.marketOffers.find(o=>o.itemId===9);assert.ok(nextOffer?.canBuy&&nextOffer.price>0);
   const nextMarket=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(nextOffer.name+'　@'+nextOffer.price+' G　剩餘 '+nextOffer.marketStock+'　持有 '+nextOffer.owned,{exact:true})});
   await nextMarket.locator('input[aria-label="自訂數量"]').fill('1');
   result=await mutateAt(nextMarket.getByRole('button',{name:'進貨',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:nextOffer.shelf,expectedPrice:nextOffer.price});
   assert.equal(result.details.totalPaid,nextOffer.price);state=await readCommerce();
+  assert.equal(state.shop.money,beforeContinuedBuy.shop.money-result.details.totalPaid);
+  assert.equal(state.ownerClock.remainingSeconds,beforeContinuedBuy.ownerClock.remainingSeconds-result.details.timeConsumedSeconds);
+  assert.ok(await slotGeneration()>generationBefore);
+  log('DURABLE_CONTINUATION',{revision:state.revision,generationBefore,generationAfter:await slotGeneration()});
   stage='logout';
   const response=page.waitForResponse(r=>r.url()===origin+'/api/account/logout'&&r.request().method()==='POST');
   await page.locator('#account-logout').click();assert.equal((await response).status(),200);
