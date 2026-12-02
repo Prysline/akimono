@@ -1,0 +1,55 @@
+name: E reserved world actual D integration
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-reserved-world-integration.mjs'
+      - '.github/workflows/e-reserved-world-integration.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  d102-platform:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: dbd4ac83ac80e6e814fe14f7e5ff8489f2103a4b
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact pins and overlay E-only files on actual D
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = dbd4ac83ac80e6e814fe14f7e5ff8489f2103a4b
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 98dea54e59364076d10e037de6f57867942cc6f7
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-reserved-world-integration.mjs d-core/modern/tests/platform/
+          for f in e-candidate/modern/tests/e-platform-*.test.mjs; do
+            test ! -e "d-core/modern/tests/$(basename "$f")"
+            cp "$f" d-core/modern/tests/
+          done
+          git -C d-core diff --exit-code HEAD --
+          git -C d-core status --short --untracked-files=all
+          node --version
+          perl -v
+      - name: Real D factory and existing E platform regression
+        working-directory: d-core
+        run: |
+          node --test modern/tests/e-platform-*.test.mjs modern/tests/platform/e-reserved-world-integration.mjs
+          git diff --exit-code HEAD --
