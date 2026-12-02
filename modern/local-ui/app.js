@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',guild:'公會',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',guild:'公會',arena:'競技場',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf','church','request','lord','army','guild'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church','request','lord','army','guild','arena'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army','guild'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army','guild','arena'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false,guildAvailable=false){
+function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false,guildAvailable=false,arenaAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvai
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':guildAvailable&&t.route==='gd'?'guild':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':guildAvailable&&t.route==='gd'?'guild':arenaAvailable&&t.route==='slime'?'arena':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)),Boolean(sourceGuildModel(s?.guildView)));
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)),Boolean(sourceGuildModel(s?.guildView)),Boolean(sourceArenaModel(s?.arenaView)));
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -1071,7 +1071,7 @@ function syncSourceArmy(s){
 function sourceGuildModel(v){
  const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
   code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x),bool=x=>typeof x==='boolean';
- if(!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
+ if(v?.detail!==undefined||!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
   q.commandsVisible!==(q.mode==='headquarters')||!Array.isArray(q.menu)||!Array.isArray(q.rows))return null;
  const query={gd:[''], 'gd-m':['','&mode=submit'],'gd-f':[''],'gd-bbs':[''],'gd-i':['&cmd=info'],'gd-e':['&mode=submit','&mode=leave']};
  if(q.menu.length===0||q.menu[0]?.route!=='gd'||q.menu.some(m=>!m||!str(m.label)||!str(m.route)||
@@ -1138,14 +1138,171 @@ function renderSourceGuild(parent,v){
  parent.append(t);pages();
  if(v.commandsVisible)parent.append(el('p','公會指令尚待正式來源表單與權限介面。'));
 }
+// B gd-o: street ranks and source page links, not a new guild ranking.
+function sourceGuildDetailModel(v){
+ const q=v?.detail,nat=x=>Number.isSafeInteger(x)&&x>=0,id=x=>nat(x)&&x>0,str=x=>typeof x==='string',
+  code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x);
+ if(v?.hall!==undefined||!q||q.committable!==false||!code(q.guild)||
+    ![q.name,q.representative,q.appeal,q.needed].every(str)||!q.leader||
+    !str(q.leader.name)||!str(q.leader.townName)||!code(q.leader.street)||
+    !(q.homepage===null||(q.homepage?.route==='jump'&&q.homepage.guild===q.guild&&Object.keys(q.homepage).length===2))||
+    !Array.isArray(q.pageInfo)||q.pageInfo.length!==6||!q.pageInfo.every(Number.isSafeInteger)||
+    !Array.isArray(q.pageLinks)||!Array.isArray(q.rows))return null;
+ const [page,start,end,next,prev,max]=q.pageInfo;
+ if(!nat(page)||start!==page*10||end<start-1||end>start+9||!nat(max)||page>max||
+    next!==(page<max?page+1:0)||prev!==(page>0?page-1:-1)||q.rows.length!==Math.max(0,end-start+1))return null;
+ if(max===0?q.pageLinks.length!==0:q.pageLinks.length<5)return null;
+ const links=q.pageLinks.map(l=>l&&str(l.label)&&Number.isSafeInteger(l.page)&&typeof l.disabled==='boolean'&&
+   l.route==='gd-o'&&l.guild===q.guild&&(l.disabled?l.page>=-1&&l.page<=max:l.page>=0&&l.page<=max)?
+   {label:l.label,page:l.page,disabled:l.disabled}:null);
+ if(links.some(l=>!l))return null;
+ const seen=new Set(),rows=[];
+ for(const r of q.rows){
+  if(!r||!id(r.rank)||r.rank<=(rows.at(-1)?.rank??0)||!(r.rankDelta===null||Number.isSafeInteger(r.rankDelta))||
+     !str(r.rankLabel)||!Number.isFinite(r.point)||!id(r.shopId)||seen.has(r.shopId)||r.guild!==q.guild||
+     ![r.ownerName,r.icon,r.title,r.shopName,r.foundedLabel,r.comment].every(str)||
+     ![r.job,r.rankingCount,r.dignity].every(nat)||!(r.itemType===null||r.itemType===-1||nat(r.itemType))||
+     !Array.isArray(r.shelves)||r.shelves.some(n=>!nat(n)||n>79)||
+     !(r.shopLink===null||(r.shopLink?.route==='shop-b'&&r.shopLink.shopId===r.shopId&&Object.keys(r.shopLink).length===2)))return null;
+  seen.add(r.shopId);
+  const {rank,rankDelta,rankLabel,point,ownerName,icon,job,title,shopId,shopName,rankingCount,dignity,itemType,shelves,foundedLabel,comment}=r;
+  rows.push({rank,rankDelta,rankLabel,point,ownerName,icon,job,title,shopId,shopName,rankingCount,dignity,itemType,shelves:[...shelves],foundedLabel,comment,hasShopLink:r.shopLink!==null});
+ }
+ return {guild:q.guild,name:q.name,homepage:q.homepage!==null,leader:{name:q.leader.name,townName:q.leader.townName},
+  representative:q.representative,appeal:q.appeal,needed:q.needed,pageInfo:[...q.pageInfo],links,rows};
+}
+function renderSourceGuildDetail(parent,v,catalog=[]){
+ parent.replaceChildren();if(!v)return;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const btn=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
+ const info=el('table','','warehouse-table'),name=el('span',v.name);
+ if(v.homepage)name.append(btn('[HP]'));
+ for(const [label,value] of [['正式名稱',name],['團長',v.leader.name+'（'+v.leader.townName+'）'],['街道軍師',v.representative],['活動介紹',v.appeal],['入團條件',v.needed]]){
+  const tr=el('tr'),td=el('td');if(typeof value==='string')td.textContent=value;else td.append(value);
+  tr.append(el('th',label),td);info.append(tr);
+ }
+ parent.append(info);
+ const pages=()=>{if(v.links.length){const p=el('nav','','postal-letter');for(const l of v.links)p.append(btn(l.label));parent.append(p);}};
+ pages();const t=el('table','','warehouse-table'),h=el('tr');
+ for(const label of ['名次／點數','店長','職業（來源編號）','稱號／店名','商品／創業／評語'])h.append(el('th',label));t.append(h);
+ for(const r of v.rows){
+  const tr=el('tr'),owner=el('td'),shop=el('td'),wares=el('td');
+  if(/^(?:[1-9]|1[0-9]|2[0-5])$/.test(r.icon))mountSourceRaster(owner,'image/kao/kao'+r.icon+'.png',{alt:''});
+  owner.append(el('span',r.ownerName));
+  if(r.title)shop.append(el('p',r.title));
+  shop.append(r.hasShopLink?btn(r.shopName):el('span',r.shopName));
+  shop.append(el('p','優勝 '+r.rankingCount+' 次；爵位經驗 '+r.dignity+'pt'));
+  if(Number.isSafeInteger(r.itemType)&&r.itemType>=1&&r.itemType<=10)mountSourceRaster(wares,'image/item-type'+r.itemType+'.png',{alt:''});
+  for(const id of r.shelves.filter(Boolean)){
+   const item=catalog.find(c=>c?.itemId===id&&typeof c.name==='string');
+   wares.append(el('span',item?.name??'#'+id));
+  }
+  wares.append(el('p','【'+r.foundedLabel+'】'+r.comment));
+  tr.append(el('td','No.'+r.rank+r.rankLabel+'／'+r.point),owner,el('td',String(r.job)),shop,wares);t.append(tr);
+ }
+ parent.append(t);pages();
+}
 function syncSourceGuild(s){
- const model=sourceGuildModel(s?.guildView);
- $('guild-tab').disabled=!model;
- text('guild-status',model?'原版公會資料；詳細頁、換頁及操作尚待正式介面。':'尚未取得原版伺服器公會資料。');
- renderSourceGuild($('guild-view'),model);
+ const model=sourceGuildModel(s?.guildView),detail=sourceGuildDetailModel(s?.guildView);
+ $('guild-tab').disabled=!model&&!detail;
+ text('guild-status',model||detail?'原版公會資料；頁面切換及操作尚待正式介面。':'尚未取得原版伺服器公會資料。');
+ if(detail)renderSourceGuildDetail($('guild-view'),detail,Array.isArray(s?.itemCatalog)?s.itemCatalog:[]);
+ else renderSourceGuild($('guild-view'),model);
+}
+// B public slime-l and rd: no source HTML execution or request dispatch.
+const arenaColumns=Object.freeze({
+ dra:['名稱','年齡','性別','速度','勝負','瞬發','力量','體調','體重','距離適性','總獎金','成績'],
+ pr:['名稱','年齡','性別','速度','勝負','瞬發','力量','健康','柔軟','距離適性','現役獎金','現役成績'],
+ rc:['名稱','所屬','創立','平均獎金','總獎金','成績'],
+ st:['名稱','方針','調教','體調','體重','賽道','併龍','坡道','泥地','溫泉','繫養','成績'],
+ jk:['姓名','年資','逃先','差追','成績','特殊能力','出走'],
+ rd:['名稱','年齡','性別','速度','勝負','瞬發','力量','體調','體重','距離適性'],
+ status:['枠番','姓名','年齡','性別','讓賽','牧場','龍舍','騎手','總獎金','腳質','人氣','通過時間'],
+ sche:['名稱','等級','讓賽','場地種類','坡道','距離','第一名獎金','第二名獎金','第三名獎金','定員']
+});
+const arenaTitles=Object.freeze({dra:'競賽龍一覽',pr:'退役龍一覽',rc:'牧場一覽',st:'龍舍一覽',jk:'騎手一覽',rd:'出走龍詳細',status:'賽況',sche:'賽程'});
+function sourceArenaModel(v){
+ const q=v?.public,str=x=>typeof x==='string',nat=x=>Number.isSafeInteger(x)&&x>=0;
+ if(!q||q.committable!==false||typeof q.mode!=='string'||!Object.hasOwn(arenaColumns,q.mode))return null;
+ const rows=(a,len,images=false)=>Array.isArray(a)&&a.every(r=>r&&Array.isArray(r.cells)&&r.cells.length===len&&r.cells.every(str)&&
+  (images?str(r.imageKey)&&/^dragon[1-4][1-5]$/.test(r.imageKey):r.imageKey===null))?
+  a.map(r=>({cells:[...r.cells],imageKey:r.imageKey})):null;
+ if(q.mode==='sche'){
+  const clockRows=rows(q.clockRows,2);
+  if(!clockRows||![0,3].includes(clockRows.length)||!Array.isArray(q.raceGroups)||q.raceGroups.length!==2)return null;
+  const groups=q.raceGroups.map(g=>g&&str(g.term)&&Array.isArray(g.rows)&&g.rows.length===12?{term:g.term,rows:rows(g.rows,10)}:null);
+  if(groups.some(g=>!g||!g.rows))return null;
+  return {mode:q.mode,clockRows,raceGroups:groups};
+ }
+ const rs=rows(q.rows,arenaColumns[q.mode].length,['dra','pr','rd','status'].includes(q.mode));
+ if(!rs)return null;
+ if(q.mode==='rd')return {mode:q.mode,rows:rs};
+ if(q.mode==='status'){
+  const r=q.race,d=q.detail;
+  if(![q.term,q.statusLabel,q.nextTimeLabel,q.nextLabel].every(str)||!['running','scheduled','registration'].includes(q.phase)||
+   !r||![r.name,r.rank,r.field,r.handicapLabel,r.prizeLabel].every(str)||!nat(r.distance)||!nat(r.capacity)||
+   !str(q.weatherImageKey)||!/^dragonw[12]$/.test(q.weatherImageKey)||
+   !d||d.route!=='slime-l'||d.mode!=='rd'||![0,1].includes(d.rcode)||d.target!=='_blank'||d.width!==760||d.height!==580||
+   !(q.sourceCommentary===null||str(q.sourceCommentary)))return null;
+  return {mode:q.mode,term:q.term,phase:q.phase,statusLabel:q.statusLabel,nextLabel:q.nextLabel,
+   race:{name:r.name,rank:r.rank,field:r.field,distance:r.distance,capacity:r.capacity,handicapLabel:r.handicapLabel,prizeLabel:r.prizeLabel},
+   weatherImageKey:q.weatherImageKey,rows:rs,sourceCommentary:q.sourceCommentary};
+ }
+ if(q.pageParam!=='pg'||!Array.isArray(q.pageInfo)||q.pageInfo.length!==6||!q.pageInfo.every(Number.isSafeInteger))return null;
+ const [page,start,end,next,prev,max]=q.pageInfo;
+ if(!nat(page)||!nat(start)||end<start-1||!nat(max)||page>max||next!==(page<max?page+1:0)||prev!==(page>0?page-1:-1)||
+    rs.length>Math.max(0,end-start+1)||q.pageControlCopies!==(max?(['dra','pr'].includes(q.mode)?1:2):0))return null;
+ return {mode:q.mode,rows:rs,pageInfo:[...q.pageInfo],pageControlCopies:q.pageControlCopies};
+}
+function renderSourceArena(parent,v){
+ parent.replaceChildren();if(!v)return;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const btn=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
+ parent.append(el('h3','龍賽：'+arenaTitles[v.mode]));
+ const table=(headers,rows,iconColumn=0)=>{
+  const t=el('table','','warehouse-table');
+  if(headers.length){const h=el('tr');for(const label of headers)h.append(el('th',label));t.append(h);}
+  for(const r of rows){
+   const tr=el('tr');
+   for(const [i,value] of r.cells.entries()){
+    const td=el('td');if(i===iconColumn&&r.imageKey)mountSourceRaster(td,'image/'+r.imageKey+'.png',{alt:''});
+    td.append(el('span',value));tr.append(td);
+   }
+   t.append(tr);
+  }
+  parent.append(t);
+ };
+ if(v.mode==='sche'){
+  table([],v.clockRows);
+  for(const g of v.raceGroups){parent.append(el('h4',g.term+'開催日程'));table(arenaColumns.sche,g.rows);}
+  return;
+ }
+ if(v.mode==='status'){
+  const r=v.race,guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaoslime2.png',{alt:''});
+  guide.append(el('p',v.term),el('p',v.statusLabel),el('p',v.nextLabel));parent.append(guide);
+  const meta=el('div','','postal-letter');meta.append(el('p',r.name+'（'+r.rank+'） '+r.field+r.distance+'km'));
+  mountSourceRaster(meta,'image/'+v.weatherImageKey+'.png',{alt:''});
+  meta.append(el('p','定員 '+r.capacity+'　讓賽 '+r.handicapLabel));
+  mountSourceRaster(meta,'image/guildprize.png',{alt:''});meta.append(el('p','獎金 '+r.prizeLabel),btn('出走龍詳細'));parent.append(meta);
+  table(arenaColumns.status,v.rows,1);
+  if(v.sourceCommentary!==null){const p=el('div','','postal-letter');mountSourceRaster(p,'image/kao/kaoslime6.png',{alt:''});
+   p.append(el('h4','實況轉播'),el('pre',v.sourceCommentary));parent.append(p);}
+  return;
+ }
+ const page=()=>{const [p,,,,,max]=v.pageInfo;if(max){const nav=el('nav','','postal-letter');
+  nav.append(btn('≪'),btn('＜'),el('span',(p+1)+' / '+(max+1)),btn('＞'),btn('≫'));parent.append(nav);}};
+ if(v.pageControlCopies)page();
+ table(arenaColumns[v.mode],v.rows);
+ if(v.pageControlCopies===2)page();
+}
+function syncSourceArena(s){
+ const model=sourceArenaModel(s?.arenaView);
+ $('arena-tab').disabled=!model;
+ text('arena-status',model?'原版競技場公開資料；切換、育成及交易待正式介面。':'尚未取得原版伺服器競技場資料。');
+ renderSourceArena($('arena-view'),model);
 }
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
-  const allowed=path==='logo.gif'||['image/kao/kaoarmy.png','image/kao/kaoguild.png','image/guild-a.png','image/guild-b.png','image/guildprize.png'].includes(path)|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
+  const allowed=path==='logo.gif'|| /^image\/dragon(?:[1-4][1-5]|w[12])\.png$/.test(path)|| ['image/kao/kaoslime2.png','image/kao/kaoslime6.png'].includes(path)||['image/kao/kaoarmy.png','image/kao/kaoguild.png','image/guild-a.png','image/guild-b.png','image/guildprize.png'].includes(path)|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
     path==='preview-assets/shop-c/scene/shop-c-background.png'||
     path==='preview-assets/shop-c/scene/shop-c-counter-front.png'||
     ['preview-assets/shop-c/characters/c-s0.png',
@@ -1995,6 +2152,7 @@ function showState(s){
   syncSourceLord(s);
   syncSourceArmy(s);
   syncSourceGuild(s);
+  syncSourceArena(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);
