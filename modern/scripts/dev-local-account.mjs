@@ -18,6 +18,7 @@ import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicatio
 import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
 import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator} from '../src/r4-owner-credential-record.mjs';
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
+import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from '../src/r4-committed-account-schedule.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
 import {reviewOriginalLibrary,describeOriginalLibrary} from '../src/original-library-view.mjs';
@@ -70,9 +71,9 @@ async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableRe
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
+ enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
- enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
@@ -167,7 +168,7 @@ try{
  }
  const receipt=Object.freeze({worldId:committed.world.worldId,ruleModuleId:streetModule.id,
    settingsVersionId:SETTINGS_VERSION,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
- return {sources,streetModule,historyPolicy,checkpointStore,saveStore,receipt,release};
+ return {sources,streetModule,historyPolicy,checkpointStore,saveStore,committed,receipt,release};
  }catch(error){
   // Keep the shared namespace lock on an uncertain E publication. No
   // automatic retry may convert an unconfirmed durable result to success.
@@ -179,7 +180,7 @@ try{
 // E calls only from a trusted server-private namespace mapping under its
 // street lease. This uses the same lock, bootstrap and authenticated store
 // as the account CLI. No world or private credential data is returned.
-export async function prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}={}){
+function checkReservedNamespace({directory,worldId,initialize}){
  if(typeof directory!=='string'||!path.isAbsolute(directory)||path.resolve(directory)!==directory||
     !worldId||typeof initialize!=='boolean')
   throw Error('ACCOUNT_WORLD_EXPLICIT_RESERVATION_REQUIRED');
@@ -187,9 +188,28 @@ export async function prepareReservedAccountWorld({directory,worldId,runtimePin,
  if(!st.isDirectory()||st.isSymbolicLink()||fs.realpathSync(parent)!==parent||
     (process.platform!=='win32'&&(st.mode&0o077)!==0))
   throw Error('account reservation parent must be real and private');
+}
+
+export async function prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}={}){
+ checkReservedNamespace({directory,worldId,initialize});
  const opened=await openAccountWorld({directory,worldId,runtimePin,initialize});
  if(opened===null)return null;
  try{return opened.receipt;}finally{opened.release();}
+}
+function scheduleSources(sources){
+ return {readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,
+  configSource:sources.originalConfigSource,turnSource:sources.originalTurnSource};
+}
+// Server-private stopped-world inspection. An active publisher instead
+// uses its own synchronous readCommittedSchedule under the existing lock.
+export async function readReservedAccountWorldSchedule({directory,worldId,runtimePin}={}){
+ checkReservedNamespace({directory,worldId,initialize:false});
+ const opened=await openAccountWorld({directory,worldId,runtimePin,initialize:false});
+ if(opened===null)return null;
+ try{
+  return projectCommittedAccountSchedule({reviewed:reviewCommittedAccountSchedule(scheduleSources(opened.sources)),
+   snapshot:opened.committed,streetModule:opened.streetModule});
+ }finally{opened.release();}
 }
 
 async function runAccountServer(){
@@ -221,7 +241,7 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler;
  server=http.createServer((req,res)=>handler(req,res));

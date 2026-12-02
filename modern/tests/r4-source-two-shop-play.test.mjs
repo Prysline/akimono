@@ -101,3 +101,45 @@ test('R4 stable single-store cross-period wire preserves source ID100, canonical
   assert.throws(()=>reviewPeriodPlay(sources,{stableSingleSource:true}),/isolated stable single-shop/);
   assert.throws(()=>reviewPeriodPlay(sources,{stableSingleSource:true,crossPeriod:true,twoShopSource:true}),/isolated two-shop/);
 });
+
+
+test('D104 stable multi-shop source wire: native sorted ID100/101, sparse market, EVENT and multiple shelves',()=>{
+ const {cases}=JSON.parse(execFileSync('perl',[probe,'--stable-multi'],{encoding:'utf8',maxBuffer:8*1024*1024}));
+ const multi=reviewPeriodPlay(sources,{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true});
+ const single=reviewPeriodPlay(sources,{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
+ const write=world=>serializePeriodPlay({reviewed:multi,townReview,world});
+ const read=bytes=>parsePeriodPlay({reviewed:multi,townReview,bytes});
+ assert.equal(multi.committable,false);assert.equal(cases.length,2);
+ for(const [i,c] of cases.entries()){
+  assert.equal(c.staged,c.live);assert.equal(c.commitMarkerGone,true);assert.equal(c.stagedMoved,true);
+  const before=structuredClone(c.input);
+  const world={...c.input,wholesale:c.input.wholesale.map(Number),wholesaleCsv:c.live.split('\n')[2]};
+  assert.equal(world.nextid,102);
+  assert.equal(write(world),c.live);
+  const loaded=read(c.live);
+  assert.deepEqual(loaded.shops.map(s=>s.id),i===0?[101,100]:[100,101]);
+  assert.equal(loaded.shops.find(s=>s.id===100).showcasecount,2);
+  assert.equal(loaded.shops.find(s=>s.id===101).item[78],2);
+  assert.equal(loaded.events.happy,2000000);
+  assert.deepEqual(loaded.wholesale,world.wholesale);assert.equal(write(loaded),c.live);
+  assert.deepEqual(c.input,before);
+  assert.throws(()=>parsePeriodPlay({reviewed:single,townReview,bytes:c.live}),/play layout/);
+  assert.throws(()=>write({...world,shops:[world.shops[0],{...world.shops[1],id:world.shops[0].id}]}),/identity/);
+  assert.throws(()=>write({...world,shops:[world.shops[0],{...world.shops[1],name:world.shops[0].name}]}),/identity/);
+  assert.throws(()=>write({...world,nextid:101}),/nextid/);
+  const rows=c.live.trimEnd().split('\n');
+  const reversed=[...rows.slice(0,6),...rows.slice(8,10),...rows.slice(6,8)].join('\n')+'\n';
+  assert.throws(()=>read(reversed),/noncanonical/);
+ }
+ const base=read(cases[1].live),seed=base.shops[0];
+ // Capacity representation boundary; not 50 formal owner registrations.
+ const shops=Array.from({length:50},(_,i)=>({...seed,id:100+i,name:'owner'+i,shopname:'source shop '+i,
+  itemtoday:{10:1,79:2},costtoday:1.25}));
+ const fifty={...base,nextid:150,shops},bytes=write(fifty);
+ assert.deepEqual(read(bytes).shops.map(s=>s.id),shops.map(s=>s.id));
+ assert.deepEqual(read(bytes).shops.at(-1).itemtoday,{10:1,79:2});
+ assert.equal(write(read(bytes)),bytes);
+ assert.throws(()=>write({...fifty,nextid:151,shops:[...shops,{...seed,id:150,name:'extra'}]}),/active shop/);
+ assert.throws(()=>reviewPeriodPlay(sources,{crossPeriod:true,stableMultiSource:true}),/isolated stable multi/);
+ assert.throws(()=>reviewPeriodPlay(sources,{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,stableMultiSource:true}),/isolated stable multi/);
+});

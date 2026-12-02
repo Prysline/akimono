@@ -7,7 +7,8 @@ use File::Spec;
 use File::Path qw(make_path);
 use JSON::PP;
 binmode STDOUT, ':raw';
-my $two_active=@ARGV==1 && $ARGV[0] eq '--two-active';
+my $stable_multi=@ARGV==1 && $ARGV[0] eq '--stable-multi';
+my $two_active=$stable_multi || (@ARGV==1 && $ARGV[0] eq '--two-active');
 my $stable_single=@ARGV==1 && $ARGV[0] eq '--stable-single';
 die 'unknown probe arguments' if @ARGV && !$two_active && !$stable_single;
 
@@ -34,7 +35,7 @@ $MAX_ITEM=79;
 $MAX_MONEY=1000000000;
 $DTlasttime=1000;
 $DTpeople=500000;
-$DTnextid=$stable_single?100:3;
+$DTnextid=$stable_multi?102:$stable_single?100:3;
 $DTblockip='';
 $DTTaxrate=0;
 $LOCKED=File::Spec->catfile($root,'owned-lock');
@@ -105,7 +106,7 @@ my $backupFile=File::Spec->catfile($BACKUP_DIR,'play.cgi');
 putFile($backupFile,'fresh backup');
 utime($NOW_TIME-100,$NOW_TIME-100,$backupFile) or die "backup utime $!";
 my %initial=map{$_=>0}@DTindexnamelist;
-$initial{id}=$stable_single?100:1;
+$initial{id}=($stable_single||$stable_multi)?100:1;
 $initial{status}=1;
 $initial{name}='alice';
 $initial{shopname}='source shop';
@@ -137,7 +138,7 @@ if($stable_single){
   $initial{itemtoday}={10=>1};
 }
 my %closed=%initial;
-$closed{id}=2;
+$closed{id}=$stable_multi?101:2;
 $closed{name}='closed';
 $closed{status}=0;
 $closed{money}=0;
@@ -154,16 +155,25 @@ if($two_active){
   $closed{showcase}=[79];
   $closed{price}=[10000];
 }
+if($stable_multi){
+  $initial{job}='';$closed{job}='';
+  $initial{guild}='';$closed{guild}='';
+  $initial{remoteaddr}='192.0.2.6';$closed{remoteaddr}='192.0.2.7';
+  $DTblockip=$closed{remoteaddr};
+  $initial{showcasecount}=2;$initial{showcase}=[10,0];$initial{price}=[100,0];
+  $initial{item}[9]=2;$initial{itemtoday}={10=>1};
+}
+my $first_id=$initial{id};my $second_id=$closed{id};
 if($stable_single){
   @DT=(\%initial);%id2idx=(100=>0);%name2idx=(alice=>0);
 }else{
   @DT=(\%initial,\%closed);
-  %id2idx=(1=>0,2=>1);
+  %id2idx=($first_id=>0,$second_id=>1);
   %name2idx=(alice=>0,($two_active?'bob':'closed')=>1);
 }
 @DTwholestore=(0)x79;
-if($stable_single){$DTwholestore[9]=7;$DTwholestore[78]=2;}
-%DTevent=();
+if($stable_single||$stable_multi){$DTwholestore[9]=7;$DTwholestore[78]=2;}
+%DTevent=$stable_multi?('happy'=>2000000):();
 $STATE={map{($_,0)}@STATEnamelist};
 my @cases;
 for my $round(1..2) {
@@ -174,14 +184,14 @@ for my $round(1..2) {
     DataRead();
     if($two_active){
       die 'source reload did not retain two sorted active shops'
-        unless @DT==2 && $DT[0]{id}==2 && $DT[1]{id}==1
-          && $id2idx{1}==1 && $id2idx{2}==0
-          && $name2idx{alice}==1 && $name2idx{bob}==0 && $DTnextid==3;
-      $DT[$id2idx{1}]{money}=16900;
-      $DT[$id2idx{1}]{saletoday}=100;
-      $DT[$id2idx{1}]{rankingyesterday}=1;
-      $DT[$id2idx{1}]{rank}=1500;
-      die 'second shop inventory lost' unless $DT[$id2idx{2}]{item}[78]==2;
+        unless @DT==2 && $DT[0]{id}==$second_id && $DT[1]{id}==$first_id
+          && $id2idx{$first_id}==1 && $id2idx{$second_id}==0
+          && $name2idx{alice}==1 && $name2idx{bob}==0 && $DTnextid==($stable_multi?102:3);
+      $DT[$id2idx{$first_id}]{money}=16900;
+      $DT[$id2idx{$first_id}]{saletoday}=100;
+      $DT[$id2idx{$first_id}]{rankingyesterday}=1;
+      $DT[$id2idx{$first_id}]{rank}=1500;
+      die 'second shop inventory lost' unless $DT[$id2idx{$second_id}]{item}[78]==2;
     }else{
       die 'source reload did not retain one active shop'
         unless @DT==1 && $DT[0]{id}==($stable_single?100:1);
@@ -220,8 +230,8 @@ if($two_active){
   @DT=();%id2idx=();%name2idx=();%name2pass=();
   DataRead();
   die 'second committed reload lost the sorted two shops'
-    unless @DT==2 && $DT[0]{id}==1 && $DT[1]{id}==2 &&
-      $id2idx{1}==0 && $id2idx{2}==1 && $name2idx{alice}==0 &&
+    unless @DT==2 && $DT[0]{id}==$first_id && $DT[1]{id}==$second_id &&
+      $id2idx{$first_id}==0 && $id2idx{$second_id}==1 && $name2idx{alice}==0 &&
       $name2idx{bob}==1 && $DT[0]{money}==16900 &&
       $DT[1]{money}==23000 && $DT[1]{item}[78]==2;
 }

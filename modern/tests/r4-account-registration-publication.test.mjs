@@ -22,8 +22,8 @@ import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
 
-for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','f70-career'])test(mode==='f70-career'?'F70 controlled authentic account source market guide acquisition, career USE, ACL, CAS and durable replay':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const career=mode==='f70-career',sourceTimeHttp=mode==='source-time-http'||career,exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
+for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','f70-career'])test(mode==='f70-career'?'F70 controlled authentic account source market guide acquisition, career USE, ACL, CAS and durable replay':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const platformMode=mode==='platform-binding',career=mode==='f70-career',sourceTimeHttp=mode==='source-time-http'||career,exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -38,7 +38,7 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
  const checkpointStore=createReviewedHistoryCheckpointStore({directory,sourceFingerprint:'a'.repeat(64),interpreter:'controlled-registration-source',crossPeriod:true});
  const periodDiskStore=createIndependentPeriodDiskStore({directory});
  const openStore=()=>createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...historyPolicy})}});
- const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:'registration-fixture',nowSeconds:career?1000000:exactTime?1025399:1000000}),streetModule});
+ const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:platformMode?'11111111-1111-4111-8111-111111111111':'registration-fixture',nowSeconds:career?1000000:exactTime?1025399:1000000}),streetModule});
  const initial=executeMemoryCommand({repository:repo,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});assert.equal(initial.ok,true,JSON.stringify(initial.details));
  const store=openStore();
  const stale=[{ownerName:'retired',shopName:'reserved shop',shopId:99,ip:'192.0.2.5',userAgent:'old fixture'}];
@@ -57,9 +57,72 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
  const sourceTurn=sourceTimeHttp?{clock:()=>observedNow,sources:{readSource:sources.originalDataReadSource,
    writeSource:sources.originalDataWriteSource,configSource:sources.originalConfigSource,turnSource:sources.originalTurnSource,
    actionSource:await read('../../action.cgi'),routeSources:Object.fromEntries(await Promise.all(Object.entries(routePaths).map(async ([k,v])=>[k,await read(v)])))}}:null;
- publisher=createAccountWorldPublisher({saveStore:store,streetModule,historyPolicy,checkpointStore,sourceTurn,ownerLogin:{...source,readClientContext:request=>(stableHttp||sourceTimeHttp)?request.client:client},registration:source,passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions}});
+ const admin={},platformRegistration=platformMode?{operatingStreetId:'street-alpha',settingsVersionId:'standard-street-source-v1',
+   authorizeIntent:({context})=>context===admin}:null;
+ const publisherOptions={streetModule,historyPolicy,checkpointStore,sourceTurn,sourceSchedule:sourceTimeHttp?sourceTurn.sources:null,
+   ownerLogin:{...source,readClientContext:request=>(stableHttp||sourceTimeHttp)?request.client:client},registration:source,
+   passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions},platformRegistration};
+ publisher=createAccountWorldPublisher({saveStore:store,...publisherOptions});
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
+ if(platformMode){
+   const intent={operatingStreetId:'street-alpha',accountId:'account-owner',worldId:publisher.read().worldId,
+    ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',operationId:'22222222-2222-4222-8222-222222222222'};
+   const args={context:admin,intent,body};
+   assert.equal(publisher.inspectPlatformRegistration(args),null);
+   assert.equal((await publisher.registerOwner({body})).code,'PLATFORM_REGISTRATION_REQUIRED');
+   assert.equal((await publisher.registerPlatformOwner({...args,context:{}})).code,'PLATFORM_REGISTRATION_DENIED');
+   assert.throws(()=>publisher.inspectPlatformRegistration({...args,context:{}}),{code:'PLATFORM_REGISTRATION_DENIED'});
+   assert.equal((await publisher.registerPlatformOwner({...args,intent:{...intent,worldId:'33333333-3333-4333-8333-333333333333'}})).code,'PLATFORM_REGISTRATION_DENIED');
+   client={...client,ip:'192.0.2.5'};
+   assert.equal((await publisher.registerPlatformOwner(args)).code,'REGISTRATION_IP_DENIED');
+   client={...client,ip:'192.0.2.6'};
+   assert.deepEqual(publisher.status(),{generation:1,revision:1});
+   // Both begin from the same revision; only one credential/world CAS may win.
+   // This simulates two trusted retries, not spoofed network clients.
+   const pair=await Promise.all([publisher.registerPlatformOwner(args),publisher.registerPlatformOwner(args)]);
+   const won=pair.find(x=>x.ok);
+   assert.ok(won);assert.equal(pair.filter(x=>x.code==='COMMITTED').length,1);
+   assert.ok(pair.every(x=>x.ok||x.code==='REVISION_CONFLICT'));
+   const receipt={...intent,shopId:100,generation:2,revision:2,state:'committed',reloadVerified:true};
+   assert.deepEqual(won.receipt,receipt);
+   assert.deepEqual(publisher.inspectPlatformRegistration(args),receipt);
+   const committed=openStore().loadCommittedAccountState();
+   assert.deepEqual(publisher.status(),{generation:2,revision:2});
+   assert.equal(committed.world.shops.length,1);assert.equal(committed.world.shops[0].money,100000);
+   assert.equal(committed.ownerCredentials[0].platformBinding.operationId,intent.operationId);
+   assert.ok(!JSON.stringify([committed.world,committed.careerProof]).includes(intent.operationId));
+   for(const secret of ['old_pw','ownerCredentials','salt','hash','careerProof'])assert.ok(!JSON.stringify(won).includes(secret));
+   // Simulate E losing its completion response and D publisher restart.
+   assert.throws(()=>createAccountWorldPublisher({saveStore:openStore(),...publisherOptions,platformRegistration:null}),/trusted account authority/);
+   publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+   assert.deepEqual(publisher.inspectPlatformRegistration(args),receipt);
+   assert.deepEqual((await publisher.registerPlatformOwner(args)),{ok:true,code:'PLATFORM_REGISTRATION_ALREADY_COMMITTED',receipt});
+   assert.equal((await publisher.registerPlatformOwner({...args,body:{...body,shopName:'other shop'}})).code,'PLATFORM_REGISTRATION_CONFLICT');
+   const conflict={...intent,operationId:'44444444-4444-4444-8444-444444444444'};
+   assert.equal((await publisher.registerPlatformOwner({...args,intent:conflict})).code,'PLATFORM_REGISTRATION_CONFLICT');
+   assert.throws(()=>publisher.inspectPlatformRegistration({...args,intent:{...intent,accountId:'account-other'}}),{code:'PLATFORM_REGISTRATION_CONFLICT'});
+   assert.deepEqual(publisher.status(),{generation:2,revision:2});
+   const request=await sessions.issue({credentials:{ownerName:'owner',password:'old_pw'}});
+   assert.equal(sessions.resolveAuthenticatedActor({request,world:publisher.read()}).shopId,100);
+   const changed=await publisher.changePassword({request,body:{expectedRevision:3,password:'new_pw',confirmation:'new_pw'}});
+   assert.equal(changed.ok,true,JSON.stringify(changed.details));
+   assert.deepEqual(publisher.inspectPlatformRegistration(args),receipt,'repass cannot replace operation receipt');
+   const after=openStore().loadCommittedAccountState();
+   assert.deepEqual(after.ownerCredentials[0].platformBinding,committed.ownerCredentials[0].platformBinding);
+   assert.notEqual(after.ownerCredentials[0].hash,committed.ownerCredentials[0].hash);
+   assert.equal(after.generation,4);assert.equal(after.world.revision,4);
+   return;
+ }
  if(sourceTimeHttp){
+   const schedule=()=>publisher.readCommittedSchedule({worldId:'registration-fixture',ruleModuleId:'standard-street'});
+   const initialSchedule={worldId:'registration-fixture',ruleModuleId:'standard-street',worldRevision:1,generation:1,
+    nextSourceCheckAtSeconds:1025700,nextSettlementAtSeconds:1026000,settledCount:0,lastSettledBoundarySeconds:null,state:'verified'};
+   if(!career){
+   assert.deepEqual(schedule(),initialSchedule);
+   assert.throws(()=>publisher.readCommittedSchedule({worldId:'wrong-world',ruleModuleId:'standard-street'}),/trusted account authority/);
+   assert.throws(()=>publisher.readCommittedSchedule({worldId:'registration-fixture',ruleModuleId:'other'}),/trusted account authority/);
+   assert.deepEqual(publisher.status(),{generation:1,revision:1});
+   }
    let handler,cookie='';
    const server=http.createServer((req,res)=>handler(req,res));server.listen(0,'127.0.0.1');await once(server,'listening');
    t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
@@ -117,6 +180,7 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
     return;
    }
    assert.equal(publisher.read().nowSeconds,1025399);
+   assert.deepEqual(schedule(),{...initialSchedule,generation:3,worldRevision:3});
    assert.equal(publisher.commit({kind:'advance-reviewed-world-time',expectedRevision:3,exactSeconds:301}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
    observedNow=1025699;
    const notDue=await call('commerce');assert.equal(notDue.status,200);assert.equal(notDue.body.revision,3);assert.equal(notDue.body.nowSeconds,1025399);
@@ -126,6 +190,7 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    assert.equal((await call('advance-reviewed-world-time',{expectedRevision:3,exactSeconds:301})).status,404);
    const normal=await call('commerce');assert.equal(normal.status,200,JSON.stringify(normal.body));
    assert.equal(normal.body.nowSeconds,1025700);assert.equal(normal.body.revision,4);
+   assert.deepEqual(schedule(),{...initialSchedule,generation:4,worldRevision:4,nextSourceCheckAtSeconds:1026001});
    assert.equal((await call('commerce')).body.revision,4);
    assert.equal((await call('buy',{expectedRevision:3,itemId:9,requestedCount:1,marketShelf:0,expectedPrice:1})).status,409);
    observedNow=1026001;
@@ -133,6 +198,9 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    assert.equal(crossed.body.nowSeconds,1026001);
    const loaded=openStore().loadCommittedAccountState();
    assert.equal(loaded.world.period.settledCount,1);
+   assert.deepEqual(schedule(),{...initialSchedule,generation:5,worldRevision:5,nextSourceCheckAtSeconds:1026302,
+    nextSettlementAtSeconds:1155600,settledCount:1,lastSettledBoundarySeconds:1026000});
+   assert.deepEqual(publisher.status(),{generation:5,revision:5});
    assert.deepEqual(loaded.careerProof.commands.slice(-2).map(c=>c.exactSeconds),[301,301]);
    assert.deepEqual(loaded.careerProof.commands.at(-1).trace.slices.map(x=>[x.dateupdate,x.spanSeconds]),[[1,300],[0,1]]);
    assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(publisher.read()));
@@ -142,6 +210,7 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    const actualMtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
    await utimes(actualMtime,loaded.world.nowSeconds-1,loaded.world.nowSeconds-1);
    const rejected=await call('commerce');assert.equal(rejected.status,503);assert.equal(rejected.body.code,'ACCOUNT_RECOVERY_REQUIRED');
+   assert.throws(schedule,{code:'ACCOUNT_RECOVERY_REQUIRED'});
    assert.equal((await call('status')).status,503,'corrupt source authority is fenced rather than silently falling back');
    return;
  }
