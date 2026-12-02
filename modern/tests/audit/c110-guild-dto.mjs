@@ -17,7 +17,7 @@ assert.ok(start>=0&&end>start);
 const node=tag=>({tag,children:[],textContent:'',append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
 const flat=n=>[n,...n.children.flatMap(flat)];
 const {sourceGuildModel,renderSourceGuild}=new Function('document','mountSourceRaster',app.slice(start,end)+';return {sourceGuildModel,renderSourceGuild}')({createElement:node},(p,path)=>{const n=node('img');n.src=path;p.append(n);return n});
-const detail={member:'會員',comment:'<script>opaque</script>',url:'https://example.invalid',leadt:'std',leader:1,representative:2};
+const detail={member:'會員',comment:'方針',url:'https://example.invalid',leadt:'std',leader:1,representative:2};
 const guild=(code,money,d=detail)=>({code,name:code,money,dealrate:123,feerate:34,income:120,outgo:51,atk:1234,def:-35,detail:d});
 const base={street:'std',guest:false,actorId:1,shops:[{id:1,shopname:'甲',guild:'a'},{id:2,shopname:'乙',guild:'a'},{id:3,shopname:'丙',guild:'a'},{id:4,shopname:'丁',guild:''},{id:5,shopname:'戊',guild:'pending'}],guilds:[guild('a',100),guild('b',100),guild('c',-10),guild('d',101,null)],now:1700000000,boardMtime:1699999000,dominion:'b',battleEnd:1699998997,lastTime:1699999000,mobile:false,page:0};
 function compare(patch){
@@ -66,6 +66,10 @@ test('C110 exact B guild source oracle and DTO through F53 role and page renderi
 });
 test('C110 actual source guild DTO tampering fails closed, no repair authority',()=>{
  const hall=compare({actorId:4});inspect(hall);
+ // The existing Perl HTML extractor intentionally only parses plain text comments.
+ // Separate renderer-only test: opaque markup remains text, not a DOM element.
+ const opaque={...hall,rows:hall.rows.map((r,i)=>i===0?{...r,comment:'<script>opaque</script>'}:r)};
+ inspect(opaque);
  for(const bad of [{...hall,committable:true},{...hall,menu:[...hall.menu,{route:'evil',label:'x',query:''}]},{...hall,rows:hall.rows.map((r,i)=>i===0?{...r,rank:999}:r)}]){
   assert.equal(sourceGuildModel({hall:bad}),null);
   const p=node('div');p.append(node('span'));renderSourceGuild(p,sourceGuildModel({hall:bad}));assert.equal(p.children.length,0);
