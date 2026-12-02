@@ -1,6 +1,7 @@
 /** Read-only original desktop menu settlement notice; no clock mutation. */
 import {createHash} from 'node:crypto';
-import {formatOriginalBalanceDuration} from './original-r4-balance-view.mjs';
+import {formatOriginalBalanceDuration,projectOriginalOwnerClockFields} from './original-r4-balance-view.mjs';
+export {projectOriginalOwnerClockFields} from './original-r4-balance-view.mjs';
 const pins={menuSource:'53e8e64f1b3c1d0eeb67104cc3377b50996c4187',configSource:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',timeSource:'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f'};
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('original settlement menu: '+m)};
@@ -40,13 +41,4 @@ export function describeOriginalOwnerClock({reviewed,world}){
   if(!ownerReviews.has(reviewed))fail('reviewed owner clock');
   if(!world||world.shops?.length!==1||world.shops[0].id!==1||world.shops[0].status!==1)return null;
   return projectOriginalOwnerClockFields({nowSeconds:world.nowSeconds,time:world.shops[0].time,maxStockSeconds:reviewed.maxStockSeconds});
-}
-/** Shared owner-only clock presentation. Not an authorization or time mutation. */
-export function projectOriginalOwnerClockFields({nowSeconds,time,maxStockSeconds=72*3600}){
-  const remaining=nowSeconds-time;
-  if(![nowSeconds,time,remaining,maxStockSeconds].every(Number.isSafeInteger)||maxStockSeconds<0)fail('source owner clock values');
-  const displaySeconds=remaining<0?-remaining:Math.min(remaining,maxStockSeconds);
-  const label=formatOriginalBalanceDuration(displaySeconds);
-  return {source:'r4-frozen-owner-clock.v1',remainingSeconds:remaining,displaySeconds,
-    label:remaining<0?'距離可以行動還有 '+label:label};
 }
