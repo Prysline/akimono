@@ -236,3 +236,6 @@ F58 實讀 original-r4-dragon-public-view.mjs 8c2d7f84b17ec3b46ef5715909ca82f126
 
 ## F59 — B 交流來源畫面（街道留言板／公會作戰室／私訊）
 實讀 B exact 6e237fb9253e742cb463680c7a094c352cb0b135 original-r4-exchange-views.mjs cc595063c221d030fae37dcdef95625fbdd18b48、B oracle、原 tree/gd-bbs/wis source field contract。streetBoardView、wisView、互斥 guildView={board} 提案；來源主題/回覆順序、depth、分類、新標記、來源文章 typed text/break/link、回覆原 38/10x62/11分類、原 guild 50/180及 wis 60/72 欄/目標順序。全部 game navigation/form disabled，不掛 hidden 欄或 CGI action；來源 HTTP(S) 外鏈僅無 credentials 的保守 host 語法，noopener/noreferrer/no-referrer，用戶點擊才開；其他來源 link 保留文字。無 raw HTML、私有 host/address、發文/私訊/已讀/修復權威。source 分頁顯示、正式換頁尚待 D；V8 DOM 2/2、app import-stripped syntax；非正式 HTTP/Chromium。
+
+## F60 — 原版交流頁順序與文章編號補核
+實讀 B pinned-inc-treebbs-list.cgi be119c36717ea8dbc620444970029dd4f27b1d58、all bcc70d4e7e3ec88c3906622b0a481845fce96e10、view 5b76a9fed1ea370c8873ca7747580e8cf5266563、gd-bbs.cgi、wis.cgi。修復 F59 list 漏 No.、原六欄與 admin/name/樹符號、page controls 重複；msgview 原 article→related（selected No.）→reply；allread 只對同 DTO 內文章建立本地 hash anchor，非新 API。公會作戰室原 form→page→rows→page；私訊說明原欄組、既有案內圖。仍無 game mutation/native form；外鏈保守條件維持。F60 DOM3/3、F59回歸2/2，V8 非真 browser；未改玩法/後端/素材。

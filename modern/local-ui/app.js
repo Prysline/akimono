@@ -1380,38 +1380,9 @@ function renderSourceExchange(parent,v){
  const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
  const btn=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
  if(v.reason!==undefined&&v.reason!==null){parent.append(el('p',v.reason));return;}
- const pages=()=>{if(v.pages?.length){const nav=el('nav','','postal-letter');for(const p of v.pages)nav.append(btn(p.label));parent.append(nav);}};
- if(v.kind==='street'){
-  const nav=el('nav','','postal-letter');nav.append(btn('留言一覽'),btn('發表文章'));parent.append(nav);
-  pages();
-  if(v.rows.length){
-   const list=el('div','','postal-letter');
-   for(const r of v.rows){const line=el('p');line.append(el('span','　'.repeat(Math.min(r.depth,50))+(r.new?'NEW ':'')),
-     btn(r.subject),el('span',' '+r.categoryLabel+' '+r.name+'（'+r.town+'） '+r.timeLabel));
-    if(r.threadLink)line.append(btn('閱讀整串'));list.append(line);}
-   parent.append(list);
-  }
-  for(const r of v.articles){
-   const a=el('article','','postal-letter');a.append(el('h4',r.subject),el('p',r.name+'（'+r.town+'） '+r.timeLabel));
-   const body=el('div');
-   for(const t of r.body){
-    if(t.type==='break'){body.append(el('br'));continue;}
-    // Only source HTTP(S) tokens with a simple host and no credentials can open.
-    if(t.type==='link'&&/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][\w.~\-\/?&=;#:%+@]*)?$/.test(t.url)){
-     const link=el('a',t.text);link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';body.append(link);
-    }else body.append(el('span',t.text));
-   }
-   a.append(body);parent.append(a);
-  }
- }else if(v.kind==='guild'){
-  parent.append(el('h3',v.guildName+'作戰室'));
-  if(v.error!==null)parent.append(el('p',v.error));
-  pages();
-  for(const r of v.rows){const a=el('article','','postal-letter');
-   if(r.icon>=1&&r.icon<=25)mountSourceRaster(a,'image/kao/kao'+r.icon+'.png',{alt:''});
-   a.append(el('p','No.'+r.no+' '+r.shopname+' '+r.name+'（'+r.town+'） '+r.timeLabel),el('p',r.message));parent.append(a);}
- }else for(const m of v.messages)parent.append(el('p',m));
- for(const f of v.forms){
+ const pages=()=>{if(v.pages?.length){const nav=el('nav','','postal-letter');
+  for(const p of v.pages)nav.append(p.selected?el('strong',v.kind==='street'?'['+p.label+']':p.label):btn(p.label));parent.append(nav);}};
+ const renderForm=f=>{
   const section=el('section','','postal-letter');
   for(const field of f.fields){
    if(field.type==='submit'){section.append(btn(field.value));continue;}
@@ -1423,8 +1394,76 @@ function renderSourceExchange(parent,v){
   }
   if(f.maxCharacters!==null&&f.maxCharacters!==undefined)section.append(el('p','來源字數上限：'+f.maxCharacters));
   parent.append(section);
+ };
+ const article=r=>{
+  const a=el('article','','postal-letter');a.id='source-board-article-'+r.no;
+  a.append(el('h4','■ '+r.subject),el('p','發言者：'+r.name+'（'+r.town+'）'),el('p','發言日：'+r.timeLabel));
+  const body=el('blockquote');
+  for(const t of r.body){
+   if(t.type==='break'){body.append(el('br'));continue;}
+   // Only source HTTP(S) tokens with a simple host and no credentials can open.
+   if(t.type==='link'&&/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][\w.~\-\/?&=;#:%+@]*)?$/.test(t.url)){
+    const link=el('a',t.text);link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';body.append(link);
+   }else body.append(el('span',t.text));
+  }
+  a.append(body);parent.append(a);
+ };
+ const related=()=>{
+  if(!v.rows.length)return;
+  const list=el('div','','postal-letter');list.append(el('h4',v.mode==='allread'?'▼ 全部回覆':'▼ 相關發言'));
+  for(const r of v.rows){
+   const line=el('p');line.append(el('span','　'.repeat(Math.min(r.depth,50))));
+   if(v.mode==='allread'&&v.articles.some(a=>a.no===r.no)){
+    const anchor=el('a',r.subject);anchor.href='#source-board-article-'+r.no;line.append(anchor);
+   }else{if(r.threadLink)line.append(btn('◆'));line.append(btn(r.subject));}
+   line.append(el('span',' - '+r.name+' '),el(r.selected?'strong':'span','No.'+r.no));list.append(line);
+  }
+  parent.append(list);
+ };
+ if(v.kind==='street'){
+  const nav=el('nav','','postal-letter');nav.append(btn('留言一覽'),btn('發表文章'));parent.append(nav);
+  if(v.mode==='list'){
+   const table=el('table','','warehouse-table'),header=el('tr');
+   for(const label of ['No.','標題','姓名','街道','日期','分類'])header.append(el('th',label));table.append(header);
+   for(const r of v.rows){
+    const tr=el('tr'),title=el('td');
+    if(r.depth===0){if(r.threadLink)title.append(btn('◆'));}
+    else title.append(el('span',(r.depth===1?'├':'│　└')+'◇'));
+    title.append(btn(r.subject));if(r.new)title.append(el('span',' NEW'));
+    tr.append(el(r.admin?'th':'td',String(r.no)),title,el('td',r.name),el('td',r.town),el('td',r.timeLabel),el('td',r.categoryLabel));table.append(tr);
+   }
+   parent.append(table);
+   for(const f of v.forms)renderForm(f);
+   pages();return;
+  }
+  if(v.mode==='allread'){related();for(const r of v.articles)article(r);return;}
+  if(v.mode==='msgview'){for(const r of v.articles)article(r);related();parent.append(el('h4','回覆表單'));}
+  else{
+   const guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaoguide.png',{alt:''});
+   guide.append(el('p','標題請讓人了解內容。'),el('p','提問前請先到圖書館查閱。'));parent.append(guide);
+  }
+  for(const f of v.forms)renderForm(f);
+ }else if(v.kind==='guild'){
+  const guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaoguild.png',{alt:''});
+  guide.append(el('p',v.guildName+'作戰室：這裡是會員的留言。'));parent.append(guide);
+  if(v.error!==null)parent.append(el('p',v.error));
+  for(const f of v.forms)renderForm(f);
+  pages();
+  for(const r of v.rows){const a=el('article','','postal-letter');
+   if(r.icon>=1&&r.icon<=25)mountSourceRaster(a,'image/kao/kao'+r.icon+'.png',{alt:''});
+   a.append(el('p','No.'+r.no+' '+r.shopname+'（'+r.town+'） -'+r.timeLabel),el('p',r.message));parent.append(a);}
+  pages();
+ }else{
+  const guide=el('div','','postal-letter');mountSourceRaster(guide,'image/kao/kaohelp.png',{alt:''});
+  for(const m of v.messages.slice(0,2))guide.append(el('p',m));parent.append(guide);
+  for(const f of v.forms){
+   // The source usage warnings follow recipient/message fields, before Send.
+   const before=f.fields.slice(0,-1),after=f.fields.slice(-1);
+   renderForm({fields:before,maxCharacters:null});
+   for(const m of v.messages.slice(2))parent.append(el('p',m));
+   renderForm({fields:after,maxCharacters:f.maxCharacters});
+  }
  }
- if(v.kind!=='wis')pages();
 }
 function syncSourceExchange(s){
  const board=sourceStreetBoardModel(s?.streetBoardView),wis=sourceWisModel(s?.wisView);
