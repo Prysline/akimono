@@ -48,7 +48,7 @@ async function post(origin,route,body){
  return {status:response.status,body:await response.json()};
 }
 
-test('E2.8 real D102 factory: durable E reserved identities initialize two worlds and reopen before CLI registration',{timeout:240000},async t=>{
+test('E2.8 real D103 factory: durable E reserved identities initialize two worlds and reopen before CLI registration',{timeout:240000},async t=>{
  const f=await fixture(t),s=f.open('create');
  await assert.rejects(s.prepare({},a),/PLATFORM_ADMIN_REQUIRED/);
  assert.deepEqual(await readdir(f.worldRoot),[]);
@@ -72,15 +72,28 @@ test('E2.8 real D102 factory: durable E reserved identities initialize two world
  // Direct D CLI control after initialization, NOT an E active/player entry.
  const proc=launch(join(f.worldRoot,a.operatingStreetId));f.children.push(proc);
  const origin=await proc.ready;
+ const after=f.open('open');
+ await assert.rejects(after.prepare(admin,a),{code:'EEXIST'});
  assert.equal((await (await fetch(origin+'/api/account/status')).json()).revision,1);
  assert.equal((await post(origin,'register',{expectedRevision:1,ownerName:'owner',shopName:'source shop A',icon:3,password:'pw_a',confirmation:'pw_a'})).status,200);
  await proc.stop();
  assert.equal((await f.d(a)).generation,2);
  assert.equal((await f.d(b)).generation,1);
  assert.deepEqual(await readFile(f.slot(b)),bytesB);
- const after=f.open('open');
  await assert.rejects(after.prepare(admin,a),/WORLD_INITIALIZATION_PHASE_ENDED/);
  assert.deepEqual(await after.prepare(admin,b),rb);
+ // Surviving generation 1 must not masquerade as a pristine world when
+ // the latest slot is lost. D103 authenticates the complete bootstrap namespace.
+ const newest=join(f.worldRoot,a.operatingStreetId,'world-a.json');
+ const removed=join(f.root,'held-newest.json'),newestBytes=await readFile(newest);
+ const meta=await readFile(join(f.metadataDirectory,'street-intents.json'));
+ await rename(newest,removed);
+ try{
+  await assert.rejects(after.prepare(admin,a),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+  assert.deepEqual(await readFile(f.slot(a)),bytesA);
+  assert.deepEqual(await readFile(removed),newestBytes);
+  assert.deepEqual(await readFile(join(f.metadataDirectory,'street-intents.json')),meta);
+ }finally{await rename(removed,newest)}
 });
 
 test('E2.8 real D publication before E receipt: reopen reconciles pending intent without a second world write',{timeout:240000},async t=>{
@@ -108,16 +121,16 @@ test('E2.8 real D refusal: wrong pin, wrong world, partial namespace and corrupt
  const unexpected=request('street-a',idB);
  await f.d(unexpected,true);
  const original=await readFile(f.slot(a));
- await assert.rejects(s.prepare(admin,a),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(s.prepare(admin,a),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readFile(f.slot(a)),original);
  const dirB=join(f.worldRoot,b.operatingStreetId);
  await mkdir(dirB,{mode:0o700});await writeFile(join(dirB,'partial'),'preserve',{mode:0o600});
- await assert.rejects(s.prepare(admin,b),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(s.prepare(admin,b),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readdir(dirB),['partial']);
  assert.equal(await readFile(join(dirB,'partial'),'utf8'),'preserve');
  await writeFile(f.slot(a),'{"damaged":true}\n');
  const damaged=await readFile(f.slot(a));
- await assert.rejects(s.prepare(admin,a),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(s.prepare(admin,a),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readFile(f.slot(a)),damaged);
  s.close();
  const check=createFileStreetIntentStore({directory:f.metadataDirectory,mode:'open'});

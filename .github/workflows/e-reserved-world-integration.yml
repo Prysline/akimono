@@ -9,7 +9,7 @@ on:
     branches:
       - work/e-multi-street-platform
 jobs:
-  d102-platform:
+  d103-platform:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,7 +20,7 @@ jobs:
           path: e-candidate
       - uses: actions/checkout@v4
         with:
-          ref: dbd4ac83ac80e6e814fe14f7e5ff8489f2103a4b
+          ref: adf5d75c5d35c1c07311aac4c06506c2eb0536b2
           path: d-core
       - uses: actions/setup-node@v4
         with:
@@ -33,8 +33,8 @@ jobs:
           git -C e-candidate rev-parse HEAD HEAD^{tree}
           test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
           git -C d-core rev-parse HEAD HEAD^{tree}
-          test "$(git -C d-core rev-parse HEAD)" = dbd4ac83ac80e6e814fe14f7e5ff8489f2103a4b
-          test "$(git -C d-core rev-parse HEAD^{tree})" = 98dea54e59364076d10e037de6f57867942cc6f7
+          test "$(git -C d-core rev-parse HEAD)" = adf5d75c5d35c1c07311aac4c06506c2eb0536b2
+          test "$(git -C d-core rev-parse HEAD^{tree})" = ef04028cc0966b7efb7f4c2c93cd96ac4d88f622
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
           cp -a e-candidate/modern/src/platform d-core/modern/src/

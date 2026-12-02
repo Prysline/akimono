@@ -1,4 +1,4 @@
-/** Server-private E/D102 integration. No activation, HTTP, session or asset authority. */
+/** Server-private E/D103 integration. No activation, HTTP, session or asset authority. */
 import fs from 'node:fs';
 import path from 'node:path';
 import {prepareReservedAccountWorld} from '../../scripts/dev-local-account.mjs';
