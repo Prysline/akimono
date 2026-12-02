@@ -64,3 +64,35 @@ test('E3 private store lock and corrupted bytes fail closed',async t=>{
  assert.throws(()=>s.reserve(a),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
  s.close();assert.throws(()=>open('open'),{code:'INVALID_SHOP_BINDING_STORE'});
 });
+
+test('E3 failed temp write preserves pending receipt and permits retry',async t=>{
+ const {open,dir}=setup(t),s=open('create');
+ const row=await lease(s,a,()=>s.reserve(a)),before=fs.readFileSync(path.join(dir,'shop-bindings.json'));
+ const m=t.mock.method(fs,'writeFileSync',()=>{throw Object.assign(Error('injected write failure'),{code:'EIO'})});
+ try{await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'EIO'})}finally{m.mock.restore()}
+ assert.deepEqual(fs.readFileSync(path.join(dir,'shop-bindings.json')),before);
+ assert.deepEqual(s.listIntents(),[row]);
+ assert.equal((await lease(s,a,()=>s.recordCommitted(ident(row),receipt(row)))).state,'committed');
+ s.close();
+});
+test('E3 uncertain publication after rename retains lock and committed bytes; no automatic retry',async t=>{
+ const {open,dir}=setup(t),s=open('create');
+ const row=await lease(s,a,()=>s.reserve(a)),rename=fs.renameSync;
+ const m=t.mock.method(fs,'renameSync',(from,to)=>{rename(from,to);throw Object.assign(Error('injected lost result'),{code:'EIO'})});
+ try{await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_PUBLICATION_UNCERTAIN'})}finally{m.mock.restore()}
+ const wire=JSON.parse(fs.readFileSync(path.join(dir,'shop-bindings.json'),'utf8'));
+ assert.equal(wire.rows[0].state,'committed');assert.deepEqual(wire.rows[0].receipt,receipt(row));
+ assert.throws(()=>s.listIntents(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
+ assert.throws(()=>s.close(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
+ assert.throws(()=>open('open'),{code:'SHOP_BINDING_STORE_LOCKED'});
+});
+test('E3 metadata changed during temp fsync is never overwritten',async t=>{
+ const {open,dir}=setup(t),s=open('create'),target=path.join(dir,'shop-bindings.json');
+ const row=await lease(s,a,()=>s.reserve(a)),sync=fs.fsyncSync;let injected=false;
+ const m=t.mock.method(fs,'fsyncSync',fd=>{sync(fd);if(!injected){injected=true;fs.writeFileSync(target,'foreign bytes')}});
+ try{await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_RECOVERY_REQUIRED'})}finally{m.mock.restore()}
+ assert.equal(fs.readFileSync(target,'utf8'),'foreign bytes');
+ assert.equal(fs.readdirSync(dir).filter(n=>n.endsWith('.tmp')).length,1);
+ assert.throws(()=>s.close(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
+ assert.throws(()=>open('open'),{code:'SHOP_BINDING_STORE_LOCKED'});
+});
