@@ -1,0 +1,9 @@
+# D103 — E first dependency durability and cross-window evidence
+
+D102 introduced the shared server-private bootstrap and E-facing factory. No replacement factory or E production adapter.
+D103 strengthens the same entrypoint:
+- Generation 1 reserved inspection requires the exact initial slot/history/source-disk namespace. Surviving later or abandoned source files cannot be mistaken for a pristine bootstrap if the newest slot disappeared. Both slots required after generation 1. This is not protection against total namespace rollback/deletion.
+- POSIX parent directory fsync before returning a reserved receipt, including inspection. On typed uncertain publication, retain the shared account lock for explicit recovery; never auto-steal it. Windows has the existing weaker directory durability limitation. Normal CLI behavior otherwise unchanged.
+- The public interface is unchanged. Runtime fingerprint changes because entrypoint bytes change; update existing D80 and D101 fresh-pair migration target pin, retain strict old/new authentication, replay and source preservation. D102 old saves are not implicitly supported. No existing live data touched.
+- Real-world-store tests extend D102 missing-slot checks and inject a test-only parent fsync fault. Dedicated exact E2.7 checkout job invokes E's unmodified registry, actual durable intent store and coordinator against D's real factory; test-only namespace map and interruption seam, no fake world, RNG, assets or time. Checks two distinct worlds, pending recovery after D commit, idempotent exact receipt, conflict, corruption and unchanged bytes. Does not activate a street, implement master binding or make E own game state. E owns production adapter and its platform tests; D owns bootstrap and authoritative committed receipt. No runtime F changes.
+- D103 exact CI and migration tests require real execution; no claim of pass until raw output.

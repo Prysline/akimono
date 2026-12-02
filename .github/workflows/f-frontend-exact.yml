@@ -145,3 +145,33 @@ jobs:
             ${{ runner.temp }}/f66-browser.log
             ${{ runner.temp }}/f67-owner-browser.log
           retention-days: 30
+
+  f68-reserved-world-e-coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: current
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ae3429c2bed67647852ab1468a2a670dfa021f46'
+          path: e27
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F candidate and E2.7 trees
+        run: |
+          set -euo pipefail
+          test "$(git -C current rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C e27 rev-parse HEAD HEAD^{tree}
+          test "$(git -C e27 rev-parse HEAD)" = ae3429c2bed67647852ab1468a2a670dfa021f46
+          test "$(git -C e27 rev-parse HEAD^{tree})" = cdd191ae79a87b05768cf8494a366a32329dd719
+      - name: Actual E coordinator and D reserved world initialization
+        working-directory: current/modern
+        env:
+          AKIMONO_E27_CHECKOUT: ${{ github.workspace }}/e27
+        run: node --test tests/offline/d103-e27-world-initialization.test.mjs

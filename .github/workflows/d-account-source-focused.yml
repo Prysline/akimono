@@ -26,7 +26,7 @@ jobs:
       - name: Stable account and source-stage tests
         working-directory: modern
         run: |
-          node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[01]|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
+          node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[0123]|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
   source-event-regression:
     runs-on: ubuntu-latest
     steps:
@@ -66,3 +66,54 @@ jobs:
         run: |
           node --check scripts/migrate-d80-fresh-account.mjs
           node --test tests/offline/d97-d80-migration.test.mjs
+
+  offline-d101-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c0fc6626e92bb6b2c329cd245e5066722bb79b48'
+          path: d101
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact historical and candidate trees
+        run: |
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C d101 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d101 rev-parse HEAD)" = c0fc6626e92bb6b2c329cd245e5066722bb79b48
+          test "$(git -C d101 rev-parse HEAD^{tree})" = 3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8
+      - name: Real D101 paid account isolated migration and current restart
+        working-directory: current/modern
+        env:
+          AKIMONO_D101_CHECKOUT: ${{ github.workspace }}/d101
+        run: node --test tests/offline/d102-d101-migration.test.mjs
+
+  reserved-world-e-coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ae3429c2bed67647852ab1468a2a670dfa021f46'
+          path: e27
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and E2.7 trees
+        run: |
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C e27 rev-parse HEAD HEAD^{tree}
+          test "$(git -C e27 rev-parse HEAD)" = ae3429c2bed67647852ab1468a2a670dfa021f46
+          test "$(git -C e27 rev-parse HEAD^{tree})" = cdd191ae79a87b05768cf8494a366a32329dd719
+      - name: Actual E coordinator and D reserved world initialization
+        working-directory: current/modern
+        env:
+          AKIMONO_E27_CHECKOUT: ${{ github.workspace }}/e27
+        run: node --test tests/offline/d103-e27-world-initialization.test.mjs
