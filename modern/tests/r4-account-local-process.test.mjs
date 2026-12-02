@@ -327,7 +327,7 @@ test('D102 reserved world factory uses the actual account store and CLI lock',{t
  assert.deepEqual(await prepareReservedAccountWorld(request),expected);
  assert.deepEqual(await prepareReservedAccountWorld({...request,initialize:true}),expected);
  assert.deepEqual(await readFile(slot),bytes);
- await assert.rejects(prepareReservedAccountWorld({...request,worldId:other,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(prepareReservedAccountWorld({...request,worldId:other,initialize:true}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readFile(slot),bytes);
  const server=launch(directory);children.push(server);
  const c=client(await server.ready);
@@ -344,7 +344,7 @@ test('D102 reserved world factory uses the actual account store and CLI lock',{t
  assert.deepEqual(await prepareReservedAccountWorld(request),after);
  const {rename}=await import('node:fs/promises');
  await rename(slot,slot+'.removed');
- await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readFile(slot+'.removed'),bytes);
  await rename(slot+'.removed',slot);
  const newest=join(directory,'world-a.json');
@@ -361,7 +361,7 @@ test('D102 reserved world factory uses the actual account store and CLI lock',{t
  assert.deepEqual(await prepareReservedAccountWorld(request),after);
  await writeFile(newest,'{"damaged":true}\n');
  const damaged=await readFile(newest);
- await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
  assert.deepEqual(await readFile(newest),damaged);
  assert.deepEqual(await readFile(slot),bytes);
 });
@@ -375,7 +375,7 @@ test('D102 reserved factory never creates over an incomplete namespace',{timeout
  await mkdir(directory,{mode:0o700});
  await writeFile(join(directory,'partial-intent'),'preserve',{mode:0o600});
  for(const initialize of [false,true]){
-  await assert.rejects(prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}),/ACCOUNT_RECOVERY_REQUIRED/);
+  await assert.rejects(prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
   assert.deepEqual(await readdir(directory),['partial-intent']);
   assert.equal(await readFile(join(directory,'partial-intent'),'utf8'),'preserve');
  }
