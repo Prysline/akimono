@@ -312,7 +312,8 @@ export function executeMemoryCommand({repository,streetModule,command}){
     expectedRevision:command.expectedRevision,nextWorld:proposed.world,command,
     advanceSeconds:['advance-source-time',
       'advance-source-time-reviewed-events','advance-reviewed-world-time'].includes(command.kind)?
-      command.minutes*60:0,
+      (command.kind==='advance-reviewed-world-time'&&streetModule.reviewedStableSourceTime===true?
+        command.exactSeconds:command.minutes*60):0,
   });
   if(!committed.ok)return committed;
   return answer(true,'COMMITTED',committed.world,proposed.details);

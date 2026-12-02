@@ -201,12 +201,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
   enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,
-  enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,expectedNativeInterpreter=null,
+  enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,enableReviewedStableSourceTime=false,expectedNativeInterpreter=null,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
     bad('original DSL source text');
   if(typeof enableReviewedNormalTime!=='boolean')bad('explicit reviewed time mode');
   if(typeof enableReviewedCrossPeriod!=='boolean'||enableReviewedCrossPeriod&&!enableReviewedNormalTime)bad('cross period requires reviewed normal time');
+  if(typeof enableReviewedStableSourceTime!=='boolean'||enableReviewedStableSourceTime&&(!enableReviewedAccountRegistration||!enableReviewedCrossPeriod))bad('controlled stable source time requires account and crossing review');
   // D9 market-only staging capability. Live use needs the same crossing
   // history/disk authority; isolated source differential tests may use base.
   if(typeof enableReviewedMarketCommerce!=='boolean'||enableReviewedMarketCommerce&&enableReviewedNormalTime&&!enableReviewedCrossPeriod)bad('market commerce requires reviewed crossing');
@@ -1200,5 +1201,5 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       return items?Object.freeze(offers.map(offer=>addBuyDetail(offer,items))):offers;
     },
   }):base;
-  return enableReviewedNormalTime?attachR4ReviewedTimeController({street:withDetails,sources:r4Sources,reviewedDataRead:ordinaryEventReview,enableReviewedCrossPeriod}):withDetails;
+  return enableReviewedNormalTime?attachR4ReviewedTimeController({street:withDetails,sources:r4Sources,reviewedDataRead:ordinaryEventReview,enableReviewedCrossPeriod,enableReviewedStableSourceTime}):withDetails;
 }

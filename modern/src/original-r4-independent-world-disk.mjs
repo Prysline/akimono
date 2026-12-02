@@ -37,7 +37,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
   const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
-  const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource});
+  const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.
   const reviewedLocale=street.marketBuy?.reviewedVoucher||stableAccount?reviewOriginalCommerceLocale(sources):null;
