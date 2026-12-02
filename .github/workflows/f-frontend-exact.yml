@@ -1,0 +1,107 @@
+name: F frontend exact branch and D98 served candidate
+on:
+  push:
+    branches:
+      - work/r4-frontend-ui
+permissions:
+  contents: read
+jobs:
+  exact-f-node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact branch source and all Node regressions
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          cd modern
+          npm test
+          npm run audit
+  exact-f-perl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Original Perl baseline on exact F tree
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          cd modern/tests/original-perl
+          prove -v *.t
+  d98-f-account-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: f
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: adf5f439721d207ae7e48415521120ac7de3fadd
+          path: d98
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact inputs, isolated candidate static intake (not a merge)
+        run: |
+          set -euo pipefail
+          test "$(git -C f rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C d98 rev-parse HEAD)" = adf5f439721d207ae7e48415521120ac7de3fadd
+          test "$(git -C d98 rev-parse 'HEAD^{tree}')" = 1a80df56fbf75ff0d1566ec37e5db229e3b34cfa
+          git -C f rev-parse HEAD 'HEAD^{tree}'
+          git -C d98 rev-parse HEAD 'HEAD^{tree}'
+          test -z "$(git -C f status --porcelain)"
+          test -z "$(git -C d98 status --porcelain)"
+          for file in account-entry.html account-entry.js account-entry-client.js style.css; do
+            cp "f/modern/local-ui/$file" "d98/modern/local-ui/$file"
+            cmp "f/modern/local-ui/$file" "d98/modern/local-ui/$file"
+          done
+          test -z "$(git -C d98 diff --name-only -- . ':!modern/local-ui/account-entry.html' ':!modern/local-ui/account-entry.js' ':!modern/local-ui/account-entry-client.js' ':!modern/local-ui/style.css')"
+          cmp f/modern/local-ui/assets/logo.gif d98/modern/local-ui/assets/logo.gif
+          for i in $(seq 1 25); do
+            cmp "f/modern/local-ui/assets/image/kao/kao$i.png" "d98/modern/local-ui/assets/image/kao/kao$i.png"
+          done
+          mkdir -p "$RUNNER_TEMP/f56-pw"
+          npm install --prefix "$RUNNER_TEMP/f56-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/f56-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real D98 account process regressions with exact F static intake
+        run: |
+          set -euo pipefail
+          cp f/modern/tests/f44-account-owner-clock-http.test.mjs d98/modern/tests/f56-f44-intake.test.mjs
+          cp f/modern/tests/f50-account-integration.test.mjs d98/modern/tests/f56-f50-intake.test.mjs
+          node --test --test-name-pattern='F44 actual|F50' d98/modern/tests/f56-f44-intake.test.mjs d98/modern/tests/f56-f50-intake.test.mjs | tee "$RUNNER_TEMP/f56-http.log"
+          grep -Fx '# tests 3' "$RUNNER_TEMP/f56-http.log"
+          grep -Fx '# pass 3' "$RUNNER_TEMP/f56-http.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/f56-http.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/f56-http.log"
+      - name: Real Chromium with exact F candidate served by D98 HTTP
+        run: |
+          set -euo pipefail
+          cp f/modern/tests/browser/f56-account-browser.mjs "$RUNNER_TEMP/f56-pw/account.mjs"
+          node --check "$RUNNER_TEMP/f56-pw/account.mjs"
+          node "$RUNNER_TEMP/f56-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f56-browser.log"
+          test -z "$(git -C f status --porcelain)"
+          git -C d98 diff --name-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f56-actual-account-evidence
+          path: |
+            ${{ runner.temp }}/f56-http.log
+            ${{ runner.temp }}/f56-browser.log
+          retention-days: 30
