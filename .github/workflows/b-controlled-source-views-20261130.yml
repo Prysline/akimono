@@ -21,3 +21,4 @@ jobs:
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
           node --test tests/r4-guild-member-forms-source.test.mjs tests/r4-guild-personnel-source.test.mjs tests/r4-guild-entry-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/r4-request-board-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/r4-shared-house-source.test.mjs tests/r4-postal-views-source.test.mjs tests/r4-letter-box-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-exchange-views-source.test.mjs tests/r4-bulletin-boards-source.test.mjs tests/r4-wis-source.test.mjs tests/r4-lord-views-source.test.mjs tests/r4-dragon-write-dispatch-source.test.mjs tests/r4-b-enabled-source-closeout.test.mjs tests/r4-street-menu-source.test.mjs
+          node --test tests/r4-guild-peer-buy-form-source.test.mjs
