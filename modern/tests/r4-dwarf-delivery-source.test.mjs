@@ -67,3 +67,20 @@ test('R4 original local parcel refusal and sender return, without notice',()=>{
  x=compare({...x,actorId:100,command:{kind:'delete',numbers:[1]}});
  assert.equal(x.shops[0].item[39],5);assert.equal(x.shops[0].money,99760);assert.equal(x.dwarfBytes,'');
 });
+
+test('R4 original local parcel empty checkbox submissions preserve stock, write stages and expiry cleanup',()=>{
+ const current=compare({...base,command:{kind:'new',toId:101,itemId:1,count:20,price:1000,notice:false}});
+ const expired='2,827199,100,101,40,1,1200,1,\n';
+ // Source ReadDwarf drops this expired row on the next WriteDwarf.
+ const input={...current,dwarfBytes:current.dwarfBytes+expired};
+ for(const [kind,actorId] of [['receive',101],['reject',101],['delete',100]]){
+  const x=compare({...input,actorId,command:{kind,numbers:[]}});
+  assert.deepEqual(x.shops,current.shops);
+  assert.equal(x.dwarfBytes,current.dwarfBytes);
+  assert.equal(x.letterBytes,current.letterBytes);
+ }
+ // Do not activate a raw route when the original normal form is absent.
+ assert.throws(()=>projectDwarfDelivery({reviewed,...base,actorId:101,command:{kind:'receive',numbers:[]}}),/normal mailbox selection/);
+ assert.throws(()=>projectDwarfDelivery({reviewed,...current,actorId:100,command:{kind:'reject',numbers:[]}}),/normal mailbox selection/);
+ assert.throws(()=>projectDwarfDelivery({reviewed,...current,actorId:101,command:{kind:'delete',numbers:[]}}),/normal mailbox selection/);
+});

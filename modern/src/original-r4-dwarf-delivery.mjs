@@ -66,7 +66,11 @@ export function projectDwarfDelivery({reviewed,shops,actorId,street,dwarfBytes,l
    dataWrite=true;receipt={kind:'new',no:row.no,tax,noticeNo};
  }else{
    const numbers=command.numbers;
-   if(!Array.isArray(numbers)||!numbers.length||numbers.some(n=>!pos(n))||new Set(numbers).size!==numbers.length)fail('source selected parcel numbers');
+   if(!Array.isArray(numbers)||numbers.some(n=>!pos(n))||new Set(numbers).size!==numbers.length)fail('source selected parcel numbers');
+   // The original list has submit buttons even if every checkbox is clear.
+   // Keep the normal-form boundary: empty submission requires an actual
+   // outgoing list or pending incoming parcel, never a fabricated raw route.
+   if(!numbers.length&&!rows.some(r=>command.kind==='delete'?r.from===actorId:r.to===actorId&&r.mode===1))fail('source normal mailbox selection');
    const selected=rows.filter(r=>numbers.includes(r.no));
    if(selected.length!==numbers.length||selected.some(r=>command.kind==='delete'?r.from!==actorId:r.to!==actorId||r.mode!==1))fail('source normal mailbox selection');
    for(const row of selected){
@@ -79,7 +83,11 @@ export function projectDwarfDelivery({reviewed,shops,actorId,street,dwarfBytes,l
        add(actor,row.item,row.num);row.mode=2;dataWrite=true;
      }else if(row.mode!==2){add(actor,row.item,row.num);dataWrite=true;}
    }
-   if(command.kind==='receive'&&actor.money<0)fail('source insufficient receipt cash');
+   if(command.kind==='receive'){
+     if(actor.money<0)fail('source insufficient receipt cash');
+     // Original plus (ok) calls DataWrite even with zero checked parcels.
+     dataWrite=true;
+   }
    if(command.kind==='delete')rows=rows.filter(r=>!numbers.includes(r.no));
    receipt={kind:command.kind,numbers:selected.map(r=>r.no)};
  }
