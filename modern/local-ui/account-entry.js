@@ -26,6 +26,35 @@ function paint(){
 function element(tag,text){
  const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;
 }
+// Frozen local zh_TW locale 0504de7384a45b3fcf11003e0c5b984e638846b4.
+let libraryRequest=0;
+async function showAccountLibrary(id=null){
+ const section=$('account-library-panel'),request=++libraryRequest;
+ section.hidden=false;section.replaceChildren(element('h3','● 圖書館'),element('p','讀取原版說明…'));
+ const view=await api.library(id);
+ if(request!==libraryRequest)return;
+ section.replaceChildren(element('h3','● 圖書館'));
+ if(view.kind!=='ok'){section.append(element('p','目前無法讀取圖書館。'));return;}
+ const attendant=element('p');
+ const portrait=element('img');portrait.src='/assets/image/kao/kaolib.png';portrait.width=48;portrait.height=48;portrait.alt='圖書館員';
+ attendant.append(portrait,element('strong','圖書館員：'));
+ if(id===null){
+  attendant.append(element('span','這裡從遊戲遊玩的基礎知識到進階資訊都有，都有按照項目整理好了。我們建議您仔細閱讀。'));
+  section.append(attendant);
+  const nav=element('div');nav.className='postal-field';
+  for(const c of view.chapters){
+   const button=element('button','●'+c.title);button.type='button';
+   button.addEventListener('click',()=>void showAccountLibrary(c.id));nav.append(button);
+  }
+  section.append(nav);
+ }else{
+  attendant.append(element('span','關於'+view.chapter.title+'的內容，找到了以下的書籍。'));
+  const back=element('button','[回到項目列表]');back.type='button';back.addEventListener('click',()=>void showAccountLibrary());section.append(attendant,back);
+  const body=element('pre');body.className='account-library-body';
+  for(const part of view.chapter.parts)body.append(element(part.heading?'strong':'span',part.text));
+  section.append(body);
+ }
+}
 function positive(raw){
  return /^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
 }
@@ -348,6 +377,7 @@ sweep.addEventListener('submit',e=>{
 });
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
+const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){
  const option=document.createElement('option');option.value=String(i);option.textContent='圖片'+i;
  registration.elements.icon.append(option);

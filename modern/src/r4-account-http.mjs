@@ -51,16 +51,25 @@ function resultStatus(code){
  if(code==='PERSISTENCE_REJECTED')return 503;
  return 409;
 }
-export function createAccountHttpHandler({publisher,sessions,origin,useResultPresenter=null}={}){
+export function createAccountHttpHandler({publisher,sessions,origin,useResultPresenter=null,library=null}={}){
  if(!isStableOwnerSessionAuthority(sessions)||typeof publisher?.readOwnerCommerce!=='function'||typeof publisher?.status!=='function'||
     typeof origin!=='string'||!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin)||Number(new URL(origin).port)>65535)
    throw new TypeError('trusted local account authority required');
+ if(library!==null&&typeof library!=='function')throw new TypeError('trusted library projection required');
  if(useResultPresenter!==null&&typeof useResultPresenter!=='function')throw new TypeError('trusted USE presentation required');
  const host=new URL(origin).host;
  return async function handler(req,res){
   try{
    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+   // Original library is static public guidance, not a main.cgi Turn or owner read.
+   if(typeof req.url==='string'&&(req.url==='/api/account/library'||req.url.startsWith('/api/account/library?'))){
+     if(!library)return deny(res,404,'NOT_FOUND');
+     if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
+     const match=/^\/api\/account\/library(?:\?t=([0-7]))?$/.exec(req.url);
+     if(!match)return deny(res,400,'BAD_REQUEST');
+     return send(res,200,library(match[1]===undefined?null:Number(match[1])));
+   }
    if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
    const path=req.url.slice('/api/account'.length);
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,

@@ -175,3 +175,26 @@ jobs:
         env:
           AKIMONO_E27_CHECKOUT: ${{ github.workspace }}/e27
         run: node --test tests/offline/d103-e27-world-initialization.test.mjs
+
+  f71-focused-native-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact native source and focused integration
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object custom/library.cgi)" = b2f6bd867fb87fd3bd7153b0fdb173de97726e76
+          test "$(git hash-object custom/inc-item-data.cgi)" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+          test "$(git hash-object locale/zh_TW.po)" = 0504de7384a45b3fcf11003e0c5b984e638846b4
+          cd modern
+          node --test tests/f69-account-use-result.test.mjs tests/r4-normal-commerce-use-result.test.mjs tests/r2-career-change-source.test.mjs tests/f71-account-library-http.test.mjs
+          node --test --test-name-pattern='F70 controlled' tests/r4-account-registration-publication.test.mjs

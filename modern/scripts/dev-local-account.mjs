@@ -20,6 +20,7 @@ import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator}
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
+import {reviewOriginalLibrary,describeOriginalLibrary} from '../src/original-library-view.mjs';
 import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 
@@ -205,6 +206,7 @@ const port=Number(env.AKIMONO_PORT??'4173');
 if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
 let server,opened;
 try{
+ const libraryReview=reviewOriginalLibrary(normalizeLocalSourceText(await readFile(new URL('custom/library.cgi',root),'utf8')));
  const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
  opened=await openAccountWorld({directory:env.AKIMONO_SAVE_DIR,enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',enableReviewedStableCareerChange:env.AKIMONO_REVIEWED_CAREER_CHANGE==='1'});
  const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
@@ -229,7 +231,7 @@ try{
   submitSource:sources.originalUseSubmitSource,useSource:sources.originalUseSource,itemDsl:sources.itemDsl,
   compilerSource:sources.originalCompilerSource,calcSource:sources.originalBuyCalcSource,readSource:sources.originalDataReadSource,
   localeSource:sources.coreLocaleSource}):null;
- const accountHandler=createAccountHttpHandler({publisher,sessions,origin,useResultPresenter});
+ const accountHandler=createAccountHttpHandler({publisher,sessions,origin,useResultPresenter,library:id=>describeOriginalLibrary(libraryReview,id)});
  handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
  let stopping=false;
  function stop(){

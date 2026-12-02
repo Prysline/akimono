@@ -215,6 +215,15 @@ const success=(path,v,payload)=>{
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
    {kind:'ok',revision:v.revision}:uncertain();
 };
+function libraryView(v,id){
+ if(v?.source!=='frozen-standard-library.v1')return null;
+ if(id===null)return exact(v,'chapters,source')&&Array.isArray(v.chapters)&&v.chapters.length===8&&
+  v.chapters.every((c,i)=>exact(c,'id,title')&&c.id===i&&label(c.title)&&c.title.length>0)?{chapters:v.chapters.map(c=>({id:c.id,title:c.title}))}:null;
+ const c=v.chapter;
+ return exact(v,'chapter,source')&&exact(c,'id,parts,title')&&c.id===id&&label(c.title)&&Array.isArray(c.parts)&&c.parts.length>0&&
+  c.parts.every(p=>exact(p,'heading,text')&&typeof p.heading==='boolean'&&label(p.text)&&!/[<>]/.test(p.text))?
+  {chapter:{id:c.id,title:c.title,parts:c.parts.map(p=>({heading:p.heading,text:p.text}))}}:null;
+}
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
    try{
@@ -229,6 +238,14 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    }catch{return uncertain();}
  }
  return Object.freeze({
+   library:async(id=null)=>{
+    if(id!==null&&(!integer(id)||id>7))return uncertain();
+    try{
+     const response=await fetcher('/api/account/library'+(id===null?'':'?t='+id),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json(),view=response.status===200?libraryView(v,id):null;
+     return view?{kind:'ok',...view}:uncertain();
+    }catch{return uncertain();}
+   },
    status:()=>request('status'),
    commerce:()=>request('commerce'),
    login:({ownerName,password})=>request('login',{ownerName,password}),

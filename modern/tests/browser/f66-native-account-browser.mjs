@@ -86,6 +86,23 @@ try{
   assert.equal(await status(origin),1);
   browser=await chromium.launch({headless:true});
   let context=await browser.newContext(),page=await pageFor(origin,context);
+  stage='original library guest navigation';
+  const libraryStart=await status(origin);
+  const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
+  await page.locator('#account-library-open').click();
+  const panel=page.locator('#account-library-panel');await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
+  for(const chapter of libraryIndex.chapters){
+   await panel.getByRole('button',{name:'●'+chapter.title,exact:true}).click();
+   const v=await (await fetch(origin+'/api/account/library?t='+chapter.id)).json();
+   await panel.locator('pre').waitFor();
+   assert.equal(await panel.locator('pre').textContent(),v.chapter.parts.map(p=>p.text).join(''));
+   await panel.getByRole('button',{name:'[回到項目列表]',exact:true}).click();
+   await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
+  }
+  const libAsset='assets/image/kao/kaolib.png',libBytes=await readFile(join(sourceRoot,libAsset));
+  const libResponse=await fetch(origin+'/'+libAsset);assert.equal(libResponse.status,200);assert.deepEqual(Buffer.from(await libResponse.arrayBuffer()),libBytes);
+  assert.equal(createHash('sha256').update(libBytes).digest('hex'),manifest.assets[libAsset.slice(7)].sha256);
+  assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
   stage='registration';
   await page.locator('#account-register input[name=ownerName]').fill('f56owner');
   await page.locator('#account-register input[name=shopName]').fill('f56 source shop');

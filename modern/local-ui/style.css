@@ -523,3 +523,7 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .postal-compose-table th{font-weight:bold;white-space:nowrap}
 .postal-compose-table .postal-field{justify-content:flex-start;margin:2px 0}
 .postal-compose-table input,.postal-compose-table select{max-width:100%}
+
+/* F71 source library line breaks, safe text and fixed portrait. */
+.account-library-body { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
+#account-library-panel img { vertical-align: middle; margin-right: 0.5rem; }
