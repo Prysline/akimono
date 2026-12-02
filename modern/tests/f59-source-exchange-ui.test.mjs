@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../local-ui/index.html',import.meta.url),'utf8');
+const node=tag=>({tag,children:[],textContent:'',append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+const flat=n=>[n,...n.children.flatMap(flat)];
+const logic=app.slice(app.indexOf('function sourceExchangeForm('),app.indexOf('function syncSourceExchange('));
+const {sourceStreetBoardModel,sourceGuildBoardModel,sourceWisModel,renderSourceExchange}=new Function('document','mountSourceRaster',logic+';return {sourceStreetBoardModel,sourceGuildBoardModel,sourceWisModel,renderSourceExchange}')({createElement:node},(p,path)=>{const n=node('img');n.src=path;p.append(n);return n});
+const field=(type,name,value=null,size=null)=>({type,name,value,size});
+const form=(route,fields,extra={})=>({action:'action.cgi',route,fields,...extra});
+const hidden=(name,value)=>field('hidden',name,value);
+const submit=value=>field('submit',null,value);
+const r={no:20,parentNo:null,rootNo:20,depth:0,subject:'題目',name:'甲店',town:'標準街',timeLabel:'01/12 01:00',new:true,category:2,categoryLabel:'質問',admin:false,link:{route:'treebbs',mode:'msgview',no:20,reno:'no',oya:20,page:0},threadLink:{route:'treebbs',mode:'allread',no:20,page:0}};
+const tree=()=>({committable:false,mode:'msgview',page:0,reason:null,rows:[r,{...r,no:19,depth:1,parentNo:20,subject:'Re: 題目',threadLink:null,new:false}],articles:[{...r,body:[{type:'text',text:'<tag>'},{type:'break'},{type:'link',text:'https://example.com/a?x=1&y=2',url:'https://example.com/a?x=1&y=2'},{type:'link',text:'https://a@b.example',url:'https://a@b.example'}]}],forms:[form('treebbs',[hidden('mode','form'),hidden('name','甲店'),field('text','sub','Re: 題目',38),{type:'textarea',name:'message',value:'',rows:10,cols:62,wrap:'soft'},{type:'select',name:'smail',options:['(選択)','連絡','質問','回答','参考','依頼','意見','感想','取引','解決','その他'].map((label,value)=>({label,value}))},submit(' 記事を投稿する ')],{enctype:'multipart/form-data'})]});
+test('F59 street board typed text, breaks, safe external links and original disabled reply fields',()=>{
+ const p=node('div'),v=tree();renderSourceExchange(p,sourceStreetBoardModel(v));const a=flat(p);
+ assert.ok(a.some(n=>n.textContent==='<tag>'&&n.tag==='span'));assert.ok(a.some(n=>n.tag==='br'));
+ assert.equal(a.filter(n=>n.tag==='a').length,1);assert.equal(a.find(n=>n.tag==='a').href,'https://example.com/a?x=1&y=2');assert.equal(a.find(n=>n.tag==='a').referrerPolicy,'no-referrer');
+ assert.ok(a.some(n=>n.name==='sub'&&n.value==='Re: 題目'&&n.size===38&&n.disabled));assert.ok(a.some(n=>n.tag==='textarea'&&n.rows===10&&n.cols===62&&n.disabled));
+ assert.equal(a.filter(n=>n.tag==='option').length,11);assert.ok(!a.some(n=>n.tag==='form'||n.name==='mode'||n.name==='name'));
+ assert.ok(a.filter(n=>['button','input','select','textarea'].includes(n.tag)).every(n=>n.disabled));
+ v.articles[0].body=[{type:'link',text:'javascript:x',url:'javascript:x'}];assert.equal(sourceStreetBoardModel(v),null);
+});
+test('F59 guild board and wis preserve original rows, source target order, form limit, denial and no mutation',()=>{
+ const p=node('div'),v={board:{committable:false,reason:null,page:0,guild:'g',guildName:'公會',error:null,rows:[{no:4,icon:3,town:'街',shopname:'★管理者',name:'',timeLabel:'01/12 01:00',message:'<話>'}],forms:[form('gd-bbs',[hidden('code','g'),field('text','msg','draft',50),submit('書込')],{maxCharacters:180})],pages:[]}};
+ renderSourceExchange(p,sourceGuildBoardModel(v));let a=flat(p);assert.ok(a.some(n=>n.textContent==='<話>'));assert.ok(a.some(n=>n.name==='msg'&&n.value==='draft'&&n.size===50));assert.ok(a.some(n=>n.textContent==='來源字數上限：180'));
+ renderSourceExchange(p,sourceGuildBoardModel({board:{committable:false,reason:'使用不可です',rows:[],forms:[],pages:[]}}));assert.equal(flat(p).filter(n=>n.tag==='input').length,0);
+ const wis={committable:false,messages:['原文提示'],forms:[form('wis',[hidden('mode','plus'),{type:'select',name:'to',options:[{value:-1,label:'－－相手選択－－'},{value:101,label:'乙店'},{value:100,label:'甲店'}]},field('text','msg',null,60),hidden('form','plus'),submit('送信')],{maxCharacters:72})]};
+ renderSourceExchange(p,sourceWisModel(wis));a=flat(p);assert.deepEqual(a.filter(n=>n.tag==='option').map(n=>n.value),['-1','101','100']);
+ assert.ok(a.some(n=>n.textContent==='來源字數上限：72'));assert.ok(a.filter(n=>['input','select','button'].includes(n.tag)).every(n=>n.disabled));
+ assert.ok(!a.some(n=>n.tag==='form'||n.name==='mode'));wis.forms[0].fields[1].options[2].value=101;assert.equal(sourceWisModel(wis),null);
+ assert.ok(html.includes('id="board-tab" disabled'));assert.ok(html.includes('id="wis-tab" disabled'));assert.ok(app.includes("boardAvailable&&t.route==='treebbs'?'board'"));
+});

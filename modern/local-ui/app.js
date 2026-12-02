@@ -35,7 +35,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')];
 const groups=[...document.querySelectorAll('[data-group]')];
 const groupNames={self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'};
 const tabNames={shop:'店內',stock:'倉庫',market:'市場',survey:'行情調查',
-  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',guild:'公會',arena:'競技場',item:'商品明細',use:'操作明細','use-result':'操作結果'};
+  balance:'收支',sweep:'掃除',library:'圖書館',staff:'開發人員名錄',town:'風景',hometown:'住宅地',postal:'郵局',dwarf:'宅配',church:'教會',request:'委託所',lord:'領主邸',army:'傭兵所',guild:'公會',arena:'競技場',board:'留言板',wis:'私訊',item:'商品明細',use:'操作明細','use-result':'操作結果'};
 function syncStatusVisibility(){
   // The short global owner strip is redundant on the shop and balance pages.
   $('status-summary').hidden=!snapshot?.shop||
@@ -82,10 +82,10 @@ function updateNavigation(){
 }
 function selectTab(name,libraryChapter=null){
   if(!Object.hasOwn(tabNames,name))return;
-  if(['town','hometown','postal','dwarf','church','request','lord','army','guild','arena'].includes(name)&&$(name+'-tab').disabled)return;
+  if(['town','hometown','postal','dwarf','church','request','lord','army','guild','arena','board','wis'].includes(name)&&$(name+'-tab').disabled)return;
   currentTab=name;
   if(name!=='stock'&&name!=='item')pendingShelfIndex=null;
-  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army','guild','arena'].includes(name)?'facility':['postal','dwarf'].includes(name)?'social':'self';
+  currentGroup=['market','survey','request'].includes(name)?'trade':['library','town','staff'].includes(name)?'info':['hometown','church','lord','army','guild','arena'].includes(name)?'facility':['postal','dwarf','board','wis'].includes(name)?'social':'self';
   if(name==='library')void renderLibrary(libraryChapter);
   updateNavigation();
 }
@@ -292,7 +292,7 @@ function sourceMapModel(kind,v,nowSeconds=null){
   }
   return null;
 }
-function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false,guildAvailable=false,arenaAvailable=false){
+function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvailable=false,lordAvailable=false,armyAvailable=false,guildAvailable=false,arenaAvailable=false,boardAvailable=false){
   parent.replaceChildren();
   if(!model)return;
   const el=(tag,cls='')=>{const n=document.createElement(tag);n.className=cls;return n;};
@@ -313,7 +313,7 @@ function renderSourceMap(parent,model,navigate,churchAvailable=false,requestAvai
   };
   const tile=(td,t)=>{
     const isLink=t.route!==null&&t.route!==undefined;
-    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':guildAvailable&&t.route==='gd'?'guild':arenaAvailable&&t.route==='slime'?'arena':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
+    const tab=t.route==='shop-m'?'market':t.route==='action.cgi?key=library'?'library':requestAvailable&&t.route==='req'?'request':lordAvailable&&t.route==='lord'?'lord':armyAvailable&&t.route==='army'?'army':guildAvailable&&t.route==='gd'?'guild':arenaAvailable&&t.route==='slime'?'arena':boardAvailable&&t.route==='treebbs'?'board':churchAvailable&&t.route?.route==='bride'&&Object.keys(t.route).length===1?'church':null;
     const host=el(isLink?'button':'span','source-map-tile');
     if(isLink){host.type='button';host.disabled=!tab;host.setAttribute('aria-label',t.label);
       if(tab)host.addEventListener('click',()=>navigate(tab));
@@ -393,7 +393,7 @@ function syncSourceMaps(s){
       $('home-town-link').title=model?'':'尚未取得原版伺服器地圖資料。';
     }
     text(kind+'-status',model?'':'尚未取得原版伺服器地圖資料。');
-    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)),Boolean(sourceGuildModel(s?.guildView)),Boolean(sourceArenaModel(s?.arenaView)));
+    renderSourceMap($(kind+'-map'),model,selectTab,sourceHouseModel(s?.houseView)?.view==='church',sourceRequestModel(s?.requestView)?.view==='list',Boolean(sourceLordModel(s?.lordView)?.fiscal),Boolean(sourceArmyModel(s?.armyView)),Boolean(sourceGuildModel(s?.guildView)),Boolean(sourceArenaModel(s?.arenaView)),Boolean(sourceStreetBoardModel(s?.streetBoardView)));
   }
 }
 // B postal view projection. Only D may supply authorized mailbox data,
@@ -1071,7 +1071,7 @@ function syncSourceArmy(s){
 function sourceGuildModel(v){
  const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
   code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x),bool=x=>typeof x==='boolean';
- if(v?.detail!==undefined||!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
+ if(v?.detail!==undefined||v?.board!==undefined||!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
   q.commandsVisible!==(q.mode==='headquarters')||!Array.isArray(q.menu)||!Array.isArray(q.rows))return null;
  const query={gd:[''], 'gd-m':['','&mode=submit'],'gd-f':[''],'gd-bbs':[''],'gd-i':['&cmd=info'],'gd-e':['&mode=submit','&mode=leave']};
  if(q.menu.length===0||q.menu[0]?.route!=='gd'||q.menu.some(m=>!m||!str(m.label)||!str(m.route)||
@@ -1142,7 +1142,7 @@ function renderSourceGuild(parent,v){
 function sourceGuildDetailModel(v){
  const q=v?.detail,nat=x=>Number.isSafeInteger(x)&&x>=0,id=x=>nat(x)&&x>0,str=x=>typeof x==='string',
   code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x);
- if(v?.hall!==undefined||!q||q.committable!==false||!code(q.guild)||
+ if(v?.hall!==undefined||v?.board!==undefined||!q||q.committable!==false||!code(q.guild)||
     ![q.name,q.representative,q.appeal,q.needed].every(str)||!q.leader||
     !str(q.leader.name)||!str(q.leader.townName)||!code(q.leader.street)||
     !(q.homepage===null||(q.homepage?.route==='jump'&&q.homepage.guild===q.guild&&Object.keys(q.homepage).length===2))||
@@ -1203,10 +1203,11 @@ function renderSourceGuildDetail(parent,v,catalog=[]){
  parent.append(t);pages();
 }
 function syncSourceGuild(s){
- const model=sourceGuildModel(s?.guildView),detail=sourceGuildDetailModel(s?.guildView);
- $('guild-tab').disabled=!model&&!detail;
- text('guild-status',model||detail?'原版公會資料；頁面切換及操作尚待正式介面。':'尚未取得原版伺服器公會資料。');
- if(detail)renderSourceGuildDetail($('guild-view'),detail,Array.isArray(s?.itemCatalog)?s.itemCatalog:[]);
+ const model=sourceGuildModel(s?.guildView),detail=sourceGuildDetailModel(s?.guildView),board=sourceGuildBoardModel(s?.guildView);
+ $('guild-tab').disabled=!model&&!detail&&!board;
+ text('guild-status',model||detail||board?'原版公會資料；頁面切換及操作尚待正式介面。':'尚未取得原版伺服器公會資料。');
+ if(board)renderSourceExchange($('guild-view'),board);
+ else if(detail)renderSourceGuildDetail($('guild-view'),detail,Array.isArray(s?.itemCatalog)?s.itemCatalog:[]);
  else renderSourceGuild($('guild-view'),model);
 }
 // B public slime-l and rd: no source HTML execution or request dispatch.
@@ -1300,6 +1301,137 @@ function syncSourceArena(s){
  $('arena-tab').disabled=!model;
  text('arena-status',model?'原版競技場公開資料；切換、育成及交易待正式介面。':'尚未取得原版伺服器競技場資料。');
  renderSourceArena($('arena-view'),model);
+}
+// B treebbs/gd-bbs/wis source views. Only source text and reviewed visible
+// fields are rendered; hidden fields and game submit routes are never mounted.
+function sourceExchangeForm(f,kind){
+ const str=x=>typeof x==='string',nat=x=>Number.isSafeInteger(x)&&x>=0;
+ const route={street:'treebbs',guild:'gd-bbs',wis:'wis'}[kind];
+ if(!f||f.action!=='action.cgi'||f.route!==route||!Array.isArray(f.fields))return null;
+ const visible=f.fields.filter(x=>x?.type!=='hidden');
+ if(f.fields.some(x=>!x||typeof x.type!=='string'||(x.type==='hidden'&&(!str(x.name)||!str(x.value)))))return null;
+ const txt=(x,n,size)=>x?.type==='text'&&x.name===n&&x.size===size&&(x.value===null||str(x.value));
+ const submit=x=>x?.type==='submit'&&x.name===null&&str(x.value);
+ const options=x=>x?.type==='select'&&Array.isArray(x.options)&&x.options.every(o=>o&&Number.isSafeInteger(o.value)&&str(o.label));
+ if(kind==='street'){
+  if(visible.length===1&&submit(visible[0])&&['前ページ','次ページ'].includes(visible[0].value))return {fields:visible.map(x=>({type:x.type,value:x.value}))};
+  const [sub,msg,cat,button]=visible;
+  const labels=['(選択)','連絡','質問','回答','参考','依頼','意見','感想','取引','解決','その他'];
+  if(visible.length!==4||f.enctype!=='multipart/form-data'||!txt(sub,'sub',38)||
+     msg?.type!=='textarea'||msg.name!=='message'||msg.rows!==10||msg.cols!==62||msg.wrap!=='soft'||!str(msg.value)||
+     !options(cat)||cat.name!=='smail'||cat.options.length!==labels.length||
+     cat.options.some((o,i)=>o.value!==i||o.label!==labels[i])||!submit(button)||button.value!==' 記事を投稿する ')return null;
+ }else if(kind==='guild'){
+  if(visible.length!==2||!txt(visible[0],'msg',50)||!submit(visible[1])||visible[1].value!=='書込'||f.maxCharacters!==180)return null;
+ }else{
+  const [to,msg,button]=visible;
+  if(visible.length!==3||!options(to)||to.name!=='to'||to.options.length<2||to.options[0].value!==-1||
+     to.options.slice(1).some(o=>!nat(o.value)||o.value===0)||new Set(to.options.map(o=>o.value)).size!==to.options.length||
+     !txt(msg,'msg',60)||!submit(button)||button.value!=='送信'||f.maxCharacters!==72)return null;
+ }
+ return {fields:visible.map(x=>({type:x.type,name:x.name,value:x.value,size:x.size,
+   ...(x.type==='textarea'?{rows:x.rows,cols:x.cols,wrap:x.wrap}:{}),
+   ...(x.type==='select'?{options:x.options.map(o=>({value:o.value,label:o.label}))}:{})})),maxCharacters:f.maxCharacters??null};
+}
+function sourceStreetBoardModel(q){
+ const nat=n=>Number.isSafeInteger(n)&&n>=0,id=n=>nat(n)&&n>0,str=x=>typeof x==='string';
+ if(!q||q.committable!==false||!['list','msgview','allread','formview'].includes(q.mode)||!nat(q.page)||
+    !(q.reason===null||str(q.reason))||!Array.isArray(q.rows)||!Array.isArray(q.articles)||!Array.isArray(q.forms))return null;
+ function row(r,article=false){
+  if(!r||!id(r.no)||!id(r.rootNo)||!(r.parentNo===null||nat(r.parentNo))||!nat(r.depth)||!nat(r.category)||
+    ![r.subject,r.name,r.town,r.timeLabel,r.categoryLabel].every(str)||typeof r.new!=='boolean'||typeof r.admin!=='boolean')return null;
+  const out={no:r.no,rootNo:r.rootNo,parentNo:r.parentNo,depth:r.depth,subject:r.subject,name:r.name,town:r.town,timeLabel:r.timeLabel,
+   categoryLabel:r.categoryLabel,new:r.new,admin:r.admin,selected:r.selected===true,threadLink:r.threadLink?.route==='treebbs'&&r.threadLink.mode==='allread'&&r.threadLink.no===r.no};
+  if(article){
+   if(!Array.isArray(r.body)||r.body.some(t=>!t||!(t.type==='break'||t.type==='text'&&str(t.text)||t.type==='link'&&str(t.text)&&str(t.url)&&t.text===t.url&&/^https?:\/\//.test(t.url))))return null;
+   out.body=r.body.map(t=>t.type==='break'?{type:'break'}:t.type==='text'?{type:'text',text:t.text}:{type:'link',text:t.text,url:t.url});
+  }
+  return out;
+ }
+ const rows=q.rows.map(r=>row(r)),articles=q.articles.map(r=>row(r,true)),forms=q.forms.map(f=>sourceExchangeForm(f,'street'));
+ if([...rows,...articles,...forms].some(r=>!r))return null;
+ if(q.mode==='list'&&(!nat(q.topicCount)||!Array.isArray(q.pages)||
+    q.pages.some((p,i)=>!p||p.label!==i+1||p.page!==i*10||p.selected!==(p.page===q.page)||p.link?.route!=='treebbs'||p.link.page!==p.page)))return null;
+ if(q.mode==='list'&&articles.length||q.mode==='formview'&&(rows.length||articles.length)||q.mode==='allread'&&forms.length)return null;
+ return {kind:'street',mode:q.mode,page:q.page,reason:q.reason,rows,articles,forms,
+  pages:q.mode==='list'?q.pages.map(p=>({label:String(p.label),selected:p.selected})):[]};
+}
+function sourceGuildBoardModel(v){
+ const q=v?.board,nat=n=>Number.isSafeInteger(n)&&n>=0,str=x=>typeof x==='string';
+ if(v?.hall!==undefined||v?.detail!==undefined||!q||q.committable!==false||!(q.reason===null||str(q.reason))||
+    !Array.isArray(q.rows)||!Array.isArray(q.forms)||!Array.isArray(q.pages))return null;
+ if(q.reason!==null)return q.rows.length||q.forms.length||q.pages.length?null:{kind:'guild',reason:q.reason,rows:[],forms:[],pages:[]};
+ if(!nat(q.page)||!str(q.guild)||!str(q.guildName)||!(q.error===null||str(q.error))||q.rows.length>10||
+    q.rows.some(r=>!r||!nat(r.no)||!nat(r.icon)||![r.town,r.shopname,r.name,r.timeLabel,r.message].every(str))||
+    q.forms.length!==1||q.pages.some(p=>!p||!str(p.label)||!nat(p.page)||typeof p.disabled!=='boolean'||
+     (p.disabled?p.link!==null:p.link?.route!=='gd-bbs'||p.link.lpg!==p.page)))return null;
+ const form=sourceExchangeForm(q.forms[0],'guild');if(!form)return null;
+ return {kind:'guild',reason:null,guildName:q.guildName,error:q.error,
+  rows:q.rows.map(({no,icon,town,shopname,name,timeLabel,message})=>({no,icon,town,shopname,name,timeLabel,message})),
+  forms:[form],pages:q.pages.map(p=>({label:p.label,selected:p.disabled}))};
+}
+function sourceWisModel(q){
+ if(!q||q.committable!==false||!Array.isArray(q.messages)||q.messages.some(m=>typeof m!=='string')||
+    !Array.isArray(q.forms)||q.forms.length!==1)return null;
+ const form=sourceExchangeForm(q.forms[0],'wis');return form?{kind:'wis',messages:[...q.messages],forms:[form]}:null;
+}
+function renderSourceExchange(parent,v){
+ parent.replaceChildren();if(!v)return;
+ const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
+ const btn=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
+ if(v.reason!==undefined&&v.reason!==null){parent.append(el('p',v.reason));return;}
+ const pages=()=>{if(v.pages?.length){const nav=el('nav','','postal-letter');for(const p of v.pages)nav.append(btn(p.label));parent.append(nav);}};
+ if(v.kind==='street'){
+  const nav=el('nav','','postal-letter');nav.append(btn('留言一覽'),btn('發表文章'));parent.append(nav);
+  pages();
+  if(v.rows.length){
+   const list=el('div','','postal-letter');
+   for(const r of v.rows){const line=el('p');line.append(el('span','　'.repeat(Math.min(r.depth,50))+(r.new?'NEW ':'')),
+     btn(r.subject),el('span',' '+r.categoryLabel+' '+r.name+'（'+r.town+'） '+r.timeLabel));
+    if(r.threadLink)line.append(btn('閱讀整串'));list.append(line);}
+   parent.append(list);
+  }
+  for(const r of v.articles){
+   const a=el('article','','postal-letter');a.append(el('h4',r.subject),el('p',r.name+'（'+r.town+'） '+r.timeLabel));
+   const body=el('div');
+   for(const t of r.body){
+    if(t.type==='break'){body.append(el('br'));continue;}
+    // Only source HTTP(S) tokens with a simple host and no credentials can open.
+    if(t.type==='link'&&/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][\w.~\-\/?&=;#:%+@]*)?$/.test(t.url)){
+     const link=el('a',t.text);link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';body.append(link);
+    }else body.append(el('span',t.text));
+   }
+   a.append(body);parent.append(a);
+  }
+ }else if(v.kind==='guild'){
+  parent.append(el('h3',v.guildName+'作戰室'));
+  if(v.error!==null)parent.append(el('p',v.error));
+  pages();
+  for(const r of v.rows){const a=el('article','','postal-letter');
+   if(r.icon>=1&&r.icon<=25)mountSourceRaster(a,'image/kao/kao'+r.icon+'.png',{alt:''});
+   a.append(el('p','No.'+r.no+' '+r.shopname+' '+r.name+'（'+r.town+'） '+r.timeLabel),el('p',r.message));parent.append(a);}
+ }else for(const m of v.messages)parent.append(el('p',m));
+ for(const f of v.forms){
+  const section=el('section','','postal-letter');
+  for(const field of f.fields){
+   if(field.type==='submit'){section.append(btn(field.value));continue;}
+   const label=el('label',({sub:'標題',message:'內容',smail:'分類',msg:'訊息',to:'對象'})[field.name]??field.name,'postal-field');
+   const input=el(field.type==='select'?'select':field.type==='textarea'?'textarea':'input');input.disabled=true;input.name=field.name;
+   if(field.type==='select')for(const o of field.options){const opt=el('option',o.label);opt.value=String(o.value);input.append(opt);}
+   else{input.value=field.value??'';if(field.type==='textarea'){input.rows=field.rows;input.cols=field.cols;input.wrap=field.wrap;}else{input.type='text';input.size=field.size;}}
+   label.append(input);section.append(label);
+  }
+  if(f.maxCharacters!==null&&f.maxCharacters!==undefined)section.append(el('p','來源字數上限：'+f.maxCharacters));
+  parent.append(section);
+ }
+ if(v.kind!=='wis')pages();
+}
+function syncSourceExchange(s){
+ const board=sourceStreetBoardModel(s?.streetBoardView),wis=sourceWisModel(s?.wisView);
+ $('board-tab').disabled=!board;$('wis-tab').disabled=!wis;
+ text('board-status',board?'原版留言板來源；發文與切換待正式介面。':'尚未取得原版留言板資料。');
+ text('wis-status',wis?'原版私訊來源；送信待正式介面。':'尚未取得原版私訊資料。');
+ renderSourceExchange($('board-view'),board);renderSourceExchange($('wis-view'),wis);
 }
 function mountSourceRaster(parent,path,{className='',alt='',onLoad=()=>{}}={}){
   const allowed=path==='logo.gif'|| /^image\/dragon(?:[1-4][1-5]|w[12])\.png$/.test(path)|| ['image/kao/kaoslime2.png','image/kao/kaoslime6.png'].includes(path)||['image/kao/kaoarmy.png','image/kao/kaoguild.png','image/guild-a.png','image/guild-b.png','image/guildprize.png'].includes(path)|| /^image\/map\/dwfsign[1-4]\.png$/.test(path)||
@@ -2153,6 +2285,7 @@ function showState(s){
   syncSourceArmy(s);
   syncSourceGuild(s);
   syncSourceArena(s);
+  syncSourceExchange(s);
   renderIdentityArtwork(s);
   renderOwnerHelp(s);
   renderShopScene(s);

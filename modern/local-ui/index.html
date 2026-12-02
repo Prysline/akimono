@@ -53,8 +53,8 @@
         <span class="subgroup" data-subgroup="social" hidden>
           <button type="button" data-tab="postal" id="postal-tab" disabled>［郵局］</button>
           <button type="button" data-tab="dwarf" id="dwarf-tab" disabled>［宅配］</button>
-          <button type="button" disabled>［留言板］</button>
-          <button type="button" disabled>［私訊］</button>
+          <button type="button" data-tab="board" id="board-tab" disabled>［留言板］</button>
+          <button type="button" data-tab="wis" id="wis-tab" disabled>［私訊］</button>
         </span>
       </nav>
       <div class="location-line"><span id="menu-location">自店 &gt; 店內</span><span id="settlement-status">下次決算：未開放</span></div>
@@ -459,6 +459,12 @@
       <h2 class="section-title">● 矮人宅急便</h2>
       <p id="dwarf-status" role="status">尚未取得原版伺服器宅配資料。</p>
       <div id="dwarf-view"></div>
+    </section>
+    <section id="tab-board" class="section pane" hidden>
+      <h2 class="section-title">● 留言板</h2><p id="board-status" role="status">尚未取得原版留言板資料。</p><div id="board-view"></div>
+    </section>
+    <section id="tab-wis" class="section pane" hidden>
+      <h2 class="section-title">● 私訊</h2><p id="wis-status" role="status">尚未取得原版私訊資料。</p><div id="wis-view"></div>
     </section>
     <section id="tab-postal" class="section pane" hidden>
       <h2 class="section-title">● 郵局</h2>
