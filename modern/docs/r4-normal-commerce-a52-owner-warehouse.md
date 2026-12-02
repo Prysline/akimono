@@ -1,0 +1,5 @@
+# A52 — 多人街道認證店主倉庫與商品明細資料契約
+
+實讀原版 stock.cgi 8465b8dd3c0d2ef8c81078b617806fcc9ed469ae、item.cgi 9b4db56d6702d6b3475af0331fdcf1a27ed8d3c8、plug/market.cgi 1aca77e9b373c25e53e445d64c101a7cc2246825，以及 main.cgi f4c899ad28eb9a38445a60d3b050048f0a40528b、inc-main.cgi 5cd020011f6676ec4a8a202ab1bb28b90515ce8d、log.cgi d499068d1e8df00abbab71e7bcdbb0b1290daaf2、inc-html-log.cgi 830196aa4a1b10f26934ec34675a239b19d822f8。主頁場景/小幫手/店內速報已有 A36 及既有候選；郵件/矮人宅配 B/D；登入與 cookie 由 D 安全權威，不移植原版明文 password cookie。新聞 A44–48 已有來源候選及 CI。
+
+現有 describeOriginalWarehouse 只能取單一世界店舖；A52 新增 describeOriginalOwnerWarehouse：D 提供可信同街 active DataRead rows、ownerId、population、effective sale overlay、編譯 LIMIT。整街 GetMarketStatus 聚合共用 A47 helper，不重算新經濟規則；自店持有、EXP、當期/前期銷售、架位獨立於他店。保管倉庫固定不受 tp 影響，販賣倉庫依 tp，昨日銷量單獨不顯示；重複架及售罄架列原價，僅有貨可連 item，零相場顯示缺價，庫存被垃圾封鎖仍不刪公開市價。原版 stock graph 使用 uppoint||10，item detail 保留 raw0。desktop/mobile 共用 A48 原圖資料。DTO 不帶原始 peer row 或憑證。不改舊獨立單店 API、交易、ACL、CAS、歷史、存檔或 F UI。新增真 stock handler 受控差分；新 CI 待證。
