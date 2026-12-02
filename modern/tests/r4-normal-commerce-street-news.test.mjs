@@ -20,7 +20,7 @@ const perl=[
  'for my $k(qw(log page time)){eval $in->{$k};die $@ if $@;}',
  '@DT=@{$in->{shops}};$DT=defined($in->{ownerId})?(grep{$_->{id}==$in->{ownerId}}@DT)[0]:{id=>-1};$TZ_JST=9*3600;',
  '$MOBILE=$in->{mobile};$LIST_PAGE_ROWS=$MOBILE?5:25;$MAIN_LOG_PAGE_ROWS=10;$Q{key}=$in->{topic}?"main":"log";',
- '$Q{lmd}=$in->{mode};$Q{kw}=$in->{keyword};$Q{tgt}=$in->{target};$Q{lpg}=$in->{page};',
+ '$Q{lmd}=$in->{mode};$Q{kw}=$in->{keyword};$Q{tgt}=$in->{target};$Q{lpg}=$in->{pg};',
  '$TB="<table>";$TR="<ROW>";$TD="<cell>";$TDB="<head>";$TRE="</ROW>";$TBE="</table>";$disp="";',
  'sub GetTagA{$_[0]} @EVENTMSG=@{$in->{eventMessages}};',
  'local $/="\\n";if($in->{topic}){ReadLog($DT->{id},0,"",$DT->{shopname})}else{ReadLog($DT->{id},$Q{lmd},$Q{kw},$Q{tgt})}',
@@ -28,7 +28,7 @@ const perl=[
 ].join('\n');
 const args={reviewed,shops,live,nowSeconds:1000,eventState:{'boom-posyon':1100}};
 function original(a,v){
- return JSON.parse(execFileSync('perl',['-e',perl],{encoding:'utf8',input:JSON.stringify({...a,reviewed:undefined,labels,log:sources.logSource,page:sources.newsPageSource,time:sources.newsTimeSource,html:sources.newsHtmlSource,eventMessages:v.eventMessages})}));
+ return JSON.parse(execFileSync('perl',['-e',perl],{encoding:'utf8',input:JSON.stringify({...a,pg:a.page,reviewed:undefined,labels,log:sources.logSource,page:sources.newsPageSource,time:sources.newsTimeSource,html:sources.newsHtmlSource,eventMessages:v.eventMessages})}));
 }
 test('A53 original guest and authenticated street newspaper preserve visibility and exact message rendering',()=>{
  const before=structuredClone({shops,live});

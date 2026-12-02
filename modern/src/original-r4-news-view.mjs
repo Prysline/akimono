@@ -114,7 +114,7 @@ export function describeOriginalStreetNews({reviewed,shops,ownerId=null,live,now
  }
  const {rows:found,...paging}=filtered;
  return {source:reviewed.source,title:topic?labels['%1の出来事'].replace('%1',owner.shopname):labels['●新聞：速報'],
-  guest:owner===null,mobile,topic,pageRows,...paging,
+  guest:owner===null,mobile,topic,pageRows,...paging,...(topic?{page:0,pageMax:0,pagePrev:0,pageNext:0}:{}),
   pageNumbers:topic||!paging.pageMax?[]:sourcePageNumbers(paging.page,paging.pageMax),
   search:topic?null:{mode:q.mode,keyword:q.keyword,target:q.target,targets:[{name:'',label:labels['全']},...shops.map(s=>({name:s.shopname,label:s.shopname}))],modes:['全','重要','情報','行動'].map((k,value)=>({value,label:labels[k]})),submitLabel:labels['検索']},
   eventMessages:topic?[]:eventMessages,rows:found.map(publicRow),
