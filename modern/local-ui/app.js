@@ -1067,6 +1067,45 @@ function syncSourceArmy(s){
  text('army-status',model?'原版傭兵資料；全部操作尚待正式介面。':'尚未取得原版伺服器傭兵資料。');
  renderSourceArmy($('army-view'),model);
 }
+// B inc-gd-command: source-ordered, read-only form preview; no authority or CGI action.
+function sourceGuildCommandsModel(q){
+ const keys=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===k;
+ const integer=Number.isSafeInteger;
+ const reasons={'資金の余裕がありません':'資金不足','肩書きがつかないと実行できません':'請輸入頭銜','時間が足りません':'所需時間不足','相手がいません':'沒有對象','増強の必要がありません':'沒有提高的必要性'};
+ if(!keys(q,'break,committable,force,fund')||q.committable!==false)return null;
+ const f=q.fund,b=q.break,a=q.force;
+ if(!keys(f,'options,reason')||!Array.isArray(f.options)||
+   (f.reason!==null?(f.reason!=='資金の余裕がありません'||f.options.length!==0):
+     (f.options.length<2||f.options.length>6||f.options.some((o,i)=>!keys(o,'label,value')||!integer(o.value)||
+       (i===0?(o.value!==0||o.label!==''):(o.value<=f.options[i-1].value||
+       ![String(o.value),String(o.value)+'(最大額)'].includes(o.label)))))))return null;
+ const blocked=['肩書きがつかないと実行できません','時間が足りません'];
+ if(!keys(b,'reason,targets,timeSeconds')||!Array.isArray(b.targets)||
+   (b.reason!==null?(![...blocked,'相手がいません'].includes(b.reason)||b.timeSeconds!==null||b.targets.length!==0):
+     (b.timeSeconds!==10800||b.targets.length<2||new Set(b.targets.map(t=>t?.value)).size!==b.targets.length||
+     b.targets.some((t,i)=>!keys(t,'label,value')||typeof t.label!=='string'||(i===0?t.value!==''||t.label!=='':typeof t.value!=='string'||!/^[a-z][a-z0-9_]*$/.test(t.value))))))return null;
+ if(a!==null&&(!keys(a,'reason,timeSeconds,treasuryDivisor')||
+   (a.reason!==null?(![...blocked,'増強の必要がありません'].includes(a.reason)||a.timeSeconds!==null||a.treasuryDivisor!==null):
+     a.timeSeconds!==10800||a.treasuryDivisor!==4)))return null;
+ return {fund:{reason:f.reason===null?null:reasons[f.reason],options:f.options.map(o=>({value:o.value,label:o.label.replace('(最大額)','(最大值)')}))},
+  break:{reason:b.reason===null?null:reasons[b.reason],targets:b.targets.map(t=>({value:t.value,label:t.label})),timeSeconds:b.timeSeconds},
+  force:a===null?null:{reason:a.reason===null?null:reasons[a.reason],timeSeconds:a.timeSeconds,treasuryDivisor:a.treasuryDivisor}};
+}
+function renderSourceGuildCommands(parent,v,guildName){
+ const el=(tag,value='')=>{const n=document.createElement(tag);n.textContent=value;return n;};
+ const section=(title,reason)=>{const s=el('div');s.className='postal-letter';s.append(el('h4','●'+title));if(reason!==null)s.append(el('p',reason));parent.append(s);return s;};
+ const select=(rows,label)=>{const s=el('select');s.disabled=true;s.setAttribute('aria-label',label);for(const row of rows){const o=el('option',row.label);o.value=String(row.value);s.append(o);}return s;};
+ const button=label=>{const n=el('button',label);n.type='button';n.disabled=true;return n;};
+ const time=seconds=>el('span','（消耗時間：'+seconds+' 秒）');
+ const fund=section('商會捐款',v.fund.reason);
+ if(v.fund.reason===null){const input=el('input');input.disabled=true;input.size=7;input.setAttribute('aria-label','自訂捐款金額');
+  fund.append(select(v.fund.options,'捐款金額'),el('span',' 或 '),input,button('捐款'));}
+ const br=section('商會對抗戰',v.break.reason);
+ if(v.break.reason===null)br.append(select(v.break.targets,'對抗戰目標'),el('span','為目標'),button('攻擊'),time(v.break.timeSeconds));
+ if(v.force!==null){const a=section('加強軍備',v.force.reason);if(v.force.reason===null)a.append(el('span','將'+guildName+'的攻擊力'),button('強化'),el('span','（消耗4分之1商會資金）'),time(v.force.timeSeconds));}
+ parent.append(el('p','來源指令表單；尚未開放正式提交。'));
+}
+
 // B's public guild hall projection; never publish repair intentions or authorize actions.
 function sourceGuildModel(v){
  const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
@@ -1099,7 +1138,7 @@ function sourceGuildModel(v){
   const {rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment}=r;
   rows.push({rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment});
  }
- return {mode:q.mode,menu,actorShopName:null,guildName:q.guildName,battleSeconds:q.battleSeconds,pageInfo:[...q.pageInfo],rows,commandsVisible:q.commandsVisible};
+ return {mode:q.mode,menu,actorShopName:null,guildName:q.guildName,battleSeconds:q.battleSeconds,pageInfo:[...q.pageInfo],rows,commandsVisible:q.commandsVisible,commands:q.mode==='headquarters'?sourceGuildCommandsModel(v.commands):null};
 }
 function renderSourceGuild(parent,v){
  parent.replaceChildren();if(!v)return;
@@ -1136,7 +1175,7 @@ function renderSourceGuild(parent,v){
   tr.append(el('td','No.'+r.rank),name,stats,el('td',r.income+' G / '+r.outgo+' G'),el('td',r.dealPercent+'% / '+r.feePercent+'%'),members);t.append(tr);
  }
  parent.append(t);pages();
- if(v.commandsVisible)parent.append(el('p','公會指令尚待正式來源表單與權限介面。'));
+ if(v.commandsVisible){if(v.commands)renderSourceGuildCommands(parent,v.commands,v.guildName);else parent.append(el('p','公會指令尚待正式來源表單與權限介面。'));}
 }
 // B gd-o: street ranks and source page links, not a new guild ranking.
 function sourceGuildDetailModel(v){
