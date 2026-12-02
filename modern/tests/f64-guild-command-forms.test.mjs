@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const ui=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
 const fixture=()=>({committable:false,fund:{reason:null,options:[{value:0,label:''},{value:1000,label:'1000'},{value:10000,label:'10000'},{value:100000,label:'100000(最大額)'}]},break:{reason:null,targets:[{value:'',label:''},{value:'z',label:'<script>text</script>'},{value:'a',label:'甲'}],timeSeconds:10800},force:{reason:null,timeSeconds:10800,treasuryDivisor:4}});
 const node=(tag)=>({tag,textContent:'',children:[],attributes:{},append(...n){this.children.push(...n)},setAttribute(k,v){this.attributes[k]=v}});
-const start=ui.indexOf('function sourceGuildCommandsModel('),end=ui.indexOf('function renderSourceGuild(parent',start);
+const start=ui.indexOf('function sourceGuildModel('),end=ui.indexOf('function renderSourceGuild(parent',start);
 const {model,render,hall}=new Function('document',ui.slice(start,end)+';return {model:sourceGuildCommandsModel,render:renderSourceGuildCommands,hall:sourceGuildModel};')({createElement:node});
 const hallFixture=mode=>({committable:false,mode,commandsVisible:mode==='headquarters',menu:[{route:'gd',query:'',label:'商會'}],rows:[],actorShopName:null,guildName:mode==='headquarters'?'甲會':null,battleSeconds:null,pageInfo:[0,0,-1,0,-1,0]});
 test('F64 B exact source command order and reason/role projection, not public listing',()=>{

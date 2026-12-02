@@ -1067,6 +1067,40 @@ function syncSourceArmy(s){
  text('army-status',model?'原版傭兵資料；全部操作尚待正式介面。':'尚未取得原版伺服器傭兵資料。');
  renderSourceArmy($('army-view'),model);
 }
+// B's public guild hall projection; never publish repair intentions or authorize actions.
+function sourceGuildModel(v){
+ const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
+  code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x),bool=x=>typeof x==='boolean';
+ if(v?.detail!==undefined||v?.board!==undefined||!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
+  q.commandsVisible!==(q.mode==='headquarters')||!Array.isArray(q.menu)||!Array.isArray(q.rows))return null;
+ const query={gd:[''], 'gd-m':['','&mode=submit'],'gd-f':[''],'gd-bbs':[''],'gd-i':['&cmd=info'],'gd-e':['&mode=submit','&mode=leave']};
+ if(q.menu.length===0||q.menu[0]?.route!=='gd'||q.menu.some(m=>!m||!str(m.label)||!str(m.route)||
+  !Object.hasOwn(query,m.route)||!query[m.route].includes(m.query)))return null;
+ const menu=q.menu.map(m=>({route:m.route,label:m.label,query:m.query}));
+ if(q.mode==='forming'){
+  if(!str(q.actorShopName)||q.guildName!==null||q.battleSeconds!==null||q.pageInfo!==null||q.rows.length)return null;
+  return {mode:q.mode,menu,actorShopName:q.actorShopName,guildName:null,battleSeconds:null,pageInfo:null,rows:[],commandsVisible:false};
+ }
+ if(q.actorShopName!==null||(q.mode==='headquarters'?!str(q.guildName):q.guildName!==null)||
+  !(q.battleSeconds===null||int(q.battleSeconds))||!Array.isArray(q.pageInfo)||q.pageInfo.length!==6||
+  !q.pageInfo.every(int))return null;
+ const [page,start,end,next,prev,max]=q.pageInfo;
+ if(!nat(page)||!nat(start)||end<start-1||!nat(max)||page>max||
+  next!==(page<max?page+1:0)||prev!==(page>0?page-1:-1)||q.rows.length>Math.max(0,end-start+1))return null;
+ const seen=new Set(),rows=[];
+ for(let i=0;i<q.rows.length;i++){
+  const r=q.rows[i];
+  if(!r||r.rank!==start+i+1||!code(r.code)||seen.has(r.code)||!str(r.name)||!bool(r.dominion)||
+   !int(r.money)||r.deficit!==(r.money<0)||!int(r.attackWidth)||r.attackWidth>100||
+   !int(r.defenseWidth)||r.defenseWidth>100||!int(r.income)||!int(r.outgo)||
+   !Number.isFinite(r.dealPercent)||!Number.isFinite(r.feePercent)||!str(r.member)||!nat(r.memberCount)||
+   !bool(r.homepage)||!str(r.comment))return null;
+  seen.add(r.code);
+  const {rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment}=r;
+  rows.push({rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment});
+ }
+ return {mode:q.mode,menu,actorShopName:null,guildName:q.guildName,battleSeconds:q.battleSeconds,pageInfo:[...q.pageInfo],rows,commandsVisible:q.commandsVisible,commands:q.mode==='headquarters'?sourceGuildCommandsModel(v.commands):null};
+}
 // B inc-gd-command: source-ordered, read-only form preview; no authority or CGI action.
 function sourceGuildCommandsModel(q){
  const keys=(v,k)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===k;
@@ -1106,40 +1140,6 @@ function renderSourceGuildCommands(parent,v,guildName){
  parent.append(el('p','來源指令表單；尚未開放正式提交。'));
 }
 
-// B's public guild hall projection; never publish repair intentions or authorize actions.
-function sourceGuildModel(v){
- const q=v?.hall, int=Number.isSafeInteger,nat=n=>int(n)&&n>=0,str=x=>typeof x==='string',
-  code=x=>str(x)&&/^[A-Za-z][A-Za-z0-9_]*$/.test(x),bool=x=>typeof x==='boolean';
- if(v?.detail!==undefined||v?.board!==undefined||!q||q.committable!==false||!['list','headquarters','forming'].includes(q.mode)||
-  q.commandsVisible!==(q.mode==='headquarters')||!Array.isArray(q.menu)||!Array.isArray(q.rows))return null;
- const query={gd:[''], 'gd-m':['','&mode=submit'],'gd-f':[''],'gd-bbs':[''],'gd-i':['&cmd=info'],'gd-e':['&mode=submit','&mode=leave']};
- if(q.menu.length===0||q.menu[0]?.route!=='gd'||q.menu.some(m=>!m||!str(m.label)||!str(m.route)||
-  !Object.hasOwn(query,m.route)||!query[m.route].includes(m.query)))return null;
- const menu=q.menu.map(m=>({route:m.route,label:m.label,query:m.query}));
- if(q.mode==='forming'){
-  if(!str(q.actorShopName)||q.guildName!==null||q.battleSeconds!==null||q.pageInfo!==null||q.rows.length)return null;
-  return {mode:q.mode,menu,actorShopName:q.actorShopName,guildName:null,battleSeconds:null,pageInfo:null,rows:[],commandsVisible:false};
- }
- if(q.actorShopName!==null||(q.mode==='headquarters'?!str(q.guildName):q.guildName!==null)||
-  !(q.battleSeconds===null||int(q.battleSeconds))||!Array.isArray(q.pageInfo)||q.pageInfo.length!==6||
-  !q.pageInfo.every(int))return null;
- const [page,start,end,next,prev,max]=q.pageInfo;
- if(!nat(page)||!nat(start)||end<start-1||!nat(max)||page>max||
-  next!==(page<max?page+1:0)||prev!==(page>0?page-1:-1)||q.rows.length>Math.max(0,end-start+1))return null;
- const seen=new Set(),rows=[];
- for(let i=0;i<q.rows.length;i++){
-  const r=q.rows[i];
-  if(!r||r.rank!==start+i+1||!code(r.code)||seen.has(r.code)||!str(r.name)||!bool(r.dominion)||
-   !int(r.money)||r.deficit!==(r.money<0)||!int(r.attackWidth)||r.attackWidth>100||
-   !int(r.defenseWidth)||r.defenseWidth>100||!int(r.income)||!int(r.outgo)||
-   !Number.isFinite(r.dealPercent)||!Number.isFinite(r.feePercent)||!str(r.member)||!nat(r.memberCount)||
-   !bool(r.homepage)||!str(r.comment))return null;
-  seen.add(r.code);
-  const {rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment}=r;
-  rows.push({rank,code:group,name,dominion,money,deficit,attackWidth,defenseWidth,income,outgo,dealPercent,feePercent,member,memberCount,homepage,comment});
- }
- return {mode:q.mode,menu,actorShopName:null,guildName:q.guildName,battleSeconds:q.battleSeconds,pageInfo:[...q.pageInfo],rows,commandsVisible:q.commandsVisible,commands:q.mode==='headquarters'?sourceGuildCommandsModel(v.commands):null};
-}
 function renderSourceGuild(parent,v){
  parent.replaceChildren();if(!v)return;
  const el=(tag,value='',cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
