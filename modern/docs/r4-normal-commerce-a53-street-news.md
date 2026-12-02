@@ -1,0 +1,3 @@
+# A53 多人新聞速報的公開／認證閱讀契約
+
+原版 log.cgi d499068d1e8df00abbab71e7bcdbb0b1290daaf2、inc-html-log.cgi 830196aa4a1b10f26934ec34675a239b19d822f8、plug/log.cgi 0f9143c49d1552233f27754e3937e1cdc2740f0a、inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0。原版 CheckUserPass(1) guest id=-1，ReadLog 僅 id|0，勿把公開 id0 當訪客私訊。原版只讀 log0/log1，保留原始順序，log2 archive 不讀。A 既有 describeOriginalNews 僅單店 id1；A53 新增 reviewOriginalStreetNews / describeOriginalStreetNews，D 提供認證 ownerId 或 null guest、同街 active rows、權威 live log 及 EVENT 狀態。先隔離私有紀錄再查詢，結果不帶 raw wire 或未授權 id；原版 mode/keyword/target 字面查詢、5/25 分頁、10筆 owner topic、EVENT INFO、訪客公開、desktop/mobile 原標籤及空結果。新增真 ReadLog + inc-html-log 渲染 Perl oracle。不是正式 session/disk/log 寫入或 C 玩家驗收。B 最新無重複一般速報來源模組，D/F 接線另計。A53 CI 待證。
