@@ -1,0 +1,5 @@
+# D101 controlled main source clock admission
+
+Opt-in publisher uses D91 privately reviewed request source, one server-observed NOW_TIME, strict authenticated slot reload plus physical source file verification, canonical locked play header and lasttime.cgi mtime. Synchronous same account authority, no player-provided duration/world/randomness/route. Generic stable-account commit cannot invoke Turn. Replay rechecks due gate. Controlled aggregate owner room and login map to original main.cgi before DataRead/auth; status remains metadata, ordinary POSTs do not trigger Turn. Actual HTTP fixture checks 300 vs 301 seconds, exact 300+1 crossing, stale revision, nonexistent time route, no double turn, over-budget failure and disk mtime corruption fence.
+
+Production startup remains unchanged; the opt-in is NOT a complete original request mapping. Index/no-shop, long idle >3600s, multi-shop/shelf/lifecycle and other source routes require further source work before live enablement. Test clock exists only in the controlled constructor, not the process environment/HTTP. Source authentication, old history wires and source formulas unchanged. CI pending.

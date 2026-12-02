@@ -5,6 +5,8 @@
  * The owning server must exclusively own this store and publisher. */
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
+import {REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
+import {reviewOriginalR4RequestTurn,projectOriginalR4RequestTurn} from './original-r4-turn-trigger.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord} from './r4-owner-credential-record.mjs';
 import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
@@ -16,7 +18,7 @@ import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountL
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -30,6 +32,12 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
   if(ownerClockSources!==null&&!registrationReview)fail();
   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
+  // This opt-in is server construction only. Review tokens never become
+  // request data or history authority. Production startup does not enable it.
+  if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
+    typeof sourceTurn.clock!=='function'))fail();
+  const sourceTurnReview=sourceTurn===null?null:reviewOriginalR4RequestTurn(sourceTurn.sources);
+  const sourceClock=sourceTurn===null?null:sourceTurn.clock;
   const initial=saveStore.loadCommittedAccountState();
   const startupStatus=saveStore.status();
   if(startupStatus.recoveryWarning||startupStatus.generation!==initial.generation)throw new AccountRecoveryRequiredError();
@@ -65,6 +73,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     busy=true;
     try{
       const before=repository.read();
+      if(streetModule.reviewedAccountRegistration===true&&command?.kind===REVIEWED_WORLD_TIME_COMMAND&&
+        (!sourceTurnReview||transition?.sourceTurn!==sourceTurnReview))
+        return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
           (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy','edit-showcase','use-item'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
@@ -105,6 +116,42 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }finally{pending=null;busy=false;}
   }
   const deny=code=>Object.freeze({ok:false,code});
+  function refreshMainSourceTime(){
+    assertAvailable();
+    if(!sourceTurnReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    // The source NOW_TIME is sampled exactly once. This synchronous sequence
+    // is inside the existing exclusively owned account authority; no await,
+    // HTTP DTO, client revision, or callback crosses observation/publication.
+    const nowSeconds=sourceClock(),before=repository.read();
+    let lasttimeMtime,lockedLastSeconds;
+    try{
+      // Full authenticated disk reload (including period bytes/mtimes), not
+      // a second world or a separate clock file outside the slot authority.
+      const saved=saveStore.loadCommittedAccountState(),status=saveStore.status();
+      if(status.recoveryWarning||status.generation!==generation||saved.generation!==generation||
+        encodeMemorySnapshot(saved.world)!==encodeMemorySnapshot(before)||
+        JSON.stringify(saved.careerProof)!==JSON.stringify(proof)||
+        JSON.stringify(saved.ownerCredentials)!==JSON.stringify(ownerCredentials)||
+        JSON.stringify(saved.ownerDirectory)!==JSON.stringify(ownerDirectory))throw new AccountRecoveryRequiredError();
+      lasttimeMtime=saved.world.period.disk.live['lasttime.cgi'].mtime;
+      lockedLastSeconds=streetModule.readReviewedLifecycleHeader(saved.world).lasttime;
+    }catch(error){
+      if(error instanceof AccountPublicationUncertainError)throw error;
+      recoveryBlocked=true;throw new AccountRecoveryRequiredError();
+    }
+    let request;
+    try{request=projectOriginalR4RequestTurn({reviewed:sourceTurnReview,route:'main',
+      nowSeconds,lasttimeMtime,lockedLastSeconds});}
+    catch{return deny('SOURCE_TIME_SCOPE_UNREVIEWED');}
+    if(!request.due)return Object.freeze({ok:true,code:'SOURCE_TURN_NOT_DUE',revision:before.revision});
+    const exactSeconds=request.plan.nowAfter-lockedLastSeconds;
+    // Fail closed, never round or split an original Turn to fit this review.
+    if(before.shops.length!==1||exactSeconds<1||exactSeconds>3600||request.plan.effectiveSlices.length>2)
+      return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
+    const result=commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds},
+      {sourceTurn:sourceTurnReview});
+    return result.ok?Object.freeze({ok:true,code:'SOURCE_TURN_COMMITTED',revision:result.world.revision}):deny(result.code);
+  }
   async function changePassword({request,body}={}){
     assertAvailable();
     if(passwordChange===null)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -282,5 +329,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
 }

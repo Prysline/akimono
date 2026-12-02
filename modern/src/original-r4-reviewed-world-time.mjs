@@ -22,6 +22,7 @@ import {reviewOriginalInstantEventCallbacks} from './original-instant-event-call
 import {reviewOriginalLotoStartfunc} from './original-b58-loto-startfunc.mjs';
 import {reviewOriginalB60HappyEvent} from './original-b60-happy-event-nowfunc.mjs';
 import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {reviewOriginalR4TurnTrigger,projectOriginalR4TurnTrigger} from './original-r4-turn-trigger.mjs';
 import {projectR4NormalTurnCandidate,R4_NORMAL_TURN_PROJECTION} from './original-r4-normal-turn-candidate.mjs';
 import {validateP3Inventory} from './original-b41-playable-sale.mjs';
 import {validateSourceSparseMarket} from './original-admin-world-bootstrap.mjs';
@@ -45,6 +46,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   if(typeof enableReviewedStableSourceTime!=='boolean'||
     enableReviewedStableSourceTime&&(!stableAccount||!enableReviewedCrossPeriod))fail('stable source time requires independent account disk');
   const stableTime=enableReviewedStableSourceTime;
+  const stableTrigger=stableTime?reviewOriginalR4TurnTrigger(sources):null;
   const options={stableSingleSource:stableTime};
   const sorted=reviewR4SortedPreEvent(sources,options);
   const hash=reviewR4HashPolicy(sources);
@@ -110,6 +112,14 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     const durationFields=stableTime?{exactSeconds:command.exactSeconds}:{minutes:command.minutes};
     validate(world);
     if(world.shops.length!==1)fail('reviewed time requires one shop');
+    if(stableTime){
+      // Replay checks the same source gate, not merely a claimed duration.
+      // The current disk contract verifies lasttime.cgi and play's clock.
+      const locked=disk.readLifecycleHeader(world).lasttime;
+      if(locked!==world.nowSeconds||!projectOriginalR4TurnTrigger({reviewed:stableTrigger,
+        nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime}).due)
+        fail('source Turn gate not due');
+    }
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod};

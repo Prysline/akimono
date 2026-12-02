@@ -69,6 +69,12 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
      if(path!=='/commerce')return deny(res,404,'NOT_FOUND');
+     // The aggregate owner room is the reviewed main.cgi entry in the
+     // controlled source-clock mode. Turn precedes DataRead/auth there.
+     if(typeof publisher.refreshMainSourceTime==='function'){
+       const update=publisher.refreshMainSourceTime();
+       if(!update.ok)return deny(res,resultStatus(update.code),update.code);
+     }
      const result=publisher.readOwnerCommerce({request});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
@@ -78,6 +84,10 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
    let payload;try{payload=await body(req);}catch{return deny(res,400,'BAD_REQUEST');}
    if(path==='/login'){
      if(!exact(payload,'ownerName,password'))return deny(res,400,'BAD_REQUEST');
+     if(typeof publisher.refreshMainSourceTime==='function'){
+       const update=publisher.refreshMainSourceTime();
+       if(!update.ok)return deny(res,resultStatus(update.code),update.code);
+     }
      let issued;
      try{issued=await sessions.issue({...request,credentials:payload});}
      catch(error){if(error instanceof AccountPublicationUncertainError||error instanceof AccountRecoveryRequiredError)throw error;return deny(res,401,'OWNER_LOGIN_DENIED');}
