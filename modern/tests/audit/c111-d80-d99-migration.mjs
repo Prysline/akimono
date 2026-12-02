@@ -58,7 +58,11 @@ test('C111 exact D80 to D99 private full envelope migration, ACL, continued CAS 
  t.after(async()=>{for(const c of children)await c.stop();fs.rmSync(root,{recursive:true,force:true})});
  const old=start(oldRoot,source),a=client(await old.ready);
  assert.equal((await okay(a,'status')).revision,1);
- await okay(a,'register',{expectedRevision:1,ownerName:'audit',shopName:'C111 shop',icon:3,password:'old_pw',confirmation:'old_pw'});
+ // Frozen _config.cgi NG_SHOP_NAME includes "11"; keep the initial denial as a source regression.
+ const registration={expectedRevision:1,ownerName:'audit',shopName:'C111 shop',icon:3,password:'old_pw',confirmation:'old_pw'};
+ await denied(a,'register',registration,409,'REGISTRATION_REJECTED');
+ assert.equal((await okay(a,'status')).revision,1,'illegal name must not publish');
+ await okay(a,'register',{...registration,shopName:'audit shop'});
  await okay(a,'login',{ownerName:'audit',password:'old_pw'});
  await okay(a,'gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1});
  await okay(a,'discard',{expectedRevision:4,itemId:9,count:1});
