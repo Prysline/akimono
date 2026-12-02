@@ -50,6 +50,16 @@ function context({reviewed,letterBytes,nowSeconds,street,actor}){
  if(!reviews.has(reviewed)||!nat(nowSeconds)||!town(street)||!actor||!id(actor.id)||!safeText(actor.shopname))fail('reviewed common context');
  return readRows(letterBytes,nowSeconds);
 }
+const incomingFor=(r,street,actorId)=>r.mode!==2&&r.tot===street&&r.toid===actorId;
+/** ReadLetter's NeverR, before LetterReading changes mode or deletes notices.
+ * Require explicit canonical common box bytes ('' only for confirmed absence/empty).
+ * The caller supplies trusted same-revision street/actor/clock, never HTTP values.
+ * No marking, pruning, I/O or publication; return only the owner-help scalar.
+ */
+export function countOriginalUnreadIncoming(input){
+ const rows=context(input);
+ return rows.filter(r=>incomingFor(r,input.street,input.actor.id)&&r.mode===1).length;
+}
 function add(rows,{nowSeconds,street,actor,toTown,toId,title,msg,fromId=actor.id}){
  const row={no:(rows[0]?.no??0)+1,time:nowSeconds,fromt:street,fromid:fromId,tot:toTown,toid:toId,title,msg,mode:1,other:actor.shopname};
  if(!valid(row))fail('source letter row');
@@ -59,7 +69,7 @@ export function projectLetterBox(input){
  const {nowSeconds,street,actor,command,directory,localize}=input;
  const rows=context(input);
  if(!command||!['send','read','delete'].includes(command.kind))fail('normal postal command');
- const incoming=r=>r.mode!==2&&r.tot===street&&r.toid===actor.id;
+ const incoming=r=>incomingFor(r,street,actor.id);
  const outgoing=r=>r.mode!==2&&r.fromt===street&&r.fromid===actor.id;
  let writeRequired=false,letterNo=null,visible=[];
  if(command.kind==='send'){

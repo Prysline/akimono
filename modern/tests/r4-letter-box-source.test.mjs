@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {reviewLetterBox,projectLetterBox,parseLetterBox} from '../src/original-r4-letter-box.mjs';
+import {reviewLetterBox,projectLetterBox,parseLetterBox,countOriginalUnreadIncoming,serializeLetterBox} from '../src/original-r4-letter-box.mjs';
 const cwd=new URL('./original-perl/',import.meta.url);
 const read=p=>readFileSync(new URL(p,cwd),'utf8');
 const reviewed=reviewLetterBox({wrapper:read('pinned-letter.cgi'),edit:read('pinned-inc-letter-edit.cgi'),form:read('pinned-inc-letter-form.cgi'),view:read('pinned-inc-letter.cgi'),helper:read('pinned-plug-letter.cgi'),sub:read('pinned-sub.cgi'),query:read('inc-func.cgi'),config:read('../../../_config.cgi')});
@@ -21,7 +21,7 @@ sub GetTime2FormatTime {$_[0]}
 sub OutError {die "SOURCE_REFUSAL:$_[0]"}
 open my $f,'>:encoding(UTF-8)',GetPath($COMMON_DIR,$BOX_FILE) or die $!;print {$f}$in->{letterBytes};close $f;
 require './pinned-plug-letter.cgi';require './pinned-sub.cgi';
-ReadLetter();$WriteFlag=0;
+ReadLetter();$WriteFlag=0;my $unreadIncomingCount=$NeverR;
 my $c=$in->{command};
 if($c->{kind} eq 'send'){
  %Q=(mode=>'new',title=>$c->{title},msg=>$c->{msg},$c->{toTown}=>$c->{toId});
@@ -29,13 +29,13 @@ if($c->{kind} eq 'send'){
 }elsif($c->{kind} eq 'delete'){
  %Q=(mode=>'delete',map{('del_'.$_=>1)}@{$c->{numbers}});
  my $ok=do './pinned-inc-letter-edit.cgi';die "$@ $!" unless $ok;
-}else{
+}elsif($c->{kind} ne 'count'){
  %Q=();
  my $ok=do './pinned-inc-letter.cgi';die "$@ $!" unless $ok;
 }
 my $bytes=$in->{letterBytes};
 if($WriteFlag){WriteLetter();open my $out,'<:encoding(UTF-8)',GetPath($COTEMP_DIR,$BOX_FILE) or die $!;local $/;$bytes=<$out>//'';close $out;}
-print JSON::PP->new->utf8->encode({letterBytes=>$bytes,writeRequired=>$WriteFlag?JSON::PP::true:JSON::PP::false});
+print JSON::PP->new->utf8->encode({letterBytes=>$bytes,writeRequired=>$WriteFlag?JSON::PP::true:JSON::PP::false,unreadIncomingCount=>$unreadIncomingCount});
 `;
 const oracle=input=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify(input),encoding:'utf8'}));
 const a={id:100,shopname:'甲店'},b={id:101,shopname:'乙店'};
@@ -53,4 +53,33 @@ test('R4 original postal sender deletion is shared and current mailbox scoped',(
  const x=compare({...base,command:{kind:'send',toTown:'other',toId:101,title:'交易',msg:'請查收'}});
  assert.throws(()=>projectLetterBox({reviewed,...x,actor:{id:102,shopname:'第三店'},command:{kind:'delete',numbers:[1]}}),/mailbox/);
  assert.equal(compare({...x,command:{kind:'delete',numbers:[1]}}).letterBytes,'');
+});
+
+test('R4 owner help NeverR is read-only, street and stable id scoped, includes current parcel notices and exact expiry',()=>{
+ const row=(no,time,mode,extra={})=>({no,time,fromt:'other',fromid:101,tot:'street',toid:100,title:'通知',msg:'內容',mode,other:'乙店',...extra});
+ const letterBytes=serializeLetterBox([
+  row(9,1000000,1),row(8,999999,1,{fromt:'street',fromid:1}),
+  row(7,1000000-172800,1),row(6,1000000-172801,1),
+  row(5,999999,0),row(4,999999,1,{tot:'other'}),row(3,999999,1,{toid:101}),
+  row(2,999999,1,{fromt:'street',fromid:100,tot:'other',toid:101}),
+  row(1,999999,1,{fromt:'street',fromid:100})
+ ]);
+ for(const [bytes,street,actor,nowSeconds,expected] of [
+  [letterBytes,'street',a,1000000,4],
+  [letterBytes,'street',a,1000001,3],
+  [letterBytes,'other',a,1000000,1],
+  [letterBytes,'street',b,1000000,1],
+  ['', 'street',a,1000000,0],
+ ]){
+  const input={...base,letterBytes:bytes,street,actor,nowSeconds,command:{kind:'count'}},before=structuredClone(input);
+  const original=oracle(input);
+  assert.equal(original.unreadIncomingCount,expected);
+  assert.equal(countOriginalUnreadIncoming({reviewed,...input}),original.unreadIncomingCount);
+  assert.equal(original.writeRequired,false);assert.equal(original.letterBytes,bytes);
+  assert.deepEqual(input,before);
+ }
+ const input={reviewed,...base,letterBytes};
+ assert.throws(()=>countOriginalUnreadIncoming({...input,letterBytes:undefined}),/canonical common box bytes/);
+ assert.throws(()=>countOriginalUnreadIncoming({...input,letterBytes:null}),/canonical common box bytes/);
+ assert.throws(()=>countOriginalUnreadIncoming({...input,reviewed:{...reviewed}}),/reviewed common context/);
 });
