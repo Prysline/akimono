@@ -52,10 +52,13 @@ function sourceBody(itemDsl){
   return m[2].split(/\r?\n/).map(x=>x.trim())
     .filter(x=>x&&!x.startsWith('#'));
 }
+const stableReviews=new WeakSet();
+export const isStableLotoEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalLotoStartfunc({
   itemDsl,turnSource,compiledCatalog,reviewedMarket11,
   reviewedSupportCallbacks,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')FAIL('explicit stable single source identity');
   const entry=compiledCatalog?.compiled?.find(x=>x.code==='loto');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiledCount!==17||
@@ -75,7 +78,7 @@ export function reviewOriginalLotoStartfunc({
   if(actual.length!==expectedBody.length||
      actual.some((line,i)=>line!==expectedBody[i]))
     FAIL('original complete loto STARTFUNC source body changed');
-  return Object.freeze({
+  const review=Object.freeze({
     source:B58_LOTO_SOURCE,eventCode:'loto',ticketId:11,
     stockIndex:10,maxTickets:50,startProba:500,
     ticketDrawRange:LOTO_RANGE,maxMoney:MAX_MONEY,
@@ -83,6 +86,8 @@ export function reviewOriginalLotoStartfunc({
     prizeByRank:Object.freeze([0,1000000000,150000000,5000000,100000,10000]),
     scope:'real source Perl loto STARTFUNC one-shop tickets/award/log emissions; no original hash RNG or persisted world log',
   });
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 export function projectOriginalLotoStartfunc({reviewed,shop,randomDraws}){
   if(reviewed?.source!==B58_LOTO_SOURCE||
@@ -90,7 +95,7 @@ export function projectOriginalLotoStartfunc({reviewed,shop,randomDraws}){
      reviewed.maxTickets!==50||reviewed.startProba!==500||
      reviewed.ticketDrawRange!==LOTO_RANGE||reviewed.maxMoney!==MAX_MONEY)
     FAIL('reviewed source loto contract missing');
-  if(shop?.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      typeof shop.shopname!=='string'||!shop.shopname||
      !Array.isArray(shop.item)||shop.item.length!==79||
      shop.item.some(x=>!Number.isSafeInteger(x)||x<0)||

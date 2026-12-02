@@ -28,6 +28,7 @@ test('F37 authenticated read only selects explicit D80 shop display and rejects 
  let v={ok:true,code:'OWNER_COMMERCE',revision:3,nowSeconds:46800,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},secret:'never displayed'};
  const api=createAccountEntryClient(async()=>response(200,v));
  assert.deepEqual(await api.commerce(),{kind:'ok',revision:3,shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'}});
+ const clock=v.ownerClock;delete v.ownerClock;assert.equal((await api.commerce()).kind,'unknown');v.ownerClock=clock;
  v.shop.id=1;assert.equal((await api.commerce()).kind,'unknown');
  v={ok:true,code:'OWNER_LOGIN'};assert.equal((await api.login({ownerName:'a',password:'b'})).kind,'unknown');
  v={ok:true,code:'OWNER_LOGIN',revision:3,token:'fake'};assert.equal((await api.login({ownerName:'a',password:'b'})).kind,'unknown');
@@ -62,4 +63,9 @@ test('F38 password uses D80 session and revision only, no owner identity or old 
  assert.match(ui,/mode!=='owner'\|\|pending\|\|revision===null/);
  assert.match(ui,/if\(unconfirmed\)message=unconfirmed/);
  assert.match(ui,/\[login,registration,password\]/);
+});
+
+test('D85 owner entry renders source clock label, not stored epoch or local clock',()=>{
+ const js=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
+ assert.match(js,/clock\.label/);assert.doesNotMatch(js,/Math\.floor\(shop\.time|Date\.now/);
 });

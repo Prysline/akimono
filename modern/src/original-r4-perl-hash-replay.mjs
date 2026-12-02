@@ -3,6 +3,7 @@
  * Actual Perl keys(), under explicitly fixed seed/perturbation and interpreter
  * fingerprint; NOT a claim that historical native CGI processes used these seeds.
  */
+import {sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {reviewOriginalCompiledEventCatalog} from './original-event-compiled-catalog.mjs';
@@ -34,13 +35,14 @@ const perlProgram=[
 ].join('\n');
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const keysEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&new Set(a).size===b.length&&a.every(k=>b.includes(k));
-export function r4HashSeed({world,minutes}){
-  if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!integer(world.revision)||!integer(world.nowSeconds)||!integer(minutes)||minutes<1||minutes>60)fail('bounded server world/command identity');
-  return '0x'+createHash('sha256').update(JSON.stringify([R4_HASH_POLICY,world.worldId,world.revision,world.nowSeconds,minutes])).digest('hex').slice(0,32);
+export function r4HashSeed({world,minutes,exactSeconds}){
+  const duration=sourceTimeDuration({minutes,exactSeconds});
+  if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!integer(world.revision)||!integer(world.nowSeconds))fail('bounded server world/command identity');
+  return '0x'+createHash('sha256').update(JSON.stringify([R4_HASH_POLICY,world.worldId,world.revision,world.nowSeconds,duration.identity])).digest('hex').slice(0,32);
 }
-export function resolveR4HashOrders({reviewed,world,minutes,expired=[],started=[],expectedInterpreter=null}){
+export function resolveR4HashOrders({reviewed,world,minutes,exactSeconds,expired=[],started=[],expectedInterpreter=null}){
   if(!reviewedPolicies.has(reviewed))fail('pinned source review required');
-  const seed=r4HashSeed({world,minutes});
+  const seed=r4HashSeed({world,minutes,exactSeconds});
   const map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
@@ -80,9 +82,9 @@ const commandPerlProgram=[
   'push @steps,{prior=>[@prior],now=>[keys(%DTevent)]};}',
   'print encode_json({version=>"$^V",arch=>$Config{archname},initial=>[@initial],all=>[@all],steps=>[@steps],now=>[keys(%DTevent)]});'
 ].join('\n');
-export function resolveR4CommandHashOrders({reviewed,world,minutes,steps=[],expectedInterpreter=null}){
+export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,steps=[],expectedInterpreter=null}){
   if(!reviewedPolicies.has(reviewed)||!Array.isArray(steps)||steps.length>2)fail('bounded command hash history required');
-  const seed=r4HashSeed({world,minutes}),map=world?.period?.eventState;
+  const seed=r4HashSeed({world,minutes,exactSeconds}),map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
   if(active.some(([k,v])=>!reviewed.declarationOrder.includes(k)||!integer(v)))fail('invalid active EVENT wire');

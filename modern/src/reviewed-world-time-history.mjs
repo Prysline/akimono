@@ -54,14 +54,14 @@ function validTrace(t){
     sha(t.afterSha256)&&sha(t.effectsSha256);
 }
 export function isReviewedTimeHistoryEntry(entry){
-  if(!exact(entry,'kind,expectedRevision,minutes,trace'))return false;
+  if(!exact(entry,'kind,expectedRevision,minutes,trace')&&!exact(entry,'kind,expectedRevision,exactSeconds,trace'))return false;
   const {trace,...command}=entry;
-  return isReviewedWorldTimeCommand(command)&&validTrace(trace)&&(!trace.slices||trace.slices.reduce((n,s)=>n+s.spanSeconds,0)===command.minutes*60);
+  return isReviewedWorldTimeCommand(command)&&validTrace(trace)&&(!trace.slices||trace.slices.reduce((n,s)=>n+s.spanSeconds,0)===(command.exactSeconds??command.minutes*60));
 }
 export function makeReviewedTimeHistoryEntry({before,command,result}){
   if(!isReviewedWorldTimeCommand(command)||command.expectedRevision!==before.revision||!result?.ok||
      result.details?.action!==REVIEWED_WORLD_TIME_COMMAND||result.world.revision!==before.revision+1||
-     result.world.worldId!==before.worldId||result.world.nowSeconds!==before.nowSeconds+command.minutes*60)
+     result.world.worldId!==before.worldId||result.world.nowSeconds!==before.nowSeconds+(command.exactSeconds??command.minutes*60))
     fail('source-approved time successor required');
   return {...command,trace:traceFrom(result)};
 }
@@ -117,7 +117,7 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
   for(const entry of proof.commands){
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
-      elapsed+=entry.minutes*60;
+      elapsed+=entry.exactSeconds??entry.minutes*60;
     }else if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
   }
   if(!integer(elapsed)||anchor.nowSeconds+elapsed!==world.nowSeconds)fail('forged elapsed clock lineage');

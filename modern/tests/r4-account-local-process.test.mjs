@@ -1,0 +1,303 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import http from 'node:http';
+import {once} from 'node:events';
+import {mkdtemp,rm,readFile,writeFile,readdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const script=fileURLToPath(new URL('../scripts/dev-local-account.mjs',import.meta.url));
+function launch(directory){
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+ const child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0'},stdio:['ignore','pipe','pipe','ipc']});
+ let stdout='',stderr='';
+ child.stdout.on('data',b=>{stdout+=b;});
+ child.stderr.on('data',b=>{stderr+=b;});
+ const exited=once(child,'exit');
+ const ready=new Promise((resolve,reject)=>{
+  child.stdout.on('data',()=>{const match=stdout.match(/AKIMONO_ACCOUNT_READY (http:\/\/127\.0\.0\.1:\d+)\n/);if(match)resolve(match[1]);});
+  exited.then(([code])=>reject(Error('account process exited '+code+' '+stderr)),reject);
+ });
+ // Failure-only launches do not await readiness.
+ ready.catch(()=>{});
+ return {child,ready,exited,async stop(){if(child.connected)child.disconnect();await exited;},stderr:()=>stderr};
+}
+function client(origin){
+ let cookie='';
+ return {setCookie:value=>{cookie=value;},getCookie:()=>cookie,async call(path,body,extra={}){
+  const res=await fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),
+   ...(body===undefined?{}:{origin,'content-type':'application/json'}),...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const json=await res.json();const wire=JSON.stringify(json);
+  for(const secret of ['old_pw','new_pw','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash'])assert.ok(!wire.includes(secret),secret);
+  const issued=res.headers.get('set-cookie');if(issued?.startsWith('akimono_owner=')&&!issued.includes('Max-Age=0'))cookie=issued.split(';')[0];
+  return {status:res.status,json};
+ }};
+}
+
+test('D80 actual local account process registration paid purchase password restart and corrupt generation refusal',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-local-'));
+ const children=[];
+ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),origin=await first.ready,c=client(origin),a='/api/account';
+ assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});
+ assert.equal((await c.call('/api/state')).status,404);
+ assert.equal((await c.call(a+'/commerce')).status,401);
+ const competing=start();assert.notEqual((await competing.exited)[0],0);
+ assert.match(competing.stderr(),/EEXIST/);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
+ assert.equal((await c.call(a+'/discard',{expectedRevision:4,itemId:9,count:1})).status,200);
+ const offer=(await c.call(a+'/commerce')).json.marketOffers.find(x=>x.itemId===9);
+ assert.ok(offer.canBuy&&offer.price>0);
+ const paid=await c.call(a+'/buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+ assert.equal(paid.status,200);assert.equal(paid.json.details.totalPaid,offer.price);
+ assert.equal((await c.call(a+'/password',{expectedRevision:6,password:'new_pw',confirmation:'new_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'new_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json,oldCookie=c.getCookie();
+ assert.equal(before.shop.id,100);assert.equal(before.revision,8);
+ await first.stop();assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+ const second=start(),next=client(await second.ready);next.setCookie(oldCookie);
+ assert.equal((await next.call(a+'/status')).json.revision,8);
+ assert.equal((await next.call(a+'/commerce')).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'new_pw'})).status,200);
+ const after=(await next.call(a+'/commerce')).json;
+ assert.equal(after.revision,9);assert.equal(after.shop.id,before.shop.id);assert.equal(after.shop.money,before.shop.money);
+ assert.deepEqual(after.warehouse,before.warehouse);
+ assert.equal((await next.call(a+'/reset',{})).status,404);
+ await second.stop();
+ const files=['world-a.json','world-b.json'].map(n=>join(directory,n));
+ const slots=await Promise.all(files.map(p=>readFile(p,'utf8')));
+ const newest=JSON.parse(slots[0]).generation>JSON.parse(slots[1]).generation?0:1;
+ await writeFile(files[newest],'{"damaged":true}\n');
+ const damaged=await Promise.all(files.map(p=>readFile(p,'utf8')));
+ const refused=start();assert.notEqual((await refused.exited)[0],0);
+ assert.match(refused.stderr(),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await Promise.all(files.map(p=>readFile(p,'utf8'))),damaged);
+ assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+});
+
+test('D80 nonempty directory without account slots is never initialized',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-not-fresh-'));
+ await writeFile(join(directory,'existing-data'),'preserve');
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ assert.notEqual((await proc.exited)[0],0);assert.match(proc.stderr(),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await readdir(directory),['existing-data']);
+ assert.equal(await readFile(join(directory,'existing-data'),'utf8'),'preserve');
+});
+
+
+test('D81 stable account source #63 expands showcase through HTTP and replays durable logs',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-resize-'));
+ const children=[];
+ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),c=client(await first.ready),a='/api/account';
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json;
+ assert.equal(before.shop.id,100);assert.equal(before.shop.showcaseCount,1);
+ const offers=before.useOffers.filter(x=>x.itemId===63);
+ assert.deepEqual(offers.map(x=>x.useId),[0,1,2,3,4,5,6,7]);
+ assert.equal(offers[1].owned,1);
+ const body={expectedRevision:before.revision,itemId:63,useId:1,requestedCount:1};
+ const outsider=client(await first.ready);
+ assert.equal((await outsider.call(a+'/use',body)).status,401);
+ for(const invalid of [{...body,shopId:100},{...body,requestedCount:2},{...body,useId:8},{...body,itemId:14}])
+  assert.equal((await c.call(a+'/use',invalid)).status,400);
+ assert.equal((await c.call(a+'/gift',body)).status,400);
+ assert.deepEqual((await c.call(a+'/commerce')).json,before);
+ const result=await c.call(a+'/use',body);
+ assert.equal(result.status,200,JSON.stringify(result.json));
+ assert.equal(result.json.details.shopId,100);
+ assert.equal(result.json.details.moneySpent,20000);
+ assert.equal(result.json.details.timeSpentSeconds,3600);
+ assert.equal(result.json.details.showcaseCountBefore,1);
+ assert.equal(result.json.details.showcaseCountAfter,2);
+ const after=(await c.call(a+'/commerce')).json;
+ assert.equal(after.revision,before.revision+1);
+ assert.equal(after.shop.money,before.shop.money-20000);
+ assert.equal(after.shop.time,before.shop.time+3600);
+ assert.equal(after.shop.showcaseCount,2);
+ assert.deepEqual(after.shop.showcase,[...before.shop.showcase,0]);
+ assert.deepEqual(after.shop.prices,[...before.shop.prices,0]);
+ assert.equal(after.useOffers.find(x=>x.itemId===63&&x.useId===1).owned,0);
+ assert.equal((await c.call(a+'/use',body)).status,409);
+ assert.equal((await c.call(a+'/use',{...body,expectedRevision:after.revision})).status,409);
+ assert.deepEqual((await c.call(a+'/commerce')).json,after);
+ const slots=await Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8').then(JSON.parse)));
+ const latest=slots.sort((a,b)=>b.generation-a.generation)[0];
+ const world=JSON.parse(latest.world);
+ assert.equal(world.revision,after.revision);
+ const log=world.period.disk.live['log0.cgi'].bytes;
+ assert.ok(log.startsWith([world.nowSeconds,3,0,'source shop的展示架已經變成2個了'].join('\t')+'\n'+[world.nowSeconds,0,100,'展示架已經改成2個了'].join('\t')+'\n'),log);
+ const oldCookie=c.getCookie();await first.stop();
+ const second=start(),next=client(await second.ready);next.setCookie(oldCookie);
+ assert.equal((await next.call(a+'/commerce')).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const loaded=(await next.call(a+'/commerce')).json;
+ assert.equal(loaded.revision,after.revision+1);
+ assert.deepEqual(loaded.shop,after.shop);
+ assert.deepEqual(loaded.warehouse,after.warehouse);
+});
+
+
+test('D82 stable account HTTP refuses unowned work book and empty source market without mutating durable state',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-work-'));
+ const children=[];
+ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),c=client(await first.ready),a='/api/account';
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json;
+ assert.deepEqual(before.useOffers.filter(x=>x.itemId===13).map(x=>[x.useId,x.owned,x.timePerUseSeconds,x.randomSampleRequired,x.canUse]),[[0,0,7200,false,false],[1,0,14400,false,false]]);
+ assert.equal(before.marketOffers.some(x=>x.itemId===13),false,'empty original wholesale slots are absent from visible offers');
+ const body={expectedRevision:before.revision,itemId:13,useId:0,requestedCount:2};
+ const outsider=client(await first.ready);
+ assert.equal((await outsider.call(a+'/use',body)).status,401);
+ for(const invalid of [{...body,shopId:100},{...body,randomDraws:[0]},{...body,requestedCount:0},{...body,useId:2},{...body,moneyEarned:99999}])
+  assert.equal((await c.call(a+'/use',invalid)).status,400);
+ assert.equal((await c.call(a+'/gift',body)).status,400);
+ assert.equal((await c.call(a+'/use',body)).status,409);
+ assert.equal((await c.call(a+'/use',{...body,useId:1})).status,409);
+ assert.equal((await c.call(a+'/buy',{expectedRevision:before.revision,itemId:13,requestedCount:1,marketShelf:0,expectedPrice:0})).status,409);
+ assert.deepEqual((await c.call(a+'/commerce')).json,before);
+ const oldCookie=c.getCookie();await first.stop();
+ const second=start(),next=client(await second.ready);next.setCookie(oldCookie);
+ assert.equal((await next.call(a+'/status')).json.revision,before.revision);
+ assert.equal((await next.call(a+'/commerce')).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const loaded=(await next.call(a+'/commerce')).json;
+ assert.equal(loaded.revision,before.revision+1);
+ assert.deepEqual(loaded.shop,before.shop);
+ assert.deepEqual(loaded.warehouse,before.warehouse);
+});
+
+test('D85 F38 same-origin account entry serves only approved static bytes and source owner clock',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-entry-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),a='/api/account';
+ const root=new URL('../local-ui/',import.meta.url);
+ for(const route of ['/','/account-entry.html','/account-entry.js','/account-entry-client.js','/style.css','/assets/logo.gif',...Array.from({length:25},(_,i)=>'/assets/image/kao/kao'+(i+1)+'.png')]){
+  const r=await fetch(origin+route);assert.equal(r.status,200,route);
+  assert.equal(r.headers.get('x-content-type-options'),'nosniff');
+  assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+  const expected=await readFile(new URL(route==='/'?'account-entry.html':route.slice(1),root));
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()),expected,route);
+ }
+ for(const route of ['/api/state','/assets/manifest.json','/assets/image/kao/kao26.png','/account-entry.js?x=1','/world-a.json']){
+  assert.equal((await fetch(origin+route)).status,404,route);
+ }
+ // Raw HTTP path tests bypass URL normalization by fetch. No path alias,
+ // encoded traversal, or write method reaches the static file authority.
+ const raw=(path,method='GET')=>new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:Number(new URL(origin).port),path,method},res=>{res.resume();res.on('end',()=>resolve(res.statusCode));});
+  req.on('error',reject);req.end();
+ });
+ for(const route of ['/assets/%2e%2e/account-entry.html','/assets/../account-entry.html','/assets/image/kao/kao1.png%00','/assets//logo.gif'])assert.equal(await raw(route),404,route);
+ assert.equal(await raw('/account-entry.html','POST'),404);
+ assert.equal((await fetch(origin+'/account-entry.html',{headers:{origin:'https://example.invalid'}})).status,403);
+ assert.equal((await c.call(a+'/commerce')).status,401);
+ assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const before=(await c.call(a+'/commerce')).json;
+ assert.equal(before.ownerClock.source,'r4-frozen-owner-clock.v1');
+ assert.equal(before.ownerClock.remainingSeconds,43200);
+ assert.equal(before.ownerClock.displaySeconds,43200);
+ assert.equal(before.ownerClock.remainingSeconds,before.nowSeconds-before.shop.time);
+ assert.equal((await c.call(a+'/gift',{expectedRevision:before.revision,itemId:79,useId:0,requestedCount:1})).status,200);
+ const after=(await c.call(a+'/commerce')).json;
+ assert.equal(after.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-1800);
+ assert.equal(after.ownerClock.displaySeconds,after.ownerClock.remainingSeconds);
+ assert.equal((await c.call(a+'/logout',{})).status,200);
+ assert.equal((await c.call(a+'/commerce')).status,401);
+});
+
+test('D92 served F39 client uses real account HTTP sweep, receipt, stale revision and source clock',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-f39-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),a='/api/account';
+ const js=await fetch(origin+'/account-entry-client.js');
+ assert.equal(js.status,200);
+ const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(await js.text()).toString('base64'));
+ // Only bridge fetch's cookie jar/origin for Node; every request goes to the
+ // actual subprocess, not a synthetic DTO or mocked account publisher.
+ const api=createAccountEntryClient(async(path,opts)=>{
+   assert.equal(opts.credentials,'same-origin');
+   const x=await c.call(path,opts.body===undefined?undefined:JSON.parse(opts.body));
+   return {status:x.status,json:async()=>x.json};
+ });
+ assert.equal((await api.commerce()).kind,'denied');
+ assert.equal((await api.register({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).kind,'ok');
+ assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
+ assert.equal((await c.call(a+'/gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1})).status,200);
+ // Frozen #79 USE0 consumes two of the five original gift vouchers.
+ // item-t clamps the request to three owned vouchers, at 10000/5 each.
+ const discarded=await c.call(a+'/discard',{expectedRevision:4,itemId:79,count:5});
+ assert.equal(discarded.status,200);assert.equal(discarded.json.details.discardedCount,3);
+ assert.equal(discarded.json.details.garbageAdded,6000);
+ const below=await api.commerce();
+ assert.equal(below.kind,'ok');assert.equal(below.revision,5);
+ assert.equal(below.sweep.canSweep,false);assert.equal(below.sweep.garbageKg,0);
+ // Two maps legally obtained from the same gift, each original price 10000.
+ // Do not inject garbage or alter the original 10000 form threshold.
+ for(const [revision,itemId] of [[5,9],[6,14]]){
+  const map=await c.call(a+'/discard',{expectedRevision:revision,itemId,count:1});
+  assert.equal(map.status,200);assert.equal(map.json.details.discardedCount,1);
+  assert.equal(map.json.details.garbageAdded,2000);
+ }
+ const before=await api.commerce();
+ assert.equal(before.kind,'ok');assert.equal(before.revision,7);
+ assert.equal(before.sweep.canSweep,true);assert.equal(before.sweep.garbageKg,1);
+ const result=await api.sweep({expectedRevision:before.revision,requestedHours:1,shopId:1});
+ assert.equal(result.kind,'ok');assert.equal(result.revision,8);
+ assert.deepEqual(result.details,{shopId:100,effectiveHours:1,garbageRemoved:10000,timeSpentSeconds:1320});
+ const after=await api.commerce();
+ assert.equal(after.sweep.garbageKg,0);assert.equal(after.sweep.canSweep,false);
+ assert.equal(after.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-1320);
+ assert.deepEqual(await api.sweep({expectedRevision:before.revision,requestedHours:1}),{kind:'denied',code:'REVISION_CONFLICT'});
+ assert.deepEqual(await api.commerce(),after);
+ assert.equal((await api.logout()).kind,'ok');
+ assert.equal((await api.commerce()).kind,'denied');
+});
+
+test('D93 served F40/F41 client uses real account market, USE, warehouse and showcase contracts',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-account-f41-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin);
+ const js=await fetch(origin+'/account-entry-client.js');assert.equal(js.status,200);
+ const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(await js.text()).toString('base64'));
+ const api=createAccountEntryClient(async(path,opts)=>{
+   assert.equal(opts.credentials,'same-origin');
+   const x=await c.call(path,opts.body===undefined?undefined:JSON.parse(opts.body));
+   return {status:x.status,json:async()=>x.json};
+ });
+ assert.equal((await api.register({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).kind,'ok');
+ assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
+ let v=await api.commerce();assert.equal(v.kind,'ok');assert.equal(v.revision,3);
+ assert.ok(v.warehouse&&!v.warehouse.blocked);assert.ok(v.balance);assert.equal(v.showcase.rows.length,1);
+ assert.equal(v.marketOffers.some(o=>o.itemId===13),false);
+ assert.equal(v.useOffers.find(o=>o.itemId===13&&o.useId===0).canUse,false);
+ const denied=await api.use({expectedRevision:v.revision,itemId:13,useId:0,requestedCount:1});assert.equal(denied.kind,'denied');
+ assert.deepEqual(await api.commerce(),v);
+ const gift=await api.gift({expectedRevision:v.revision,itemId:79,useId:0,requestedCount:1});assert.equal(gift.kind,'ok');assert.equal(gift.details.shopId,100);
+ v=await api.commerce();assert.ok(v.discardOffers.find(o=>o.itemId===9&&o.owned>=1));
+ const discarded=await api.discard({expectedRevision:v.revision,itemId:9,count:1});assert.equal(discarded.kind,'ok');assert.equal(discarded.details.discardedCount,1);
+ v=await api.commerce();const o=v.marketOffers.find(x=>x.itemId===9);assert.ok(o.canBuy&&o.price>0);
+ const before=v;const bought=await api.buy({expectedRevision:v.revision,itemId:9,requestedCount:1,marketShelf:o.shelf,expectedPrice:o.price});
+ assert.equal(bought.kind,'ok');assert.equal(bought.details.totalPaid,o.price);
+ v=await api.commerce();assert.equal(v.shop.money,before.shop.money-bought.details.totalPaid);
+ assert.equal(v.ownerClock.remainingSeconds,before.ownerClock.remainingSeconds-bought.details.timeConsumedSeconds);
+ assert.equal((await api.buy({expectedRevision:before.revision,itemId:9,requestedCount:1,marketShelf:o.shelf,expectedPrice:o.price})).kind,'denied');
+ assert.deepEqual(await api.commerce(),v);
+ const resize=await api.use({expectedRevision:v.revision,itemId:63,useId:1,requestedCount:1});
+ assert.equal(resize.kind,'ok');assert.equal(resize.details.moneySpent,20000);
+ v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.find(o=>o.itemId===63&&o.useId===1).owned,0);
+ assert.equal((await api.logout()).kind,'ok');assert.equal((await api.commerce()).kind,'denied');
+});

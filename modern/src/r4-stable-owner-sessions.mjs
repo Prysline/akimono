@@ -15,12 +15,16 @@ const exactBinding=x=>x&&Object.getPrototypeOf(x)===Object.prototype&&
   });
 const stable=b=>JSON.stringify([b.worldId,b.streetId,b.shopId,b.ownerName]);
 const tokenPattern=/^[a-f0-9]{64}$/;
-export function createStableOwnerSessions({configSource,readSource,loginSource,readWorld,authenticateOwner,readSessionToken,clock=()=>Math.floor(Date.now()/1000)}={}){
+const sessionAuthorities=new WeakSet(),verifiedLoginTickets=new WeakSet();
+export const isVerifiedOwnerLoginTicket=value=>verifiedLoginTickets.has(value);
+export const isStableOwnerSessionAuthority=value=>sessionAuthorities.has(value);
+export function createStableOwnerSessions({configSource,readSource,loginSource,readWorld,authenticateOwner,readSessionToken,publishAuthenticatedLogin=null,clock=()=>Math.floor(Date.now()/1000)}={}){
   if(blob(configSource)!=='87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'||
     blob(readSource)!=='e7a8add7b0291901e71fe797783b664dff1568a0'||
     blob(loginSource)!=='1e5963c52a4ca82d75922b5a1ca3b3db14fef436'||
     !/\$SESSION_TIMEOUT_TIME\s*=\s*3600;/.test(configSource))fail('session source drift');
   if([readWorld,authenticateOwner,readSessionToken,clock].some(fn=>typeof fn!=='function'))fail('trusted server dependencies required');
+  if(publishAuthenticatedLogin!==null&&typeof publishAuthenticatedLogin!=='function')fail('trusted login publisher required');
   const timeout=3600,byHash=new Map(),byOwner=new Map();
   function now(){const n=clock();if(!Number.isSafeInteger(n)||n<1)fail('server clock');return n;}
   function snapshot(){
@@ -44,12 +48,22 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
     const current=snapshot();
     if(!exactBinding(b)||b.revision!==current.revision||!active(current,b)||
       encodeMemorySnapshot(current)!==encodeMemorySnapshot(before))fail('login denied');
-    const t=now();sweep(current,t);
+    const t=now(),token=randomBytes(32).toString('hex'),hash=digest(token);
+    let published=current;
+    if(publishAuthenticatedLogin!==null){
+      const ticket=Object.freeze({request,world:current,binding:Object.freeze({...b})});
+      verifiedLoginTickets.add(ticket);
+      let result;
+      try{result=publishAuthenticatedLogin(ticket);}finally{verifiedLoginTickets.delete(ticket);}
+      if(!result?.ok)fail('login denied');
+      published=result.world;
+      if(published.revision!==current.revision+1||!active(published,b))fail('login publication invariant');
+    }
+    sweep(published,t);
     const binding=Object.freeze(Object.fromEntries(keys.slice(0,-1).map(k=>[k,b[k]])));
     const key=stable(binding);
     // The original replaces the owner's session file on fresh login.
     remove(byOwner.get(key));
-    const token=randomBytes(32).toString('hex'),hash=digest(token);
     byHash.set(hash,{key,binding,lastSeen:t});byOwner.set(key,hash);
     // Token is returned only to the trusted login handler for a private cookie.
     return Object.freeze({token});
@@ -73,5 +87,6 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
     if(typeof token!=='string'||!tokenPattern.test(token))return false;
     const hash=digest(token),present=byHash.has(hash);remove(hash);return present;
   }
-  return Object.freeze({issue,resolveAuthenticatedActor,reconcileCommittedWorld,revoke});
+  const authority=Object.freeze({issue,resolveAuthenticatedActor,reconcileCommittedWorld,revoke});
+  sessionAuthorities.add(authority);return authority;
 }

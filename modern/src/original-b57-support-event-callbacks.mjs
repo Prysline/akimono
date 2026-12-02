@@ -54,9 +54,12 @@ function extract(itemDsl,code){
       .filter(line=>line&&!line.startsWith('#')),
   };
 }
+const stableReviews=new WeakSet();
+export const isStableSupportEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalSupportEventCallbacks({
   itemDsl,turnSource,compilerSource,compiledCatalog,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable single source identity');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiledCount!==17||
      typeof turnSource!=='string'||
@@ -81,7 +84,7 @@ export function reviewOriginalSupportEventCallbacks({
        block.body.some((line,i)=>line!==spec.body[i]))
       fail('original complete STARTFUNC body changed '+code);
   }
-  return Object.freeze({
+  const review=Object.freeze({
     source:B57_SUPPORT_SOURCE,
     codes:Object.freeze(['getmoney','getpop']),
     chance:300,hitThreshold:300,maxMoney:MAX_MONEY,
@@ -90,6 +93,8 @@ export function reviewOriginalSupportEventCallbacks({
     gateIncluded:false,publicGameplay:false,
     scope:'source-reviewed single-shop true Perl STARTFUNC; not compiled full event engine, complete RNG or source UI formatter',
   });
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 export function projectOriginalSupportEventCallback({
   reviewed,shop,eventCode,randomDraws,
@@ -101,7 +106,7 @@ export function projectOriginalSupportEventCallback({
     fail('original callback source contract required');
   const spec=expected[eventCode];
   if(!spec)fail('unreviewed support event '+eventCode);
-  if(!shop||shop.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      typeof shop.shopname!=='string'||!shop.shopname||
      !Number.isSafeInteger(shop.money)||shop.money<0||
      shop.money>MAX_MONEY||

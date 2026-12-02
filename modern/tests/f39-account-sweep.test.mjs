@@ -40,3 +40,18 @@ test('F39 sweep form source preset/custom hours, guarded shared submit and no ra
  assert.ok(ui.includes("offer.availableHours"));
  assert.ok(!ui.includes("Math.floor(shop.time/3600)"));
 });
+
+test('D92 F39 retains required D85 clock and disables missing or forged clock even with valid sweep',async()=>{
+ const clock={source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'};
+ for(const ownerClock of [null,{...clock,source:'wrong'},{...clock,remainingSeconds:43199},{...clock,displaySeconds:43199}]){
+  const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,nowSeconds:43201,ownerClock,shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1},sweep:view}));
+  assert.equal((await api.commerce()).kind,'unknown');
+ }
+});
+
+test('F66 D92 clock positive control and missing server now fail closed',async()=>{
+ const payload={ok:true,code:'OWNER_COMMERCE',revision:7,nowSeconds:43201,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},shop:{id:100,shopName:'店',ownerName:'主',money:100,time:1},sweep:view};
+ const api=createAccountEntryClient(async()=>response(200,payload));
+ assert.equal((await api.commerce()).kind,'ok');assert.deepEqual((await api.commerce()).sweep,view);
+ delete payload.nowSeconds;assert.equal((await api.commerce()).kind,'unknown');
+});

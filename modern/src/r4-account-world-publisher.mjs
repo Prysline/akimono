@@ -1,0 +1,333 @@
+/** Single-process durable publication boundary for an authenticated account
+ * generation. Uses the existing GameCore memory CAS and the same dual-slot
+ * save/replay authority. Not an HTTP service. Only the opt-in reviewed
+ * repass command may change a private credential through this publisher.
+ * The owning server must exclusively own this store and publisher. */
+import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
+import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
+import {REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
+import {reviewOriginalR4RequestTurn,projectOriginalR4RequestTurn} from './original-r4-turn-trigger.mjs';
+import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
+import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord} from './r4-owner-credential-record.mjs';
+import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
+import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
+import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
+import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from './original-r4-account-registration-command.mjs';
+import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
+import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
+import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
+const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null}={}){
+  if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
+     !streetModule||streetModule.reviewedNormalTime!==true||
+     ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
+  if(passwordChange!==null){
+    if(streetModule.reviewedAccountPasswordChange!==true||!isStableOwnerSessionAuthority(passwordChange.sessions))fail();
+    reviewOriginalAccountPasswordChange(passwordChange);
+  }
+  if(ownerLogin!==null&&(streetModule.reviewedOwnerLogin!==true||typeof ownerLogin.readClientContext!=='function'))fail();
+  const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
+  if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
+  const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
+  if(ownerClockSources!==null&&!registrationReview)fail();
+  const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
+  // This opt-in is server construction only. Review tokens never become
+  // request data or history authority. Production startup does not enable it.
+  if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
+    typeof sourceTurn.clock!=='function'))fail();
+  const sourceTurnReview=sourceTurn===null?null:reviewOriginalR4RequestTurn(sourceTurn.sources);
+  const sourceClock=sourceTurn===null?null:sourceTurn.clock;
+  const initial=saveStore.loadCommittedAccountState();
+  const startupStatus=saveStore.status();
+  if(startupStatus.recoveryWarning||startupStatus.generation!==initial.generation)throw new AccountRecoveryRequiredError();
+  let ownerCredentials=validateCommittedOwnerCredentials({world:initial.world,records:initial.ownerCredentials});
+  let ownerDirectory=initial.ownerDirectory; // private source-equivalent index; only reviewed login replaces it
+  let generation=initial.generation,proof=initial.careerProof;
+  let busy=false,pending=null,fenced=null,recoveryBlocked=false;
+  const policy={streetModule,createInitialWorld:historyPolicy.createInitialWorld,
+    isOrdinaryCommand:historyPolicy.isOrdinaryCommand,verifyOrdinaryDraws:historyPolicy.verifyOrdinaryDraws};
+  const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:initial.world,streetModule,
+    beforePublish({before,after,command}){
+      if(!busy||!pending||pending.command!==command||encodeMemorySnapshot(before)!==pending.beforeWire||
+         encodeMemorySnapshot(after)!==pending.afterWire)fail();
+      // The core CAS has already checked the exact source successor. Disk
+      // publication is synchronous and can only precede the in-memory swap.
+      const saved=saveStore.save(after,{expectedGeneration:generation,careerProof:pending.proof,ownerCredentials:pending.credentials,ownerDirectory:pending.directory});
+      pending.durable=true;
+      if(saved.generation!==generation+1||saved.revision!==after.revision)
+        throw new AccountPublicationUncertainError(generation+1,after.revision);
+    }});
+  function assertAvailable(){
+    if(fenced)throw new AccountPublicationUncertainError(fenced.generation,fenced.revision);
+    if(recoveryBlocked)throw new AccountRecoveryRequiredError();
+    if(busy)throw new RangeError('Account publisher: transaction in progress');
+  }
+  function read(){assertAvailable();return repository.read();}
+  function readCommittedSnapshot(){return Object.freeze({world:read(),ownerCredentials});}
+  function readCommittedOwnerDirectory(){return Object.freeze({world:read(),ownerDirectory});}
+  function status(){return Object.freeze({generation,revision:read().revision});}
+  function commit(command){return commitInternal(command,null);}
+  function commitInternal(command,transition){
+    assertAvailable();
+    busy=true;
+    try{
+      const before=repository.read();
+      if(streetModule.reviewedAccountRegistration===true&&command?.kind===REVIEWED_WORLD_TIME_COMMAND&&
+        (!sourceTurnReview||transition?.sourceTurn!==sourceTurnReview))
+        return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
+          (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy','edit-showcase','use-item'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      const proposal=applyGameCommand({world:before,command,streetModule});
+      if(!proposal.ok)return proposal;
+      // No implicit registration, rename, close or expiry transition until
+      // the private credential successor is included by a reviewed command.
+      let nextCredentials,nextDirectory;
+      try{nextCredentials=validateCommittedOwnerCredentials({world:proposal.world,records:transition?.records??ownerCredentials});nextDirectory=validateOwnerDirectory(transition?.directory??ownerDirectory);}
+      catch{return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});}
+      let nextProof;
+      try{
+        nextProof=appendReviewedWorldHistory({proof,before,command,result:proposal,
+          ...policy,continuation:{...policy,checkpointStore,generation}});
+      }catch{return Object.freeze({ok:false,code:'HISTORY_REJECTED',world:before,details:null});}
+      pending={command,beforeWire:encodeMemorySnapshot(before),afterWire:encodeMemorySnapshot(proposal.world),proof:nextProof,credentials:nextCredentials,directory:nextDirectory,generation:generation+1,revision:proposal.world.revision,durable:false};
+      const result=repository.compareAndSwap({expectedRevision:command.expectedRevision,nextWorld:proposal.world,command,
+        advanceSeconds:proposal.world.nowSeconds-before.nowSeconds});
+      if(!result.ok){
+        if(pending.durable)throw new AccountPublicationUncertainError(generation+1,proposal.world.revision);
+        return result;
+      }
+      if(!pending.durable)throw new AccountPublicationUncertainError(generation+1,proposal.world.revision);
+      proof=nextProof;generation++;ownerCredentials=nextCredentials;ownerDirectory=nextDirectory;
+      // No await or request processing between durable CAS and revocation.
+      // On an unexpected revocation failure, the entire authority is fenced.
+      if(transition?.revoke&&transition.revoke()!==true)
+        throw new AccountPublicationUncertainError(pending.generation,pending.revision);
+      return Object.freeze({ok:true,code:'COMMITTED',world:result.world,details:proposal.details});
+    }catch(error){
+      if(error instanceof AccountPublicationUncertainError||pending?.durable){
+        fenced={generation:pending?.generation??error.attemptedGeneration,revision:pending?.revision??error.attemptedRevision};
+        throw new AccountPublicationUncertainError(fenced.generation,fenced.revision);
+      }
+      if(error instanceof AccountRecoveryRequiredError){recoveryBlocked=true;throw error;}
+      // Only failures before a successful disk rename can reach this path.
+      // Return no filesystem or credential details.
+      return Object.freeze({ok:false,code:'PERSISTENCE_REJECTED',world:repository.read(),details:null});
+    }finally{pending=null;busy=false;}
+  }
+  const deny=code=>Object.freeze({ok:false,code});
+  function refreshMainSourceTime(){
+    assertAvailable();
+    if(!sourceTurnReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    // The source NOW_TIME is sampled exactly once. This synchronous sequence
+    // is inside the existing exclusively owned account authority; no await,
+    // HTTP DTO, client revision, or callback crosses observation/publication.
+    const nowSeconds=sourceClock(),before=repository.read();
+    let lasttimeMtime,lockedLastSeconds;
+    try{
+      // Full authenticated disk reload (including period bytes/mtimes), not
+      // a second world or a separate clock file outside the slot authority.
+      const saved=saveStore.loadCommittedAccountState(),status=saveStore.status();
+      if(status.recoveryWarning||status.generation!==generation||saved.generation!==generation||
+        encodeMemorySnapshot(saved.world)!==encodeMemorySnapshot(before)||
+        JSON.stringify(saved.careerProof)!==JSON.stringify(proof)||
+        JSON.stringify(saved.ownerCredentials)!==JSON.stringify(ownerCredentials)||
+        JSON.stringify(saved.ownerDirectory)!==JSON.stringify(ownerDirectory))throw new AccountRecoveryRequiredError();
+      lasttimeMtime=saved.world.period.disk.live['lasttime.cgi'].mtime;
+      lockedLastSeconds=streetModule.readReviewedLifecycleHeader(saved.world).lasttime;
+    }catch(error){
+      if(error instanceof AccountPublicationUncertainError)throw error;
+      recoveryBlocked=true;throw new AccountRecoveryRequiredError();
+    }
+    let request;
+    try{request=projectOriginalR4RequestTurn({reviewed:sourceTurnReview,route:'main',
+      nowSeconds,lasttimeMtime,lockedLastSeconds});}
+    catch{return deny('SOURCE_TIME_SCOPE_UNREVIEWED');}
+    if(!request.due)return Object.freeze({ok:true,code:'SOURCE_TURN_NOT_DUE',revision:before.revision});
+    const exactSeconds=request.plan.nowAfter-lockedLastSeconds;
+    // Fail closed, never round or split an original Turn to fit this review.
+    if(before.shops.length!==1||exactSeconds<1||exactSeconds>3600||request.plan.effectiveSlices.length>2)
+      return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
+    const result=commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds},
+      {sourceTurn:sourceTurnReview});
+    return result.ok?Object.freeze({ok:true,code:'SOURCE_TURN_COMMITTED',revision:result.world.revision}):deny(result.code);
+  }
+  async function changePassword({request,body}={}){
+    assertAvailable();
+    if(passwordChange===null)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||
+       Reflect.ownKeys(body).sort().join(',')!=='confirmation,expectedRevision,password'||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0)return deny('BAD_REQUEST');
+    const {expectedRevision,password,confirmation}=body;
+    const before=readCommittedSnapshot();
+    if(before.world.revision!==expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world:before.world});}
+    catch{return deny('OWNER_SESSION_DENIED');}
+    const {revision,...binding}=actor;
+    if(revision!==expectedRevision)return deny('REVISION_CONFLICT');
+    const record=before.ownerCredentials.find(r=>r.binding.shopId===binding.shopId);
+    let successor;
+    try{successor=await changeOwnerCredentialPassword({membershipSource:passwordChange.membershipSource,record,binding,password,confirmation});}
+    catch{return deny('PASSWORD_CHANGE_REJECTED');}
+    // KDF is asynchronous: recheck the same committed world and private
+    // credential, and re-resolve the actual session (logout/relogin races).
+    const current=readCommittedSnapshot();
+    if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||
+       JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))
+      return deny('REVISION_CONFLICT');
+    let currentActor;
+    try{currentActor=passwordChange.sessions.resolveAuthenticatedActor({request,world:current.world});}
+    catch{return deny('OWNER_SESSION_DENIED');}
+    if(JSON.stringify(currentActor)!==JSON.stringify(actor))return deny('OWNER_SESSION_DENIED');
+    const command={kind:'change-owner-password',expectedRevision,shopId:binding.shopId};
+    const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
+    return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
+  }
+  // Narrow stable-ID gameplay entrance. No client identity, world, draws or
+  // generic command forwarding. Replay uses the same source command, not a session token.
+  function discardOwnerItem({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedDiscard!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','itemId','count'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||
+       !Number.isSafeInteger(body.itemId)||body.itemId<1||body.itemId>79||!Number.isSafeInteger(body.count)||body.count<1)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'discard-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,count:body.count},{});
+  }
+  function sweepOwnerShop({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedSweep!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','requestedHours'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.requestedHours)||body.requestedHours<1)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'sweep-shop',expectedRevision:world.revision,shopId:actor.shopId,requestedHours:body.requestedHours},{});
+  }
+  function buyOwnerMarket({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedStableMarketBuy!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','itemId','requestedCount','marketShelf','expectedPrice'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.itemId<1||body.itemId>79||
+       body.requestedCount<1||body.marketShelf<0||body.marketShelf>79||body.expectedPrice<0)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
+      requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice},{});
+  }
+  function editOwnerShowcase({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedStableShowcase!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','shelf','itemId','per','priceOverride'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.shelf<0||body.shelf>7||
+       body.itemId<0||body.itemId>79||body.per<1||body.per>200||body.priceOverride<0||body.priceOverride>999999999)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
+      itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
+  }
+  function readOwnerCommerce({request}={}){
+    assertAvailable();
+    if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const world=read();let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
+    if(!s)return deny('OWNER_SESSION_DENIED');
+    // Explicit DTO, never return world, private index, credentials, disk or raw shop.
+    return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
+      shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
+        showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
+      ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world})}:{}),
+      marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
+      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world):[],
+      discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
+      sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
+      warehouse:streetModule.describeWarehouse?.(world)??null,
+      balance:streetModule.describeBalance?.(world)??null,
+      showcase:streetModule.describeShowcase?.(world)??null});
+  }
+  function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
+  function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}
+  function useOwnerItem(input){return exchangeGiftInternal(input,true,true);}
+  function exchangeGiftInternal({request,body}={},variants=false,allReviewed=false){
+    assertAvailable();
+    if(!registrationReview||(allReviewed?(streetModule.reviewedStableShowcaseResize!==true&&streetModule.reviewedStableBookWork!==true):(streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','itemId','useId','requestedCount'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!Number.isSafeInteger(body.itemId)||(!allReviewed&&body.itemId!==79)||!Number.isSafeInteger(body.useId)||body.useId<0||(!allReviewed&&body.useId>(variants?4:0))||
+       !Number.isSafeInteger(body.requestedCount)||body.requestedCount<1)return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    const command={kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount};
+    if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
+    return commitInternal(command,{});
+  }
+  // A one-use synchronous ticket exists only inside the session authority's
+  // post-KDF, revision-checked callback. No request body can construct it.
+  function publishAuthenticatedLogin(ticket){
+    assertAvailable();
+    if(!loginReview||!isVerifiedOwnerLoginTicket(ticket))return deny('OWNER_LOGIN_DENIED');
+    const current=read();
+    if(encodeMemorySnapshot(current)!==encodeMemorySnapshot(ticket.world))return deny('REVISION_CONFLICT');
+    const actor=ticket.binding;
+    if(!ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_LOGIN_DENIED');
+    let planned;
+    try{planned=planPrivateOwnerLogin({reviewed:loginReview,world:current,ownerDirectory,actor,client:ownerLogin.readClientContext(ticket.request)});}
+    catch{return deny('OWNER_LOGIN_DENIED');}
+    if(!planned.ok)return deny(planned.code);
+    return commitInternal({kind:'owner-login',expectedRevision:current.revision,shopId:actor.shopId},{directory:planned.ownerDirectory});
+  }
+  async function registerOwner({request,body}={}){
+    assertAvailable();
+    if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const before=readCommittedSnapshot();
+    if(body?.expectedRevision!==before.world.revision)return deny('REVISION_CONFLICT');
+    let sourceIp,sourceIpToken,planned;
+    try{
+      sourceIp=ownerLogin.readClientContext(request).ip;
+      sourceIpToken=checkpointStore.accountAddressToken({worldId:before.world.worldId,streetId:before.world.streetId,ip:sourceIp});
+      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken});
+    }catch{return deny('REGISTRATION_REJECTED');}
+    if(!planned.ok)return deny(planned.code);
+    const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
+    let record;
+    try{record=await createOwnerCredentialRecord({newSource:registration.newSource,binding,password:body.password});}
+    catch{return deny('REGISTRATION_REJECTED');}
+    const current=readCommittedSnapshot();
+    if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
+    return commitInternal(command,{records:[...current.ownerCredentials,record]});
+  }
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+}

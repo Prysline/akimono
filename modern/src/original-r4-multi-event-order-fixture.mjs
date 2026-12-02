@@ -7,13 +7,13 @@ import {R4_DECLARATIVE_EVENT_SOURCE,R4_DECLARATIVE_EVENT_CODES}
   from './original-r4-declarative-event-cycle.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {projectR4EventItemParams} from './original-r4-event-item-param.mjs';
-import {B57_SUPPORT_SOURCE,projectOriginalSupportEventCallback}
+import {B57_SUPPORT_SOURCE,projectOriginalSupportEventCallback,isStableSupportEventReview}
   from './original-b57-support-event-callbacks.mjs';
-import {B55_SOURCE,projectOriginalInstantEventCallback}
+import {B55_SOURCE,projectOriginalInstantEventCallback,isStableInstantEventReview}
   from './original-instant-event-callbacks.mjs';
-import {B58_LOTO_SOURCE,LOTO_RANGE,projectOriginalLotoStartfunc}
+import {B58_LOTO_SOURCE,LOTO_RANGE,projectOriginalLotoStartfunc,isStableLotoEventReview}
   from './original-b58-loto-startfunc.mjs';
-import {B60_HAPPY_SOURCE,projectOriginalHappyNow}
+import {B60_HAPPY_SOURCE,projectOriginalHappyNow,isStableHappyEventReview}
   from './original-b60-happy-event-nowfunc.mjs';
 import {B59_IRON_SOURCE,B59_IRON_CODE}
   from './original-b59-iron-event-lifecycle.mjs';
@@ -36,12 +36,16 @@ const sameKeys=(order,allowed)=>{
   order.every(x=>typeof x==='string'&&allowed.includes(x));
 };
 
+const stableReviews=new WeakSet();
+export const isStableMultiEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven,
   turnSource,readSource,reviewedSupportCallbacks=null,
   reviewedInstantCallbacks=null,reviewedLotoCallbacks=null,
   reviewedHappyEvent=null,reviewedIronEvent=null,
   reviewedSwordEvent=null,reviewedGuildbattleEvent=null,
-  reviewedRebelEvent=null}){
+  reviewedRebelEvent=null},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(!isStableSupportEventReview(reviewedSupportCallbacks)||!isStableInstantEventReview(reviewedInstantCallbacks)||!isStableLotoEventReview(reviewedLotoCallbacks)||!isStableHappyEventReview(reviewedHappyEvent)||reviewedGuildbattleEvent!==null||reviewedRebelEvent!==null)))
+    fail('stable ordinary EVENT requires exact stable callback reviews and no external context');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiled?.length!==17||
      reviewedSeven?.source!==R4_DECLARATIVE_EVENT_SOURCE||
@@ -153,7 +157,7 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
        e.plusTimeSeconds!==0))
       fail('unreviewed forced zero-start callback');
   }
-  return Object.freeze({source:R4_MULTI_EVENT_FIXTURE_SOURCE,
+  const review=Object.freeze({source:R4_MULTI_EVENT_FIXTURE_SOURCE,
     eventCodes:Object.freeze(catalogCodes),
     catalog:Object.freeze(compiledCatalog.compiled),
     seven:reviewedSeven,support:reviewedSupportCallbacks,
@@ -163,6 +167,8 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
     rebel:reviewedRebelEvent,committable:false,
     orderMode:'explicit-same-Perl-process-hash-order-per-oracle-slice',
     scope:'17 compiled EVENT keys: seven declarative durable events plus optional happy START/END/NOWFUNC, plusup-tetu/ken-sale START/END/DataRead overlays, and getmoney/getpop, manbiki/goutou, loto STARTFUNC; one range-logged RNG; unreviewed rebellion/guild state and WorldState/period still unsupported'});
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 
 /**
@@ -208,7 +214,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     fail('exact Perl active and 17 EVENT key permutations required');
   if((reviewed.support===null&&reviewed.instant===null&&reviewed.loto===null&&reviewed.happy===null&&reviewed.rebel===null&&shop!==null)||
      ((reviewed.support!==null||reviewed.instant!==null||reviewed.loto!==null||reviewed.happy!==null||reviewed.rebel!==null)&&
-       (!shop||shop.id!==1||shop.status!==1||
+       (!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
         !Array.isArray(shop.item)||shop.item.length!==79)))
     fail('supported callback requires one real source shop');
   if(((reviewed.guildbattle!==null&&

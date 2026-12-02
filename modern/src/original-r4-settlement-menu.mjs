@@ -28,17 +28,18 @@ export function describeOriginalSettlementMenu({reviewed,lasttime,nextSettlement
     dateLabel,remainingLabel,timezoneSeconds:reviewed.timezoneSeconds,label:'[下次決算 '+dateLabel+' 還有'+remainingLabel+']'};
 }
 
-const ownerReviews=new WeakSet();
-export function reviewOriginalOwnerClock({reviewed,incMainSource,infoSource}){
+const ownerReviews=new WeakSet(),stableOwnerReviews=new WeakSet();
+export function reviewOriginalOwnerClock({reviewed,incMainSource,infoSource},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit owner identity scope');
   if(!reviews.has(reviewed))fail('reviewed time formatter');
   const sources=[[incMainSource,'5cd020011f6676ec4a8a202ab1bb28b90515ce8d'],[infoSource,'d365aa83da571ce3029589f4c547d0940310e6f3']];
   for(const [s,pin] of sources)
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('owner clock source drift');
-  const r=Object.freeze({maxStockSeconds:72*3600});ownerReviews.add(r);return r;
+  const r=Object.freeze({maxStockSeconds:72*3600});ownerReviews.add(r);if(stableSingleSource)stableOwnerReviews.add(r);return r;
 }
 export function describeOriginalOwnerClock({reviewed,world}){
   if(!ownerReviews.has(reviewed))fail('reviewed owner clock');
-  if(!world||world.shops?.length!==1||world.shops[0].id!==1||world.shops[0].status!==1)return null;
+  if(!world||world.shops?.length!==1||(stableOwnerReviews.has(reviewed)?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1)||world.shops[0].status!==1)return null;
   const s=world.shops[0],remaining=world.nowSeconds-s.time;
   if(![world.nowSeconds,s.time,remaining].every(Number.isSafeInteger))fail('source owner clock values');
   const displaySeconds=remaining<0?-remaining:Math.min(remaining,reviewed.maxStockSeconds);

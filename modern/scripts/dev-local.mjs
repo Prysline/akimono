@@ -78,10 +78,15 @@ const [
   'modern/tests/original-perl/pinned-core-zh_TW.po','locale/zh_TW.po','custom/inc-locale.cgi','modern/tests/original-perl/core-buy-view.cgi','modern/tests/original-perl/core-shop-m.cgi','modern/tests/original-perl/core-page.cgi',
 ].map(readPinnedSource));
 
+const [originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource]=reviewedMarketCommerce?await Promise.all(['modern/tests/original-perl/core-sweep.cgi','modern/tests/original-perl/core-sweep-s.cgi','modern/tests/original-perl/core-stock.cgi'].map(readPinnedSource)):[null,null,null];
+const [originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource]=reviewedMarketCommerce?await Promise.all(['modern/tests/original-perl/core-shop-c.cgi','modern/tests/original-perl/core-item-detail.cgi','modern/tests/original-perl/core-inc-sc.cgi'].map(readPinnedSource)):[null,null,null];
 const reviewedSettlementMenu=reviewOriginalSettlementMenu({menuSource:await readPinnedSource('custom/inc-menu.cgi'),configSource:originalConfigSource,readSource:originalDataReadSource,timeSource:await readPinnedSource('modern/tests/original-perl/pinned-time.cgi')});
 const originalIncMainSource=await readPinnedSource('modern/tests/original-perl/core-inc-main.cgi');
 const reviewedOwnerClock=reviewOriginalOwnerClock({reviewed:reviewedSettlementMenu,incMainSource:originalIncMainSource,infoSource:await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi')});
 const reviewedOwnerHelp=reviewOriginalOwnerHelp(originalIncMainSource);
+const [originalDiscardFormSource,originalDiscardSubmitSource]=reviewedMarketCommerce?await Promise.all(['modern/tests/original-perl/core-inc-item-throw.cgi','modern/tests/original-perl/core-item-t.cgi'].map(readPinnedSource)):[null,null];
+const originalBalanceViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-balance.cgi'):null;
+const originalInfoViewSource=reviewedMarketCommerce?await readPinnedSource('modern/tests/original-perl/core-inc-info.cgi'):null;
 const streetModule=createStandardStreetModule({
   itemDsl,rebelDsl,originalAdminInitSource,originalDataReadSource,
   originalDataWriteSource,originalTurnSource,originalWholeSource,
@@ -92,6 +97,9 @@ const streetModule=createStandardStreetModule({
   originalPeriodSource,originalNewSource,originalCustomSource,originalLogSource,originalShowcaseSource,
   coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,
   enableReviewedNormalTime:true,enableReviewedCrossPeriod:reviewedCrossPeriod,enableReviewedMarketCommerce:reviewedMarketCommerce,
+  enableReviewedSweep:reviewedMarketCommerce,originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,
+  originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,originalBalanceViewSource,originalInfoViewSource,
+  enableReviewedDiscard:reviewedMarketCommerce,originalDiscardFormSource,originalDiscardSubmitSource,
   expectedNativeInterpreter:runtimeEnvironment.interpreter,
 });
 if(!['initialize-source-market','open-shop',
@@ -136,7 +144,7 @@ const checkpointRuntime=fingerprintReviewedCheckpointRuntime({
       originalTurnSource,originalWholeSource,originalConfigSource,originalCompilerSource,originalBuySource,
       originalBuyItemSource,originalBuyCalcSource,originalMarketSource,originalItemSource,originalDetailSource,
       originalPeriodSource,originalUseSource,originalItemHelperSource,originalNewSource,originalCustomSource,originalLogSource,
-       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource]:[])],
+       ...(reviewedMarketCommerce?['D9-reviewed-market-commerce.v1',originalShowcaseSource,coreLocaleSource,localLocaleSource,localeLoaderSource,originalBuyFormSource,originalMarketListSource,originalMarketPageSource,'D58-reviewed-sweep.v1',originalSweepFormSource,originalSweepSubmitSource,originalStockViewSource,'D62-reviewed-read-views.v1',originalMarketSurveySource,originalItemDetailViewSource,originalShowcaseViewSource,'D63-reviewed-balance.v1',originalBalanceViewSource,originalInfoViewSource,'D64-reviewed-discard.v1',originalDiscardFormSource,originalDiscardSubmitSource]:[])],
 });
 if(checkpointRuntime.interpreter!==runtimeEnvironment.interpreter)
   throw Error('AKIMONO_PERL_FINGERPRINT: native interpreter changed during startup');
@@ -191,6 +199,7 @@ function state(){
     settlementMenu:world&&reviewedCrossPeriod?describeOriginalSettlementMenu({reviewed:reviewedSettlementMenu,lasttime:world.nowSeconds,nextSettlementAtSeconds}):null,
     ownerClock:reviewedMarketCommerce?describeOriginalOwnerClock({reviewed:reviewedOwnerClock,world}):null,
     ownerHelp:reviewedMarketCommerce?describeOriginalOwnerHelp({reviewed:reviewedOwnerHelp,world}):null,
+    ...(streetModule.reviewedSweep?{sweep:streetModule.describeSweep(world)}:{}),
     shop:world?.shops[0]??null,
     // Original point calculation; RANK is unknown until true multi-shop
     // SortDT is available. Do not label the rank field as point or RANK.
@@ -200,6 +209,10 @@ function state(){
     },
     marketOffers,
     marketPageRows:streetModule.marketPageRows??null,
+    ...(streetModule.describeWarehouse?{warehouse:streetModule.describeWarehouse(world)}:{}),
+    ...(streetModule.describeShowcase?{showcaseView:streetModule.describeShowcase(world)}:{}),
+    ...(streetModule.describeBalance?{balance:streetModule.describeBalance(world)}:{}),
+    ...(streetModule.listDiscardOffers?{discardOffers:streetModule.listDiscardOffers(world)}:{}),
     // Product names for owned inventory must not disappear when source
     // wholesale stock is sold out; catalog is not the market's offers.
     itemCatalog:(streetModule.marketBuyRegistry?.entries??[])
@@ -209,6 +222,7 @@ function state(){
           itemId:e.itemId,name:e.itemName,
           basePrice:e.basePrice,stockLimit:e.stockLimit,
           flagRaw:item?.flagRaw??'',
+          ...(reviewedMarketCommerce?{scale:item?.scaleRaw??''}:{}),
           type:item?.typeRaw??null,
           costRaw:item?.costRaw??null,
           info:item?.infoRaw??null,
@@ -520,10 +534,16 @@ async function api(req,res,url){
         ...(randomDraws.length?{randomDraws}:{})});
       break;
     }
+    case '/api/sweep': {
+      if(!repo||!streetModule.reviewedSweep)return send(res,409,{ok:false,error:'清掃尚未開通',state:state()});
+      if(Object.keys(body).sort().join(',')!=='expectedRevision,requestedHours')throw Error('清掃僅接受 requestedHours、expectedRevision');
+      result=commit({kind:'sweep-shop',expectedRevision:ensureRevision(body),shopId:1,requestedHours:commandNumber(body.requestedHours,'requestedHours',1)});
+      break;
+    }
     case '/api/discard': {
       if(!repo)return send(res,409,{ok:false,
         error:'請先初始化世界',state:state()});
-      if(Object.keys(body).sort().join(',')!=='count,expectedRevision,itemId')
+      if(!exactKeys(body,'count,expectedRevision,itemId'))
         throw Error('丟棄僅接受 itemId、count、expectedRevision');
       result=commit({kind:'discard-item',
         expectedRevision:ensureRevision(body),shopId:1,

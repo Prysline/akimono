@@ -42,6 +42,8 @@ const safe=(n,label,min=0)=>{
   if(!Number.isSafeInteger(n)||n<min)bad(label);
   return n;
 };
+const stableReviews=new WeakSet();
+export const isStableSoloPeriodReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalSoloPeriodPhaseChain({
   periodSource,configSource,itemDsl,model,compilerSource,
   writeSource=null,
@@ -51,14 +53,15 @@ export function reviewOriginalSoloPeriodPhaseChain({
   includeReviewedPostTech=false,includeReviewedShopExpiry=false,
   includeReviewedActualCloseShop=false,
   includeReviewedPeriodBackup=false,includeReviewedSaleTax=false,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedActualCloseShop||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
   if(!Array.isArray(compiledLimits)||compiledLimits.length!==79||
      compiledLimits.some(x=>!Number.isSafeInteger(x)||x<0))
     bad('exact original compiled 79 item limits required');
-  const soloSort=reviewOriginalSoloSort({detailSource,readSource});
+  const soloSort=reviewOriginalSoloSort({detailSource,readSource},{stableSingleSource});
   const topPrize=reviewOriginalTopPrize({
     itemDsl,model,originalAddItemSource,periodSource,
-  });
+  },{stableSingleSource});
   const ledger=reviewOriginalPeriodShopLedger({
     periodSource,configSource,itemDsl,model,compilerSource,
   });
@@ -121,7 +124,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   if(!periodSource.includes('require "$ITEM_DIR/funcupdate.cgi" if $DEFINE_FUNCUPDATE;')||
      !periodSource.includes('DragonBalance();'))
     bad('external update/dragon dependencies changed');
-  return Object.freeze({
+  const reviewed=Object.freeze({
     source:B50_INTEGRATED_SOURCE,
     soloSort,topPrize,ledger,territory,dragon,dignity,guild,postTech,
     shopExpiry,actualClose,closedPrune,periodBackup,
@@ -145,6 +148,8 @@ export function reviewOriginalSoloPeriodPhaseChain({
       'reviewed source opt-in single-shop original finances, actual CloseShop/SortDT pruning and/or frozen backup/session source tail; isolated Perl files verified but user/archive/guild IO only recorded, no atomic WorldState commit':
       'reviewed one active shop, no stale close/dragon/guild/events, exp sum <=4000, no skill items, source stage chain ONLY; not full period',
   });
+  if(stableSingleSource)stableReviews.add(reviewed);
+  return reviewed;
 }
 /**
  * This pure phase chain takes the SAME object through source-backed stages.
@@ -161,7 +166,7 @@ export function projectOriginalSoloPeriodPhaseChain({
   if(reviewed?.source!==B50_INTEGRATED_SOURCE||
      reviewed.nonCommittable!==true)
     bad('reviewed non-committable sources required');
-  if(!shop||shop.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
      !Array.isArray(shop.showcase)||shop.showcase.length!==1||
      !Array.isArray(shop.price)||shop.price.length!==1||

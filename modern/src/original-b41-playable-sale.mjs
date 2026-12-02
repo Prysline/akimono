@@ -31,7 +31,8 @@ import {validateOriginalPeriodSeed} from './original-period-world-seed.mjs';
 import {reviewOriginalR4TimeSlices,projectOriginalR4TimeSlices}
   from './original-r4-time-slices.mjs';
 import {projectR4PreEventItemOverlay} from './original-r4-pre-event-item-overlay.mjs';
-import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
+import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {projectOriginalSoloSort,isStableSoloSortReview} from './original-period-solo-sort.mjs';
 import {projectOriginalSoloPeriodPhaseChain,B50_INTEGRATED_SOURCE} from './original-period-solo-chain.mjs';
 import {B62_MAP_SOURCE} from './original-b62-sword-map-acquisition.mjs';
 import {B63_MAP_SOURCE} from './original-b63-sword-map-all-outcomes.mjs';
@@ -239,22 +240,29 @@ export function reviewB41Sale({reviewedNatural,reviewedBuy,reviewedAllPlus,
   return result;
 }
 
+// Only a source-reviewed market ITEM context may enable A42 carry.
+export function hasReviewedMarketDemandCarry(reviewed){return marketToolTimeReviews.has(reviewed);}
+
 function projectSourcePreEventSaleSlice({
-  world,reviewed,reviewedAllPlus,compiled,shopId,minutes,randomDraws,
+  world,reviewed,reviewedAllPlus,compiled,shopId,minutes,exactSeconds,randomDraws,
   reviewedB59Iron=null,reviewedB60Happy=null,
   reviewedB61Sword=null,reviewedB62Map=null,reviewedB63Map=null,
   reviewedEventTimeSlice=false,r4ReviewedSort=null,
   p3InventoryStage=false,reviewedNayuta=null,
-  r4DataRead=null,
+  r4DataRead=null,sourceDemandBaseBefore=null,
 },boundary=null){
+  if(sourceDemandBaseBefore!==null&&(!boundary||!hasReviewedMarketDemandCarry(reviewed)))
+    bad('command-local demand carry requires reviewed market boundary');
   if(reviewed?.source!==B41_SOURCE||reviewedAllPlus?.source!==ALL_PLUS_SOURCE)
     bad('source review missing');
   safe(shopId,'shopId',1);
-  safe(minutes,'minutes',1);
-  if(minutes>reviewed.maxMinutes)bad('one local source slice cannot exceed 60 minutes');
-  // The private boundary candidate is the only path allowed to request
-  // an exact sub-minute source slice. Public/legacy callers still use minutes.
-  const span=safe(boundary===null?minutes*60:boundary.spanSeconds,'timespan',1);
+  if(exactSeconds===undefined){
+    safe(minutes,'minutes',1);
+    if(minutes>reviewed.maxMinutes)bad('one local source slice cannot exceed 60 minutes');
+  }else if(!p3InventoryStage||!reviewedEventTimeSlice||!r4DataRead||
+    !isStableSoloSortReview(r4ReviewedSort)||shopId<100)bad('exact seconds require stable source candidate');
+  const duration=sourceTimeDuration({minutes,exactSeconds});
+  const span=safe(boundary===null?duration.seconds:boundary.spanSeconds,'timespan',1);
   if(!Array.isArray(randomDraws)||randomDraws.length>(boundary===null?121:125)||
     randomDraws.some(v=>!Number.isSafeInteger(v)||v<0||v>=1000000))
     bad('exact shared original random samples must be integer millionths');
@@ -419,6 +427,7 @@ function projectSourcePreEventSaleSlice({
     upkeepCosts,
     spanSeconds:span,randomDraws:randomDraws.slice(0,121),popularOverride,
     ...(boundary===null?{}:{population:world.period.dtPeople}),
+    ...(sourceDemandBaseBefore===null?{}:{sourceDemandBaseBefore}),
   });
   const sold=natural.sold;
   const naturalDraws=natural.drawsUsed;
@@ -484,13 +493,14 @@ function projectSourcePreEventSaleSlice({
   });
   return {
     shops:plus.shops,market:plus.market,nowSeconds:nextTime,
+    ...(natural.sourceDemandBase===undefined?{}:{sourceDemandBase:natural.sourceDemandBase}),
     ...(boundary===null?{}:{settlement,...(settlement?{periodLogInput:{shop:newShop,town:world.period.town}}:{})}),
     // R3 only projects the pre-EVENT source stages. Do not write period:
     // the consumer must choose the original EVENT stage (R4) or explicitly
     // mark unknown state in the legacy B-41 player compatibility wrapper.
     receipt:{
       action:'advance-source-time',source:B41_SOURCE,
-      minutes,elapsedSeconds:span,shopId,
+      ...(exactSeconds===undefined?{minutes}:{exactSeconds}),elapsedSeconds:span,shopId,
       naturalSaleCount:sold,
       ...(shop.showcasecount>1?{soldByItem:natural.soldByItem}:{}),
       soldItemId:shop.showcase[0]?activeItemId:0,
@@ -548,10 +558,10 @@ export function projectR4InventoryPreEventTurn(args){
  * MUST still be handled by a future coordinator. No public time authority.
  */
 export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSettled=false,...args}){
-  const {world,reviewed,minutes}=args;
-  if(!Number.isSafeInteger(minutes)||minutes<1||minutes>60||
+  const {world,reviewed,minutes,exactSeconds}=args;
+  if((exactSeconds===undefined&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>60))||
      !Number.isSafeInteger(world?.nowSeconds))bad('bounded source command window');
-  const commandNowSeconds=world.nowSeconds+minutes*60;
+  const commandNowSeconds=world.nowSeconds+sourceTimeDuration({minutes,exactSeconds}).seconds;
   const plan=projectOriginalR4TimeSlices({reviewed:reviewed.turnSlices,
     lastSeconds:world.nowSeconds,nowSeconds:commandNowSeconds});
   if(!plan.crossesSettlement||plan.effectiveSlices[0]?.dateupdate!==1)
@@ -568,11 +578,11 @@ export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSett
  * This deliberately cannot be called as a public/legacy time action.
  */
 export function projectR4ResidualPreEventCandidate({originWorld,reviewedPeriod,candidateSettled=false,...args}){
-  const {world,reviewed,minutes}=args;
-  if(!Number.isSafeInteger(minutes)||minutes<1||minutes>60||
+  const {world,reviewed,minutes,exactSeconds}=args;
+  if((exactSeconds===undefined&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>60))||
      originWorld?.worldId!==world?.worldId||originWorld?.revision!==world?.revision)
     bad('same source command identity required');
-  const commandNowSeconds=originWorld.nowSeconds+minutes*60;
+  const commandNowSeconds=originWorld.nowSeconds+sourceTimeDuration({minutes,exactSeconds}).seconds;
   const plan=projectOriginalR4TimeSlices({reviewed:reviewed.turnSlices,
     lastSeconds:originWorld.nowSeconds,nowSeconds:commandNowSeconds});
   if(!plan.crossesSettlement||plan.effectiveSlices.length!==2||
@@ -588,9 +598,9 @@ export function projectR4ResidualPreEventCandidate({originWorld,reviewedPeriod,c
 
 /** Candidate-only first command after a settlement; no extra boundary. */
 export function projectR4PostSettlementPreEventCandidate({reviewedPeriod,...args}){
-  const {world,reviewed,minutes}=args;
-  if(!Number.isSafeInteger(minutes)||minutes<1||minutes>60||world.period?.state!=='source-cross-period-candidate-not-committed')bad('source settled candidate required');
-  const spanSeconds=minutes*60,commandNowSeconds=world.nowSeconds+spanSeconds;
+  const {world,reviewed,minutes,exactSeconds}=args;
+  if((exactSeconds===undefined&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>60))||world.period?.state!=='source-cross-period-candidate-not-committed')bad('source settled candidate required');
+  const spanSeconds=sourceTimeDuration({minutes,exactSeconds}).seconds,commandNowSeconds=world.nowSeconds+spanSeconds;
   const plan=projectOriginalR4TimeSlices({reviewed:reviewed.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:commandNowSeconds});
   if(plan.crossesSettlement||plan.effectiveSlices.length!==1)bad('noncrossing candidate continuation required');
   const stage=projectSourcePreEventSaleSlice({...args,p3InventoryStage:true,reviewedEventTimeSlice:true},
