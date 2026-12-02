@@ -78,7 +78,25 @@ test('D97 exact D80 paid account fresh history migrates offline only after stric
  await assert.rejects(migrateD80FreshAccount({oldRoot,source,destination:existing}),/SEPARATE_UNUSED_DESTINATION_REQUIRED/);
  assert.equal(fs.readFileSync(path.join(existing,'marker'),'utf8'),'preserve');
  await assert.rejects(migrateD80FreshAccount({oldRoot,source,destination:source}),/SEPARATE_UNUSED_DESTINATION_REQUIRED/);
- const tampered=path.join(root,'tampered');fs.cpSync(source,tampered,{recursive:true,preserveTimestamps:true});
+ const tampered=path.join(root,'tampered');
+ // Node cpSync creates directories using the process umask rather than
+ // preserving source modes. Rebuild the private directory fixture explicitly.
+ function copyPrivate(from,to){
+  const st=fs.lstatSync(from);
+  assert.equal(st.mode&0o077,0,'source fixture must be private');
+  if(st.isDirectory()){
+   fs.mkdirSync(to,{mode:0o700});
+   for(const name of fs.readdirSync(from))copyPrivate(path.join(from,name),path.join(to,name));
+  }else{
+   assert.ok(st.isFile()&&st.nlink===1);
+   fs.copyFileSync(from,to,fs.constants.COPYFILE_EXCL);
+  }
+  fs.chmodSync(to,st.mode&0o777);
+  fs.utimesSync(to,st.atime,st.mtime);
+  assert.equal(fs.lstatSync(to).mode&0o777,st.mode&0o777);
+ }
+ copyPrivate(source,tampered);
+ assert.deepEqual(snapshot(tampered),original,'tamper fixture starts as an exact private file copy');
  const newest=records[0].generation>records[1].generation?0:1;
  const bad={...records[newest],checkpointAuth:'0'.repeat(64)};
  fs.writeFileSync(path.join(tampered,slots[newest]),JSON.stringify(bad)+'\n',{mode:0o600});
