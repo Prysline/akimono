@@ -9,9 +9,10 @@ import {reviewOriginalRegistrationCommand,projectOriginalRegistrationCommand} fr
 import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-buy-detail.mjs';
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
-import {reviewOriginalBalanceView,describeOriginalBalance} from './original-r4-balance-view.mjs';
+import {reviewOriginalBalanceView,describeOriginalBalance,describeOriginalOwnerBalance} from './original-r4-balance-view.mjs';
+import {reviewOriginalSoloSort,projectOriginalSoloSort} from './original-period-solo-sort.mjs';
 import {reviewOriginalWarehouse,describeOriginalWarehouse} from './original-r4-warehouse-view.mjs';
-import {reviewOriginalShowcaseView,describeOriginalShowcase} from './original-r4-showcase-view.mjs';
+import {reviewOriginalShowcaseView,describeOriginalShowcase,describeOriginalOwnerShowcase} from './original-r4-showcase-view.mjs';
 import {reviewOriginalWholesaleVoucher,runReviewedWholesaleVoucher} from './original-r4-wholesale-voucher.mjs';
 import {independentCandidateWorld} from './original-r4-independent-world-disk.mjs';
 /**
@@ -195,7 +196,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   coreLocaleSource=null,localLocaleSource=null,localeLoaderSource=null,
   originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
   originalMarketSurveySource=null,originalItemDetailViewSource=null,originalShowcaseViewSource=null,
-  originalBalanceViewSource=null,originalInfoViewSource=null,
+  originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
   enableReviewedDiscard=false,enableReviewedSweep=false,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,
@@ -205,6 +206,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
     bad('original DSL source text');
+  if(typeof enableReviewedOwnerInformation!=='boolean'||enableReviewedOwnerInformation&&!enableReviewedAccountRegistration)bad('owner information requires reviewed account registration');
   if(typeof enableReviewedNormalTime!=='boolean')bad('explicit reviewed time mode');
   if(typeof enableReviewedCrossPeriod!=='boolean'||enableReviewedCrossPeriod&&!enableReviewedNormalTime)bad('cross period requires reviewed normal time');
   if(typeof enableReviewedStableSourceTime!=='boolean'||enableReviewedStableSourceTime&&(!enableReviewedAccountRegistration||!enableReviewedCrossPeriod))bad('controlled stable source time requires account and crossing review');
@@ -679,6 +681,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalShowcaseView({showcaseViewSource:originalShowcaseViewSource,saleTaxSource:originalBuyItemSource,detailSource:originalDetailSource,configSource:originalConfigSource}):null;
   const balanceReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalBalanceViewSource!==null?
     reviewOriginalBalanceView({...r4Sources,balanceViewSource:originalBalanceViewSource,infoViewSource:originalInfoViewSource}):null;
+  if(enableReviewedOwnerInformation&&(!balanceReview||!showcaseViewReview||!registrationReview))bad('owner information source reviews required');
+  const ownerInformationSort=enableReviewedOwnerInformation?reviewOriginalSoloSort({detailSource:originalDetailSource,readSource:originalDataReadSource},{stableSingleSource:true}):null;
   function commerceReadItems(world){
     if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||world.shops?.length!==1||
        (registrationReview?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1)||world.shops[0].status!==1||world.shops[0].guild||!knownOrdinaryEvents(world))return null;
@@ -804,6 +808,15 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(showcaseViewReview?{describeShowcase(world){
       if(!commerceReadItems(world))return null;
       return describeOriginalShowcase({reviewed:showcaseViewReview,world,normalCommerce:reviewedMarketToolMetadata});
+    }}:{}),
+    ...(ownerInformationSort?{describeOwnerInformation(world,shop){
+      // Server-private read-only hook: exact same committed owner object; no caller IDs, tax, time or mutation.
+      if(!commerceReadItems(world)||world.shops[0]!==shop)return null;
+      const {baseTaxRate}=describeOriginalBalance({reviewed:balanceReview,world});
+      const rank=projectOriginalSoloSort({reviewed:ownerInformationSort,shop});
+      const rankPosition=rank.idToIndex[shop.id]+1;
+      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds:world.nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:null,mobile:false}),
+        showcase:describeOriginalOwnerShowcase({reviewed:showcaseViewReview,shop,normalCommerce:reviewedMarketToolMetadata,effectiveTaxRate:baseTaxRate,mobile:false})});
     }}:{}),
     ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),
     ...(loginReview?{reviewedOwnerLogin:true}:{}),

@@ -134,6 +134,7 @@ jobs:
           cp modern/tests/browser/f66-native-account-browser.mjs "$RUNNER_TEMP/f66-pw/account.mjs"
           node --check "$RUNNER_TEMP/f66-pw/account.mjs"
           node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f66-browser.log"
+          F67_OWNER_INFORMATION=1 node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f67-owner-browser.log"
           test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -142,4 +143,5 @@ jobs:
           path: |
             ${{ runner.temp }}/f66-http.log
             ${{ runner.temp }}/f66-browser.log
+            ${{ runner.temp }}/f67-owner-browser.log
           retention-days: 30

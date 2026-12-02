@@ -63,6 +63,8 @@ const sourcePaths={
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
 };
 const env=process.env;
+// F67 review candidate, server-only opt-in. No new player-supplied authority.
+if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
 if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -73,6 +75,7 @@ const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).m
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
+ enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))

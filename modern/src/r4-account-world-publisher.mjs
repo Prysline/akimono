@@ -260,18 +260,22 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!s)return deny('OWNER_SESSION_DENIED');
+    // F67 candidate: derive both projections from this authenticated committed world only.
+    const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world}):null;
+    const information=clock?streetModule.describeOwnerInformation?.(world,s):null;
+    if(information&&(!information.balance?.clock||!['source','remainingSeconds','displaySeconds','label'].every(k=>information.balance.clock[k]===clock[k])||information.balance.shopId!==s.id||information.showcase?.shopId!==s.id))fail();
     // Explicit DTO, never return world, private index, credentials, disk or raw shop.
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world})}:{}),
+      ...(ownerClock?{ownerClock:clock}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
       warehouse:streetModule.describeWarehouse?.(world)??null,
-      balance:streetModule.describeBalance?.(world)??null,
-      showcase:streetModule.describeShowcase?.(world)??null});
+      balance:information?.balance??streetModule.describeBalance?.(world)??null,
+      showcase:information?.showcase??streetModule.describeShowcase?.(world)??null});
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}

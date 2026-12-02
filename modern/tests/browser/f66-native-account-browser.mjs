@@ -10,10 +10,11 @@ import {chromium} from 'playwright';
 const root=resolve('modern/local-ui'),sourceRoot=root,script=resolve('modern/scripts/dev-local-account.mjs');
 const directory=await mkdtemp(join(tmpdir(),'f56-account-'));
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+const ownerInformation=process.env.F67_OWNER_INFORMATION==='1';
 const log=(key,value)=>console.log('F66 '+key+' '+JSON.stringify(value));
 let child,exited,browser,stage='boot';
 async function boot(){
-  child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0'},stdio:['ignore','pipe','pipe','ipc']});
+  child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0',...(ownerInformation?{AKIMONO_REVIEWED_OWNER_INFORMATION:'1'}:{})},stdio:['ignore','pipe','pipe','ipc']});
   exited=once(child,'exit');
   let stdout='',stderr='',timer;
   child.stderr.on('data',b=>stderr+=b);
@@ -59,6 +60,7 @@ async function login(page,origin,password,expected){
 }
 try{
   let origin=await boot();
+  if(ownerInformation){const guest=await fetch(origin+'/api/account/commerce');assert.equal(guest.status,401);const denied=await guest.json();assert.equal(denied.ok,false);assert.equal(Object.hasOwn(denied,'balance'),false);assert.equal(Object.hasOwn(denied,'showcase'),false);}
   for(const [path,file] of paths){
     const response=await fetch(origin+path);
     assert.equal(response.status,200,path);
@@ -118,6 +120,17 @@ try{
     assert.equal(projected.warehouse?.blocked,d.json.warehouse.blocked);
     assert.equal(projected.showcase?.rows.length,d.json.shop.showcaseCount);
     assert.ok(projected.balance);
+    if(ownerInformation){
+      const {balance,showcase,shop}=d.json;
+      assert.equal(balance.source,'r4-frozen-inc-info-owner.v1');assert.equal(showcase.source,'r4-frozen-inc-sc-owner.v1');
+      assert.equal(projected.balance.source,balance.source);assert.equal(projected.showcase.source,showcase.source);
+      assert.equal(balance.shopId,shop.id);assert.equal(showcase.shopId,shop.id);assert.equal(balance.ownerName,shop.ownerName);assert.equal(balance.shopName,shop.shopName);assert.equal(balance.money,shop.money);assert.deepEqual(balance.clock,d.json.ownerClock);
+      assert.equal(balance.rankPosition,1);assert.equal(balance.guildFee,null);assert.equal(balance.baseTaxRate,0);assert.equal(showcase.showcaseCount,shop.showcaseCount);
+      assert.equal(await status(origin),d.json.revision,'read-only owner projection must not publish a new revision');
+      for(const forbidden of ['ownerCredentials','ownerDirectory','careerProof','passwordHash','f56old'])assert.ok(!JSON.stringify(d.json).includes(forbidden));
+      const body=await page.locator('#account-balance-rows').innerText();assert.ok(body.includes('本期銷售額'));assert.ok(body.includes('前期支出'));assert.ok(body.includes(String(balance.point)));
+      for(const row of showcase.rows){assert.equal(row.itemId,shop.showcase[row.shelf]);if(row.itemId){assert.equal(row.price,shop.prices[row.shelf]);assert.equal(row.removeLink.no,row.shelf);assert.equal(Boolean(row.itemLink),row.stock>0);}else{assert.equal(row.removeLink,null);assert.equal(row.itemLink,null);}}
+    }
     assert.equal(await page.locator('#account-time').innerText(),'行動時間：'+d.json.ownerClock.label+(d.json.sweep?'（掃除可用 '+d.json.sweep.availableHours+' 小時）':''));
     return d.json;
   };
@@ -164,8 +177,8 @@ try{
   await categories.nth(other.id).click();
   assert.equal(await itemRow('禮物卷').count(),0);
   await categories.first().click();assert.equal(await itemRow('禮物卷').count(),1);
-  assert.equal(state.balance.source,'r4-frozen-inc-info-independent.v1');
-  assert.equal(state.showcase.source,'r4-frozen-inc-sc.v1');
+  assert.equal(state.balance.source,ownerInformation?'r4-frozen-inc-info-owner.v1':'r4-frozen-inc-info-independent.v1');
+  assert.equal(state.showcase.source,ownerInformation?'r4-frozen-inc-sc-owner.v1':'r4-frozen-inc-sc.v1');
   for(const o of state.useOffers.filter(x=>x.itemId===13)){
     assert.equal(o.owned,0);assert.equal(o.canUse,false);
     assert.equal(await useRow(o).getByRole('button',{name:'使用',exact:true}).count(),0);
@@ -214,7 +227,8 @@ try{
   assert.equal(result.details.showcaseCountAfter,2);
   state=await readCommerce();
   assert.equal(state.shop.showcaseCount,2);
-  assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
+  if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}
+  else assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
   const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
   assert.ok(retained?.httpOnly);
   const before=state;
@@ -240,7 +254,7 @@ try{
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','use','login','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
   for(const path of paths.keys())assert.ok(served.includes(path),path);
-  log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:false,formalPlayerAcceptance:false});
+  log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:ownerInformation,formalPlayerAcceptance:false});
   await context.close();
 }catch(e){console.error('F66 stage='+stage+' '+e.message);process.exitCode=1;}
 finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}
