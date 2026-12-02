@@ -1,0 +1,62 @@
+name: C113 audit - exact A49 fiscal and shelf DTO through F61
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c113-owner-information.yml'
+      - 'modern/tests/audit/c113-owner-information.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-information:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8702e90a245783b3c8618add40f9217e199e57cb
+          path: a
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7f31e569d88c4ad933dedf8a417b4b18dd0e92e0
+          path: f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees
+        run: |
+          for x in audit a f; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C a rev-parse HEAD)" = 8702e90a245783b3c8618add40f9217e199e57cb
+          test "$(git -C a rev-parse 'HEAD^{tree}')" = f4b091edcf2ecf20e5fec24a515e14c166db6f9e
+          test "$(git -C f rev-parse HEAD)" = 7f31e569d88c4ad933dedf8a417b4b18dd0e92e0
+          test "$(git -C f rev-parse 'HEAD^{tree}')" = be4e3303cdcc25eb9c7bdd5dcdde179031bc7993
+      - name: A49 frozen Perl and exact F54 F55 own tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c113"
+          node --test a/modern/tests/r4-normal-commerce-owner-information.test.mjs | tee "$RUNNER_TEMP/c113/a.log"
+          node --test f/modern/tests/f54-account-owner-balance.test.mjs f/modern/tests/f55-account-owner-showcase.test.mjs | tee "$RUNNER_TEMP/c113/f.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c113/a.log"
+          grep -Fx '# pass 4' "$RUNNER_TEMP/c113/f.log"
+          for x in a f; do grep -Fx '# fail 0' "$RUNNER_TEMP/c113/$x.log"; grep -Fx '# skipped 0' "$RUNNER_TEMP/c113/$x.log"; done
+      - name: Actual A49 DTO through F61 client and renderer
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c113"
+          node --check audit/modern/tests/audit/c113-owner-information.mjs
+          node audit/modern/tests/audit/c113-owner-information.mjs a f | tee "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c113/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c113-controlled-owner-information
+          path: ${{ runner.temp }}/c113/
