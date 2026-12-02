@@ -35,7 +35,14 @@ export function reviewGuildPeerPurchase(sources){
   const eligible=model.items.filter(x=>x.price>0&&!x.flagRaw.split('|').includes('noshowcase')&&x.funcbRaw===null);
   const limits=new Map(eligible.map(x=>[x.id,compileLiteralItemLimit(x.limitRaw).limit]));
   if(limits.size!==67)fail('frozen normal peer catalog');
-  models.set(r,{model,limits});return r;
+  // CheckUserPass requires generated FUNCINIT before the peer buy handler.
+  // Source time starts at 20m and applies the buyer's two transport modifiers
+  // in original order; unlike wholesale, peer buy does not halve it again.
+  const appraiser=model.items.find(x=>x.id===24);
+  if(appraiser?.code!=='skill-mekiki'||appraiser.name!=='行家的精隨'||
+     !sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if $DT->{item}[@@ITEMNO"行家的精隨"-1];')||
+     !sources.itemDsl.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'peddle';"))fail('frozen peer FUNCINIT transport');
+  models.set(r,{model,limits,appraiserIndex:appraiser.id-1});return r;
 }
 export function listReviewedGuildPeerItems(reviewed){
   const review=models.get(reviewed);if(!review)fail('reviewed peer catalog required');
@@ -87,9 +94,12 @@ export function projectGuildPeerPurchase({reviewed,before,definitions,command,no
   if(!count)return refusal('cash or stock');
   if(nowSeconds<buyer.time)return refusal('time debt');
   if(!signed(baseprice*count)||!signed(saleprice*count)||!signed(margin*count))fail('total overflow');
+  let effectiveSendItemTime=sendItemTime;
+  if(buyer.item[review.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
+  if(buyer.job==='peddle')effectiveSendItemTime=Math.trunc(effectiveSendItemTime/2);
   const q=quoteUnguildedPurchase(model,{...buyer,guild:'',money:baseprice*count},{...seller,guild:''},{
     shelf,itemId,offeredPrice:baseprice,requestedCount:count,itemLimit:limit,
-    baseTaxRate:rebelActive||seller.taxmode===1?0:seller.taxmode===2?2*townTaxRate:townTaxRate,sendItemTime,
+    baseTaxRate:rebelActive||seller.taxmode===1?0:seller.taxmode===2?2*townTaxRate:townTaxRate,sendItemTime:effectiveSendItemTime,
   });
   const after=structuredClone(before),b=after.buyer,s=after.seller;
   b.item[index]+=count;s.item[index]-=count;b.money-=saleprice*count;b.paytoday+=saleprice*count;

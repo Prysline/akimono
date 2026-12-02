@@ -21,7 +21,10 @@ const input=({spec:s,before})=>({reviewed,before,definitions:{alpha:{dealrate:15
   nowSeconds:1000000,townTaxRate:10,sendItemTime:1200,rankDraws:s.draws??[]});
 const normalCases=JSON.parse(execFileSync('perl',[probe,'--normal-items'],{encoding:'utf8'})).cases;
 assert.equal(normalCases.length,5);
-for(const c of [...cases,...normalCases]){
+const transportCases=JSON.parse(execFileSync('perl',[probe,'--transport'],{encoding:'utf8'})).cases;
+assert.equal(transportCases.length,5);
+assert.deepEqual(transportCases.map(c=>c.receipt.usetime),[1200,900,600,450,675]);
+for(const c of [...cases,...normalCases,...transportCases]){
   const {spec:s,before:b,after:a,receipt:r}=c;
   test('R4 guild peer source differential: '+s.name,()=>{
     const untouched=structuredClone(b);

@@ -57,6 +57,12 @@ my $fn=eval 'package main; no strict; no warnings; sub {'."\n".$body.
 die "source compilation: $@" unless $fn;
 my $dsl=frozen('../../../custom/inc-item-data.cgi','7a18185e98b32aee82ca1ce30d6f3c395157dbcb');
 utf8::decode($dsl) or die 'DSL UTF8';
+my ($init_body)=$dsl=~/^\@\@FUNCINIT\s*\n(.*?)(?=^\@\@FUNCITEM)/ms;
+die 'missing actual FUNCINIT' unless $init_body;
+$init_body=~s/\@\@ITEMNO"行家的精隨"/24/g;
+die 'unreviewed FUNCINIT macro' if $init_body=~/\@\@ITEMNO/;
+my $init=eval 'package main; no strict; no warnings; sub {'.$init_body."\n}";
+die "source FUNCINIT compilation: $@" unless $init;
 my ($global)=$dsl=~/^\@\@FUNCBUY\s*\n(.*?)(?=^\@\@END)/ms;
 die 'missing actual global callback' unless $global;
 $global=~s/\@\@ITEMNO"禮物卷"/79/g;
@@ -106,6 +112,15 @@ if (@ARGV && $ARGV[0] eq '--normal-items') {
     {name=>'herb-inventory-cap',itemId=>1,shelf=>0,bg=>'',sg=>'',stock=>10,want=>4,held=>3999,base=>50,offer=>50},
   );
 }
+if (@ARGV && $ARGV[0] eq '--transport') {
+  @spec=(
+    {name=>'peer-plain-transport',bg=>'',sg=>'',stock=>2,want=>1,offer=>10000,job=>''},
+    {name=>'peer-appraiser-transport',bg=>'',sg=>'',stock=>2,want=>1,offer=>10000,job=>'',appraiser=>1},
+    {name=>'peer-peddle-transport',bg=>'',sg=>'',stock=>2,want=>1,offer=>10000,job=>'peddle'},
+    {name=>'peer-both-transport',bg=>'',sg=>'',stock=>2,want=>1,offer=>10000,job=>'peddle',appraiser=>1},
+    {name=>'peer-both-discount-base-price-time',bg=>'alpha',sg=>'alpha',stock=>2,want=>1,base=>5000,offer=>4250,job=>'peddle',appraiser=>1},
+  );
+}
 my @cases;
 for my $s(@spec){
     my $it=$s->{itemId}//79;my $sc=$s->{shelf}//0;my $ix=$it-1;
@@ -118,12 +133,15 @@ for my $s(@spec){
     $DT={id=>1,status=>1,guild=>$s->{bg},money=>$s->{money}//100000,time=>$s->{time}//956800,
          paytoday=>0,item=>[(0)x79]};
     $DT->{item}[$ix]=$s->{held}//0;
+    $DT->{job}=$s->{job} if exists $s->{job};
+    $DT->{item}[23]=1 if $s->{appraiser};
     $DTS={id=>2,status=>1,guild=>$s->{sg},money=>$s->{sellerMoney}//100000,time=>956800,
           rank=>$s->{rank}//1000,taxmode=>$s->{taxmode}//0,trush=>0,saletoday=>0,taxtoday=>0,
           itemtoday=>($s->{sold}?{$it=>$s->{sold}}:{}),item=>[(0)x79],showcasecount=>$sc+1,showcase=>[(0)x$sc,$it],price=>[(0)x$sc,$s->{base}//10000]};
     $DTS->{item}[$ix]=$s->{stock};
     @DT=($DT,$DTS);
     $id=2;$itemno=$it;$showcase=$sc;$price=$s->{offer};$TIME_SEND_ITEM=1200;
+    $init->(); # actual pinned FUNCINIT is called by CheckUserPass before the handler
     $num=CheckCount($s->{want},0,0,$ITEM[$it]{limit}-$DT->{item}[$ix]);
     my $before=dclone({buyer=>$DT,seller=>$DTS,ledgers=>\%GUILD_DATA});
     my $receipt=eval {$fn->()};my $error=$@;
