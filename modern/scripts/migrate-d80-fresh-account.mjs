@@ -10,7 +10,10 @@ import {execFileSync} from 'node:child_process';
 const D80='721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08';
 const D80_TREE='410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2';
 const OLD_ENTRY='2792d86321d325056ba68c5165b979132ddbb4c2';
-const NEW_ENTRY='7d2f0883914418cb0a4894cbdd9c52ab4c3aaa00';
+const D101='c0fc6626e92bb6b2c329cd245e5066722bb79b48';
+const D101_TREE='3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8';
+const D101_ENTRY='7d2f0883914418cb0a4894cbdd9c52ab4c3aaa00';
+const NEW_ENTRY='1a118ef333b8bf0c2d62f1c6764fdb9a6fde0200';
 const targetRoot=fileURLToPath(new URL('../../',import.meta.url));
 const fail=code=>{throw new Error('D96 '+code)};
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -63,10 +66,10 @@ function copyTree(rows,stage){
  for(const row of [...rows].reverse())if(row.kind==='directory')syncDir(path.join(stage,row.relative));
 }
 function git(root,...args){return execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}
-async function runtime(root,old){
+async function runtime(root,old,entryPin){
  const entrypoint=path.join(root,'modern/scripts/dev-local-account.mjs');
  const entry=fs.readFileSync(entrypoint);
- if(blob(entry)!==(old?OLD_ENTRY:NEW_ENTRY))fail('UNREVIEWED_ACCOUNT_ENTRYPOINT');
+ if(blob(entry)!==entryPin)fail('UNREVIEWED_ACCOUNT_ENTRYPOINT');
  // Read only the source-path literal from the exact pinned entrypoint.
  // Do not execute the entrypoint (which starts HTTP and writes saves).
  const block=/const sourcePaths=\{([\s\S]*?)\n\};/.exec(entry.toString('utf8'))?.[1];
@@ -116,18 +119,20 @@ function exactPair(authority,stage){
  authority.store.loadCommittedAccountState(); // replay both again; no status-cache authority
  return records;
 }
-export async function migrateD80FreshAccount({oldRoot,source,destination}){
+async function migrateFreshAccount({oldRoot,source,destination},predecessor){
  if(process.platform==='win32')fail('POSIX_DIRECTORY_DURABILITY_REQUIRED');
  if([oldRoot,source,destination].some(p=>typeof p!=='string'||!p.trim()))fail('EXPLICIT_PATHS_REQUIRED');
  oldRoot=fs.realpathSync(oldRoot);
- if(git(oldRoot,'rev-parse','HEAD')!==D80||git(oldRoot,'rev-parse','HEAD^{tree}')!==D80_TREE||
-    git(oldRoot,'status','--porcelain','--untracked-files=all')!=='')fail('EXACT_CLEAN_D80_CHECKOUT_REQUIRED');
+ const fromD80=predecessor===D80;
+ const oldTree=fromD80?D80_TREE:D101_TREE;
+ if(git(oldRoot,'rev-parse','HEAD')!==predecessor||git(oldRoot,'rev-parse','HEAD^{tree}')!==oldTree||
+    git(oldRoot,'status','--porcelain','--untracked-files=all')!=='')fail(fromD80?'EXACT_CLEAN_D80_CHECKOUT_REQUIRED':'EXACT_CLEAN_D101_CHECKOUT_REQUIRED');
  source=privateDir(source);
  const requested=path.resolve(destination),parent=privateDir(path.dirname(requested));
  destination=path.join(parent,path.basename(requested));
  if(contained(source,destination)||contained(destination,source)||contained(oldRoot,destination)||contained(targetRoot,destination)||
     contained(oldRoot,source)||contained(targetRoot,source)||exists(destination))fail('SEPARATE_UNUSED_DESTINATION_REQUIRED');
- const old=await runtime(oldRoot,true),current=await runtime(targetRoot,false);
+ const old=await runtime(oldRoot,fromD80,fromD80?OLD_ENTRY:D101_ENTRY),current=await runtime(targetRoot,false,NEW_ENTRY);
  if(old.identity.sourceFingerprint===current.identity.sourceFingerprint||old.identity.interpreter!==current.identity.interpreter)fail('DISTINCT_COMPATIBLE_RUNTIMES_REQUIRED');
  const lease=destination+'.migration-lock';
  const lock=fs.openSync(lease,c.O_WRONLY|c.O_CREAT|c.O_EXCL|(c.O_NOFOLLOW??0),0o600);
@@ -173,11 +178,15 @@ export async function migrateD80FreshAccount({oldRoot,source,destination}){
   fs.closeSync(lock);fs.unlinkSync(lease);syncDir(parent);
  }
 }
+export async function migrateD80FreshAccount(options){return migrateFreshAccount(options,D80)}
+export async function migrateD101FreshAccount(options){return migrateFreshAccount(options,D101)}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const [oldRoot,source,destination,...extra]=process.argv.slice(2);
+ const args=process.argv.slice(2),fromD101=args[0]==='--from-d101';
+ if(fromD101)args.shift();
+ const [oldRoot,source,destination,...extra]=args;
  try{
   if(extra.length)fail('USAGE');
-  const result=await migrateD80FreshAccount({oldRoot,source,destination});
+  const result=await (fromD101?migrateD101FreshAccount:migrateD80FreshAccount)({oldRoot,source,destination});
   console.log('D96_MIGRATED '+JSON.stringify(result));
  }catch(error){
   // Underlying parser/replay errors can contain private wire data.

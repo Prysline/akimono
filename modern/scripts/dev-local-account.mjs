@@ -62,12 +62,9 @@ const sourcePaths={
  originalSweepFormSource:'modern/tests/original-perl/core-sweep.cgi',
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
 };
-const env=process.env;
-if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
-if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
- throw Error('account mode rejects fixture and legacy modes');
-const port=Number(env.AKIMONO_PORT??'4173');
-if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
+const SETTINGS_VERSION='standard-street-source-v1';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+async function loadAccountRuntime(){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
@@ -82,13 +79,33 @@ const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPerio
 const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
 const historyPolicy={streetModule,createInitialWorld,isOrdinaryCommand:c=>isReviewedOrdinaryCommand(c,streetModule),
  verifyOrdinaryDraws:(_world,c)=>!Object.hasOwn(c,'randomDraws')};
-const directory=path.resolve(env.AKIMONO_SAVE_DIR);
 const identity=fingerprintReviewedCheckpointRuntime({sourceDirectory:fileURLToPath(new URL('modern/src/',root)),
  entrypoint:fileURLToPath(import.meta.url),sources:['D80-account-local.v1',...Object.values(sources)]});
 if(identity.interpreter!==runtime.interpreter)throw Error('native interpreter changed during account startup');
+return {sources,streetModule,createInitialWorld,historyPolicy,identity};
+}
+
+// Trusted deployment discovery, never request input. The fingerprint includes
+// source bytes, executable policy and Node version; interpreter is pinned too.
+export async function getAccountWorldRuntimePin(){
+ const {identity}=await loadAccountRuntime();
+ return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:'standard-street',...identity});
+}
+
+async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true}){
+ const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime();
+ if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
+    !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||
+    runtimePin.settingsVersionId!==SETTINGS_VERSION||runtimePin.ruleModuleId!==streetModule.id||
+    runtimePin.sourceFingerprint!==identity.sourceFingerprint||runtimePin.interpreter!==identity.interpreter))
+   throw Error('ACCOUNT_WORLD_SOURCE_PIN_MISMATCH');
+ directory=path.resolve(directory);
+ if(!initialize){
+  try{fs.lstatSync(directory);}catch(error){if(error.code==='ENOENT')return null;throw error;}
+ }
 // One local process owns the account publisher. Crash leaves a lock for
 // explicit operator inspection; never steal it or remove it on startup.
-try{fs.mkdirSync(directory,{mode:0o700});}catch(error){if(error.code!=='EEXIST')throw error;}
+if(initialize){try{fs.mkdirSync(directory,{mode:0o700});}catch(error){if(error.code!=='EEXIST')throw error;}}
 const stat=fs.lstatSync(directory);
 if(!stat.isDirectory()||stat.isSymbolicLink()||(process.platform!=='win32'&&(stat.mode&0o077)!==0))
  throw Error('account save directory must be real and private');
@@ -96,10 +113,7 @@ const lock=path.join(directory,'.account-server-lock');
 fs.mkdirSync(lock,{mode:0o700});
 let ownsLock=true;
 function release(){if(ownsLock){fs.rmdirSync(lock);ownsLock=false;}}
-let server;
 try{
- const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
- const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  const checkpointStore=createReviewedHistoryCheckpointStore({directory,...identity,crossPeriod:true});
  const periodDiskStore=createIndependentPeriodDiskStore({directory});
  const saveStore=createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,
@@ -110,12 +124,57 @@ try{
   // Missing slots with existing key, disk generation or unrelated data
   // are not a fresh world. Do not create a replacement key or slot.
   if(fs.readdirSync(directory).some(name=>name!=='.account-server-lock'))throw new AccountRecoveryRequiredError();
-  const initialWorld=createInitialWorld({worldId:randomUUID(),nowSeconds:Math.floor(Date.now()/1000)});
+  if(!initialize){release();return null;}
+  const initialWorld=createInitialWorld({worldId:worldId??randomUUID(),nowSeconds:Math.floor(Date.now()/1000)});
   const seed=createSourceReviewedMemoryWorldAdapter({initialWorld,streetModule});
   const initial=executeMemoryCommand({repository:seed,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});
   if(!initial.ok)throw Error('original market initialization rejected');
   saveStore.save(initial.world,{expectedGeneration:0,careerProof:beginReviewedWorldHistory(initial.world),ownerCredentials:[],ownerDirectory:[]});
  }
+ const committed=saveStore.loadCommittedAccountState();
+ const loadedStatus=saveStore.status();
+ if(loadedStatus.recoveryWarning||loadedStatus.unreadable||loadedStatus.generation!==committed.generation||
+    committed.world.streetId!==streetModule.id||(worldId!==null&&committed.world.worldId!==worldId))
+  throw new AccountRecoveryRequiredError();
+ // A reserved world after its first generation must retain both slots.
+ // Missing backup must not be treated as a completed E initialization.
+ if(worldId!==null&&committed.generation>1&&['world-a.json','world-b.json'].some(n=>!fs.existsSync(path.join(directory,n))))
+  throw new AccountRecoveryRequiredError();
+ const receipt=Object.freeze({worldId:committed.world.worldId,ruleModuleId:streetModule.id,
+   settingsVersionId:SETTINGS_VERSION,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
+ return {sources,streetModule,historyPolicy,checkpointStore,saveStore,receipt,release};
+ }catch(error){release();throw error;}
+}
+
+// E calls only from a trusted server-private namespace mapping under its
+// street lease. This uses the same lock, bootstrap and authenticated store
+// as the account CLI. No world or private credential data is returned.
+export async function prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}={}){
+ if(typeof directory!=='string'||!path.isAbsolute(directory)||path.resolve(directory)!==directory||
+    !worldId||typeof initialize!=='boolean')
+  throw Error('ACCOUNT_WORLD_EXPLICIT_RESERVATION_REQUIRED');
+ const parent=path.dirname(directory),st=fs.lstatSync(parent);
+ if(!st.isDirectory()||st.isSymbolicLink()||fs.realpathSync(parent)!==parent||
+    (process.platform!=='win32'&&(st.mode&0o077)!==0))
+  throw Error('account reservation parent must be real and private');
+ const opened=await openAccountWorld({directory,worldId,runtimePin,initialize});
+ if(opened===null)return null;
+ try{return opened.receipt;}finally{opened.release();}
+}
+
+async function runAccountServer(){
+const env=process.env;
+if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
+if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
+ throw Error('account mode rejects fixture and legacy modes');
+const port=Number(env.AKIMONO_PORT??'4173');
+if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
+let server,opened;
+try{
+ const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
+ opened=await openAccountWorld({directory:env.AKIMONO_SAVE_DIR});
+ const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
+ const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  let publisher;
  const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
  const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource:sources.originalLoginSource,
@@ -137,7 +196,7 @@ try{
  let stopping=false;
  function stop(){
   if(stopping)return;stopping=true;
-  server.close(()=>{release();});
+  server.close(()=>{opened.release();});
  }
  process.once('SIGINT',stop);process.once('SIGTERM',stop);
  // Supervisor disconnect is a graceful process lifecycle, not a game API.
@@ -145,5 +204,8 @@ try{
  console.log('AKIMONO_ACCOUNT_READY '+origin);
 }catch(error){
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
- release();throw error;
+ opened?.release();throw error;
 }
+
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await runAccountServer();

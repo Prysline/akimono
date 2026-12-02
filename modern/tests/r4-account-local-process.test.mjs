@@ -301,3 +301,74 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.find(o=>o.itemId===63&&o.useId===1).owned,0);
  assert.equal((await api.logout()).kind,'ok');assert.equal((await api.commerce()).kind,'denied');
 });
+
+
+test('D102 reserved world factory uses the actual account store and CLI lock',{timeout:120000},async t=>{
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld}=await import('../scripts/dev-local-account.mjs');
+ const root=await mkdtemp(join(tmpdir(),'akimono-reserved-world-'));
+ const children=[];
+ t.after(async()=>{for(const child of children)await child.stop();await rm(root,{recursive:true,force:true});});
+ const directory=join(root,'street-a'),worldId='b0ed6849-e110-4cbb-9c63-09ae326adb77';
+ const other='aaed6849-e110-4cbb-9c63-09ae326adb77';
+ const runtimePin=await getAccountWorldRuntimePin();
+ const request={directory,worldId,runtimePin,initialize:false};
+ assert.equal(await prepareReservedAccountWorld(request),null);
+ assert.deepEqual(await readdir(root),[]);
+ for(const pin of [{...runtimePin,settingsVersionId:'other'},{...runtimePin,sourceFingerprint:'0'.repeat(64)},{...runtimePin,ruleModuleId:'other'},{...runtimePin,interpreter:'other'}]){
+  await assert.rejects(prepareReservedAccountWorld({...request,runtimePin:pin,initialize:true}),/ACCOUNT_WORLD_SOURCE_PIN_MISMATCH/);
+  assert.deepEqual(await readdir(root),[]);
+ }
+ const expected={worldId,ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',generation:1,revision:1,reloadVerified:true};
+ assert.deepEqual(await prepareReservedAccountWorld({...request,initialize:true}),expected);
+ const slot=join(directory,'world-b.json'),bytes=await readFile(slot);
+ const envelope=JSON.parse(bytes),world=JSON.parse(envelope.world);
+ assert.equal(world.worldId,worldId);assert.deepEqual(world.shops,[]);
+ assert.equal(world.revision,1);assert.ok(world.market);
+ assert.deepEqual(await prepareReservedAccountWorld(request),expected);
+ assert.deepEqual(await prepareReservedAccountWorld({...request,initialize:true}),expected);
+ assert.deepEqual(await readFile(slot),bytes);
+ await assert.rejects(prepareReservedAccountWorld({...request,worldId:other,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await readFile(slot),bytes);
+ const server=launch(directory);children.push(server);
+ const c=client(await server.ready);
+ assert.equal((await c.call('/api/account/status')).json.revision,1);
+ await assert.rejects(prepareReservedAccountWorld(request),/EEXIST/);
+ assert.equal((await c.call('/api/account/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ await server.stop();
+ const after=await prepareReservedAccountWorld(request);
+ assert.deepEqual(after,{...expected,generation:2,revision:2});
+ assert.deepEqual(await prepareReservedAccountWorld({...request,initialize:true}),after);
+ const secondDirectory=join(root,'street-b');
+ const second=await prepareReservedAccountWorld({...request,directory:secondDirectory,worldId:other,initialize:true});
+ assert.deepEqual(second,{...expected,worldId:other});
+ assert.deepEqual(await prepareReservedAccountWorld(request),after);
+ const {rename}=await import('node:fs/promises');
+ await rename(slot,slot+'.removed');
+ await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await readFile(slot+'.removed'),bytes);
+ await rename(slot+'.removed',slot);
+ const newest=join(directory,'world-a.json');
+ await writeFile(newest,'{"damaged":true}\n');
+ const damaged=await readFile(newest);
+ await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(await readFile(newest),damaged);
+ assert.deepEqual(await readFile(slot),bytes);
+});
+
+test('D102 reserved factory never creates over an incomplete namespace',{timeout:120000},async t=>{
+ const {mkdir,symlink}=await import('node:fs/promises');
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld}=await import('../scripts/dev-local-account.mjs');
+ const root=await mkdtemp(join(tmpdir(),'akimono-reservation-partial-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const directory=join(root,'street'),worldId='b0ed6849-e110-4cbb-9c63-09ae326adb77',runtimePin=await getAccountWorldRuntimePin();
+ await mkdir(directory,{mode:0o700});
+ await writeFile(join(directory,'partial-intent'),'preserve',{mode:0o600});
+ for(const initialize of [false,true]){
+  await assert.rejects(prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}),/ACCOUNT_RECOVERY_REQUIRED/);
+  assert.deepEqual(await readdir(directory),['partial-intent']);
+  assert.equal(await readFile(join(directory,'partial-intent'),'utf8'),'preserve');
+ }
+ const alias=join(root,'alias');await symlink(directory,alias,'dir');
+ await assert.rejects(prepareReservedAccountWorld({directory:alias,worldId,runtimePin,initialize:true}),/real and private/);
+ assert.deepEqual(await readdir(directory),['partial-intent']);
+});
