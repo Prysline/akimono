@@ -195,13 +195,28 @@ function renderWarehouseCommerce(commerce){
  }
  renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
- if(b)tableRows(balance,['項目','資料'],[
+ if(b)renderAccountBalance(balance,b);
+}
+function renderAccountBalance(parent,b){
+ const full=b.source==='r4-frozen-inc-info-owner.v1';
+ const common=[
   ['創業',b.foundedLabel],['職業',b.jobName],['爵位',b.dignityName+'（'+b.dignity+' pt）'],
   ['本期維持費',moneyText(b.accruedMaintenance)+' + '+moneyText(b.shelfMaintenance)],
   ['前期維持費',moneyText(b.previousMaintenance)],['前期販售稅',moneyText(b.previousTax)],
   ['基本販售稅率',b.baseTaxRate+'%'+b.taxModeLabel],['熟練度合計',b.totalExperiencePercent+'%'],['優勝次數',b.rankingCount+' 次']
- ]);
+ ];
+ if(!full){tableRows(parent,['項目','資料'],common);return;}
+ // Raw popularity/garbage values only: A49 does not yet carry the original messages.
+ const rows=[['RANK',String(b.rankPosition)],['點數',String(b.point)],['人氣（來源數值）',String(b.rank)],['垃圾（來源數值）',String(b.garbage)],
+  ['本期銷售額',moneyText(b.salesToday)],['本期支出',moneyText(b.payToday)]];
+ if(b.mobile)rows.push(common[3],common[1]);
+ else{
+  rows.push(['前期銷售額',moneyText(b.salesYesterday)],['前期支出',moneyText(b.payYesterday)],['本期販售稅',moneyText(b.taxToday)],...common);
+  if(b.guildFee!==null)rows.push(['公會會費（決算時徵收）',moneyText(b.guildFee.amount)+'／銷售額 '+b.guildFee.ratePercent+'%']);
+ }
+ tableRows(parent,['項目','資料'],rows);
 }
+
 function ownerView(shop,offer,clock){
  ownerId=shop.id;
  $('account-owner-name').textContent='店主：'+shop.ownerName;

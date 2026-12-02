@@ -110,11 +110,31 @@ function discardView(rows){
     typeof r.human!=='boolean'||!Array.isArray(r.options)||r.options.some(o=>!plain(o)||!integer(o.count)||o.count<1||o.count>r.owned||!label(o.label))))return null;
  return rows.map(r=>({itemId:r.itemId,owned:r.owned,human:r.human,options:r.options.map(o=>({count:o.count,label:o.label}))}));
 }
-function balanceView(v){
+function balanceView(v,shop,now,clock){
  const keys=['accruedMaintenance','shelfMaintenance','previousMaintenance','previousTax','baseTaxRate','totalExperiencePercent','dignity','rankingCount'];
  const labels=['foundedLabel','taxModeLabel','jobName','dignityName'];
- if(!plain(v)||v.source!=='r4-frozen-inc-info-independent.v1'||!integerFields(v,keys)||!labels.every(k=>label(v[k])))return null;
- return Object.fromEntries([...keys,...labels].map(k=>[k,v[k]]));
+ if(!plain(v)||!integerFields(v,keys)||!labels.every(k=>label(v[k])))return null;
+ const common=Object.fromEntries([...keys,...labels].map(k=>[k,v[k]]));
+ if(v.source==='r4-frozen-inc-info-independent.v1')return common;
+ // A49 authenticated source projection must describe this exact owner and clock.
+ if(v.source!=='r4-frozen-inc-info-owner.v1'||v.shopId!==shop.id||v.ownerName!==shop.ownerName||
+    v.shopName!==shop.shopName||v.money!==shop.money||!integer(v.rankPosition)||v.rankPosition<1||
+    !integer(v.point)||!integer(v.rank)||v.rank>10000||!integer(v.garbage)||
+    (Object.hasOwn(shop,'garbage')&&v.garbage!==shop.garbage)||
+    !integer(v.foundedSeconds)||v.foundedSeconds>now||!label(v.guildCode)||
+    !integerFields(v,['salesToday','salesYesterday','payToday','payYesterday','taxToday'])||
+    v.baseTaxRate>80||!['','（免稅）','（倍稅）'].includes(v.taxModeLabel)||
+    (v.taxModeLabel==='（免稅）'&&v.baseTaxRate!==0)||typeof v.mobile!=='boolean'||
+    v.moneyStyle!==(!v.mobile&&v.money<0?'negative-before-currency':'currency-prefix'))return null;
+ const c=ownerClockView(v.clock,now,shop.time);
+ if(!c||!['source','remainingSeconds','displaySeconds','label'].every(k=>c[k]===clock[k]))return null;
+ const fee=v.guildFee;
+ if(fee!==null&&(!plain(fee)||!v.guildCode||!integer(fee.ratePermille)||fee.ratePermille>1000||
+    fee.ratePercent!==fee.ratePermille/10||!integer(fee.amount)))return null;
+ return {...common,source:v.source,rankPosition:v.rankPosition,point:v.point,rank:v.rank,garbage:v.garbage,
+    foundedSeconds:v.foundedSeconds,salesToday:v.salesToday,salesYesterday:v.salesYesterday,payToday:v.payToday,
+    payYesterday:v.payYesterday,taxToday:v.taxToday,guildFee:fee===null?null:{ratePermille:fee.ratePermille,ratePercent:fee.ratePercent,amount:fee.amount},
+    mobile:v.mobile,moneyStyle:v.moneyStyle};
 }
 function shelfView(shop,v){
  if(!integer(shop.showcaseCount)||shop.showcaseCount<1||shop.showcaseCount>8||
@@ -144,7 +164,7 @@ const success=(path,v,payload)=>{
    const s=v.shop,clock=ownerClockView(v.ownerClock,v.nowSeconds,s?.time);
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)&&clock?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,v.nowSeconds,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
