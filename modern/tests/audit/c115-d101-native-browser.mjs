@@ -7,6 +7,8 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
+const target=process.env.C115_TARGET;
+assert.ok(['D101','D102'].includes(target),'explicit exact candidate label required');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
 assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
@@ -24,7 +26,7 @@ async function boot(){
   finally{clearTimeout(timer);}
 }
 async function stop(){if(child?.connected)child.disconnect();if(exited)await exited;child=null;exited=null;}
-const manifest=JSON.parse(await readFile(join(root,'assets/manifest.json'),'utf8'));
+// Native D101/D102 static allowlist has no manifest file. HTTP denial is asserted below.
 const paths=new Map([['/','account-entry.html'],['/account-entry.js','account-entry.js'],
   ['/account-entry-client.js','account-entry-client.js'],['/style.css','style.css'],['/assets/logo.gif','assets/logo.gif']]);
 const errors=[],posts=[],served=[];
@@ -67,7 +69,7 @@ try{
     assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/);
   }
   for(const route of ['/api/state','/assets/manifest.json','/world-a.json','/assets/image/kao/kao26.png'])assert.equal((await fetch(origin+route)).status,404,route);
-  log('STATIC',{exactD101:true,overlay:false});
+  log('STATIC',{target,overlay:false});
   assert.equal(await status(origin),1);
   browser=await chromium.launch({headless:true});
   let context=await browser.newContext(),page=await pageFor(origin,context);
@@ -220,7 +222,7 @@ try{
   const generationBefore=await slotGeneration();
   await secretFree(page);
   await context.close();await stop();
-  stage='restart actual D101';
+  stage='restart actual '+target;
   origin=await boot();assert.equal(await status(origin),before.revision);
   assert.equal(await slotGeneration(),generationBefore);
   context=await browser.newContext();await context.addCookies([{...retained,domain:'127.0.0.1'}]);
@@ -252,7 +254,7 @@ try{
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','showcase','use','discard','discard','sweep','login','buy','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
   for(const path of paths.keys())assert.ok(served.includes(path),path);
-  log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-D101-http',formalStaticServing:true,temporaryOverlay:false,formalPlayerAcceptance:false});
+  log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-'+target+'-http',formalStaticServing:true,temporaryOverlay:false,formalPlayerAcceptance:false});
   await context.close();
 }catch(e){console.error('C115 stage='+stage+' '+e.message);process.exitCode=1;}
 finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}
