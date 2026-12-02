@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {prepareReservedAccountWorld} from '../../scripts/dev-local-account.mjs';
+import * as accountRuntime from '../../scripts/dev-local-account.mjs';
+const {prepareReservedAccountWorld}=accountRuntime;
 import {createPlatformRegistry} from './registry.mjs';
 import {createFileStreetIntentStore} from './file-street-intent-store.mjs';
 import {createStreetInitializationCoordinator} from './street-initialization.mjs';
@@ -86,5 +87,53 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);
   return intentStore.listIntents();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,close:intentStore.close});
+ const serving=new Map();
+ // This remains a trusted server-private capability. The exact D103.1
+ // initialization build does not have the separately reviewed launch export.
+ async function serveVerifiedStreet(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SERVE_REQUEST');
+  if(typeof accountRuntime.startReservedAccountServer!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
+  const id=request.operatingStreetId;
+  return intentStore.withStreetLease(id,async()=>{
+   registry.listStreets(context);
+   const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+   if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+   if(serving.has(id))fail('PLATFORM_STREET_ALREADY_SERVING');
+   checkRoot();
+   const opened=await accountRuntime.startReservedAccountServer({directory:path.join(worldRoot,id),
+     worldId:row.worldId,runtimePin:pin});
+   serving.set(id,opened);
+   let stopping;
+   const close=()=>{
+    if(!stopping)stopping=(async()=>{
+     await opened.close();
+     if(serving.get(id)===opened)serving.delete(id);
+    })();
+    return stopping;
+   };
+   try{
+    checkRoot();
+    registry.listStreets(context);
+    const receipt=opened.receipt;
+    if(!exact(receipt,['worldId','ruleModuleId','settingsVersionId','generation','revision','reloadVerified'])||
+       receipt.worldId!==row.worldId||receipt.ruleModuleId!==row.ruleModuleId||
+       receipt.settingsVersionId!==row.settingsVersionId||receipt.reloadVerified!==true||
+       !Number.isSafeInteger(receipt.generation)||receipt.generation<row.receipt.generation||
+       !Number.isSafeInteger(receipt.revision)||receipt.revision<row.receipt.revision||
+       !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(opened.origin))fail('WORLD_SERVING_NOT_VERIFIED');
+    return Object.freeze({operatingStreetId:id,origin:opened.origin,receipt,close});
+   }catch(error){
+    // Failed close retains the live handle and prevents a second launch or
+    // metadata shutdown. No false success or unsafe lock removal.
+    await close();
+    throw error;
+   }
+  });
+ }
+ function close(){
+  if(serving.size)fail('PLATFORM_STREETS_SERVING');
+  intentStore.close();
+ }
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,close});
 }

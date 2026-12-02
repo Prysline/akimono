@@ -1,0 +1,63 @@
+name: E reserved street serving candidate
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/docs/platform/candidates/d1031-reserved-server.patch'
+      - 'modern/tests/platform/e-reserved-*.mjs'
+      - '.github/workflows/e-reserved-street-serving.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  serving-candidate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: adf5d75c5d35c1c07311aac4c06506c2eb0536b2
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact D base and E candidate; apply proposed single-entrypoint patch
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD^{tree})" = ef04028cc0966b7efb7f4c2c93cd96ac4d88f622
+          test "$(git -C d-core rev-parse HEAD)" = adf5d75c5d35c1c07311aac4c06506c2eb0536b2
+          patch="$PWD/e-candidate/modern/docs/platform/candidates/d1031-reserved-server.patch"
+          git -C d-core apply --check "$patch"
+          git -C d-core apply "$patch"
+          test "$(git -C d-core diff --name-only)" = modern/scripts/dev-local-account.mjs
+          git -C d-core diff --check
+          git -C d-core hash-object modern/scripts/dev-local-account.mjs
+          git -C d-core diff --binary | sha256sum > "$RUNNER_TEMP/serving-diff.sha"
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-reserved-world-integration.mjs d-core/modern/tests/platform/
+          cp e-candidate/modern/tests/platform/e-reserved-street-serving.mjs d-core/modern/tests/platform/
+          for f in e-candidate/modern/tests/e-platform-*.test.mjs; do
+            test ! -e "d-core/modern/tests/$(basename "$f")"
+            cp "$f" d-core/modern/tests/
+          done
+          node --version
+          perl -v
+      - name: Fresh-world candidate tests (not cross-version migration)
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test modern/tests/r4-account-local-process.test.mjs modern/tests/e-platform-*.test.mjs modern/tests/platform/e-reserved-world-integration.mjs modern/tests/platform/e-reserved-street-serving.mjs
+          git diff --binary | sha256sum -c "$RUNNER_TEMP/serving-diff.sha"
