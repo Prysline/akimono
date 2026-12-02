@@ -11,10 +11,11 @@ const root=resolve('modern/local-ui'),sourceRoot=root,script=resolve('modern/scr
 const directory=await mkdtemp(join(tmpdir(),'f56-account-'));
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
 const ownerInformation=process.env.F67_OWNER_INFORMATION==='1';
+const useResult=process.env.F69_USE_RESULT==='1';
 const log=(key,value)=>console.log('F66 '+key+' '+JSON.stringify(value));
 let child,exited,browser,stage='boot';
 async function boot(){
-  child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0',...(ownerInformation?{AKIMONO_REVIEWED_OWNER_INFORMATION:'1'}:{})},stdio:['ignore','pipe','pipe','ipc']});
+  child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0',...(ownerInformation?{AKIMONO_REVIEWED_OWNER_INFORMATION:'1'}:{}),...(useResult?{AKIMONO_REVIEWED_USE_RESULT:'1'}:{})},stdio:['ignore','pipe','pipe','ipc']});
   exited=once(child,'exit');
   let stdout='',stderr='',timer;
   child.stderr.on('data',b=>stderr+=b);
@@ -186,6 +187,14 @@ try{
   stage='gift map exchange';
   let result=await useAt(state.useOffers.find(o=>o.itemId===79&&o.useId===0),'gift',state.revision);
   assert.equal(result.details.effectiveCount,1);
+  if(useResult){
+   const v=result.details.useResult;assert.equal(result.details.useResultStatus,'available');assert.equal(v.revision,result.revision);
+   assert.equal(v.shopId,100);assert.equal(v.itemId,79);assert.equal(v.useId,0);
+   assert.equal(v.lines.find(l=>l.kind==='consumed').rows.find(r=>r.itemId===79).remaining,3);
+   assert.equal(v.lines.find(l=>l.kind==='acquired').rows.find(r=>r.itemId===9).remaining,1);
+   assert.equal(await page.locator('#account-use-result').isVisible(),true);
+   assert.ok((await page.locator('#account-use-result').innerText()).includes(v.lines.find(l=>l.kind==='consumed').text.trim()));
+  }
   state=await readCommerce();
   assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,3);
@@ -225,6 +234,7 @@ try{
   const resize=state.useOffers.find(o=>o.itemId===63&&o.useId===1);
   result=await useAt(resize,'use',state.revision);
   assert.equal(result.details.showcaseCountAfter,2);
+  if(useResult){const v=result.details.useResult;assert.equal(result.details.useResultStatus,'available');assert.equal(v.revision,result.revision);assert.equal(v.lines.find(l=>l.kind==='consumed').rows.find(r=>r.itemId===63).remaining,0);assert.ok((await page.locator('#account-use-result').innerText()).includes('展示架已經改成2個了'));}
   state=await readCommerce();
   assert.equal(state.shop.showcaseCount,2);
   if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}

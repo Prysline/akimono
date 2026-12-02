@@ -264,6 +264,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
+ const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
  for(const id of ['market','use','warehouse','shelves','balance']){$('account-'+id).hidden=true;$('account-'+id+'-rows').replaceChildren();}
 
@@ -300,7 +301,16 @@ async function mutate(call,label){
    mode='unknown';revision=null;hideOwner();
    notice(rejection(result.code));return;
  }
+ const committedOwner=ownerId;
  await refresh(label+'已由伺服器確認。'+(label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
+ if(label==='使用'&&result.useResultStatus){
+  const panel=$('account-use-result');
+  if(result.useResultStatus==='available'&&panel&&mode==='owner'&&ownerId===committedOwner){
+   panel.append(element('h3','● '+result.useResult.title),element('small','本次已提交版本：'+result.useResult.revision));
+   for(const line of result.useResult.lines)panel.append(element('p',line.text));
+   panel.hidden=false;
+  }else notice($('account-notice').textContent+' 本次交易已提交；原版結果未能呈現，請勿重送。');
+ }
 }
 login.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='guest'||pending)return;

@@ -1,6 +1,7 @@
 /** Local loopback account HTTP boundary. The publisher remains the ONLY
  * durable authority. No generic commands, raw worlds, reset, UI or proxy trust.
  * Startup owns the account store and wires session readers to request DTOs. */
+import {attachCommittedUseResult} from './r4-account-use-result.mjs';
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
 const cookieName='akimono_owner';
@@ -50,10 +51,11 @@ function resultStatus(code){
  if(code==='PERSISTENCE_REJECTED')return 503;
  return 409;
 }
-export function createAccountHttpHandler({publisher,sessions,origin}={}){
+export function createAccountHttpHandler({publisher,sessions,origin,useResultPresenter=null}={}){
  if(!isStableOwnerSessionAuthority(sessions)||typeof publisher?.readOwnerCommerce!=='function'||typeof publisher?.status!=='function'||
     typeof origin!=='string'||!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin)||Number(new URL(origin).port)>65535)
    throw new TypeError('trusted local account authority required');
+ if(useResultPresenter!==null&&typeof useResultPresenter!=='function')throw new TypeError('trusted USE presentation required');
  const host=new URL(origin).host;
  return async function handler(req,res){
   try{
@@ -103,7 +105,9 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
    const result=await publisher[method]({request,body:payload});
    if(!result.ok)return deny(res,resultStatus(result.code),result.code);
    const fields=receiptFields.get(method);
-   const details=fields?Object.fromEntries(fields.filter(k=>Object.hasOwn(result.details,k)).map(k=>[k,result.details[k]])):undefined;
+   let details=fields?Object.fromEntries(fields.filter(k=>Object.hasOwn(result.details,k)).map(k=>[k,result.details[k]])):undefined;
+   if(useResultPresenter&&['useOwnerItem','exchangeOwnerGift'].includes(method))
+     details=attachCommittedUseResult(details,result,useResultPresenter);
    return send(res,200,{ok:true,code:result.code,revision:result.world.revision,...(fields?{details}:{})},path==='/password'?clearCookie:undefined);
   }catch(error){
    if(res.headersSent){res.destroy();return;}

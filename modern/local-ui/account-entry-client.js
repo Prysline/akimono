@@ -66,6 +66,25 @@ function useView(rows){
    ...(integer(o.proficiency)&&integer(o.requiredProficiency)?{proficiency:o.proficiency,requiredProficiency:o.requiredProficiency}:{}),
    ...(label(o.maxUseCountReason)?{maxUseCountReason:o.maxUseCountReason}:{})}));
 }
+// Optional result is separately validated. A malformed presentation does
+// not invalidate an otherwise confirmed economic receipt.
+function useResultView(v,d,revision){
+ if(!plain(v)||v.source!=='r4-frozen-use-result.v1'||v.revision!==revision||v.shopId!==d.shopId||
+    v.itemId!==d.itemId||v.useId!==d.useId||v.effectiveCount!==d.effectiveCount||
+    v.performed!==true||!label(v.title)||!Array.isArray(v.lines)||!v.lines.length)return null;
+ const kinds=['message','count','money','time','acquired','consumed'];
+ if(v.lines.some(l=>!plain(l)||!kinds.includes(l.kind)||!label(l.text)))return null;
+ if(v.lines.filter(l=>l.kind==='count').length!==1||v.lines.filter(l=>l.kind==='time').length!==1||
+    v.lines.find(l=>l.kind==='count').count!==d.effectiveCount||
+    v.lines.find(l=>l.kind==='time').seconds!==d.timeSpentSeconds)return null;
+ const money=v.lines.filter(l=>l.kind==='money');
+ if(d.moneySpent?money.length!==1||money[0].amount!==d.moneySpent:money.length!==0)return null;
+ for(const l of v.lines.filter(l=>['acquired','consumed'].includes(l.kind))){
+  if(!Array.isArray(l.rows)||!l.rows.length||l.rows.some(r=>!plain(r)||!itemId(r.itemId)||!integer(r.count)||!integer(r.remaining)||
+     !label(r.name)||!label(r.scale)||!label(r.remainingText)))return null;
+ }
+ return {revision,title:v.title,lines:v.lines.map(l=>({kind:l.kind,text:l.text}))};
+}
 function commerceReceipt(path,v,payload){
  const d=v.details;
  if(!exact(v,'code,details,ok,revision')||v.code!=='COMMITTED'||!integer(v.revision)||!plain(d)||
@@ -74,8 +93,11 @@ function commerceReceipt(path,v,payload){
    ['effectiveCount','moneySpent','timeSpentSeconds'];
  if(fields.some(k=>!integer(d[k]))||d[fields[0]]<1||
     (path==='buy'?d.unitPrice!==payload.expectedPrice:d.useId!==payload.useId))return uncertain();
+ const presentation=path!=='buy'&&Object.hasOwn(d,'useResultStatus');
+ const view=presentation&&d.useResultStatus==='available'?useResultView(d.useResult,d,v.revision):null;
  return {kind:'ok',revision:v.revision,details:{shopId:d.shopId,itemId:d.itemId,
-   ...(path==='buy'?{}:{useId:d.useId}),...Object.fromEntries(fields.map(k=>[k,d[k]]))}};
+   ...(path==='buy'?{}:{useId:d.useId}),...Object.fromEntries(fields.map(k=>[k,d[k]]))},
+   ...(presentation?{useResultStatus:view?'available':'unavailable',useResult:view}:{})};
 }
 
 const integerFields=(o,keys)=>keys.every(k=>integer(o[k]));

@@ -20,6 +20,7 @@ import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator}
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
+import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 
 const root=new URL('../../',import.meta.url);
@@ -195,6 +196,7 @@ const env=process.env;
 // F68: the A49 reviewed read projection is a local CLI-only opt-in.
 // The reserved-world factory and runtime-pin discovery never read this flag.
 if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
+if(env.AKIMONO_REVIEWED_USE_RESULT!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_USE_RESULT))throw Error('invalid USE result review mode');
 if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -222,7 +224,11 @@ try{
  server=http.createServer((req,res)=>handler(req,res));
  server.listen(port,'127.0.0.1');await once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
- const accountHandler=createAccountHttpHandler({publisher,sessions,origin});
+ const useResultPresenter=env.AKIMONO_REVIEWED_USE_RESULT==='1'?createAccountUseResultPresenter({
+  submitSource:sources.originalUseSubmitSource,useSource:sources.originalUseSource,itemDsl:sources.itemDsl,
+  compilerSource:sources.originalCompilerSource,calcSource:sources.originalBuyCalcSource,readSource:sources.originalDataReadSource,
+  localeSource:sources.coreLocaleSource}):null;
+ const accountHandler=createAccountHttpHandler({publisher,sessions,origin,useResultPresenter});
  handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
  let stopping=false;
  function stop(){
