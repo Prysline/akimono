@@ -7,8 +7,8 @@ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8'),f=p=>read('./origi
 const sources={newsViewSource:f('core-log-view.cgi'),newsHtmlSource:f('core-inc-html-log.cgi'),newsPageSource:f('core-page.cgi'),newsTimeSource:f('core-time.cgi'),logSource:f('pinned-log.cgi'),configSource:read('../../_config.cgi'),itemDsl:read('../../custom/inc-item-data.cgi'),rebelDsl:read('../../custom/inc-rebel-data.cgi'),compilerSource:f('inc-makeitem.cgi'),ownerMainSource:f('core-main.cgi'),readSource:f('inc-func.cgi'),localeSource:f('core-news-zh_TW.po')};
 const reviewed=reviewOriginalStreetNews(sources);
 const shops=[{id:102,status:1,shopname:'Peer'},{id:101,status:1,shopname:'Owner'}];
-const log0=Array.from({length:47},(_,i)=>[1000-i,i%4,[0,101,102][i%3],'Owner [a] '+i+(i%3===1?' SECRET_OWNER':i%3===2?' SECRET_PEER':'')].join('\t')+'\n').join('');
-const live={'log0.cgi':{bytes:log0},'log1.cgi':{bytes:'500\t2\t0\tOther public\n400\t0\t101\tOwner last\n300\t0\t102\tSECRET_PEER\n'},'log2.cgi':{bytes:'200\t1\t0\tARCHIVE\n'}};
+const log0=Array.from({length:47},(_,i)=>[1000-i,i%4,[0,101,102][i%3],'Owner [a] '+i+(i%3===1?' SECRET_OWNER':i%3===2?' Peer SECRET_PEER':'')].join('\t')+'\n').join('');
+const live={'log0.cgi':{bytes:log0},'log1.cgi':{bytes:'500\t2\t0\tOther public\n400\t0\t101\tOwner last\n300\t0\t102\tPeer SECRET_PEER\n'},'log2.cgi':{bytes:'200\t1\t0\tARCHIVE\n'}};
 const labels={};for(const key of ['●新聞：速報','%1の出来事','全','重要','情報','行動','秘','検索','情報はありません']){
  const marker='msgid '+JSON.stringify(key)+'\nmsgstr ',i=sources.localeSource.indexOf(marker);
  labels[key]=JSON.parse(sources.localeSource.slice(i+marker.length).split('\n')[0]);
