@@ -35,6 +35,28 @@ export function originalMarketGraph(per){
  const bar=type===0?0:Math.trunc(width/2);
  return {type,left:type===1?50:50-bar,bar,right:type===2?50:50-bar};
 }
+/** Exact GetMarketStatusGraph presentation; keep its whitespace and image
+ * widths as data, never HTML or a caller-controlled asset URL. */
+export function describeOriginalMarketGraph(per,{mobile=false,noimage=false}={}){
+ if(typeof mobile!=='boolean'||typeof noimage!=='boolean')fail('source graph mode');
+ const balance=originalMarketBalance(per),graph=originalMarketGraph(per);
+ const label=balance.label;
+ const text=label+' '+(balance.percent===null?'':' '+balance.percent+'%');
+ const segments=[];
+ if(!mobile&&!noimage){
+  const spacer=width=>{if(width)segments.push({kind:'image',asset:'t.gif',width,height:12});};
+  const words=value=>segments.push({kind:'text',text:value});
+  spacer(graph.left);
+  if(graph.type===0)words(' '+label+' ');
+  else{
+   if(graph.left===50)words(' '+label+' ');
+   segments.push({kind:'image',asset:graph.type===1?'b.gif':'r.gif',width:graph.bar,height:12});
+   if(graph.right===50)words(' '+label+' ');
+  }
+  spacer(graph.right);
+ }
+ return {text,segments};
+}
 export function describeOriginalWarehouse({reviewed,world,normalCommerce,overlay,order,limits}){
  if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||world?.shops?.length!==1||!safe(world.period?.dtPeople)||world.period.dtPeople===0||!Array.isArray(order)||order.length!==79||new Set(order).size!==79||!Array.isArray(limits)||limits.length!==79)fail('source view inputs');
  const shop=world.shops[0],blocked=(shop.trush??0)>5000000;
@@ -129,12 +151,12 @@ export function describeOriginalMarketSurvey({reviewed,shops,normalCommerce,over
   // CGI blanks all three market prices when the truncated weighted price is 0.
   rows.push({itemId:id,name,typeId:item.type,soldToday:today[id],soldYesterday:yesterday[id],
    lowestPrice:marketprice?a.low:null,highestPrice:marketprice?a.high:null,marketPrice:marketprice||null,
-   missingMarketPriceText:marketprice?null:mobile?'0':' ',standardPrice:item.price,supplyPoint:uppoint,balance:originalMarketBalance(uppoint),graph:mobile?null:originalMarketGraph(uppoint),
+   missingMarketPriceText:marketprice?null:mobile?'0':' ',standardPrice:item.price,supplyPoint:uppoint,balance:originalMarketBalance(uppoint),graph:mobile?null:originalMarketGraph(uppoint),graphDisplay:describeOriginalMarketGraph(uppoint,{mobile}),
    itemLink:{kind:'shop-a',itn:id}});
  }
  const pageRows=mobile?5:25,paging=sourcePage(rows.length,pageRows,page);
  return {source:'r4-frozen-market-survey.v1',title:labels['商店通り']+'：'+labels['相場表示'],mobile,pageRows,total:rows.length,...paging,
-  pageNumbers:paging.pageMax?sourcePageNumbers(paging.page,paging.pageMax):[],
+  pageNumbers:paging.pageMax?sourcePageNumbers(paging.page,paging.pageMax):[],pageLink:{kind:'shop-c',t:3},
   headings:[labels['商品名'],labels['今期']+'/'+labels['前期']+' '+labels['総売上数'],labels['最安値'],labels['最高値'],labels['販売相場'],labels['標準価格'],labels['需要供給バランス']],
   types:reviewed.warehouse.types,
   productSearch:{kind:'shop-a',label:labels['商品で検索'],tp,options:[{itemId:0,name:labels['なし'],selected:itn===0},...rows.filter(r=>!tp||r.typeId===tp).map(r=>({itemId:r.itemId,name:r.name,selected:r.itemId===itn}))]},
