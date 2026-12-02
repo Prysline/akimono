@@ -239,3 +239,7 @@ F58 實讀 original-r4-dragon-public-view.mjs 8c2d7f84b17ec3b46ef5715909ca82f126
 
 ## F60 — 原版交流頁順序與文章編號補核
 實讀 B pinned-inc-treebbs-list.cgi be119c36717ea8dbc620444970029dd4f27b1d58、all bcc70d4e7e3ec88c3906622b0a481845fce96e10、view 5b76a9fed1ea370c8873ca7747580e8cf5266563、gd-bbs.cgi、wis.cgi。修復 F59 list 漏 No.、原六欄與 admin/name/樹符號、page controls 重複；msgview 原 article→related（selected No.）→reply；allread 只對同 DTO 內文章建立本地 hash anchor，非新 API。公會作戰室原 form→page→rows→page；私訊說明原欄組、既有案內圖。仍無 game mutation/native form；外鏈保守條件維持。F60 DOM3/3、F59回歸2/2，V8 非真 browser；未改玩法/後端/素材。
+
+
+### F61 exact browser oracle correction
+F56 run 46915364669 / browser job 143581748886 raw: actual D98 HTTP F44/F50 intake 3/3, fail 0, skip 0; real Chromium reached initial commerce after served-byte, registration and login checks, then exact clock text failed because the test carried C104's unprefixed label while F account-entry.js intentionally renders `行動時間：` before the source clock. Correct the test expectation to the full exact F label; no renderer, source clock, eligibility or transaction assertion weakened. Subsequent stages still require actual rerun; do not claim browser acceptance from this correction.

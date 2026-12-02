@@ -118,7 +118,7 @@ try{
     assert.equal(projected.warehouse?.blocked,d.json.warehouse.blocked);
     assert.equal(projected.showcase?.rows.length,d.json.shop.showcaseCount);
     assert.ok(projected.balance);
-    assert.equal(await page.locator('#account-time').innerText(),d.json.ownerClock.label+(d.json.sweep?'（掃除可用 '+d.json.sweep.availableHours+' 小時）':''));
+    assert.equal(await page.locator('#account-time').innerText(),'行動時間：'+d.json.ownerClock.label+(d.json.sweep?'（掃除可用 '+d.json.sweep.availableHours+' 小時）':''));
     return d.json;
   };
   const itemRow=name=>page.locator('#account-warehouse-rows tr').filter({has:page.getByText(name,{exact:true})});
