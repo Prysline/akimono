@@ -176,26 +176,47 @@ function renderWarehouseCommerce(commerce){
  $('account-shelves').hidden=!commerce.showcase;
  $('account-balance').hidden=!commerce.balance;
  const warehouse=commerce.warehouse,shelfRows=commerce.showcase?.rows??[];
- if(commerce.showcase){
-  if(commerce.balance)shelves.append(element('p','目前 '+shelfRows.length+' 架，維持費 '+moneyText(commerce.balance.shelfMaintenance)));
-  for(const r of shelfRows){
-   const row=element('div');row.className='postal-field';
-   const listing=r.itemId?'　'+moneyText(r.price)+'　販售稅 '+moneyText(r.tax)+(r.taxRate===null?'':'（'+r.taxRate+'%）'):'';
-   row.append(element('p','架'+(r.shelf+1)+'　'+sourceItemName(r.itemId)+listing));
-   if(r.itemId){
-    const button=element('button','停止陳列');button.type='button';row.append(button);
-    button.addEventListener('click',()=>{
-     if(mode!=='owner'||pending||revision===null)return;
-     const expectedRevision=revision;
-     void exclusive(()=>mutate(()=>api.showcase({expectedRevision,shelf:r.shelf,itemId:0,per:100,priceOverride:0}),'陳列'));
-    });
-   }
-   shelves.append(row);
-  }
- }
+ if(commerce.showcase)renderAccountShelves(shelves,commerce);
  renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
  if(b)renderAccountBalance(balance,b);
+}
+function renderAccountShelves(parent,commerce){
+ const view=commerce.showcase,full=view.source==='r4-frozen-inc-sc-owner.v1',rows=view.rows;
+ if(commerce.balance)parent.append(element('p','目前 '+rows.length+' 架，維持費 '+moneyText(commerce.balance.shelfMaintenance)));
+ const remove=r=>{
+  const button=element('button','停止陳列');button.type='button';
+  button.addEventListener('click',()=>{
+   if(mode!=='owner'||pending||revision===null)return;
+   const expectedRevision=revision;
+   void exclusive(()=>mutate(()=>api.showcase({expectedRevision,shelf:r.shelf,itemId:0,per:100,priceOverride:0}),'陳列'));
+  });return button;
+ };
+ if(!full){
+  for(const r of rows){
+   const row=element('div');row.className='postal-field';
+   const listing=r.itemId?'　'+moneyText(r.price)+'　販售稅 '+moneyText(r.tax)+(r.taxRate===null?'':'（'+r.taxRate+'%）'):'';
+   row.append(element('p','架'+(r.shelf+1)+'　'+sourceItemName(r.itemId)+listing));
+   if(r.itemId)row.append(remove(r));parent.append(row);
+  }
+  return;
+ }
+ const cells=rows.map(r=>{
+  const name=sourceItemName(r.itemId),nameCell=element('span',name),actions=element('div');
+  if(r.itemId===0)return ['架'+(r.shelf+1),nameCell,'','','','','','',actions];
+  // A49 permits item navigation only while in stock. A real source detail must also be present.
+  const detail=r.itemLink&&commerce.warehouse?.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.stock&&m.standardPrice===r.standardPrice);
+  if(detail){
+   const d=element('details');d.append(element('summary',name),element('p','標準價格：'+moneyText(detail.standardPrice)),
+    element('p','庫存：'+detail.count+'／'+detail.stockLimit),element('p','維持費：'+moneyText(detail.compiledCost)));
+   if(!detail.storage)d.append(element('p','相場：'+(detail.marketPrice===null?'沒有販售店舖':moneyText(detail.marketPrice))));
+   nameCell.replaceChildren(d);
+  }
+  if(r.removeLink)actions.append(remove(r));
+  return ['架'+(r.shelf+1),nameCell,moneyText(r.price),moneyText(r.standardPrice),moneyText(r.tax)+'（稅率 '+r.taxRate+'%）',
+   String(r.stock),String(r.soldToday),String(r.soldYesterday),actions];
+ });
+ tableRows(parent,['棚No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數','本期銷售數','前期銷售數','操作'],cells);
 }
 function renderAccountBalance(parent,b){
  const full=b.source==='r4-frozen-inc-info-owner.v1';

@@ -140,10 +140,33 @@ function shelfView(shop,v){
  if(!integer(shop.showcaseCount)||shop.showcaseCount<1||shop.showcaseCount>8||
     !Array.isArray(shop.showcase)||!Array.isArray(shop.prices)||shop.showcase.length!==shop.showcaseCount||
     shop.prices.length!==shop.showcaseCount||shop.showcase.some(id=>id!==0&&!itemId(id))||shop.prices.some(p=>!integer(p))||
-    !plain(v)||v.source!=='r4-frozen-inc-sc.v1'||!label(v.taxModeLabel)||!Array.isArray(v.rows)||v.rows.length!==shop.showcaseCount||
-    v.rows.some((r,i)=>!plain(r)||r.shelf!==i||r.itemId!==shop.showcase[i]||
-      !(r.tax===null||integer(r.tax))||!(r.taxRate===null||Number.isFinite(r.taxRate))))return null;
- return {taxModeLabel:v.taxModeLabel,rows:v.rows.map((r,i)=>({shelf:i,itemId:r.itemId,price:shop.prices[i],tax:r.tax,taxRate:r.taxRate}))};
+    !plain(v)||!label(v.taxModeLabel)||!Array.isArray(v.rows)||v.rows.length!==shop.showcaseCount||
+    v.rows.some((r,i)=>!plain(r)||r.shelf!==i||r.itemId!==shop.showcase[i]))return null;
+ if(v.source==='r4-frozen-inc-sc.v1'){
+  if(v.rows.some(r=>!(r.tax===null||integer(r.tax))||!(r.taxRate===null||Number.isFinite(r.taxRate))))return null;
+  return {taxModeLabel:v.taxModeLabel,rows:v.rows.map((r,i)=>({shelf:i,itemId:r.itemId,price:shop.prices[i],tax:r.tax,taxRate:r.taxRate}))};
+ }
+ if(v.source!=='r4-frozen-inc-sc-owner.v1'||v.shopId!==shop.id||v.showcaseCount!==shop.showcaseCount||
+    typeof v.mobile!=='boolean'||!['','（免稅）','（倍稅）'].includes(v.taxModeLabel))return null;
+ const rows=[];
+ for(const [i,r] of v.rows.entries()){
+  if(r.itemId===0){
+   if(r.stock!==0||r.itemLink!==null||r.removeLink!==null)return null;
+   rows.push({shelf:i,itemId:0,price:shop.prices[i],tax:null,taxRate:null,stock:0,itemLink:null,removeLink:null});continue;
+  }
+  if(!integerFields(r,['price','standardPrice','stock','soldToday','soldYesterday','tax','taxRate'])||
+     r.price!==shop.prices[i]||r.price<1||r.taxRate>99||
+     !exact(r.removeLink,'bk,item,kind,no')||r.removeLink.kind!=='sc-s'||r.removeLink.item!==0||
+     r.removeLink.no!==i||r.removeLink.bk!=='sc')return null;
+  const l=r.itemLink;
+  if(r.stock===0?l!==null:(!exact(l,'bk,kind,no,pr,sc')||l.kind!=='item'||l.no!==r.itemId||
+      l.sc!==i+1||l.pr!==r.price||!['main','sc'].includes(l.bk)))return null;
+  rows.push({shelf:i,itemId:r.itemId,price:r.price,standardPrice:r.standardPrice,stock:r.stock,
+   soldToday:r.soldToday,soldYesterday:r.soldYesterday,tax:r.tax,taxRate:r.taxRate,
+   itemLink:l===null?null:{kind:l.kind,no:l.no,sc:l.sc,pr:l.pr,bk:l.bk},
+   removeLink:{kind:'sc-s',item:0,no:i,bk:'sc'}});
+ }
+ return {source:v.source,mobile:v.mobile,taxModeLabel:v.taxModeLabel,rows};
 }
 function warehouseReceipt(path,v,payload){
  const d=v.details;
