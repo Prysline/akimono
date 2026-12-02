@@ -72,6 +72,13 @@ export function projectLetterBox(input){
  const incoming=r=>incomingFor(r,street,actor.id);
  const outgoing=r=>r.mode!==2&&r.fromt===street&&r.fromid===actor.id;
  let writeRequired=false,letterNo=null,visible=[];
+ const readInbox=()=>{
+   visible=structuredClone(rows.filter(incoming));
+   for(const r of rows)if(incoming(r)){
+     if(r.mode===1){r.mode=0;writeRequired=true;}
+     if(r.fromid===1)r.mode=2;
+   }
+ };
  if(command.kind==='send'){
    const {toTown,toId}=command;
    if(!town(toTown)||!id(toId)||!directory||!Object.hasOwn(directory,toTown)||!Array.isArray(directory[toTown])||!directory[toTown].includes(toId))fail('recipient directory');
@@ -83,15 +90,19 @@ export function projectLetterBox(input){
    letterNo=add(rows,{nowSeconds,street,actor,toTown,toId,title,msg});
    writeRequired=true;
  }else if(command.kind==='delete'){
-   if(!Array.isArray(command.numbers)||command.numbers.some(n=>!id(n))||new Set(command.numbers).size!==command.numbers.length||command.numbers.some(n=>!rows.some(r=>r.no===n&&(incoming(r)||outgoing(r)))))fail('normal selected mailbox rows');
+   // Explicit inbox/sent identifies the normal wrapper's follow-up list.
+   // Omitted mailbox preserves the historical edit-only candidate contract;
+   // it is not the complete normal letter.cgi request.
+   const {mailbox}=command;
+   if(mailbox!==undefined&&mailbox!=='inbox'&&mailbox!=='sent')fail('normal mailbox list');
+   const allowed=mailbox==='inbox'?incoming:mailbox==='sent'?outgoing:r=>incoming(r)||outgoing(r);
+   if(!Array.isArray(command.numbers)||command.numbers.some(n=>!id(n))||new Set(command.numbers).size!==command.numbers.length||command.numbers.some(n=>!rows.some(r=>r.no===n&&allowed(r)))||
+      mailbox!==undefined&&!rows.some(allowed))fail('normal selected mailbox rows');
    for(const r of rows)if(command.numbers.includes(r.no))r.mode=2;
    writeRequired=true;
+   if(mailbox==='inbox')readInbox();
  }else{
-   visible=structuredClone(rows.filter(incoming));
-   for(const r of rows)if(incoming(r)){
-     if(r.mode===1){r.mode=0;writeRequired=true;}
-     if(r.fromid===1)r.mode=2;
-   }
+   readInbox();
  }
  return {letterBytes:writeRequired?serializeLetterBox(rows):input.letterBytes,writeRequired,letterNo,visible,committable:false};
 }

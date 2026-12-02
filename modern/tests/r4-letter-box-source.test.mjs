@@ -28,7 +28,9 @@ if($c->{kind} eq 'send'){
  my $ok=do './pinned-inc-letter-edit.cgi';die "$@ $!" unless $ok;
 }elsif($c->{kind} eq 'delete'){
  %Q=(mode=>'delete',map{('del_'.$_=>1)}@{$c->{numbers}});
+ $Q{old}='list' if $c->{mailbox} eq 'sent';
  my $ok=do './pinned-inc-letter-edit.cgi';die "$@ $!" unless $ok;
+ if(defined $c->{mailbox}){my $view=do './pinned-inc-letter.cgi';die "$@ $!" unless $view;}
 }elsif($c->{kind} ne 'count'){
  %Q=();
  my $ok=do './pinned-inc-letter.cgi';die "$@ $!" unless $ok;
@@ -82,4 +84,31 @@ test('R4 owner help NeverR is read-only, street and stable id scoped, includes c
  assert.throws(()=>countOriginalUnreadIncoming({...input,letterBytes:undefined}),/canonical common box bytes/);
  assert.throws(()=>countOriginalUnreadIncoming({...input,letterBytes:null}),/canonical common box bytes/);
  assert.throws(()=>countOriginalUnreadIncoming({...input,reviewed:{...reviewed}}),/reviewed common context/);
+});
+
+test('R4 postal normal delete wrapper reads remaining inbox once, while sent deletion does not',()=>{
+ const row=(no,extra={})=>({no,time:999999,fromt:'other',fromid:101,tot:'street',toid:100,title:'交易',msg:'內容',mode:1,other:'乙店',...extra});
+ const letterBytes=serializeLetterBox([
+  row(7),row(6),row(5,{fromt:'street',fromid:1}),
+  row(4,{fromt:'street',fromid:100,tot:'other',toid:101}),
+  row(3,{tot:'other'}),row(2,{time:827199}),row(1,{mode:0})
+ ]);
+ const input={...base,letterBytes};
+ for(const [mailbox,numbers,expected] of [
+  ['inbox',[7],[[6,0],[4,1],[3,1],[1,0]]],
+  ['inbox',[],[[7,0],[6,0],[4,1],[3,1],[1,0]]],
+  ['sent',[4],[[7,1],[6,1],[5,1],[3,1],[1,0]]],
+  ['sent',[],[[7,1],[6,1],[5,1],[4,1],[3,1],[1,0]]],
+ ]){
+  const result=compare({...input,command:{kind:'delete',mailbox,numbers}});
+  assert.deepEqual(parseLetterBox(result.letterBytes).map(r=>[r.no,r.mode]),expected);
+ }
+ const project=command=>projectLetterBox({reviewed,...input,command});
+ assert.throws(()=>project({kind:'delete',mailbox:'inbox',numbers:[4]}),/normal selected mailbox rows/);
+ assert.throws(()=>project({kind:'delete',mailbox:'sent',numbers:[7]}),/normal selected mailbox rows/);
+ assert.throws(()=>project({kind:'delete',mailbox:'other',numbers:[]}),/normal mailbox list/);
+ assert.throws(()=>projectLetterBox({reviewed,...base,command:{kind:'delete',mailbox:'inbox',numbers:[]}}),/normal selected mailbox rows/);
+ const pre=project({kind:'delete',mailbox:'inbox',numbers:[7]});
+ assert.deepEqual(pre.visible.map(r=>[r.no,r.mode]),[[6,1],[5,1],[1,0]]);
+ assert.equal(pre.writeRequired,true);
 });
