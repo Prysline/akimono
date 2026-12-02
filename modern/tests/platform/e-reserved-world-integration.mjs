@@ -104,6 +104,7 @@ test('E2.8 real D publication before E receipt: reopen reconciles pending intent
  const published=await f.d(a,true),bytes=await readFile(f.slot(a));
  assert.equal(published.generation,1);
  const s=f.open('open');
+ assert.deepEqual(await s.openStreet(admin,{operatingStreetId:a.operatingStreetId,settingsVersionId:version}),{state:'initialization-verified',receipt:receipt(a)});
  assert.deepEqual(await s.prepare(admin,a),{state:'initialization-verified',receipt:receipt(a)});
  assert.deepEqual(await readFile(f.slot(a)),bytes);
  s.close();
@@ -143,4 +144,30 @@ test('E2.8 private namespace root replacement is refused before D world creation
  await rename(f.worldRoot,old);await mkdir(f.worldRoot,{mode:0o700});
  await assert.rejects(s.prepare(admin,a),/PLATFORM_WORLD_NAMESPACE_CHANGED/);
  assert.deepEqual(await readdir(f.worldRoot),[]);assert.deepEqual(await readdir(old),[]);
+});
+
+test('E2.9 real administrator open entry allocates one durable World ID per street across concurrent retry and restart',{timeout:240000},async t=>{
+ const f=await fixture(t),s=f.open('create');
+ const open={operatingStreetId:'street-open',settingsVersionId:version};
+ await assert.rejects(s.openStreet({},open),{code:'PLATFORM_ADMIN_REQUIRED'});
+ await assert.rejects(s.openStreet(admin,{...open,worldId:idA}),{code:'INVALID_STREET_OPEN_REQUEST'});
+ await assert.rejects(s.openStreet(admin,{...open,directory:f.worldRoot}),{code:'INVALID_STREET_OPEN_REQUEST'});
+ assert.throws(()=>s.listOpeningIntents({}),{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.deepEqual(s.listOpeningIntents(admin),[]);
+ assert.deepEqual(await readdir(f.worldRoot),[]);
+ const [first,retry]=await Promise.all([s.openStreet(admin,open),s.openStreet(admin,open)]);
+ assert.deepEqual(first,retry);
+ assert.equal(first.state,'initialization-verified');
+ assert.match(first.receipt.worldId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+ assert.deepEqual(first.receipt,receipt({...open,worldId:first.receipt.worldId}));
+ assert.deepEqual(s.listOpeningIntents(admin),[{...first.receipt,state:'verified',receipt:first.receipt}].map(({generation,revision,...row})=>row));
+ const bytes=await readFile(f.slot(open));
+ s.close();
+ const reopened=f.open('open');
+ assert.deepEqual(await reopened.openStreet(admin,open),first);
+ assert.deepEqual(await readFile(f.slot(open)),bytes);
+ const other=await reopened.openStreet(admin,{...open,operatingStreetId:'street-other'});
+ assert.notEqual(other.receipt.worldId,first.receipt.worldId);
+ assert.equal(reopened.listOpeningIntents(admin).length,2);
+ assert.deepEqual(await readFile(f.slot(open)),bytes);
 });

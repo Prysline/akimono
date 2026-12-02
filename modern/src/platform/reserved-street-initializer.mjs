@@ -1,6 +1,7 @@
 /** Server-private E/D103 integration. No activation, HTTP, session or asset authority. */
 import fs from 'node:fs';
 import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {prepareReservedAccountWorld} from '../../scripts/dev-local-account.mjs';
 import {createPlatformRegistry} from './registry.mjs';
 import {createFileStreetIntentStore} from './file-street-intent-store.mjs';
@@ -60,5 +61,30 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  const coordinator=createStreetInitializationCoordinator({registry,intentStore,worldAdapter:Object.freeze({
   inspect:identity=>operate(identity,false),initialize:identity=>operate(identity,true)
  })});
- return Object.freeze({prepare:coordinator.prepare,close:intentStore.close});
+ // Administrator-facing server-private entry: the browser must never choose
+ // a World ID. Reserve under the same durable street lease, then let the
+ // existing coordinator acquire its lease and independently revalidate.
+ // The reservation is immutable, so a concurrent retry in the gap reuses it.
+ async function openStreet(context,request){
+  if(!exact(request,['operatingStreetId','settingsVersionId']))fail('INVALID_STREET_OPEN_REQUEST');
+  const {operatingStreetId,settingsVersionId}=request;
+  const proposal={operatingStreetId,settingsVersionId,worldId:randomUUID()};
+  registry.validateStreetRequest(context,proposal);
+  const identity=await intentStore.withStreetLease(operatingStreetId,()=>{
+   const candidate=registry.validateStreetRequest(context,proposal);
+   const prior=intentStore.listIntents().find(row=>row.operatingStreetId===operatingStreetId);
+   const chosen=prior?registry.validateStreetRequest(context,{operatingStreetId,settingsVersionId,worldId:prior.worldId}):candidate;
+   return intentStore.reserve(chosen);
+  });
+  // The existing coordinator owns the real inspect/initialize/reconcile
+  // sequence and repeats authorization after waiting for its lease.
+  return coordinator.prepare(context,{operatingStreetId,settingsVersionId,worldId:identity.worldId});
+ }
+ function listOpeningIntents(context){
+  // Use the existing synchronous trusted administrator gate; no world,
+  // credential, filesystem path or runtime pin is returned.
+  registry.listStreets(context);
+  return intentStore.listIntents();
+ }
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,close:intentStore.close});
 }
