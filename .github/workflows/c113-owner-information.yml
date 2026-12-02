@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/c113-owner-information.yml'
       - 'modern/tests/audit/c113-owner-information.mjs'
+      - 'modern/tests/audit/c119-f67-live-owner.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,3 +61,47 @@ jobs:
         with:
           name: c113-controlled-owner-information
           path: ${{ runner.temp }}/c113/
+
+  live-f67-owner:
+    if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3c2c4252dbc79071825a30311f6cac9456f22645
+          path: f67
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F67 live committed owner read against frozen Perl
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C f67 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C f67 rev-parse HEAD)" = 3c2c4252dbc79071825a30311f6cac9456f22645
+          test "$(git -C f67 rev-parse 'HEAD^{tree}')" = b5db2f5677ac793de4c24e2e0889cf6d22ec8694
+          test -z "$(git -C f67 status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c119"
+          node --check audit/modern/tests/audit/c119-f67-live-owner.mjs
+          set +e
+          node audit/modern/tests/audit/c119-f67-live-owner.mjs f67 2>&1 | tee "$RUNNER_TEMP/c119/live.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C f67 status --porcelain)"
+          test "$result" = 0
+          grep -Fx '# pass 1' "$RUNNER_TEMP/c119/live.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c119/live.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c119/live.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c119-f67-live-owner
+          path: ${{ runner.temp }}/c119/
