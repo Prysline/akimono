@@ -5,6 +5,9 @@ use utf8;
 use FindBin;
 use JSON::PP ();
 use Encode qw(encode_utf8);
+# Load the scalar PerlIO layer while the normal library path is available.
+# The restricted @INC hook must only serve the two reviewed virtual modules.
+use PerlIO::scalar ();
 use lib $FindBin::Bin;
 use OriginalInlineCallbackHarness;
 
