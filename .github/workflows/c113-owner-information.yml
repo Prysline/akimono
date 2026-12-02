@@ -66,6 +66,16 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: F67
+            sha: 3c2c4252dbc79071825a30311f6cac9456f22645
+            tree: b5db2f5677ac793de4c24e2e0889cf6d22ec8694
+          - target: F68
+            sha: ab767f5310c9eeeeb28411cd5621f89437ef8b01
+            tree: 95642d5c2db875b6c626eacd7bfc68b30caa84aa
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,19 +83,19 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 3c2c4252dbc79071825a30311f6cac9456f22645
+          ref: ${{ matrix.sha }}
           path: f67
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Exact F67 live committed owner read against frozen Perl
+      - name: Exact ${{ matrix.target }} live committed owner read against frozen Perl
         run: |
           set -euo pipefail
           git -C audit rev-parse HEAD 'HEAD^{tree}'
           git -C f67 rev-parse HEAD 'HEAD^{tree}'
-          test "$(git -C f67 rev-parse HEAD)" = 3c2c4252dbc79071825a30311f6cac9456f22645
-          test "$(git -C f67 rev-parse 'HEAD^{tree}')" = b5db2f5677ac793de4c24e2e0889cf6d22ec8694
+          test "$(git -C f67 rev-parse HEAD)" = '${{ matrix.sha }}'
+          test "$(git -C f67 rev-parse 'HEAD^{tree}')" = '${{ matrix.tree }}'
           test -z "$(git -C f67 status --porcelain)"
           node -v
           perl -v
@@ -103,5 +113,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c119-f67-live-owner
+          name: c119-live-owner-${{ matrix.target }}
           path: ${{ runner.temp }}/c119/
