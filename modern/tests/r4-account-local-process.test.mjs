@@ -348,6 +348,17 @@ test('D102 reserved world factory uses the actual account store and CLI lock',{t
  assert.deepEqual(await readFile(slot+'.removed'),bytes);
  await rename(slot+'.removed',slot);
  const newest=join(directory,'world-a.json');
+ const latestBytes=await readFile(newest);
+ // Remove the latest slot entirely; the prior generation 1 is still
+ // authenticated, but later source disk evidence must fence recovery.
+ const outside=join(root,'held-newest');
+ await rename(newest,outside);
+ for(const initialize of [false,true])
+  await assert.rejects(prepareReservedAccountWorld({...request,initialize}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+ assert.deepEqual(await readFile(slot),bytes);
+ assert.deepEqual(await readFile(outside),latestBytes);
+ await rename(outside,newest);
+ assert.deepEqual(await prepareReservedAccountWorld(request),after);
  await writeFile(newest,'{"damaged":true}\n');
  const damaged=await readFile(newest);
  await assert.rejects(prepareReservedAccountWorld({...request,initialize:true}),/ACCOUNT_RECOVERY_REQUIRED/);
@@ -371,4 +382,38 @@ test('D102 reserved factory never creates over an incomplete namespace',{timeout
  const alias=join(root,'alias');await symlink(directory,alias,'dir');
  await assert.rejects(prepareReservedAccountWorld({directory:alias,worldId,runtimePin,initialize:true}),/real and private/);
  assert.deepEqual(await readdir(directory),['partial-intent']);
+});
+
+
+test('D103 reserved world parent fsync uncertainty retains lock and authenticated slot',{timeout:120000,skip:process.platform==='win32'},async t=>{
+ const fs=(await import('node:fs')).default;
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld}=await import('../scripts/dev-local-account.mjs');
+ const root=await mkdtemp(join(tmpdir(),'akimono-reserved-fsync-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const directory=join(root,'street-a'),worldId='b0ed6849-e110-4cbb-9c63-09ae326adb77';
+ const runtimePin=await getAccountWorldRuntimePin(),request={directory,worldId,runtimePin,initialize:true};
+ const parent=fs.statSync(root),original=fs.fsyncSync;
+ let injected=0;
+ try{
+  fs.fsyncSync=fd=>{
+   const st=fs.fstatSync(fd);
+   if(st.dev===parent.dev&&st.ino===parent.ino){injected++;throw Error('test-only parent fsync fault');}
+   return original(fd);
+  };
+  await assert.rejects(prepareReservedAccountWorld(request),{code:'ACCOUNT_PUBLICATION_UNCERTAIN'});
+ }finally{fs.fsyncSync=original;}
+ assert.equal(injected,1);
+ const slot=join(directory,'world-b.json'),before=await readFile(slot);
+ assert.equal(JSON.parse(JSON.parse(before).world).worldId,worldId);
+ assert.ok((await readdir(directory)).includes('.account-server-lock'));
+ for(const initialize of [false,true])
+  await assert.rejects(prepareReservedAccountWorld({...request,initialize}),{code:'EEXIST'});
+ assert.deepEqual(await readFile(slot),before);
+ // Simulated operator inspection is outside production automation. This
+ // test owns the sole process, has restored fsync, and explicitly removes
+ // the preserved lock before a fresh authenticated inspection.
+ fs.rmdirSync(join(directory,'.account-server-lock'));
+ const verified=await prepareReservedAccountWorld({...request,initialize:false});
+ assert.equal(verified.generation,1);assert.equal(verified.revision,1);
+ assert.deepEqual(await readFile(slot),before);
 });

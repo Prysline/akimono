@@ -12,10 +12,10 @@ import {createStandardStreetModule} from '../src/standard-street-module.mjs';
 import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/original-period-world-seed.mjs';
 import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
 import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
-import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime} from '../src/reviewed-history-checkpoint-store.mjs';
+import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
-import {createLocalWorldSaveStore,AccountRecoveryRequiredError} from '../src/local-world-save-store.mjs';
-import {createIndependentPeriodDiskStore} from '../src/r4-independent-period-disk-store.mjs';
+import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
+import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
 import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator} from '../src/r4-owner-credential-record.mjs';
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
@@ -138,12 +138,39 @@ try{
   throw new AccountRecoveryRequiredError();
  // A reserved world after its first generation must retain both slots.
  // Missing backup must not be treated as a completed E initialization.
- if(worldId!==null&&committed.generation>1&&['world-a.json','world-b.json'].some(n=>!fs.existsSync(path.join(directory,n))))
-  throw new AccountRecoveryRequiredError();
+ if(worldId!==null){
+  if(committed.generation>1&&['world-a.json','world-b.json'].some(n=>!fs.existsSync(path.join(directory,n))))
+   throw new AccountRecoveryRequiredError();
+  // A lone generation 1 is legitimate only for a pristine bootstrap. If
+  // the newest generation disappeared, residual staged files, later disk
+  // digests or history must not be mistaken for a fresh initialized world.
+  // This detects surviving evidence, not rollback of the entire namespace.
+  if(committed.generation===1){
+   const matches=(dir,names)=>JSON.stringify(fs.readdirSync(dir).sort())===JSON.stringify([...names].sort());
+   if(committed.world.revision!==1||committed.world.shops.length!==0||
+      !matches(directory,['.account-server-lock','world-b.json',CHECKPOINT_DIRECTORY,PERIOD_DISK_DIRECTORY])||
+      !matches(path.join(directory,CHECKPOINT_DIRECTORY),['key'])||
+      !matches(path.join(directory,PERIOD_DISK_DIRECTORY),[independentPeriodDiskDigest(committed.world)]))
+    throw new AccountRecoveryRequiredError();
+  }
+  // The world store syncs its own directory. The parent namespace entry
+  // must also be durable before E can record its initialization receipt.
+  if(process.platform!=='win32'){
+   try{
+    const fd=fs.openSync(path.dirname(directory),fs.constants.O_RDONLY|(fs.constants.O_DIRECTORY??0)|(fs.constants.O_NOFOLLOW??0));
+    try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   }catch{throw new AccountPublicationUncertainError(committed.generation,committed.world.revision);}
+  }
+ }
  const receipt=Object.freeze({worldId:committed.world.worldId,ruleModuleId:streetModule.id,
    settingsVersionId:SETTINGS_VERSION,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
  return {sources,streetModule,historyPolicy,checkpointStore,saveStore,receipt,release};
- }catch(error){release();throw error;}
+ }catch(error){
+  // Keep the shared namespace lock on an uncertain E publication. No
+  // automatic retry may convert an unconfirmed durable result to success.
+  if(worldId===null||!(error instanceof AccountPublicationUncertainError))release();
+  throw error;
+ }
 }
 
 // E calls only from a trusted server-private namespace mapping under its
