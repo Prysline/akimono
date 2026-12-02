@@ -54,11 +54,13 @@ function readVerified(file){
  const first=fs.lstatSync(file);
  if(!first.isFile()||first.isSymbolicLink()||first.nlink!==1||first.size>MAX_BYTES||
     (process.platform!=='win32'&&(first.mode&0o077)!==0))fail('UNSAFE_STREET_INTENT_FILE');
- const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+ // A regular file may be exchanged for a FIFO after lstat; never wait for a writer.
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0)|(fs.constants.O_NONBLOCK??0));
  let raw;
  try{
   const st=fs.fstatSync(fd);
-  if(!st.isFile()||st.dev!==first.dev||st.ino!==first.ino||st.size!==first.size||st.nlink!==1)fail('UNSAFE_STREET_INTENT_FILE');
+  if(!st.isFile()||st.dev!==first.dev||st.ino!==first.ino||st.size!==first.size||st.nlink!==1||
+     (process.platform!=='win32'&&(st.mode&0o077)!==0))fail('UNSAFE_STREET_INTENT_FILE');
   raw=fs.readFileSync(fd,'utf8');
  }finally{fs.closeSync(fd)}
  if(Buffer.byteLength(raw)>MAX_BYTES)fail('STREET_INTENT_STORE_TOO_LARGE');

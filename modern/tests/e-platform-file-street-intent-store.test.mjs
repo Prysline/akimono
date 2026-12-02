@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {mkdtemp,rm,readFile,writeFile,readdir,stat,rmdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createPlatformRegistry} from '../src/platform/registry.mjs';
 import {createStreetInitializationCoordinator} from '../src/platform/street-initialization.mjs';
@@ -183,4 +183,55 @@ test('E2.5 disk: changed namespace after rename fences even if registry reload w
  assert.equal(await readFile(join(directory,'foreign'),'utf8'),'preserve');
  assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
  assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+});
+
+test('E2.7 disk: actual FIFO replacement between lstat and open rejects without blocking or overwriting', {skip:process.platform==='win32'?'POSIX FIFO required':false}, async t=>{
+ const directory=await temp(t),outside=await temp(t),initial=create(directory);
+ await reserve(initial,a);initial.close();
+ const target=join(directory,file),kept=join(outside,'original'),fifo=join(outside,'fifo');
+ const before=await readFile(target);
+ const made=spawnSync('mkfifo',['-m','600',fifo],{encoding:'utf8'});
+ assert.equal(made.status,0,made.stderr);
+ const moduleUrl=new URL('../src/platform/file-street-intent-store.mjs',import.meta.url).href;
+ const script=`
+  import fs from 'node:fs';
+  import assert from 'node:assert/strict';
+  import {createFileStreetIntentStore} from ${JSON.stringify(moduleUrl)};
+  const [directory,target,kept,fifo]=process.argv.slice(1);
+  const s=createFileStreetIntentStore({directory,mode:'open'});
+  const open=fs.openSync;let swapped=false;
+  fs.openSync=function(name,...args){
+   if(name===target&&!swapped){
+    swapped=true;fs.renameSync(target,kept);fs.renameSync(fifo,target);
+   }
+   return open.call(fs,name,...args);
+  };
+  try{assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}
+  finally{fs.openSync=open}
+  assert.equal(swapped,true);
+  assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+  assert.equal(fs.lstatSync(target).isFIFO(),true);
+  console.log('FIFO_REJECTED');
+ `;
+ const child=spawnSync(process.execPath,['--input-type=module','-e',script,directory,target,kept,fifo],
+  {encoding:'utf8',timeout:5000,killSignal:'SIGKILL'});
+ assert.ifError(child.error);assert.equal(child.status,0,child.stderr);
+ assert.match(child.stdout,/FIFO_REJECTED/);
+ assert.deepEqual(await readFile(kept),before);
+ assert.equal(fs.lstatSync(target).isFIFO(),true);
+ assert.deepEqual((await readdir(directory)).sort(),[lock,file].sort());
+});
+test('E2.7 disk: same inode made public between lstat and open is rejected and fenced', {skip:process.platform==='win32'?'POSIX mode required':false}, async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const target=join(directory,file),before=await readFile(target),openFile=fs.openSync;
+ let changed=false;
+ const m=t.mock.method(fs,'openSync',(name,...args)=>{
+  if(name===target&&!changed){changed=true;fs.chmodSync(target,0o644)}
+  return openFile(name,...args);
+ });
+ try{assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}finally{m.mock.restore()}
+ assert.equal(changed,true);assert.deepEqual(await readFile(target),before);
+ assert.equal((await stat(target)).mode&0o777,0o644);
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ s.close();
 });
