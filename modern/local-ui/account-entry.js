@@ -522,7 +522,13 @@ async function refresh(message=''){
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
  if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
- else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){revision=status.revision;mode='guest';await showNewsRanking('top',0,true);}
+ else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){
+  // The native main/commerce entry can commit a source Turn before denying
+  // a guest. Use a subsequent read-only status, never the pre-Turn revision.
+  const guestStatus=await api.status();
+  if(guestStatus.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
+  revision=guestStatus.revision;mode='guest';await showNewsRanking('top',0,true);
+ }
  notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'));
 }
 async function exclusive(fn){

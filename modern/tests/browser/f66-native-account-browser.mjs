@@ -30,11 +30,15 @@ async function stop(){if(child?.connected)child.disconnect();if(exited)await exi
 const manifest=JSON.parse(await readFile(join(sourceRoot,'assets/manifest.json'),'utf8'));
 const paths=new Map([['/','account-entry.html'],['/account-entry.js','account-entry.js'],
   ['/account-entry-client.js','account-entry-client.js'],['/style.css','style.css'],['/assets/logo.gif','assets/logo.gif']]);
-const errors=[],posts=[],served=[];
+const errors=[],posts=[],served=[],guestReadOrder=[];
 async function pageFor(origin,context){
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);});
+  page.on('request',r=>{
+    const path=new URL(r.url()).pathname;
+    if(r.method()==='POST')posts.push(path);
+    if(r.method()==='GET'&&['/api/account/status','/api/account/commerce','/api/account/news-top/public'].includes(path))guestReadOrder.push(path);
+  });
   page.on('response',r=>{if(r.status()===200)served.push(new URL(r.url()).pathname);});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.locator('#account-guest').waitFor({state:'visible'});
@@ -143,7 +147,9 @@ try{
   await page.locator('#account-register select[name=icon]').selectOption('3');
   await page.locator('#account-register input[name=password]').fill('f56old');
   await page.locator('#account-register input[name=confirmation]').fill('f56old');
+  const registrationReadStart=guestReadOrder.length;
   assert.equal((await submit(page,origin,'#account-register','register',200)).revision,2);
+  assert.deepEqual(guestReadOrder.slice(registrationReadStart),['/api/account/status','/api/account/commerce','/api/account/status','/api/account/news-top/public'],'F111 guest TOP revision comes from status after commerce/possible Turn');
   await page.locator('#account-guest').waitFor({state:'visible'});
   await secretFree(page);
   const registeredTop=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(registeredTop.revision,2);assert.equal(registeredTop.ranking.rows.length,1);
