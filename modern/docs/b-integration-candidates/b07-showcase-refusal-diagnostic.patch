@@ -1,0 +1,24 @@
+diff --git a/modern/tests/r4-normal-commerce-high-point-http.test.mjs b/modern/tests/r4-normal-commerce-high-point-http.test.mjs
+--- a/modern/tests/r4-normal-commerce-high-point-http.test.mjs
++++ b/modern/tests/r4-normal-commerce-high-point-http.test.mjs
+@@ -77,8 +77,18 @@
+     assert.equal(ids.length,4);
+     await p.enoughTime(4*600);
+     for(const [shelf,id] of ids.entries()){
+-      const r=await p.post('/api/showcase',{expectedRevision:p.state.world.revision,shelf,itemId:id,per:120});
+-      assert.equal(r.code,'COMMITTED',JSON.stringify(r.details??r.error));
++      // Diagnostic only: snapshot before every original command; do not change
++      // strategy, timing, stock, draws or assertions to rescue a failing world.
++      const beforeDisplay={revision:p.state.world.revision,clock:p.state.world.nowSeconds,
++        period:p.state.world.period.settledCount,remaining:p.remaining(),shelf,id,
++        requested:[...ids],stock:p.stock(id),allStock:[...p.state.shop.item],
++        showcase:[...p.state.shop.showcase],money:p.state.shop.money,historyCommands:p.state.historyCommands};
++      const r=await p.post('/api/showcase',{expectedRevision:p.state.world.revision,shelf,itemId:id,per:120});
++      if(r.code!=='COMMITTED')t.diagnostic('B11 SHOWCASE_REFUSAL '+JSON.stringify({before:beforeDisplay,
++        status:r.status,code:r.code,details:r.details,after:{revision:p.state.world.revision,clock:p.state.world.nowSeconds,
++          remaining:p.remaining(),stock:p.stock(id),allStock:p.state.shop.item,showcase:p.state.shop.showcase,
++          money:p.state.shop.money,historyCommands:p.state.historyCommands}}));
++      assert.equal(r.code,'COMMITTED',JSON.stringify(r.details??r.error));
+     }
+     assert.deepEqual(p.state.shop.showcase,ids);
+   }
