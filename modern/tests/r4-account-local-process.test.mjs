@@ -556,3 +556,52 @@ test('D110 B integration: committed street lists actual HTTP shelf state, sessio
  assert.equal(after.json.revision,dto.revision+1);
  assert.deepEqual(after.json.products,dto.products);assert.deepEqual(after.json.shops,dto.shops);
 });
+
+test('D111 versioned managed reserved factory rejects missing admission before touching disk and reuses signed receipt authority',{timeout:120000},async t=>{
+ const {realpath}=await import('node:fs/promises');
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld,startManagedReservedAccountServerV1,readReservedAccountWorldSchedule}=await import('../scripts/dev-local-account.mjs');
+ const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-managed-v1-')));
+ const handles=[];
+ t.after(async()=>{for(const h of handles)await h.close();await rm(root,{recursive:true,force:true});});
+ const worldId='b0ed6849-e110-4cbb-9c63-09ae326adb77';
+ const directory=join(root,'street-a'),runtimePin=await getAccountWorldRuntimePin();
+ const reservation={directory,worldId,runtimePin};
+ const context={};
+ const platformRegistration={operatingStreetId:'street-a',settingsVersionId:'standard-street-source-v1',
+  authorizeIntent:({context:c})=>c===context};
+ const start=async options=>{const h=await startManagedReservedAccountServerV1({...reservation,...options});handles.push(h);return h;};
+ for(const invalid of [undefined,null,{}, {...platformRegistration,extra:true},
+  {...platformRegistration,operatingStreetId:'other'}, {...platformRegistration,settingsVersionId:'unknown'},
+  {...platformRegistration,authorizeIntent:null},
+  {...platformRegistration,get authorizeIntent(){throw Error('accessor must not run');}}]){
+  await assert.rejects(start({platformRegistration:invalid}),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
+ }
+ assert.deepEqual(await readdir(root),[]);
+ await assert.rejects(start({platformRegistration}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+ assert.deepEqual(await readdir(root),[]);
+ const initial=await prepareReservedAccountWorld({...reservation,initialize:true});
+ const slot=join(directory,'world-b.json'),before=await readFile(slot);
+ await assert.rejects(start({platformRegistration,runtimePin:{...runtimePin,sourceFingerprint:'0'.repeat(64)}}),/ACCOUNT_WORLD_SOURCE_PIN_MISMATCH/);
+ assert.deepEqual(await readFile(slot),before);
+ const h=await start({platformRegistration}),c=client(h.origin);
+ const scope={worldId,ruleModuleId:'standard-street'};
+ const scheduled=h.readCommittedSchedule(scope);
+ assert.deepEqual(h.receipt,initial);
+ const intent={operatingStreetId:'street-a',accountId:'account-owner',worldId,ruleModuleId:'standard-street',
+  settingsVersionId:'standard-street-source-v1',operationId:'22222222-2222-4222-8222-222222222222'};
+ const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
+ const args={context,intent,request:{client:{ip:'127.0.0.1',userAgent:'controlled E composition',mobile:false}},body};
+ assert.equal((await c.call('/api/account/register',body)).json.code,'PLATFORM_REGISTRATION_REQUIRED');
+ assert.equal((await h.registerPlatformOwner({...args,context:{}})).code,'PLATFORM_REGISTRATION_DENIED');
+ assert.deepEqual(await readFile(slot),before);
+ const receipt={...intent,shopId:100,generation:2,revision:2,state:'committed',reloadVerified:true};
+ assert.deepEqual(await h.registerPlatformOwner(args),{ok:true,code:'COMMITTED',receipt});
+ await h.close();
+ assert.throws(()=>h.inspectPlatformRegistration(args),{code:'ACCOUNT_SERVER_CLOSING'});
+ assert.deepEqual(await readReservedAccountWorldSchedule(reservation),{...scheduled,generation:2,worldRevision:2});
+ const restarted=await start({platformRegistration});
+ assert.deepEqual(restarted.inspectPlatformRegistration(args),receipt);
+ assert.deepEqual(await restarted.registerPlatformOwner(args),{ok:true,code:'PLATFORM_REGISTRATION_ALREADY_COMMITTED',receipt});
+ assert.equal(restarted.readCommittedSchedule(scope).generation,2);
+ await restarted.close();
+});

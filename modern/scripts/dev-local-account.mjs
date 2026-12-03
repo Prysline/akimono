@@ -308,6 +308,23 @@ export async function startReservedAccountServer({directory,worldId,runtimePin,p
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration});
 }
+// D111 versioned, server-private managed factory. Presence of this exact
+// export is the capability contract, not a substitute for the independently
+// reviewed runtime pin. No unmanaged fallback and no extra authority.
+export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
+ const keys=['operatingStreetId','settingsVersionId','authorizeIntent'];
+ const denied=()=>Object.assign(Error('Explicit managed registration configuration required'),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
+ if(!platformRegistration||Object.getPrototypeOf(platformRegistration)!==Object.prototype||
+    Reflect.ownKeys(platformRegistration).length!==keys.length)throw denied();
+ for(const k of keys){
+  const d=Object.getOwnPropertyDescriptor(platformRegistration,k);
+  if(!d?.enumerable||!Object.hasOwn(d,'value'))throw denied();
+ }
+ const platform=Object.freeze({...platformRegistration});
+ if(typeof platform.operatingStreetId!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(platform.operatingStreetId)||
+    platform.settingsVersionId!==SETTINGS_VERSION||typeof platform.authorizeIntent!=='function')throw denied();
+ return startReservedAccountServer({directory,worldId,runtimePin,port,platformRegistration:platform});
+}
 async function runAccountServer(){
  const env=process.env;
  // F68: the A49 reviewed read projection is a local CLI-only opt-in.
