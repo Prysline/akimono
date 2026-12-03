@@ -1,0 +1,131 @@
+name: B exact D115.1 F86 cumulative external read
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-d1151-f86-external-read.yml'
+      - 'modern/docs/b-integration-candidates/d1151-external-read.patch'
+      - 'modern/docs/b-integration-candidates/f86-external-read.patch'
+permissions:
+  contents: read
+jobs:
+  exact-external-read:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: d1151
+            ref: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+            tree: 58480b65e83926e68fce987688fd334124d0ed40
+          - name: f86
+            ref: 135ecb1ec5a60cbebe785202d34a47a5002e031f
+            tree: ba6d1a52cbd715ce9caa47c6be0ddce7ed5e5e62
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact base, source closure and real account process
+        working-directory: target
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${{ matrix.tree }}"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object modern/tests/original-perl/calc.cgi)" = "586354a9a300e26d0e12a4efa512fa25760e3197"
+          test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = "9a83d26fb29edee4032958f1e6de837a250f3384"
+          test "$(git hash-object modern/tests/original-perl/pinned-custom.cgi)" = "93d7f77df648df0c46e5dca4763afd3d2c48654b"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/original-r4-rebel-period-to-now.mjs)" = "fc3c80fb0956c562c17b5440374a3591f292ff46"
+          test "$(git hash-object modern/src/original-r4-rebel-now.mjs)" = "7136d883a00b49e43ab6756252b58f2d06f09b8b"
+          test "$(git hash-object modern/src/original-r4-rebel-period-trigger.mjs)" = "37759a35429d92e41d5898ad2a54993cf01bdfb7"
+          test ! -e "modern/src/original-r4-lord-views.mjs"
+          test "$(git -C ../b hash-object modern/src/original-r4-lord-views.mjs)" = "020437be0e9e466a24ff6bdd825d37fd85860c5d"
+          cp "../b/modern/src/original-r4-lord-views.mjs" "modern/src/original-r4-lord-views.mjs"
+          test "$(git hash-object modern/src/original-r4-lord-views.mjs)" = "020437be0e9e466a24ff6bdd825d37fd85860c5d"
+          test ! -e "modern/src/original-r4-army-files.mjs"
+          test "$(git -C ../b hash-object modern/src/original-r4-army-files.mjs)" = "c04fd7806b44ab8dfb802874558d7715022abe09"
+          cp "../b/modern/src/original-r4-army-files.mjs" "modern/src/original-r4-army-files.mjs"
+          test "$(git hash-object modern/src/original-r4-army-files.mjs)" = "c04fd7806b44ab8dfb802874558d7715022abe09"
+          test ! -e "modern/src/original-r4-lord-guard.mjs"
+          test "$(git -C ../b hash-object modern/src/original-r4-lord-guard.mjs)" = "f9ef01b5231acc437bf6e18122f64bccb1af5f41"
+          cp "../b/modern/src/original-r4-lord-guard.mjs" "modern/src/original-r4-lord-guard.mjs"
+          test "$(git hash-object modern/src/original-r4-lord-guard.mjs)" = "f9ef01b5231acc437bf6e18122f64bccb1af5f41"
+          test ! -e "modern/tests/r4-lord-views-source.test.mjs"
+          test "$(git -C ../b hash-object modern/tests/r4-lord-views-source.test.mjs)" = "94caf570d40dde64d970cf374c77f379369403ef"
+          cp "../b/modern/tests/r4-lord-views-source.test.mjs" "modern/tests/r4-lord-views-source.test.mjs"
+          test "$(git hash-object modern/tests/r4-lord-views-source.test.mjs)" = "94caf570d40dde64d970cf374c77f379369403ef"
+          test ! -e "modern/tests/original-perl/original-r4-lord-views-probe.pl"
+          test "$(git -C ../b hash-object modern/tests/original-perl/original-r4-lord-views-probe.pl)" = "1ccf891382bd4749f4f8f62d73d182ca6a703cbd"
+          cp "../b/modern/tests/original-perl/original-r4-lord-views-probe.pl" "modern/tests/original-perl/original-r4-lord-views-probe.pl"
+          test "$(git hash-object modern/tests/original-perl/original-r4-lord-views-probe.pl)" = "1ccf891382bd4749f4f8f62d73d182ca6a703cbd"
+          test ! -e "modern/tests/original-perl/pinned-lord-public.cgi"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          cp "../b/modern/tests/original-perl/pinned-lord-public.cgi" "modern/tests/original-perl/pinned-lord-public.cgi"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test ! -e "modern/tests/original-perl/pinned-lord-f.cgi"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-lord-f.cgi)" = "b96734f54267645c080c86d32aca5e778023b50b"
+          cp "../b/modern/tests/original-perl/pinned-lord-f.cgi" "modern/tests/original-perl/pinned-lord-f.cgi"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-f.cgi)" = "b96734f54267645c080c86d32aca5e778023b50b"
+          test ! -e "modern/tests/original-perl/pinned-lord-s.cgi"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-lord-s.cgi)" = "8754dabf130a521aa243fc0568910d5f52523362"
+          cp "../b/modern/tests/original-perl/pinned-lord-s.cgi" "modern/tests/original-perl/pinned-lord-s.cgi"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-s.cgi)" = "8754dabf130a521aa243fc0568910d5f52523362"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test "$(git hash-object modern/src/original-r4-palace-mission.mjs)" = "1f60d9eeda03caceb0c5b0c6510856f344c56d27"
+          test "$(git hash-object modern/tests/original-perl/pinned-palace.cgi)" = "e197a6f05c6d155e3a38aadebf92682a4b20b565"
+          test "$(git hash-object modern/tests/original-perl/pinned-palace-s.cgi)" = "f3a918d6fcffd435e478dce53b812a89c1429ef2"
+          test "$(git hash-object modern/tests/original-perl/original-r4-palace-multishop-probe.pl)" = "c03693a30a68605df4037c87a41d311203acff7f"
+          test "$(git hash-object modern/tests/r4-palace-multishop-source.test.mjs)" = "0cf1b80508d4d4fa0cc126ac009e9380f3eee9d6"
+          candidate=../b/modern/docs/b-integration-candidates/${{ matrix.name }}-external-read.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern
+          git diff --cached --stat
+          git write-tree
+          cd modern
+          node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs tests/r4-account-local-process.test.mjs
+      - name: D115.1 registration disk order and fail-closed regression
+        if: matrix.name == 'd1151'
+        working-directory: target/modern
+        run: node --test tests/r4-registration-file-order.test.mjs tests/r4-account-registration-publication.test.mjs
+      - name: F86 retained native source and street client regressions
+        if: matrix.name == 'f86'
+        working-directory: target/modern
+        run: node --test tests/f71-account-library-http.test.mjs tests/f76-account-wholesale-http.test.mjs tests/f80-account-street-lists-client.test.mjs tests/r4-normal-commerce-owner-warehouse.test.mjs
+      - name: F86 retained controlled career Chromium on the overlay
+        if: matrix.name == 'f86'
+        working-directory: target
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/b-f86-pw"
+          npm install --prefix "$RUNNER_TEMP/b-f86-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/b-f86-pw/node_modules/.bin/playwright" install --with-deps chromium
+          F81_PLAYWRIGHT_MODULE="$RUNNER_TEMP/b-f86-pw/node_modules/playwright/index.mjs" node --test --test-name-pattern="F81 controlled" modern/tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/b-f86-career.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/b-f86-career.log"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/b-f86-career.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/b-f86-career.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/b-f86-career.log"
+      - name: F86 native public market and F80 street browser on cumulative overlay
+        if: matrix.name == 'f86'
+        working-directory: target
+        run: |
+          set -euo pipefail
+          cp modern/tests/browser/f66-native-account-browser.mjs "$RUNNER_TEMP/b-f86-pw/native.mjs"
+          node "$RUNNER_TEMP/b-f86-pw/native.mjs" | tee "$RUNNER_TEMP/b-f86-owner-native.log"
+          F77_PUBLIC_MARKET=1 node "$RUNNER_TEMP/b-f86-pw/native.mjs" | tee "$RUNNER_TEMP/b-f86-native.log"
