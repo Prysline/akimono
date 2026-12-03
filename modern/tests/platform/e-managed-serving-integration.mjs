@@ -178,6 +178,14 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  try{await assert.rejects(unmanaged.serveVerifiedStreet(admin,a),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});}
  finally{unmanaged.close();}
  const stoppedWorldBytes=await snapshot(worldRoot);
+ // D owns this process lease: mkdir at open, rmdir at clean close. Compare
+ // the entire tree against explicit lifecycle expectations, never filter paths.
+ const lockName='.account-server-lock';
+ for(const street of ['street-a','street-b'])assert.ok(!Object.hasOwn(stoppedWorldBytes[street],lockName));
+ const liveA={...stoppedWorldBytes['street-a'],[lockName]:{}};
+ const liveB={...stoppedWorldBytes['street-b'],[lockName]:{}};
+ const bothLiveBytes={...stoppedWorldBytes,'street-a':liveA,'street-b':liveB};
+ const onlyALiveBytes={...stoppedWorldBytes,'street-a':liveA};
  open('open');
  assert.equal(s.listActiveStreets(admin).length,2);
  assert.deepEqual(await s.openStreet(admin,{...a,settingsVersionId:version}),activeA);
@@ -212,14 +220,16 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
   assert.equal(row.nextSettlementAtSeconds,expected.nextSettlementAtSeconds);
   assert.equal(row.sourceCheckDue,restartedPlan.observedAtSeconds>=row.nextSourceCheckAtSeconds);
  }
- assert.deepEqual(await snapshot(worldRoot),stoppedWorldBytes);
+ assert.deepEqual(await snapshot(worldRoot),bothLiveBytes);
  await restartedB.close();
  assert.deepEqual(await s.readVerifiedStoppedSchedule(admin,b),sb);
  assert.deepEqual(s.planDueStreets(admin).blocked,[{operatingStreetId:'street-b',worldId:rb.worldId,reason:'SOURCE_SCHEDULE_UNAVAILABLE'}]);
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
- assert.deepEqual(await snapshot(worldRoot),stoppedWorldBytes);
+ assert.deepEqual(await snapshot(worldRoot),onlyALiveBytes);
  t.diagnostic('both restarted streets: original receipts, per-street schedule observation, stopped-street isolation and unchanged signed world bytes verified');
  const wire=await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8');
  for(const secret of ['old_pw','other_pw','secondowner','second shop','ownerCredentials','source shop','password','initialOwnerName'])assert.ok(!wire.includes(secret));
  await restarted.close();
+ assert.deepEqual(await snapshot(worldRoot),stoppedWorldBytes);
+ t.diagnostic('D account-server locks: both live, only street-a live, both stopped; complete world tree unchanged after clean shutdown');
 });
