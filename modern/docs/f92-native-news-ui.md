@@ -1,0 +1,2 @@
+# F92 — native A53/A55 newspaper and owner topic
+Public and owner GET, strict source DTO, literal keyword/shop/mode search, page navigation, source private/important/info/action typography and EVENT text. Message is textContent, not executable original HTML; embedded source markup presentation still needs source-specific safe review. Refresh/logout clears private panels, revision mismatch fail-closed. Browser tests use real legal listing private log, visitor privacy, owner search/topic, no new POST. Prize/ranking/dignity/unread remain separate. Exact CI pending.

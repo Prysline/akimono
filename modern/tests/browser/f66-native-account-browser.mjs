@@ -331,6 +331,14 @@ try{
    await vp.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    assert.equal(await status(origin),state.revision);
+   stage='F92 native guest newspaper no private log';
+   const publicNews=await (await fetch(origin+'/api/account/news/public')).json();
+   await visitor.locator('#account-guest-news-open').click();
+   const np=visitor.locator('#account-guest-news-panel');
+   await np.getByRole('heading',{name:publicNews.news.title,exact:true}).waitFor();
+   assert.equal(await np.locator('.account-news-private').count(),0);
+   assert.equal(await np.locator('.account-news-row').count(),publicNews.news.rows.length||1);
+   assert.ok(!(await np.innerText()).includes('陳列在展示架'));
   }finally{await visitorContext.close();}
   stage='F89 native owner market survey';
   const ownerSurvey=await page.evaluate(async()=>await(await fetch('/api/account/market-survey')).json());
@@ -344,6 +352,20 @@ try{
    assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);
    assert.deepEqual(Buffer.from(await (await fetch(origin+'/assets/'+file)).arrayBuffer()),bytes);
   }
+  stage='F92 native owner newspaper literal search and topic';
+  const ownNews=await page.evaluate(async()=>await(await fetch('/api/account/news')).json());
+  await page.locator('#account-owner-news-open').click();
+  const np=page.locator('#account-owner-news-panel');await np.getByRole('heading',{name:ownNews.news.title,exact:true}).waitFor();
+  assert.ok((await np.locator('.account-news-private').allTextContents()).some(x=>x.includes('禮物卷')&&x.includes('陳列')));
+  await np.getByLabel('新聞關鍵字',{exact:true}).fill('禮物卷');
+  await np.getByRole('button',{name:ownNews.news.search.submitLabel,exact:true}).click();
+  await np.getByLabel('新聞關鍵字',{exact:true}).waitFor();
+  assert.ok((await np.locator('.account-news-private').allTextContents()).every(x=>x.includes('禮物卷')));
+  const topic=await page.evaluate(async()=>await(await fetch('/api/account/news/topic')).json());
+  await page.locator('#account-owner-topic-open').click();
+  const tp=page.locator('#account-owner-topic-panel');await tp.getByRole('heading',{name:topic.news.title,exact:true}).waitFor();
+  assert.equal(await tp.locator('.account-news-row').count(),topic.news.rows.length||1);
+  assert.equal(await tp.locator('form').count(),0);assert.equal(await status(origin),state.revision);
   const palace=await page.evaluate(async()=>await(await fetch('/api/account/palace')).json());
   assert.equal(palace.revision,state.revision);assert.equal(palace.canMeet,false);assert.equal(palace.mission,null);
   await page.locator('#account-palace-open').click();
@@ -392,6 +414,7 @@ try{
   assert.equal(await status(origin),state.revision);
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
+  assert.equal(await page.locator('#account-owner-news-panel').isVisible(),false);assert.equal(await page.locator('#account-owner-topic-panel').isVisible(),false);
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','use','login','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
   for(const path of paths.keys())assert.ok(served.includes(path),path);

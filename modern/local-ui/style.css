@@ -527,3 +527,9 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 /* F71 source library line breaks, safe text and fixed portrait. */
 .account-library-body { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
 #account-library-panel img { vertical-align: middle; margin-right: 0.5rem; }
+
+/* F92 original newspaper typography; literal message text only. */
+.account-news-private{color:#666}
+.account-news-important{font-size:1.12em}
+.account-news-event{font-weight:bold}
+.account-news-row{line-height:1.5}

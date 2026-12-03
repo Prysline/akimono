@@ -293,6 +293,30 @@ function marketSurveyView(v,guest,f){
  if(!Array.isArray(s.rows)||s.rows.length!==s.end-s.start+1||new Set(s.rows.map(r=>r?.itemId)).size!==s.rows.length||s.rows.some(r=>!exact(r,'balance,graph,graphDisplay,highestPrice,itemId,itemLink,lowestPrice,marketPrice,missingMarketPriceText,name,soldToday,soldYesterday,standardPrice,supplyPoint,typeId')||!itemId(r.itemId)||!label(r.name)||!integerFields(r,['typeId','soldToday','soldYesterday','standardPrice'])||r.typeId<1||r.typeId>10||(r.marketPrice===null?(r.lowestPrice!==null||r.highestPrice!==null||r.missingMarketPriceText!==' '):(!integer(r.marketPrice)||r.marketPrice===0||!integer(r.lowestPrice)||!integer(r.highestPrice)||r.lowestPrice>r.highestPrice||r.missingMarketPriceText!==null))||!exact(r.itemLink,'itn,kind')||r.itemLink.kind!=='shop-a'||r.itemLink.itn!==r.itemId||!graph(r)))return null;
  return {kind:'ok',revision:v.revision,guest,filters:f,title:s.title,headings:[...s.headings],page:s.page,pageMax:s.pageMax,pageNumbers:[...s.pageNumbers],productSearch:{label:p.label,tp:p.tp,options:p.options.map(o=>({...o}))},shopSearch:{label:h.label,options:h.options.map(o=>({...o}))},surveyLabel:s.surveyAction.label,rows:s.rows.map(r=>({itemId:r.itemId,name:r.name,typeId:r.typeId,soldToday:r.soldToday,soldYesterday:r.soldYesterday,lowestPrice:r.lowestPrice,highestPrice:r.highestPrice,marketPrice:r.marketPrice,standardPrice:r.standardPrice,graphDisplay:{text:r.graphDisplay.text,segments:r.graphDisplay.segments.map(x=>({...x}))}}))};
 }
+// F92: A53 source log projection, no raw wire, actor id, archive or HTML authority.
+const newsKeys=['page','mode','keyword','target'];
+function newsFilters(input){
+ if(!plain(input)||Object.keys(input).some(k=>!newsKeys.includes(k)))return null;
+ const f={page:0,mode:0,keyword:'',target:'',...input};
+ return integer(f.page)&&[0,1,2,3].includes(f.mode)&&['keyword','target'].every(k=>label(f[k])&&f[k].length<=256&&!/[\x00-\x1f\x7f]/.test(f[k]))?f:null;
+}
+function newsView(v,guest,topic,f){
+ if(!exact(v,'code,news,ok,revision')||v.ok!==true||v.code!=='STREET_NEWS'||!integer(v.revision))return null;
+ const n=v.news;
+ if(!exact(n,'emptyRow,eventMessages,guest,mobile,page,pageMax,pageNext,pageNumbers,pagePrev,pageRows,rows,search,source,title,topic,total')||n.source!=='r4-frozen-street-news.v1'||n.guest!==guest||n.topic!==topic||n.mobile!==false||!label(n.title)||!integer(n.total)||n.pageRows!==(topic?10:25)||!Array.isArray(n.rows)||!Array.isArray(n.eventMessages)||!n.eventMessages.every(label)||!Array.isArray(n.pageNumbers))return null;
+ const max=topic?0:Math.max(0,Math.trunc((Math.max(1,n.total)-1)/n.pageRows)),page=topic?0:Math.min(f.page,max);
+ if(n.pageMax!==max||n.page!==page||n.pagePrev!==(topic?0:page?page-1:-1)||n.pageNext!==(page<max?page+1:0)||n.rows.length!==Math.min(n.pageRows,Math.max(0,n.total-page*n.pageRows)))return null;
+ let start=Math.max(0,page-3),end=Math.min(max,page+3);
+ if(end-start<6){if(end===max)start=end-6;start=Math.max(0,start);if(start===0)end=6;end=Math.min(max,end);}
+ if(JSON.stringify(n.pageNumbers)!==JSON.stringify(topic||!max?[]:Array.from({length:end-start+1},(_,i)=>start+i)))return null;
+ const row=r=>exact(r,'kind,label,message,mobilePrefix,mode,private,timeLabel,timestamp')&&integer(r.timestamp)&&integer(r.mode)&&typeof r.private==='boolean'&&(!guest||!r.private)&&label(r.message)&&r.mobilePrefix===null&&
+  r.kind===(r.private?'private':r.mode===1?'important':r.mode===2?'info':r.mode===3?'action':'normal')&&(r.kind==='normal'?r.label===null:label(r.label))&&(r.private?r.timeLabel===null:label(r.timeLabel)&&/^(?:--\/--|\d{2}\/\d{2} \d{2}:\d{2})$/.test(r.timeLabel));
+ if(!n.rows.every(row)||(n.rows.length?n.emptyRow!==null:!row(n.emptyRow)||n.emptyRow.timestamp!==0||n.emptyRow.private||n.emptyRow.mode!==0||n.emptyRow.timeLabel!=='--/--'))return null;
+ const s=n.search;
+ if(topic){if(s!==null||n.eventMessages.length)return null;}
+ else if(!exact(s,'keyword,mode,modes,submitLabel,target,targets')||s.keyword!==f.keyword||s.target!==f.target||s.mode!==f.mode||!label(s.submitLabel)||!Array.isArray(s.modes)||s.modes.length!==4||!s.modes.every((m,i)=>exact(m,'label,value')&&m.value===i&&label(m.label))||!Array.isArray(s.targets)||s.targets.length<1||s.targets.length>2||s.targets[0].name!==''||!s.targets.every(t=>exact(t,'label,name')&&label(t.label)&&label(t.name)))return null;
+ return {kind:'ok',revision:v.revision,guest,topic,filters:f,title:n.title,page,pageMax:max,pageNumbers:[...n.pageNumbers],eventMessages:[...n.eventMessages],rows:n.rows.map(r=>({...r})),emptyRow:n.emptyRow===null?null:{...n.emptyRow},search:s===null?null:{...s,modes:s.modes.map(m=>({...m})),targets:s.targets.map(t=>({...t}))}};
+}
 function palaceView(v){
  if(!exact(v,'audience,canComplete,canMeet,code,dignity,mission,ok,ownerName,point,requiredPoint,revision,scope,shopName,sourceSubmitVisible,submissionAvailable')||v.ok!==true||v.code!=='PALACE_VIEW'||v.scope!=='stable-independent-desktop'||!integer(v.revision)||!label(v.ownerName)||!label(v.shopName)||!Number.isSafeInteger(v.point)||v.requiredPoint!==20000||v.canMeet!==(v.point>=v.requiredPoint)||v.audience!==(v.canMeet?'granted':'denied')||v.sourceSubmitVisible!==v.canMeet||v.submissionAvailable!==false)return null;
  const m=v.mission;
@@ -341,6 +365,13 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     const query=surveyKeys.filter(k=>f[k]!==0).map(k=>k+'='+f[k]).join('&');
     try{const response=await fetcher('/api/account/market-survey'+(guest?'/public':'')+(query?'?'+query:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?marketSurveyView(v,guest,f)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   news:async({guest=false,topic=false,filters={}}={})=>{
+    const f=newsFilters(filters);if(!f||typeof guest!=='boolean'||typeof topic!=='boolean'||(topic&&(guest||f.page||f.mode||f.keyword||f.target)))return uncertain();
+    try{const q=newsKeys.filter(k=>f[k]!==0&&f[k]!=='').map(k=>k+'='+encodeURIComponent(f[k])).join('&');
+     const response=await fetcher('/api/account/news'+(guest?'/public':topic?'/topic':'')+(q?'?'+q:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?newsView(v,guest,topic,f)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    palace:async()=>{
