@@ -99,31 +99,34 @@ sub copyData {
     JSON::PP->new->canonical->utf8->encode($value)
   );
 }
-# DataRead requires the generated EVENT file even when no ITEM parameters
-# change. Compile the real happy overlay from the frozen source, into this
-# probe's private temp directory; never bypass require or the EVENT row.
+# DataRead requires the generated event/<code>.cgi for every active EVENT.
+# Generate happy's actual info-only file through the pinned compiler's
+# emitter (not a no-op require stub); no EVENT Turn callback is invoked.
+my $happyInfo;
 if($stable_multi){
   $ITEM_DIR=File::Spec->catdir($root,'item');
   make_path(File::Spec->catdir($ITEM_DIR,'event'));
   my $dsl=readSource('../../../custom/inc-item-data.cgi');
-  my @blocks=split(/^\@\@EVENT[^\r\n]*\r?\n/mi,$dsl);
+  my @blocks=split(/^\@\@EVENT\b[^\r\n]*\r?\n/mi,$dsl);
   shift @blocks;
-  for(@blocks){s/^\@\@(ITEM|USE|DEFINE|END|FUNC[A-Z]+)\b[\s\S]*$//mi;}
-  my @happy=grep(/^\s*code\s+happy(?:\s|$)/m,@blocks);
-  die 'unique frozen happy EVENT required' unless @happy==1;
+  for(@blocks){s/^\@\@(ITEM|DEFINE|END|FUNC[A-Z]+)\b[\s\S]*$//mi;}
+  my @happy=grep(/^\s*code\s+happy\s*$/m,@blocks);
+  die 'original happy EVENT not unique' unless @happy==1;
   my @info=$happy[0]=~/^[ \t]*info[ \t]+([^\r\n]+)$/mg;
-  die 'happy EVENT info/params drift' unless @info==1 && $info[0] eq '街上因感謝祭而熱鬧非凡。'
-    && $happy[0]!~/^[ \t]*param[ \t]+/mi;
+  die 'original happy EVENT info/param drift' unless @info==1 &&
+    $info[0] eq '街上因感謝祭而熱鬧非凡。' && $happy[0]!~/^[ \t]*param\b/m;
+  $happyInfo=$info[0];
+  my $event={code=>'happy',info=>$happyInfo,param=>[]};
   my $compiler=readSource('inc-makeitem.cgi');
   my $start=index($compiler,'open(EOUTSUB,">:encoding(utf8)","$ITEM_DIR/event/$event->{code}$FILE_EXT");');
-  my $stop=index($compiler,'close(EOUTSUB);',$start);
-  die 'frozen EVENT overlay compiler moved' unless $start>=0 && $stop>$start;
-  my $body=substr($compiler,$start,$stop-$start+length('close(EOUTSUB);'));
-  my $ok=eval "package main; no strict; no warnings; use utf8;\n".
-    'sub compileHappyOverlay { my $event=shift; '.$body."\n}\n1;";
-  die "frozen EVENT overlay compile failed: $@" unless $ok;
-  compileHappyOverlay({code=>'happy',info=>$info[0],param=>[]});
-  die 'generated happy overlay missing' unless -s GetPath($ITEM_DIR,'event','happy');
+  my $end=index($compiler,'close(EOUTSUB);',$start);
+  die 'original EVENT emitter missing' unless $start>=0 && $end>$start;
+  my $emit=substr($compiler,$start,$end-$start+length('close(EOUTSUB);'));
+  my $ok=eval "no strict; no warnings;\n".$emit."\n1;";
+  die "original EVENT emitter failed: $@" unless $ok;
+  my $file=GetPath($ITEM_DIR,'event','happy');
+  die 'original happy generated file missing' unless -f $file &&
+    readFile($file) eq "use utf8;\npush(\@EVENTMSG,'$happyInfo');\n1;\n";
 }
 putFile($LOCKED,'held');
 my $lasttimeFile=File::Spec->catfile($root,'lasttime.cgi');
@@ -208,6 +211,9 @@ for my $round(1..2) {
     # continue the SAME shop/state rather than reset or use a second fixture.
     @DT=();%id2idx=();%name2idx=();%name2pass=();
     DataRead();
+    if($stable_multi){
+      die 'original DataRead did not load active EVENT info' unless @EVENTMSG==1 && $EVENTMSG[0] eq $happyInfo && $DTevent{happy}==2000000;
+    }
     if($two_active){
       die 'source reload did not retain two sorted active shops'
         unless @DT==2 && $DT[0]{id}==$second_id && $DT[1]{id}==$first_id
@@ -255,8 +261,8 @@ if($stable_single){
 if($two_active){
   @DT=();%id2idx=();%name2idx=();%name2pass=();
   DataRead();
-  die 'happy EVENT overlay did not execute exactly once via original require'
-    if $stable_multi && (@EVENTMSG!=1 || $EVENTMSG[0] ne '街上因感謝祭而熱鬧非凡。' || $DTevent{happy}!=2000000);
+  die 'second reload lost EVENT or duplicated require effect' if $stable_multi &&
+    (@EVENTMSG!=1 || $EVENTMSG[0] ne $happyInfo || $DTevent{happy}!=2000000);
   die 'second committed reload lost the sorted two shops'
     unless @DT==2 && $DT[0]{id}==$first_id && $DT[1]{id}==$second_id &&
       $id2idx{$first_id}==0 && $id2idx{$second_id}==1 && $name2idx{alice}==0 &&
