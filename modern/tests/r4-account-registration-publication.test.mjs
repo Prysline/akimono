@@ -24,8 +24,8 @@ import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
 
-for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','f70-career',...(process.env.F81_PLAYWRIGHT_MODULE?['f81-career-browser']:[])])test(mode==='f81-career-browser'?'F81 controlled Chromium legal guide purchase and career change':mode==='f70-career'?'F70 controlled authentic account source market guide acquisition, career USE, ACL, CAS and durable replay':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const platformMode=mode==='platform-binding',careerBrowser=mode==='f81-career-browser',career=mode==='f70-career'||careerBrowser,sourceTimeHttp=mode==='source-time-http'||career,exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=mode!=='registration',stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
+for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','f70-career',...(process.env.F81_PLAYWRIGHT_MODULE?['f81-career-browser']:[])])test(mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='f81-career-browser'?'F81 controlled Chromium legal guide purchase and career change':mode==='f70-career'?'F70 controlled authentic account source market guide acquisition, career USE, ACL, CAS and durable replay':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const platformMode=mode==='platform-binding',careerBrowser=mode==='f81-career-browser',career=mode==='f70-career'||careerBrowser,sourceTimeHttp=mode==='source-time-http'||career,exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -63,7 +63,7 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
    authorizeIntent:({context})=>context===admin}:null;
  const ownerClockSources=careerBrowser?{menuSource:await read('../../custom/inc-menu.cgi'),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:await read('./original-perl/pinned-time.cgi'),incMainSource:await read('./original-perl/core-inc-main.cgi'),infoSource:opts.originalInfoViewSource}:null;
  const publisherOptions={streetModule,historyPolicy,checkpointStore,ownerClockSources,sourceTurn,sourceSchedule:sourceTimeHttp?sourceTurn.sources:null,
-   ownerLogin:{...source,readClientContext:request=>(stableHttp||sourceTimeHttp)?request.client:client},registration:source,
+   ownerLogin:{...source,readClientContext:request=>(stableHttp||sourceTimeHttp)?request.client:client},registration:source,registrationClock:mode==='registration-clock'?()=>observedNow:null,
    passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions},platformRegistration};
  publisher=createAccountWorldPublisher({saveStore:store,...publisherOptions});
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
@@ -362,6 +362,13 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
  client={...client,ip:'192.0.2.5'};assert.equal((await publisher.registerOwner({body})).code,'REGISTRATION_IP_DENIED');client={...client,ip:'192.0.2.6'};
  for(const bad of [{...body,password:'0',confirmation:'0'},{...body,ownerName:'0'},{...body,ownerName:'soldoutadmin'},{...body,shopId:100},{...body,shopName:'xx'}])assert.equal((await publisher.registerOwner({body:bad})).ok,false);
  assert.deepEqual(publisher.status(),{generation:1,revision:1});
+ if(mode==='registration-clock'){
+   observedNow=999999;
+   assert.equal((await publisher.registerOwner({body})).code,'REGISTRATION_REJECTED');
+   observedNow=1004001;
+   assert.equal((await publisher.registerOwner({body:{...body,observedAtSeconds:1004002}})).ok,false);
+   assert.deepEqual(publisher.status(),{generation:1,revision:1});
+ }
  const result=await publisher.registerOwner({body});assert.equal(result.ok,true,JSON.stringify(result.details));
  const w=result.world,s=w.shops[0],header=streetModule.readReviewedLifecycleHeader(w);
  assert.equal(s.id,100);assert.equal(header.nextid,101);assert.equal(header.blockip,s.remoteaddr);assert.match(s.remoteaddr,/^ip-[a-f0-9]{64}$/);
@@ -371,6 +378,24 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
  const recovered=openStore().loadCommittedAccountState();assert.equal(encodeMemorySnapshot(recovered.world),encodeMemorySnapshot(w));
  assert.equal(recovered.ownerCredentials[0].binding.shopId,100);
  assert.ok(!JSON.stringify([w,recovered.careerProof,result]).includes('old_pw')&&!JSON.stringify([w,recovered.careerProof]).includes(client.ip));
+ if(mode==='registration-clock'){
+   assert.equal(w.nowSeconds,1004001);assert.equal(header.lasttime,1004001);
+   assert.equal(s.foundation,1004001);assert.equal(s.lastlogin,1004001);
+   assert.equal(w.period.settledCount,0);assert.deepEqual(w.market,initial.world.market);
+   assert.equal(w.period.disk.live['play.cgi'].mtime,1004001);
+   assert.equal(w.period.disk.live['lasttime.cgi'].mtime,1004001);
+   const entry=recovered.careerProof.commands.at(-1);
+   assert.equal(entry.observedAtSeconds,1004001);
+   const forged=structuredClone(recovered.careerProof);forged.commands.at(-1).observedAtSeconds++;
+   assert.throws(()=>verifyReviewedWorldHistory({world:w,proof:forged,...historyPolicy,checkpointStore,generation:recovered.generation}));
+   assert.equal(publisher.commit({...entry,expectedRevision:2}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+   publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(w));
+   assert.deepEqual(publisher.status(),{generation:2,revision:2});
+   assert.equal((await publisher.registerOwner({body:{...body,expectedRevision:2,ownerName:'other',shopName:'other shop'}})).ok,false);
+   assert.deepEqual(publisher.status(),{generation:2,revision:2});
+   return;
+ }
  if(exactTime){
    let committed=recovered;
    const commandKind='advance-reviewed-world-time';

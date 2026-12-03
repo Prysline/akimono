@@ -24,7 +24,7 @@ import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettle
 import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-street-lists.mjs';
 import {reviewAccountPalace,projectAccountPalace} from './b-account-palace-read.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -36,6 +36,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
   if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
+  // Trusted construction only; never accept an observed clock in HTTP body.
+  if(registrationClock!==null&&(!registrationReview||streetModule.reviewedRegistrationRequestClock!==true||typeof registrationClock!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   if(wholesaleMarketSources!==null&&!registrationReview)fail();
   const wholesaleReview=wholesaleMarketSources===null?null:reviewOriginalWholesaleMarket(wholesaleMarketSources);
@@ -462,7 +464,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{
       sourceIp=ownerLogin.readClientContext(request).ip;
       sourceIpToken=checkpointStore.accountAddressToken({worldId:before.world.worldId,streetId:before.world.streetId,ip:sourceIp});
-      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken});
+      const observedAtSeconds=registrationClock===null?undefined:registrationClock();
+      if(registrationClock!==null&&(!Number.isSafeInteger(observedAtSeconds)||observedAtSeconds<before.world.nowSeconds))return deny('REGISTRATION_REJECTED');
+      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds});
     }catch{return deny('REGISTRATION_REJECTED');}
     if(!planned.ok)return deny(planned.code);
     const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
