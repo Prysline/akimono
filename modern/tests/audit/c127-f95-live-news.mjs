@@ -43,7 +43,7 @@ const perl=[
  'print encode_json({rows=>[@rows],total=>$empty?0:scalar(@MESSAGE),paging=>[@paging]});'
 ].join('\n');
 const sourceRead=(world,id,q)=>JSON.parse(execFileSync('perl',['-e',perl],{
- input:JSON.stringify({live:Object.fromEntries(['log0','log1'].map(n=>[n,world.period.disk.live[n+'.cgi'].bytes])),id,labels,log:logSource,page:pageSource,time:timeSource,...q,pg:q.page}),
+ input:JSON.stringify({live:Object.fromEntries(['log0','log1'].map(n=>[n,world.period.disk.live[n+'.cgi'].bytes])),id,labels,...q,log:logSource,page:pageSource,time:timeSource,pg:q.page}),
  encoding:'utf8',timeout:30000
 }));
 const safeEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
@@ -80,12 +80,14 @@ async function session(t){
   req.on('error',reject);req.end(payload??undefined);
  });
  const ok=async(path,body,auth=true)=>{const r=await raw(path,body,auth);assert.equal(r.status,200,path+' '+r.json.code);return r.json;};
- const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;})));
  return {raw,ok,bytes,stop,boot,origin:()=>origin};
 }
 
 test('C127 F95 raw invalid query request-target contract (separate from fetch normalization)',{timeout:120000},async t=>{
  const s=await session(t),before=await s.bytes();
+ assert.equal(before.filter(x=>x!==null).length,1,'fresh generation has exactly one committed slot');
+ assert.equal(JSON.parse(before.find(x=>x!==null)).generation,1);
  const paths={
   'news/public':['mode=4','page=-1','page=01','page=9007199254740992','keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','target=%FF',''],
   'market-survey/public':['page=-1','tp=11','itn=80','tp=1&tp=2','actor=100','page=01','page=9007199254740992','x=0','']
@@ -117,7 +119,8 @@ test('C127 F95 legal committed news vs original Perl ReadLog, GetPage and time l
  await ok('login',{ownerName:'auditowner',password:'c127SecretPW'});
  let v=await ok('commerce');
  async function inspect(stage){
-  const before=await bytes(),rec=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(rec.world);
+  const before=await bytes();assert.ok(before.every(x=>x!==null),'registered world retains both slots');
+  const rec=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(rec.world);
   assert.equal(world.shops.length,1);const shop=world.shops[0];assert.equal(shop.id,100);
   const cases=[
    {guest:true},{guest:false},{guest:false,topic:true},{guest:false,keyword:'禮物卷',page:999},
