@@ -127,7 +127,7 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
   const repeats=await Promise.all([a,b,a,b].map(selection=>coordinator.register({request,selection,body})));
   assert.deepEqual(repeats,[ra,rb,ra,rb]);
   assert.deepEqual(await snapshot(worldRoot),committedBytes);
-  t.diagnostic('D119 exact candidate: both server-clock first registrations, committed schedules and parallel receipt replays verified');
+  t.diagnostic('Exact clock-capable D candidate: both server-clock first registrations, committed schedules and parallel receipt replays verified');
  }
  assert.notEqual(ra.operationId,rb.operationId);assert.equal(store.listIntents().length,2);
  assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),
