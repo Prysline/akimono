@@ -28,6 +28,10 @@ jobs:
             head: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
             tree: 58480b65e83926e68fce987688fd334124d0ed40
             entry: cf42f84dec36413a989c258aa3709921fbd9478d
+          - revision: d117-candidate
+            head: d4929e632f4f2a28643ca12964026ad816582385
+            tree: 2b6ee44aabda9d3822da8620c909f724332c86bf
+            entry: a68e13261fa81194a67bfc9cf8cea70ee18ac6eb
     permissions:
       contents: read
     steps:
@@ -42,7 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact pins and overlay E files on D108/D111 or D115.1 candidate
+      - name: Verify exact pins and overlay E files on exact historical or current candidate D runtime
         env:
           E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
