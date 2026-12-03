@@ -9,6 +9,7 @@ import {projectIndependentSourceFileWrite,R4_INDEPENDENT_DISK} from '../src/orig
 test('D112 original registration file order: NOW_TIME backup/log gates, DTlasttime mtime and actual native commit',()=>{
  const source=p=>readFileSync(new URL(p,import.meta.url));
  const pin=(p,expected)=>{const b=source(p);assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),expected);};
+ pin('./original-perl/lock.cgi','84382170f1b7f70348c4e2a91bf30b1d1043b964');
  pin('./original-perl/write.cgi','203f33b37511e838800a45b84183af98fcf46e4c');
  pin('./original-perl/new.cgi','9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7');
  pin('./original-perl/pinned-log.cgi','0f9143c49d1552233f27754e3937e1cdc2740f0a');
@@ -57,5 +58,12 @@ test('D112 original registration file order: NOW_TIME backup/log gates, DTlastti
   assert.deepEqual(old,original);
   assert.throws(()=>projectIndependentSourceFileWrite({...args,lasttimeSeconds:c.observedAtSeconds+1}),/source file write clock/);
   assert.throws(()=>projectIndependentSourceFileWrite({...args,crossings:1}),/source file write clock/);
+  const missing=structuredClone(old);delete missing.live['log0.cgi'];
+  assert.throws(()=>projectIndependentSourceFileWrite({...args,old:missing}),/prior file set/);
+  const missingBackup=structuredClone(old);delete missingBackup.backup['guildbal.cgi'];
+  assert.throws(()=>projectIndependentSourceFileWrite({...args,old:missingBackup}),/prior file set/);
+  const future=structuredClone(old);future.live['play.cgi'].mtime=c.observedAtSeconds+1;
+  assert.throws(()=>projectIndependentSourceFileWrite({...args,old:future}),/prior file clock/);
+  assert.throws(()=>projectIndependentSourceFileWrite({...args,lasttimeSeconds:old.live['lasttime.cgi'].mtime-1}),/clock regression/);
  }
 });

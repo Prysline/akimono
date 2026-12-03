@@ -41,9 +41,26 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
      ![0,1].includes(crossings)||typeof play!=='string'||!Array.isArray(logRows)||
      (commandKind==='register-owner'&&crossings!==0))fail('source file write clock or operation');
   const now=observedAtSeconds;
+  const checkedFiles=(files,names)=>{
+    if(!exact(files,names.join(',')))fail('source file write prior file set');
+    for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||
+      !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
+  };
+  if(!exact(old,'source,live,backup,generations')||old.source!==R4_INDEPENDENT_DISK||
+    !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
+  checkedFiles(old.live,[...backups,'guild.cgi','lasttime.cgi']);
+  checkedFiles(old.backup,backups);
+  for(const files of old.generations)if(files!==null)checkedFiles(files,backups);
+  if(old.live['lasttime.cgi'].mtime>lasttimeSeconds)fail('source file write clock regression');
   const entry=(bytes,mtime)=>({bytes,mtime});
   const live={...old.live};
-  const captureCopy=files=>Object.fromEntries(backups.map(n=>[n,entry(files[n]?.bytes??'',now)]));
+  const captureCopy=(files,missingRotatedLog0=false)=>Object.fromEntries(backups.map(n=>{
+    if(!Object.hasOwn(files,n)){
+      if(missingRotatedLog0&&n==='log0.cgi')return [n,entry('',now)];
+      fail('source file write missing copy input');
+    }
+    return [n,entry(files[n].bytes,now)];
+  }));
   // period.cgi copies the prior LIVE files, not the new settled play.
   const generations=crossings?[captureCopy(old.live),...old.generations.slice(0,2)]:old.generations;
   const rotates=logRows.length>0&&old.live['log1.cgi'].mtime<now-129600;
@@ -57,7 +74,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   // In registration+rotation, log0 has been moved, so source writes an
   // empty backup log0. Never substitute the staged announcement.
   const copy=old.backup['play.cgi'].mtime<now-3600;
-  const backup=copy?captureCopy(live):old.backup;
+  const backup=copy?captureCopy(live,commandKind==='register-owner'&&rotates):old.backup;
   if(crossings){live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);}
   live['play.cgi']=entry(play,now);live['lasttime.cgi']=entry('',lasttimeSeconds);
   if(logRows.length){
