@@ -177,6 +177,7 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  const unmanaged=createReservedStreetInitializer({authorizeAdministrator:x=>x===admin,metadataDirectory,metadataMode:'open',worldRoot,runtimePin});
  try{await assert.rejects(unmanaged.serveVerifiedStreet(admin,a),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});}
  finally{unmanaged.close();}
+ const stoppedWorldBytes=await snapshot(worldRoot);
  open('open');
  assert.equal(s.listActiveStreets(admin).length,2);
  assert.deepEqual(await s.openStreet(admin,{...a,settingsVersionId:version}),activeA);
@@ -189,6 +190,35 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
  assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
+ // Both streets must independently recover their own committed registration and schedule.
+ const restartedB=await s.serveVerifiedStreet(admin,b);handles.push(restartedB);
+ assert.deepEqual(s.readVerifiedLiveSchedule(admin,b),sb);
+ assert.deepEqual(await s.activateStreet(admin,b),activeB);
+ assert.deepEqual(await coordinator.reconcile({request,selection:b}),rb);
+ const replayed=await Promise.all([a,b,b,a].map(selection=>coordinator.register({request,selection,body})));
+ assert.deepEqual(replayed,[ra,rb,rb,ra]);
+ assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),
+  {accountId:'account-one',operatingStreetId:'street-a',worldId:ra.worldId,shopId:100,bindingRevision:1});
+ assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-b'}),
+  {accountId:'account-one',operatingStreetId:'street-b',worldId:rb.worldId,shopId:100,bindingRevision:1});
+ const restartedPlan=s.planDueStreets(admin);
+ assert.deepEqual(restartedPlan.blocked,[]);
+ assert.equal(restartedPlan.due.length+restartedPlan.deferred.length,2);
+ for(const row of [...restartedPlan.due,...restartedPlan.deferred]){
+  const expected=row.operatingStreetId==='street-a'?sa:sb;
+  assert.ok(['street-a','street-b'].includes(row.operatingStreetId));
+  assert.equal(row.worldId,expected.worldId);
+  assert.equal(row.nextSourceCheckAtSeconds,expected.nextSourceCheckAtSeconds);
+  assert.equal(row.nextSettlementAtSeconds,expected.nextSettlementAtSeconds);
+  assert.equal(row.sourceCheckDue,restartedPlan.observedAtSeconds>=row.nextSourceCheckAtSeconds);
+ }
+ assert.deepEqual(await snapshot(worldRoot),stoppedWorldBytes);
+ await restartedB.close();
+ assert.deepEqual(await s.readVerifiedStoppedSchedule(admin,b),sb);
+ assert.deepEqual(s.planDueStreets(admin).blocked,[{operatingStreetId:'street-b',worldId:rb.worldId,reason:'SOURCE_SCHEDULE_UNAVAILABLE'}]);
+ assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
+ assert.deepEqual(await snapshot(worldRoot),stoppedWorldBytes);
+ t.diagnostic('both restarted streets: original receipts, per-street schedule observation, stopped-street isolation and unchanged signed world bytes verified');
  const wire=await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8');
  for(const secret of ['old_pw','other_pw','secondowner','second shop','ownerCredentials','source shop','password','initialOwnerName'])assert.ok(!wire.includes(secret));
  await restarted.close();
