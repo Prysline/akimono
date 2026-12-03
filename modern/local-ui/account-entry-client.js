@@ -317,6 +317,23 @@ function newsView(v,guest,topic,f){
  else if(!exact(s,'keyword,mode,modes,submitLabel,target,targets')||s.keyword!==f.keyword||s.target!==f.target||s.mode!==f.mode||!label(s.submitLabel)||!Array.isArray(s.modes)||s.modes.length!==4||!s.modes.every((m,i)=>exact(m,'label,value')&&m.value===i&&label(m.label))||!Array.isArray(s.targets)||s.targets.length<1||s.targets.length>2||s.targets[0].name!==''||!s.targets.every(t=>exact(t,'label,name')&&label(t.label)&&label(t.name)))return null;
  return {kind:'ok',revision:v.revision,guest,topic,filters:f,title:n.title,page,pageMax:max,pageNumbers:[...n.pageNumbers],eventMessages:[...n.eventMessages],rows:n.rows.map(r=>({...r})),emptyRow:n.emptyRow===null?null:{...n.emptyRow},search:s===null?null:{...s,modes:s.modes.map(m=>({...m})),targets:s.targets.map(t=>({...t}))}};
 }
+// F98: exact A44 public awards projection, no arbitrary markup or URLs.
+function awardView(v,guest){
+ if(!exact(v,'awards,code,guest,ok,revision')||v.ok!==true||v.code!=='NEWS_AWARDS'||v.guest!==guest||!integer(v.revision))return null;
+ const a=v.awards;
+ if(!exact(a,'mobile,rows,source,title')||a.source!=='r4-frozen-news-awards.v1'||a.mobile!==false||!label(a.title)||!Array.isArray(a.rows)||![0,8].includes(a.rows.length))return null;
+ const rules=[['most-wins','rankingcount','count'],['top-tax','taxyesterday','money'],['richest','money','money'],['poorest','money','money'],['highest-maintenance','costyesterday','money'],['most-garbage','trush','clean'],['most-popular','rank','rank'],['least-popular','rank','rank']];
+ for(const [i,r] of a.rows.entries()){
+  const [key,metric,kind]=rules[i],d=r?.display;
+  if(!exact(r,'comment,display,icon,key,label,metric,metricLabel,ownerName,shopId,shopName,value')||r.key!==key||r.metric!==metric||!integer(r.shopId)||r.shopId<100||!['comment','icon','label','metricLabel','ownerName','shopName'].every(k=>label(r[k]))||!/^(?:[1-9]|1\d|2[0-5])$/.test(r.icon)||!Number.isSafeInteger(r.value)||(metric!=='money'&&r.value<0)||!plain(d)||d.kind!==kind||!label(d.text))return null;
+  if(kind==='count'||kind==='money'){if(!exact(d,'kind,text'))return null;}
+  else{
+   const percent=kind==='rank'?Math.trunc(r.value/100):Math.min(100,Math.trunc(r.value/50000));
+   if(!exact(d,'bar,kind,percent,text')||d.percent!==percent||percent<0||percent>100||!exact(d.bar,'empty,filled')||d.bar.filled!==percent||d.bar.empty!==100-percent)return null;
+  }
+ }
+ return {kind:'ok',revision:v.revision,guest,title:a.title,rows:a.rows.map(r=>({...r,display:{...r.display,...(r.display.bar?{bar:{...r.display.bar}}:{})}}))};
+}
 // F94: D116 reviewed unled independent scope only; no office forms.
 function lordView(v,guest){
  if(!exact(v,'code,committable,fiscal,forms,guest,leader,military,militaryMutationAvailable,officeAvailable,ok,revision,scope')||v.ok!==true||v.code!=='LORD_PUBLIC_VIEW'||v.scope!=='stable-independent-unled-desktop'||v.guest!==guest||!integer(v.revision)||v.committable!==false||v.officeAvailable!==false||v.militaryMutationAvailable!==false||!Array.isArray(v.forms)||v.forms.length)return null;
@@ -384,6 +401,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     try{const q=newsKeys.filter(k=>f[k]!==0&&f[k]!=='').map(k=>k+'='+encodeURIComponent(f[k]).replace(/'/g,'%27')).join('&');
      const response=await fetcher('/api/account/news'+(guest?'/public':topic?'/topic':'')+(q?'?'+q:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?newsView(v,guest,topic,f)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   newsAwards:async({guest=false}={})=>{
+    if(typeof guest!=='boolean')return uncertain();
+    try{const response=await fetcher('/api/account/news-awards'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?awardView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    lord:async({guest=false}={})=>{

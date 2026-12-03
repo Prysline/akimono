@@ -150,6 +150,7 @@ async function showNews(topic=false,filters={}){
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','新聞狀態未能確認，請重新讀取。'));return;}
  panel.replaceChildren(element('h3',v.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
+ if(!topic)button(panel,'入賞列表',()=>void showNewsAwards());
  if(v.search){
   const s=v.search,form=element('form');form.className='inline-form';
   const target=element('select');target.setAttribute('aria-label','新聞店名');
@@ -173,6 +174,26 @@ async function showNews(topic=false,filters={}){
   rows.append(line);
  }
  panel.append(rows);if(v.pageNumbers.length)panel.append(nav());paint();
+}
+async function showNewsAwards(){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest',panel=$(guest?'account-guest-news-panel':'account-owner-news-panel'),request=++newsRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取入賞榜…'));
+ const v=await api.newsAwards({guest});
+ if(request!==newsRequest||mode!==(guest?'guest':'owner'))return;
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','入賞榜未能確認，請重新讀取。'));return;}
+ panel.replaceChildren(element('h3',v.title));
+ const back=element('button','新聞');back.type='button';back.addEventListener('click',()=>void showNews());panel.append(back);
+ const rows=v.rows.map(r=>{
+  const portrait=element('img');portrait.src='/assets/image/kao/kao'+r.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt=r.ownerName;
+  const winner=element('div');winner.append(element('span',r.label),element('br'),element('strong',r.shopName));
+  const metric=element('div');metric.append(element('span',r.metricLabel),element('br'));
+  const d=r.display;
+  if(d.bar)for(const [asset,width] of [[d.kind==='rank'?'b':'r',d.bar.filled],['t',d.bar.empty]])if(width){const img=element('img');img.src='/assets/image/'+asset+'.gif';img.width=width;img.height=12;img.alt='';metric.append(img);}
+  metric.append(element('span',d.text));
+  return [portrait,winner,metric,r.comment];
+ });
+ tableRows(panel,[],rows);paint();
 }
 async function showLord(){
  if(pending||mode==='unknown')return;

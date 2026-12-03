@@ -339,6 +339,15 @@ try{
    assert.equal(await np.locator('.account-news-private').count(),0);
    assert.equal(await np.locator('.account-news-row').count(),publicNews.news.rows.length||1);
    assert.ok(!(await np.innerText()).includes('陳列在展示架'));
+   stage='F98 native guest awards';
+   const awardResponse=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-awards/public'&&r.request().method()==='GET');
+   await np.getByRole('button',{name:'入賞列表',exact:true}).click();
+   const ar=await awardResponse;assert.equal(ar.status(),200);const awards=await ar.json();
+   assert.equal(awards.revision,state.revision);assert.equal(awards.awards.rows.length,8);
+   await np.getByRole('heading',{name:awards.awards.title,exact:true}).waitFor();
+   assert.equal(await np.locator('tr').count(),8);
+   for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
+   assert.equal(await status(origin),state.revision);
    stage='F94 native guest lord fiscal and military read';
    const guestLord=await (await fetch(origin+'/api/account/lord/public')).json();
    assert.equal(guestLord.revision,state.revision);assert.equal(guestLord.officeAvailable,false);
@@ -380,6 +389,16 @@ try{
   const tp=page.locator('#account-owner-topic-panel');await tp.getByRole('heading',{name:topic.news.title,exact:true}).waitFor();
   assert.equal(await tp.locator('.account-news-row').count(),topic.news.rows.length||1);
   assert.equal(await tp.locator('form').count(),0);assert.equal(await status(origin),state.revision);
+  stage='F98 native owner awards';
+  const awardResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/news-awards'&&r.request().method()==='GET');
+  await np.getByRole('button',{name:'入賞列表',exact:true}).click();
+  const ar=await awardResponse;assert.equal(ar.status(),200);const awards=await ar.json();
+  assert.equal(awards.revision,state.revision);assert.equal(awards.awards.rows.length,8);
+  await np.getByRole('heading',{name:awards.awards.title,exact:true}).waitFor();
+  assert.equal(await np.locator('tr').count(),8);
+  for(const [i,r] of awards.awards.rows.entries()){assert.ok((await np.locator('tr').nth(i).innerText()).includes(r.shopName));assert.ok((await np.locator('tr').nth(i).innerText()).includes(r.display.text));}
+  for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
+  assert.equal(await status(origin),state.revision);
   stage='F94 native owner lord read';
   const ownLord=await page.evaluate(async()=>await(await fetch('/api/account/lord')).json());
   await page.locator('#account-owner-lord-open').click();
