@@ -1,10 +1,11 @@
 diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
 --- a/modern/tests/r4-account-local-process.test.mjs
 +++ b/modern/tests/r4-account-local-process.test.mjs
-@@ -959,3 +959,68 @@
+@@ -959,4 +959,69 @@
   assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:0,per:100,priceOverride:0})).status,200);
   assert.deepEqual((await guest.call(pub)).json.survey.rows,[]);
  });
+ 
 +
 +test('B13 controlled signed cash: palace and lord decode the same canonical independent wire',{timeout:120000},async t=>{
 + const directory=await mkdtemp(join(tmpdir(),'akimono-b13-signed-read-'));
