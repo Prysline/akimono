@@ -1,0 +1,50 @@
+name: C133 exact D126 live newspaper and raw request-target
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c133-d126-live-news.yml'
+permissions:
+  contents: read
+jobs:
+  live-d126-news:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 280f6667d721c03c7b2ba4856873142daae87791
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact tree and independent raw HTTP / Perl differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 280f6667d721c03c7b2ba4856873142daae87791
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = b9c921338e0d43cd21459055883a2aeef3d1aebd
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c133"
+          echo 'C133_TARGET D126 native A53/A55; unchanged C127.2 audit harness'
+          node --check audit/modern/tests/audit/c127-f95-live-news.mjs
+          node audit/modern/tests/audit/c127-f95-live-news.mjs target 2>&1 | tee "$RUNNER_TEMP/c133/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c133/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c133-live-d126-news
+          path: ${{ runner.temp }}/c133/
+          retention-days: 30
