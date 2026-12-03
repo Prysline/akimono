@@ -20,7 +20,7 @@ jobs:
           - name: f81
             ref: fc54f0d8e8682301b3978f4bb4933c023586a93a
             tree: 63872fa3fc60628b89d4a433f4b853823eb5c74a
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:

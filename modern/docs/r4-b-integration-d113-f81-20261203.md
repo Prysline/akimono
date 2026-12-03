@@ -11,3 +11,7 @@ Prior B d4d62eb96c024e6735dc4cdcc6b8d10522715058 / e2886a3f5ca5ceff90d5756f888a4
 - Historical Full 47084882837/job144178159953 remains 1821/1823. Raw not ok614 P3 #66/3 source shop debt money=-35923 costyesterday/paytoday=42535 now=1026000, expected COMMITTED got SOURCE_BOUNDARY_REJECTED; raw not ok627 P5 proof line195 real purchases must exceed all non-work funds, actual null. New Full passed both, not causal fix or close. D/C handoffs 7375910251/7375911243 remain; no weakened tests. Historical palace budget red remains.
 
 New exact and Full/R4 pending. Only B branch writes, no local checkout/test, no merges or force. Palace mutation and other external file authority remain D dependencies.
+
+## Integration 06 first-run evidence and CI environment repair
+
+47121177048/job144305293338 exact D113 overlay tree 79afb8b4b2e8c8939652debea6d2861c8e93c4f7, 17/17 account/lord plus 1/1 registration disk order passed (zero fail/skip/cancel/todo). F81 job144305292384 overlay 0313e0329b2a3dfebfa96d1f35f9fd1d4b1231f5, 17/17 and 3/3 F71/F76/F80 passed, zero fail/skip/cancel/todo. Its job failed before Chromium test execution: ubuntu-latest now resolved to ubuntu26.04-x64, Playwright 1.56.1 cannot install Chromium. This is a B workflow environment error, not a demonstrated gameplay defect. Preserve original failed job; match F native browser workflow's ubuntu-24.04 exactly, retain Playwright version, all tests and assertions, no runtime changes. New exact rerun required. Prior Full/R4 1821/1823 history remains open.
