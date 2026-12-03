@@ -299,7 +299,7 @@ test('R4 reviewed normal-time opt-in uses exact GameCore CAS replay, not a fixtu
 // Source-only boundary composition: actual frozen period prefix executes
 // between SortDT and PLUS, with one uninterrupted source draw tape.
 // No runtime commit, EVENT successor or disk effects are claimed here.
-import {projectR4BoundaryPreEventCandidate} from '../src/original-b41-playable-sale.mjs';
+import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate} from '../src/original-b41-playable-sale.mjs';
 import {reviewOriginalSoloPeriodPhaseChain} from '../src/original-period-solo-chain.mjs';
 import {loadStandardStreetModel} from '../src/standard-street-model.mjs';
 const boundarySources={
@@ -928,4 +928,51 @@ test('D98 stable exact-second crossing retains one native hash and draw sequence
  const next=continueR4CrossPeriodCandidate({previous:result,exactSeconds:301});
  assert.equal(next.nowSeconds,result.nowSeconds+301);
  assert.equal(next.period.settledCount,1);
+});
+
+// D117: reconstruct the reported financial boundary, NOT the original
+// historical random world identity or a genuine player's save. First
+// prove the native settlement and residual separately, then locate the
+// current rejected branch. Empty EVENT input deliberately isolates cash.
+test('D117 controlled D113-shaped settlement debt native residual diagnostic (known rejection, not a repair)',()=>{
+ const {repository}=fresh(true),world=structuredClone(repository.read());
+ world.revision=68;world.nowSeconds=1023661;world.period.eventState={};
+ const shop=world.shops[0],item=Array(79).fill(0);
+ for(const [id,n] of [[5,303],[6,38],[7,33],[9,1],[12,1],[14,1],[18,1],[19,1],[63,1],[66,1],[79,1]])item[id-1]=n;
+ Object.assign(shop,{id:1,status:1,showcasecount:1,showcase:[0],price:[0],item,
+  exp:{9:360,37:100},time:958861,money:6754,rank:3960,trush:40701,
+  paytoday:93246,costtoday:40725.27777777778,saletoday:0,taxtoday:0,taxmode:0,
+  blocklogin:'',dignity:0});
+ const prior=JSON.stringify(world);
+ const draws=Array(125).fill(999999);
+ const oracle=(s,csv,span,settlement)=>JSON.parse(execFileSync('perl',['original-r4-p3-pre-event-overlay-probe.pl'],{
+   cwd:perlDir,encoding:'utf8',input:JSON.stringify({shop:s,csv,span,draws,events:{},...(settlement?{settlement}:{})})
+ }));
+ const first=oracle(shop,world.market.originalWholesaleCsv,2339,{
+   town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:1027261});
+ const got=projectR4BoundaryPreEventCandidate({...args(world,60,first.consumed),reviewedPeriod:reviewedTaxPeriod,
+   r4ReviewedSort:reviewedR4.sort,r4DataRead:{reviewed:reviewedDataRead,activeOrder:first.activeOrder}});
+ assert.equal(got.nowSeconds,1026000);
+ assert.equal(got.shops[0].money,first.shop.money);
+ assert.ok(first.shop.money<0,'original settlement subtracts maintenance even when cash is insufficient');
+ assert.deepEqual(got.market.wholesale,first.wholesale);
+ assert.equal(got.market.originalWholesaleCsv,first.csv);
+ const residual=oracle(first.shop,first.csv,1261,null);
+ assert.equal(residual.shop.money,first.shop.money,'original empty showcase residual keeps debt');
+ assert.ok(residual.used>=0);
+ const cursor={...world,nowSeconds:got.nowSeconds,shops:got.shops,market:got.market,
+   period:{...world.period,town:got.settlement.town,dtPeople:got.settlement.dtPeople,
+    settledCount:1,lastSettledBoundarySeconds:got.nowSeconds,state:'source-cross-period-candidate-not-committed'}};
+ const beforeCursor=JSON.stringify(cursor);
+ const input={...args(cursor,60,residual.consumed),originWorld:world,reviewedPeriod:reviewedTaxPeriod,
+   r4ReviewedSort:reviewedR4.sort,r4DataRead:{reviewed:reviewedDataRead,activeOrder:[]}};
+ assert.throws(()=>projectR4ResidualPreEventCandidate(input),/B-41 original sale boundary: only source-reviewed/);
+ // Counterfactual changes only cash and confirms the broad guard, not
+ // the entire continuation's correctness; never used as a playable world.
+ const nonnegative=structuredClone(cursor);nonnegative.shops[0].money=0;
+ assert.doesNotThrow(()=>projectR4ResidualPreEventCandidate({...input,world:nonnegative}));
+ assert.equal(JSON.stringify(cursor),beforeCursor);
+ assert.equal(JSON.stringify(world),prior);
+ console.log('D117 debt diagnostic',JSON.stringify({sourceFirstCash:first.shop.money,sourceResidualCash:residual.shop.money,
+  actualBoundaryCash:got.shops[0].money,firstSpan:2339,residualSpan:1261}));
 });

@@ -132,13 +132,20 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
+     if(path==='/lord'||path==='/lord/public'){
+       if(typeof publisher.readLord!=='function')return deny(res,404,'NOT_FOUND');
+       const guest=path==='/lord/public';
+       if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+       const result=publisher.readLord({request,guest});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(streetPath){
        if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
        const filters=parseAccountStreetListFilters(streetPath[2]);
        if(!filters)return deny(res,404,'NOT_FOUND');
        const guest=path==='/street-lists/public';
        if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
-       const result=publisher.readStreetLists({request,guest,filters});
+       const result=publisher.readStreetLists(guest||streetPath[2]!==undefined?{request,guest,filters}:{request});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path==='/palace'){

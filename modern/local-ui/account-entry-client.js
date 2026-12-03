@@ -356,7 +356,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    streetLists:async({guest=false,filters={}}={})=>{
     const f=streetFilters(filters);if(typeof guest!=='boolean'||!f)return uncertain();
     const query=streetKeys.filter(k=>f[k]!==0).map(k=>k+'='+f[k]).join('&');
-    try{const response=await fetcher('/api/account/street-lists'+(guest?'/public':'')+(query?'?'+query:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+    try{const response=await fetcher('/api/account/street-lists'+(guest?'/public':'')+(query?'?'+query:guest?'':'?tp=0'),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?streetListsView(v,guest,f)??uncertain():uncertain();
     }catch{return uncertain();}
    },

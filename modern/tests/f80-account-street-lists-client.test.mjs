@@ -8,7 +8,7 @@ const choices=[{id:0,name:'なし'},{id:79,name:'禮物卷'}];
 const dto=()=>({guest:false,filters:{productPage:0,shopPage:0,tp:0,itn:0,ds:0,senditem:0},typeChoices:Array.from({length:11},(_,id)=>({id,name:String(id)})),ok:true,code:'STREET_LISTS',revision:4,scope:'stable-independent-desktop',peerPurchaseAvailable:false,products:{pageInfo:[0,0,0,0,-1,0],itemOptions:[0,79],itemChoices:structuredClone(choices),shopOptions:[],shopChoices:[],rows:[{...row,itemType:10,sourceBuyIntent:{buy:'100!0!79',bk:'p2!0!0'}}],committable:false},shops:{pageInfo:[0,0,0,0,-1,0],itemOptions:[0,79],itemChoices:structuredClone(choices),shopOptions:[],shopChoices:[],groups:[{shopId:100,shopname:'source shop',guild:'',rank:1,rows:[{...row,sourceBuyIntent:{buy:'100!0!79',bk:'p!0'}}]}],committable:false}});
 test('F80 strict committed street list client, read only and no source intent leakage',async()=>{
  const read=async(v,status=200)=>createAccountEntryClient(async(url,opts)=>{
-  assert.equal(url,'/api/account/street-lists');assert.deepEqual(opts,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+  assert.equal(url,'/api/account/street-lists?tp=0');assert.deepEqual(opts,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
   return {status,json:async()=>v};
  }).streetLists();
  const v=await read(dto());assert.equal(v.kind,'ok');assert.equal(v.revision,4);assert.equal(v.shopId,100);
