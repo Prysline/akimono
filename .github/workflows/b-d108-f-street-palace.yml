@@ -1,0 +1,72 @@
+name: B D108 and F palace read integration
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+permissions:
+  contents: read
+jobs:
+  exact-street-palace:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: d108
+            ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+            tree: 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+          - name: f-current
+            ref: 7081a8103e720515f0b9e967396cc72caa19bff8
+            tree: d70ed30b3ae2b32fd0217e133ae1dd2bde2eca37
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact base, source blob closure, patch and true process tests
+        working-directory: target
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${{ matrix.tree }}"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test ! -e "modern/src/original-r4-palace-mission.mjs"
+          test "$(git -C ../b hash-object modern/src/original-r4-palace-mission.mjs)" = "1f60d9eeda03caceb0c5b0c6510856f344c56d27"
+          cp "../b/modern/src/original-r4-palace-mission.mjs" "modern/src/original-r4-palace-mission.mjs"
+          test "$(git hash-object modern/src/original-r4-palace-mission.mjs)" = "1f60d9eeda03caceb0c5b0c6510856f344c56d27"
+          test ! -e "modern/tests/original-perl/pinned-palace.cgi"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-palace.cgi)" = "e197a6f05c6d155e3a38aadebf92682a4b20b565"
+          cp "../b/modern/tests/original-perl/pinned-palace.cgi" "modern/tests/original-perl/pinned-palace.cgi"
+          test "$(git hash-object modern/tests/original-perl/pinned-palace.cgi)" = "e197a6f05c6d155e3a38aadebf92682a4b20b565"
+          test ! -e "modern/tests/original-perl/pinned-palace-s.cgi"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-palace-s.cgi)" = "f3a918d6fcffd435e478dce53b812a89c1429ef2"
+          cp "../b/modern/tests/original-perl/pinned-palace-s.cgi" "modern/tests/original-perl/pinned-palace-s.cgi"
+          test "$(git hash-object modern/tests/original-perl/pinned-palace-s.cgi)" = "f3a918d6fcffd435e478dce53b812a89c1429ef2"
+          test ! -e "modern/tests/original-perl/original-r4-palace-multishop-probe.pl"
+          test "$(git -C ../b hash-object modern/tests/original-perl/original-r4-palace-multishop-probe.pl)" = "c03693a30a68605df4037c87a41d311203acff7f"
+          cp "../b/modern/tests/original-perl/original-r4-palace-multishop-probe.pl" "modern/tests/original-perl/original-r4-palace-multishop-probe.pl"
+          test "$(git hash-object modern/tests/original-perl/original-r4-palace-multishop-probe.pl)" = "c03693a30a68605df4037c87a41d311203acff7f"
+          test ! -e "modern/tests/r4-palace-multishop-source.test.mjs"
+          test "$(git -C ../b hash-object modern/tests/r4-palace-multishop-source.test.mjs)" = "0cf1b80508d4d4fa0cc126ac009e9380f3eee9d6"
+          cp "../b/modern/tests/r4-palace-multishop-source.test.mjs" "modern/tests/r4-palace-multishop-source.test.mjs"
+          test "$(git hash-object modern/tests/r4-palace-multishop-source.test.mjs)" = "0cf1b80508d4d4fa0cc126ac009e9380f3eee9d6"
+          candidate=../b/modern/docs/b-integration-candidates/${{ matrix.name }}-street-palace-read.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern
+          git diff --cached --stat
+          git write-tree
+          cd modern
+          node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-account-local-process.test.mjs
