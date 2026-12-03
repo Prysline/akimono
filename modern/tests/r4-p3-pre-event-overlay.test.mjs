@@ -1055,6 +1055,13 @@ test('D118 signed natural sale still uses original stock, tax and RNG, not a deb
  const shop=world.shops[0];shop.item[40]=3;shop.showcase=[41];
  shop.price=[Math.trunc(street.reviewedB41.p3TurnItems.rules[41].unitPrice/2)];
  const result=compare(world,60,[999999,...Array(120).fill(0)]);
- assert.equal(result.receipt.naturalSaleCount,1);
+ // With three available units and this full-hour draw tape the source
+ // sells all three. compare() independently checks native Perl item,
+ // itemtoday, money, tax, market and exact draw consumption.
+ assert.equal(result.receipt.stockBefore,3);
+ assert.equal(result.receipt.stockAfter,0);
+ assert.equal(result.shops[0].item[40],0);
+ assert.equal(result.receipt.naturalSaleCount,3);
+ assert.equal(result.receipt.naturalSaleCount,shop.item[40]-result.shops[0].item[40]);
  assert.ok(result.shops[0].money>shop.money&&result.shops[0].money<0);
 });
