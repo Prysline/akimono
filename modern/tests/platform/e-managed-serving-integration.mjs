@@ -7,6 +7,7 @@ import {getAccountWorldRuntimePin,prepareReservedAccountWorld} from '../../scrip
 import {createReservedStreetInitializer} from '../../src/platform/reserved-street-initializer.mjs';
 import {createFileShopBindingStore} from '../../src/platform/file-shop-binding-store.mjs';
 import {createManagedRegistrationCoordinator} from '../../src/platform/managed-registration-coordinator.mjs';
+import {createPlatformOwnerBindingResolver} from '../../src/platform/owner-binding-resolver.mjs';
 
 const version='standard-street-source-v1',rule='standard-street';
 async function call(origin,route,body,cookie){
@@ -15,13 +16,13 @@ async function call(origin,route,body,cookie){
   ...(body===undefined?{}:{body:JSON.stringify(body)})});
  return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
-test('E3.4 E4.3 actual D108 managed serving: two streets, signed registration, live schedule, restart and private port revocation',{timeout:240000},async t=>{
+test('E2.12 E3.5 E4.4 actual D108: durable active catalog, signed registration, live schedule planning, restart and revocation',{timeout:240000},async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-e-d108-')));
  const metadataDirectory=join(root,'streets'),bindingDirectory=join(root,'bindings'),worldRoot=join(root,'worlds');
  for(const dir of [metadataDirectory,bindingDirectory,worldRoot])await mkdir(dir,{mode:0o700});
  const runtimePin=await getAccountWorldRuntimePin(),admin={},request=Object.freeze({});
- const scopes=new Map(),handles=[];
- let s,store,coordinator;
+ const handles=[],otherMaster=Object.freeze({});
+ let s,store,coordinator,resolver;
  const managedRegistration={
   authorizeIntent:args=>coordinator.authorizeIntent(args),
   readClientContext:r=>{assert.equal(r,request);return {ip:'127.0.0.1',userAgent:'controlled E private admission',mobile:false};}
@@ -29,25 +30,43 @@ test('E3.4 E4.3 actual D108 managed serving: two streets, signed registration, l
  function open(mode){
   store=createFileShopBindingStore({directory:bindingDirectory,mode});
   s=createReservedStreetInitializer({authorizeAdministrator:x=>x===admin,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,managedRegistration});
+  resolver=createPlatformOwnerBindingResolver({intentStore:store,readActiveStreet:s.readActiveStreet,
+   // Controlled D master identity boundary ONLY. Actual active rows and
+   // committed E bindings are read from disk, not supplied by the fixture.
+   readMasterIdentity:r=>r===request?{accountId:'account-one'}:r===otherMaster?{accountId:'account-other'}:null});
   coordinator=createManagedRegistrationCoordinator({intentStore:store,
-   resolveScope:({request:r,operatingStreetId})=>r===request?scopes.get(operatingStreetId)??null:null,
-   readPublisher:scope=>s.readManagedRegistrationPort(scope)});
+   resolveScope:resolver.resolveScope,readPublisher:scope=>s.readManagedRegistrationPort(scope)});
  }
  t.after(async()=>{try{for(const handle of handles)await handle.close();s?.close();store?.close();}finally{await rm(root,{recursive:true,force:true})}});
  open('create');
  const a={operatingStreetId:'street-a'},b={operatingStreetId:'street-b'};
- for(const selection of [a,b]){
-  const r=await s.openStreet(admin,{...selection,settingsVersionId:version});
-  scopes.set(selection.operatingStreetId,{accountId:'account-one',...selection,worldId:r.receipt.worldId,
-   ruleModuleId:rule,settingsVersionId:version,state:'active',lifecycleRevision:1});
- }
- // The active scope here is a controlled trusted input; actual persistent
- // street records are still initialization-verified, not active authority.
+ for(const selection of [a,b])await s.openStreet(admin,{...selection,settingsVersionId:version});
+ assert.deepEqual(s.listActiveStreets(admin),[]);
+ assert.equal(s.readActiveStreet('street-a'),null);
+ await assert.rejects(s.activateStreet(admin,a),{code:'D_MANAGED_SERVER_PORTS_UNAVAILABLE'});
+ // Launch alone does not activate the catalog or permit E registration.
  const ha=await s.serveVerifiedStreet(admin,a);handles.push(ha);
  const hb=await s.serveVerifiedStreet(admin,b);handles.push(hb);
  assert.deepEqual(Object.keys(ha).sort(),['close','operatingStreetId','origin','receipt']);
  assert.notEqual(ha.origin,hb.origin);assert.notEqual(ha.receipt.worldId,hb.receipt.worldId);
  assert.equal(s.readVerifiedLiveSchedule(admin,a).generation,1);
+ assert.equal(s.readActiveStreet('street-a'),null);
+ assert.throws(()=>s.readManagedRegistrationPort({accountId:'account-one',...a,worldId:ha.receipt.worldId,
+  ruleModuleId:rule,settingsVersionId:version,state:'active',lifecycleRevision:1}),{code:'STREET_NOT_ACTIVE'});
+ await assert.rejects(s.activateStreet({},a),{code:'PLATFORM_ADMIN_REQUIRED'});
+ const activeA=await s.activateStreet(admin,a),activeB=await s.activateStreet(admin,b);
+ assert.equal(activeA.state,'active');assert.equal(activeA.lifecycleRevision,1);
+ assert.deepEqual(activeA.receipt,activeA.activationReceipt);
+ assert.deepEqual(await s.activateStreet(admin,a),activeA);
+ assert.deepEqual(await s.openStreet(admin,{...a,settingsVersionId:version}),activeA);
+ assert.equal(s.listActiveStreets(admin).length,2);
+ assert.equal(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),null);
+ assert.equal(resolver.resolveScope({request:{},operatingStreetId:'street-a'}),null);
+ assert.equal(s.readActiveStreet('street-b').worldId,hb.receipt.worldId);
+ const plan=s.planDueStreets(admin);
+ assert.equal(plan.due.length+plan.deferred.length,2);assert.deepEqual(plan.blocked,[]);
+ for(const row of [...plan.due,...plan.deferred])assert.equal(row.sourceCheckDue,plan.observedAtSeconds>=row.nextSourceCheckAtSeconds);
+ assert.throws(()=>s.planDueStreets({}),{code:'PLATFORM_ADMIN_REQUIRED'});
  assert.throws(()=>s.readVerifiedLiveSchedule({},a),{code:'PLATFORM_ADMIN_REQUIRED'});
  await assert.rejects(s.readVerifiedStoppedSchedule(admin,a),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
  await assert.rejects(prepareReservedAccountWorld({directory:join(worldRoot,'street-a'),worldId:ha.receipt.worldId,runtimePin,initialize:false}),{code:'EEXIST'});
@@ -63,6 +82,11 @@ test('E3.4 E4.3 actual D108 managed serving: two streets, signed registration, l
   assert.equal(r.worldId,h.receipt.worldId);assert.equal(r.receipt.generation,2);assert.equal(r.receipt.revision,2);
  }
  assert.notEqual(ra.operationId,rb.operationId);assert.equal(store.listIntents().length,2);
+ assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),
+  {accountId:'account-one',operatingStreetId:'street-a',worldId:ra.worldId,shopId:100,bindingRevision:1});
+ assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-b'}),
+  {accountId:'account-one',operatingStreetId:'street-b',worldId:rb.worldId,shopId:100,bindingRevision:1});
+ assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
  assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  assert.equal((await coordinator.register({request,selection:a,body:{...body,shopName:'other shop'}})).code,'PLATFORM_REGISTRATION_CONFLICT');
  const l=await call(ha.origin,'login',{ownerName:'owner',password:'old_pw'});
@@ -71,17 +95,27 @@ test('E3.4 E4.3 actual D108 managed serving: two streets, signed registration, l
  assert.equal((await call(hb.origin,'commerce',undefined,l.cookie)).status,401);
  const sa=s.readVerifiedLiveSchedule(admin,a),sb=s.readVerifiedLiveSchedule(admin,b);
  assert.equal(sa.worldRevision,3);assert.equal(sa.generation,3);assert.equal(sb.worldRevision,2);assert.equal(sb.generation,2);
- const oldPort=s.readManagedRegistrationPort(scopes.get('street-a'));
+ const oldPort=s.readManagedRegistrationPort(resolver.resolveScope({request,operatingStreetId:'street-a'}));
  await ha.close();
  assert.throws(()=>oldPort.inspectPlatformRegistration({}),{code:'PLATFORM_LIVE_PORT_REVOKED'});
- assert.throws(()=>s.readManagedRegistrationPort(scopes.get('street-a')),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
+ assert.throws(()=>s.readManagedRegistrationPort(resolver.resolveScope({request,operatingStreetId:'street-a'})),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
+ assert.equal(s.readActiveStreet('street-a').state,'active');
+ assert.deepEqual(s.planDueStreets(admin).blocked,[{operatingStreetId:'street-a',worldId:ra.worldId,reason:'SOURCE_SCHEDULE_UNAVAILABLE'}]);
  assert.deepEqual(await s.readVerifiedStoppedSchedule(admin,a),sa);
  await hb.close();
  assert.deepEqual(await s.readVerifiedStoppedSchedule(admin,b),sb);
  s.close();store.close();
+ // An active catalog cannot be relaunched using the standalone factory.
+ const unmanaged=createReservedStreetInitializer({authorizeAdministrator:x=>x===admin,metadataDirectory,metadataMode:'open',worldRoot,runtimePin});
+ try{await assert.rejects(unmanaged.serveVerifiedStreet(admin,a),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});}
+ finally{unmanaged.close();}
  open('open');
+ assert.equal(s.listActiveStreets(admin).length,2);
+ assert.deepEqual(await s.openStreet(admin,{...a,settingsVersionId:version}),activeA);
+ assert.deepEqual(await s.openStreet(admin,{...b,settingsVersionId:version}),activeB);
  const restarted=await s.serveVerifiedStreet(admin,a);handles.push(restarted);
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
+ assert.deepEqual(await s.activateStreet(admin,a),activeA);
  assert.deepEqual(await coordinator.reconcile({request,selection:a}),ra);
  assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);

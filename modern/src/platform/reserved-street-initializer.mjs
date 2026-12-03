@@ -7,6 +7,7 @@ const {prepareReservedAccountWorld}=accountRuntime;
 import {createPlatformRegistry} from './registry.mjs';
 import {createFileStreetIntentStore} from './file-street-intent-store.mjs';
 import {createStreetInitializationCoordinator} from './street-initialization.mjs';
+import {createDueStreetPlanner} from './due-street-planner.mjs';
 
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const version='standard-street-source-v1',rule='standard-street';
@@ -218,6 +219,16 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    operatingStreetId:r.operatingStreetId,worldId:r.worldId,ruleModuleId:r.ruleModuleId,state:'active',lifecycleRevision:r.lifecycleRevision
   })));
  }
+ // Read-only actual live scheduling projection. This wall-clock observation
+ // never advances game time; D must independently recheck its source gate
+ // and CAS at any future execution. Stopped active rows are blocked.
+ function planDueStreets(context){
+  registry.listStreets(context);
+  const planner=createDueStreetPlanner({clock:()=>Math.floor(Date.now()/1000),
+   readStreets:()=>listActiveStreets(context),
+   readSchedule:st=>readVerifiedLiveSchedule(context,{operatingStreetId:st.operatingStreetId})});
+  return planner.plan();
+ }
  function checkedSchedule(row,v){
   if(!exact(v,['worldId','ruleModuleId','worldRevision','generation','nextSourceCheckAtSeconds','nextSettlementAtSeconds','settledCount','lastSettledBoundarySeconds','state'])||
      v.worldId!==row.worldId||v.ruleModuleId!==row.ruleModuleId||v.state!=='verified'||
@@ -285,5 +296,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
 }

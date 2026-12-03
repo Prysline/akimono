@@ -235,3 +235,39 @@ test('E2.7 disk: same inode made public between lstat and open is rejected and f
  assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
  s.close();
 });
+
+test('E2.12 disk: v1 remains byte-compatible before explicit activation, v2 preserves initial receipt and immutable active lifecycle',async t=>{
+ const directory=await temp(t);let s=create(directory);
+ const pending=await reserve(s,a);
+ await assert.rejects(s.withStreetLease('street-a',()=>s.activate(id(a),receipt(a))),{code:'STREET_INITIALIZATION_REQUIRED'});
+ const verified=await s.withStreetLease('street-a',()=>s.complete(id(a),receipt(a)));
+ const v1=await readFile(join(directory,file),'utf8');assert.equal(JSON.parse(v1).format,'akimono.platform.street-intents.v1');
+ assert.throws(()=>s.activate(id(a),receipt(a)),{code:'STREET_LEASE_REQUIRED'});
+ await assert.rejects(s.withStreetLease('street-a',()=>s.activate(id(a),{...receipt(a),generation:2,revision:2})),{code:'STREET_ACTIVATION_PHASE_ENDED'});
+ assert.equal(await readFile(join(directory,file),'utf8'),v1);
+ s.close();s=open(directory);
+ assert.deepEqual(s.listIntents(),[verified]);assert.equal(await readFile(join(directory,file),'utf8'),v1);
+ const active=await s.withStreetLease('street-a',()=>s.activate(id(a),receipt(a)));
+ assert.deepEqual(active,{...verified,state:'active',activationReceipt:receipt(a),lifecycleRevision:1});
+ const v2=await readFile(join(directory,file),'utf8');
+ assert.equal(JSON.parse(v2).format,'akimono.platform.street-intents.v2');assert.equal(JSON.parse(v2).revision,3);
+ assert.deepEqual(await s.withStreetLease('street-a',()=>s.activate(id(a),{...receipt(a),generation:3,revision:3})),active);
+ assert.equal(await readFile(join(directory,file),'utf8'),v2);
+ await reserve(s,b);await s.withStreetLease('street-b',()=>s.complete(id(b),receipt(b)));
+ s.close();s=open(directory);assert.deepEqual(s.listIntents(),[active,{...id(b),state:'verified',receipt:receipt(b)}]);
+ assert.deepEqual(await reserve(s,a),active);
+ await assert.rejects(s.withStreetLease('street-a',()=>s.complete(id(a),receipt(a))),{code:'STREET_INTENT_CONFLICT'});
+ s.close();
+});
+test('E2.12 disk: activation publication lost after rename preserves v2 bytes and recovery lock',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ await s.withStreetLease('street-a',()=>s.complete(id(a),receipt(a)));
+ const rename=fs.renameSync,m=t.mock.method(fs,'renameSync',(from,to)=>{rename(from,to);throw Object.assign(Error('lost activation result'),{code:'EIO'})});
+ try{await assert.rejects(s.withStreetLease('street-a',()=>s.activate(id(a),receipt(a))),{code:'STREET_INTENT_PUBLICATION_UNCERTAIN'})}
+ finally{m.mock.restore()}
+ const saved=JSON.parse(await readFile(join(directory,file),'utf8'));
+ assert.equal(saved.format,'akimono.platform.street-intents.v2');assert.equal(saved.revision,3);assert.equal(saved.rows[0].state,'active');
+ assert.throws(()=>s.close(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
+});
