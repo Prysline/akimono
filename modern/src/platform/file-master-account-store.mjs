@@ -50,10 +50,16 @@ function readVerified(file){
   const st=fs.fstatSync(fd);
   if(!st.isFile()||st.dev!==first.dev||st.ino!==first.ino||st.size!==first.size||st.nlink!==1||
      (process.platform!=='win32'&&(st.mode&0o077)!==0))fail('UNSAFE_MASTER_ACCOUNT_FILE');
-  raw=fs.readFileSync(fd,'utf8');
+  // Bound the read even if an external process grows the file after lstat.
+  const bytes=Buffer.alloc(first.size+1);let length=0;
+  while(length<bytes.length){const n=fs.readSync(fd,bytes,length,bytes.length-length,null);if(n===0)break;length+=n}
+  const after=fs.fstatSync(fd);
+  if(length!==first.size||after.size!==first.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs)fail('UNSAFE_MASTER_ACCOUNT_FILE');
+  raw=bytes.subarray(0,length).toString('utf8');
+  if(!Buffer.from(raw,'utf8').equals(bytes.subarray(0,length)))fail('INVALID_MASTER_ACCOUNT_STORE');
  }finally{fs.closeSync(fd)}
  if(Buffer.byteLength(raw)>MAX_BYTES)fail('MASTER_ACCOUNT_STORE_TOO_LARGE');
- const wire=JSON.parse(raw);
+ let wire;try{wire=JSON.parse(raw)}catch{fail('INVALID_MASTER_ACCOUNT_STORE')}
  if(!exact(wire,['format','revision','rows','checksum'])||wire.format!==FORMAT)fail('INVALID_MASTER_ACCOUNT_STORE');
  const snapshot=validateSnapshot(wire.revision,wire.rows);
  if(encode(snapshot)!==raw)fail('INVALID_MASTER_ACCOUNT_STORE');
@@ -174,7 +180,8 @@ export function createFileMasterAccountStore({directory,mode}={}){
   try{
    const currentRow=readCurrent().rows.find(r=>r.loginName===loginName);
    const matched=timingSafeEqual(derived,row?Buffer.from(row.verifier,'hex'):Buffer.alloc(32));
-   if(!row||!matched||currentRow!==row)return null;
+   // Unrelated successful registration republishes immutable rows as new objects.
+   if(!row||!matched||!currentRow||!rowKeys.every(k=>currentRow[k]===row[k]))return null;
    return identity(row);
   }finally{derived.fill(0)}
  }

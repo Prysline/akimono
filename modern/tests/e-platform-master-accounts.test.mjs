@@ -6,14 +6,12 @@ import {join} from 'node:path';
 import {createFileMasterAccountStore} from '../src/platform/file-master-account-store.mjs';
 import {createMasterSessions} from '../src/platform/master-sessions.mjs';
 const credentials=(loginName='first')=>({loginName,password:'test only master password 123'});
-function directory(t){
- const d=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'akimono-master-')));
- t.after(()=>fs.rmSync(d,{recursive:true,force:true}));return d;
-}
+function directory(){return fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'akimono-master-')))}
 test('E3.7 master registration persists opaque identity, private verifier, uniqueness and restart authentication',async t=>{
- const directoryPath=directory(t);
- let store=createFileMasterAccountStore({directory:directoryPath,mode:'create'});
- t.after(()=>store.close());
+ const directoryPath=directory();
+ let store;
+ t.after(()=>{try{store?.close()}finally{fs.rmSync(directoryPath,{recursive:true,force:true})}});
+ store=createFileMasterAccountStore({directory:directoryPath,mode:'create'});
  assert.throws(()=>createFileMasterAccountStore({directory:directoryPath,mode:'open'}),{code:'MASTER_ACCOUNT_STORE_LOCKED'});
  await assert.rejects(store.register({...credentials(),accountId:'account-forged'}),{code:'INVALID_MASTER_CREDENTIALS'});
  const [a,b]=await Promise.all([store.register(credentials()),store.register(credentials('second'))]);
@@ -31,15 +29,20 @@ test('E3.7 master registration persists opaque identity, private verifier, uniqu
  assert.equal(await store.authenticate({...credentials(),password:'wrong password 123'}),null);
  assert.equal(await store.authenticate(credentials('absent')),null);
  assert.equal(fs.readFileSync(file,'utf8'),raw);
+ // Login remains valid when another account commits during its KDF.
+ const [fourth,authenticated]=await Promise.all([store.register(credentials('fourth')),store.authenticate(credentials())]);
+ assert.ok(fourth.accountId);assert.deepEqual(authenticated,{accountId:a.accountId});
+ const afterConcurrent=fs.readFileSync(file,'utf8');
  store.close();
  store=createFileMasterAccountStore({directory:directoryPath,mode:'open'});
  assert.deepEqual(store.readAccount(a.accountId),a);
  assert.deepEqual(await store.authenticate(credentials()),{accountId:a.accountId});
- assert.equal(fs.readFileSync(file,'utf8'),raw);
+ assert.equal(fs.readFileSync(file,'utf8'),afterConcurrent);
 });
 test('E3.7 master session has independent opaque tokens, expiry, logout and restart revocation',async t=>{
- const d=directory(t),accounts=createFileMasterAccountStore({directory:d,mode:'create'});
- t.after(()=>accounts.close());
+ const d=directory();let accounts;
+ t.after(()=>{try{accounts?.close()}finally{fs.rmSync(d,{recursive:true,force:true})}});
+ accounts=createFileMasterAccountStore({directory:d,mode:'create'});
  const a=await accounts.register(credentials()),b=await accounts.register(credentials('second'));
  let now=1000;
  const sessions=createMasterSessions({accounts,clock:()=>now});
@@ -57,12 +60,13 @@ test('E3.7 master session has independent opaque tokens, expiry, logout and rest
  sessions.close();assert.equal(sessions.resolve(s3.token),null);fresh.close();
 });
 test('E3.7 master ledger refuses dirty creation and fences modified bytes without rewriting',async t=>{
- const d=directory(t);fs.writeFileSync(join(d,'unknown'),'keep',{mode:0o600});
+ const d=directory();let store;
+ t.after(()=>{try{store?.close()}finally{fs.rmSync(d,{recursive:true,force:true})}});
+ fs.writeFileSync(join(d,'unknown'),'keep',{mode:0o600});
  assert.throws(()=>createFileMasterAccountStore({directory:d,mode:'create'}),{code:'MASTER_ACCOUNT_DIRECTORY_NOT_EXPECTED'});
  assert.equal(fs.readFileSync(join(d,'unknown'),'utf8'),'keep');
  fs.unlinkSync(join(d,'unknown'));
- const store=createFileMasterAccountStore({directory:d,mode:'create'});
- t.after(()=>store.close());
+ store=createFileMasterAccountStore({directory:d,mode:'create'});
  const a=await store.register(credentials());
  const file=join(d,'master-accounts.json'),raw=fs.readFileSync(file,'utf8')+' ';
  fs.writeFileSync(file,raw);
