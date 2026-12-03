@@ -1,0 +1,2 @@
+# F90 — empty committed survey bootstrap guard
+Static reinspection found validateR4OrdinaryEventContext explicitly requires one shop. F88 accidentally invoked it before the empty branch, so legal new empty street would be denied. Correct only empty bootstrap: no owner, no EVENT, settledCount 0, events null; preserve active one-shop original EVENT review. Existing F88 real HTTP empty assertion unchanged. This is source-inspection defect, not yet a CI-observed red; exact CI pending.

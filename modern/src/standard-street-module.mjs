@@ -811,8 +811,12 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits});
     }}:{}),
     ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
-      if(!world?.period?.eventState||!Array.isArray(world.shops)||world.shops.length>1||
-         !knownOrdinaryEvents(world)||(!world.shops.length&&viewerId!==null))return null;
+      if(!world?.period?.eventState||!Array.isArray(world.shops)||world.shops.length>1)return null;
+      // The existing ordinary EVENT validator requires exactly one shop.
+      // Empty committed bootstrap is separate: no stock, no EVENT, no owner.
+      if(!world.shops.length){
+        if(viewerId!==null||Object.keys(world.period.eventState).length!==0||world.period.settledCount!==0||world.events!==null)return null;
+      }else if(!knownOrdinaryEvents(world))return null;
       const items=world.shops.length?commerceReadItems(world):null;
       if(world.shops.length&&!items)return null;
       // Empty street has no displayed shelves; no EVENT-derived price can be emitted.
