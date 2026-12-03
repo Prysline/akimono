@@ -6,6 +6,7 @@ on:
       - 'modern/tests/e-platform-*.test.mjs'
       - 'modern/tests/platform/e-reserved-*.mjs'
       - 'modern/tests/platform/e-managed-serving-integration.mjs'
+      - 'modern/tests/platform/e-master-platform-integration.mjs'
       - 'modern/tests/platform/e-managed-capability-rejection.mjs'
       - '.github/workflows/e-reserved-street-serving.yml'
   push:
@@ -83,6 +84,7 @@ jobs:
           cp e-candidate/modern/tests/platform/e-reserved-world-integration.mjs d-core/modern/tests/platform/
           cp e-candidate/modern/tests/platform/e-reserved-street-serving.mjs d-core/modern/tests/platform/
           cp e-candidate/modern/tests/platform/e-managed-serving-integration.mjs d-core/modern/tests/platform/
+          cp e-candidate/modern/tests/platform/e-master-platform-integration.mjs d-core/modern/tests/platform/
           for f in e-candidate/modern/tests/e-platform-*.test.mjs; do
             test ! -e "d-core/modern/tests/$(basename "$f")"
             cp "$f" d-core/modern/tests/
@@ -98,6 +100,13 @@ jobs:
         run: |
           set -euo pipefail
           node --test modern/tests/r4-account-local-process.test.mjs modern/tests/e-platform-*.test.mjs modern/tests/platform/e-reserved-world-integration.mjs modern/tests/platform/e-reserved-street-serving.mjs modern/tests/platform/e-managed-serving-integration.mjs
+          git diff --exit-code HEAD --
+      - name: Master platform composition on reviewed version and latest fixed candidate
+        if: matrix.revision == 'd111' || matrix.revision == 'd126-clock-candidate'
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test modern/tests/platform/e-master-platform-integration.mjs
           git diff --exit-code HEAD --
 
   d110-managed-capability-denial:

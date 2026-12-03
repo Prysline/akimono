@@ -1,0 +1,130 @@
+/** Server-private E composition for F. No HTTP transport, D game session
+ * issuance, time submission or save mutation outside existing D ports.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {isIP} from 'node:net';
+import {createFileMasterAccountStore} from './file-master-account-store.mjs';
+import {createMasterSessions} from './master-sessions.mjs';
+import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
+import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
+import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
+import {createManagedRegistrationCoordinator} from './managed-registration-coordinator.mjs';
+const fail=code=>{throw Object.assign(new Error(code),{code})};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&d.enumerable&&Object.hasOwn(d,'value')});
+const within=(a,b)=>a===b||a.startsWith(b.endsWith(path.sep)?b:b+path.sep);
+const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
+function validateDirectories(dirs){
+ for(const dir of dirs){
+  if(typeof dir!=='string'||!path.isAbsolute(dir)||path.resolve(dir)!==dir||fs.realpathSync(dir)!==dir)fail('PLATFORM_PRIVATE_DIRECTORY_REQUIRED');
+  const s=fs.lstatSync(dir);
+  if(!s.isDirectory()||s.isSymbolicLink()||(process.platform!=='win32'&&(s.mode&0o077)!==0))fail('PLATFORM_PRIVATE_DIRECTORY_REQUIRED');
+ }
+ for(let i=0;i<dirs.length;i++)for(let j=i+1;j<dirs.length;j++)
+  if(within(dirs[i],dirs[j])||within(dirs[j],dirs[i]))fail('PLATFORM_NAMESPACES_OVERLAP');
+}
+function clientContext(client){
+ if(!exact(client,['ip','userAgent','mobile'])||typeof client.ip!=='string'||!isIP(client.ip)||
+    typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
+ return Object.freeze({...client});
+}
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin}={}){
+ if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
+ validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
+ const catalogReader=Object.freeze({}),requests=new WeakMap();
+ let accounts,bindings,initializer,sessions,coordinator,resolver;
+ try{
+  accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
+  sessions=createMasterSessions({accounts});
+  bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
+  initializer=createReservedStreetInitializer({
+   authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
+   metadataDirectory,metadataMode,worldRoot,runtimePin,
+   managedRegistration:{
+    authorizeIntent:args=>coordinator.authorizeIntent(args),
+    readClientContext:request=>{
+     const entry=requests.get(request);
+     if(!entry?.client||!sessions.resolve(entry.token))fail('MASTER_SESSION_REQUIRED');
+     return entry.client;
+    }
+   }
+  });
+  resolver=createPlatformOwnerBindingResolver({
+   readMasterIdentity:request=>{const entry=requests.get(request);return entry?sessions.resolve(entry.token):null},
+   readActiveStreet:initializer.readActiveStreet,intentStore:bindings
+  });
+  coordinator=createManagedRegistrationCoordinator({intentStore:bindings,resolveScope:resolver.resolveScope,readPublisher:initializer.readManagedRegistrationPort});
+ }catch(error){
+  // Never delete or reinitialize a partially created namespace. An uncertain
+  // ledger may retain its lock for inspection under the existing protocol.
+  for(const part of [initializer,bindings,sessions,accounts])try{part?.close()}catch{}
+  throw error;
+ }
+ let closed=false,inflight=0;
+ function ready(){if(closed)fail('PLATFORM_SERVICE_CLOSED')}
+ async function run(action){ready();inflight++;try{return await action()}finally{inflight--}}
+ function request(token,client=null){
+  ready();
+  if(!sessions.resolve(token))fail('MASTER_SESSION_REQUIRED');
+  const handle=Object.freeze({});
+  requests.set(handle,{token,client});return handle;
+ }
+ function selection(input){
+  if(!exact(input,['operatingStreetId'])||!street(input.operatingStreetId))fail('INVALID_STREET_SELECTION');
+  return Object.freeze({...input});
+ }
+ function describe(handle,input){
+  const selected=selection(input),args={request:handle,...selected};
+  const scope=resolver.resolveScope(args);
+  if(!scope)fail('PLATFORM_REGISTRATION_SCOPE_DENIED');
+  const row=bindings.listIntents().find(r=>r.accountId===scope.accountId&&r.operatingStreetId===scope.operatingStreetId);
+  if(row&&row.worldId!==scope.worldId)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+  const binding=resolver.readAuthenticatedBinding(args);
+  if(row?.state==='committed'&&!binding)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+  return Object.freeze({operatingStreetId:scope.operatingStreetId,worldId:scope.worldId,
+   settingsVersionId:scope.settingsVersionId,lifecycleRevision:scope.lifecycleRevision,
+   registrationState:row?.state??'unbound',binding});
+ }
+ function close(){
+  if(closed)return;
+  if(inflight)fail('PLATFORM_SERVICE_BUSY');
+  // Existing initializer refuses while any D handle is live.
+  initializer.close();
+  closed=true;sessions.close();
+  // Attempt both releases even if one ledger requires operator recovery.
+  let error;
+  for(const part of [bindings,accounts])try{part.close()}catch(e){error??=e}
+  if(error)throw error;
+ }
+ // Trusted deployment code alone receives this service. A future HTTP adapter
+ // must derive client context from transport and never dispatch arbitrary
+ // method names or pass request bodies as administrator context.
+ return Object.freeze({
+  registerMaster:credentials=>run(()=>accounts.register(credentials)),
+  loginMaster:credentials=>run(()=>sessions.login(credentials)),
+  logoutMaster:token=>{ready();return sessions.logout(token)},
+  readMaster:token=>{ready();return sessions.resolve(token)},
+  listStreets:token=>{
+   const handle=request(token);
+   return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
+  },
+  selectStreet:(token,input)=>describe(request(token),input),
+  registerShop:(token,input,body,trustedClient)=>run(()=>{
+   const handle=request(token,clientContext(trustedClient));
+   return coordinator.register({request:handle,selection:selection(input),body});
+  }),
+  reconcileShop:(token,input)=>run(()=>{
+   const handle=request(token);
+   return coordinator.reconcile({request:handle,selection:selection(input)});
+  }),
+  openStreet:(context,input)=>run(()=>initializer.openStreet(context,input)),
+  serveStreet:(context,input)=>run(()=>initializer.serveVerifiedStreet(context,input)),
+  activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
+  listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
+  planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
+  readLiveSchedule:(context,input)=>{ready();return initializer.readVerifiedLiveSchedule(context,input)},
+  readStoppedSchedule:(context,input)=>run(()=>initializer.readVerifiedStoppedSchedule(context,input)),
+  close
+ });
+}
