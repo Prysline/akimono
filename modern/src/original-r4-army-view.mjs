@@ -36,12 +36,28 @@ function sourceOptions(values,maximum){
   return options;
 }
 export function describeR4ArmyView({reviewed,world,armyBytes}){
+  return describeArmy({reviewed,world,armyBytes,actor:null});
+}
+// Only the server's authenticated stable owner; never remap to legacy ID1.
+export function describeR4StableAccountArmyView({reviewed,world,actor}){
+  if(!actor||world?.shops?.length!==1||actor.shopId<100||
+     actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
+     actor.shopId!==world.shops[0].id||actor.ownerName!==world.shops[0].name)
+    fail('trusted stable owner context required');
+  if(world.period?.disk?.source!=='r4-independent-source-disk.v1'||
+     !world.period.disk.live||Object.hasOwn(world.period.disk.live,'army.cgi')||
+     world.shops[0].guild!==''||world.period.town?.leader!==0||
+     world.period.town?.army!==0||world.period.town?.robinb!==0||world.period.eventState?.rebel)
+    fail('independent absent army scope required');
+  return describeArmy({reviewed,world,armyBytes:null,actor});
+}
+function describeArmy({reviewed,world,armyBytes,actor}){
   if(!reviews.has(reviewed))fail('source review required');
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||
      !safe(world.nowSeconds)||!safe(world.revision)||!Array.isArray(world.shops)||world.shops.length!==1)
     fail('explicit independent shop context required');
   const shop=world.shops[0],events=world.period?.eventState;
-  if(!plain(shop)||shop.id!==1||shop.status!==1||!safe(shop.dignity)||
+  if(!plain(shop)||shop.id!==(actor===null?1:actor.shopId)||shop.status!==1||!safe(shop.dignity)||
      !safe(shop.dignity*1000)||!safe(shop.time)||!Number.isSafeInteger(shop.money))
     fail('active shop dignity, money and clock required');
   // The original facility reads only rebel from DTevent; normal market
