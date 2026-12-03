@@ -90,6 +90,12 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    const chosen=prior?registry.validateStreetRequest(context,{operatingStreetId,settingsVersionId,worldId:prior.worldId}):candidate;
    return intentStore.reserve(chosen);
   });
+  if(identity.state==='active'){
+   registry.listStreets(context);
+   const current=verifiedRow(operatingStreetId);
+   if(current.state!=='active'||JSON.stringify(current)!==JSON.stringify(identity))fail('STREET_INTENT_CONFLICT');
+   return activeResult(current);
+  }
   // The existing coordinator owns the real inspect/initialize/reconcile
   // sequence and repeats authorization after waiting for its lease.
   return coordinator.prepare(context,{operatingStreetId,settingsVersionId,worldId:identity.worldId});
@@ -113,7 +119,8 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   return intentStore.withStreetLease(id,async()=>{
    registry.listStreets(context);
    const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
-   if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+   if(!row||!['verified','active'].includes(row.state))fail('STREET_INITIALIZATION_REQUIRED');
+   if(row.state==='active'&&managed===null)fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
    if(serving.has(id))fail('PLATFORM_STREET_ALREADY_SERVING');
    checkRoot();
    const opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
@@ -150,7 +157,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     function requireLive(){
      if(livePorts.get(id)?.opened!==opened)fail('PLATFORM_LIVE_PORT_REVOKED');
      const current=verifiedRow(id);
-     if(JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
+     if(current.state!=='active'||!sameInitial(current,row))fail('STREET_NOT_ACTIVE');
     }
     // Do not publish private ports in the externally usable serving handle.
     livePorts.set(id,Object.freeze({opened,
@@ -174,6 +181,43 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   });
  }
 
+ const identityKeys=['operatingStreetId','settingsVersionId','ruleModuleId','worldId'];
+ const identityOf=row=>Object.freeze(Object.fromEntries(identityKeys.map(k=>[k,row[k]])));
+ const sameInitial=(a,b)=>identityKeys.every(k=>a[k]===b[k])&&JSON.stringify(a.receipt)===JSON.stringify(b.receipt);
+ const activeResult=row=>Object.freeze({state:'active',receipt:row.receipt,activationReceipt:row.activationReceipt,lifecycleRevision:row.lifecycleRevision});
+ // First explicit activation is a durable E metadata CAS only after the
+ // exact managed D process has proved its original committed initialization.
+ // Running, verified, and active are deliberately distinct.
+ async function activateStreet(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_ACTIVATION_REQUEST');
+  const id=request.operatingStreetId;
+  return intentStore.withStreetLease(id,()=>{
+   registry.listStreets(context);
+   const row=verifiedRow(id),live=livePorts.get(id);
+   if(!live?.registration||typeof live.opened.readCommittedSchedule!=='function')fail('D_MANAGED_SERVER_PORTS_UNAVAILABLE');
+   const v=checkedSchedule(row,live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId}));
+   registry.listStreets(context);
+   if(livePorts.get(id)!==live||JSON.stringify(verifiedRow(id))!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
+   const identity=identityOf(row);
+   const activated=intentStore.activate(identity,{...identity,generation:v.generation,revision:v.worldRevision});
+   return activeResult(activated);
+  });
+ }
+ // Server-private catalog reads, not a user authentication API. A persisted
+ // active row can be stopped; operation execution still requires a live D port.
+ function readActiveStreet(id){
+  if(typeof id!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id))fail('INVALID_OPERATING_STREET_ID');
+  checkRoot();
+  const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+  return row?.state==='active'?Object.freeze({...identityOf(row),state:'active',lifecycleRevision:row.lifecycleRevision}):null;
+ }
+ function listActiveStreets(context){
+  registry.listStreets(context);checkRoot();
+  return Object.freeze(intentStore.listIntents().filter(r=>r.state==='active').map(r=>Object.freeze({
+   operatingStreetId:r.operatingStreetId,worldId:r.worldId,ruleModuleId:r.ruleModuleId,state:'active',lifecycleRevision:r.lifecycleRevision
+  })));
+ }
  function checkedSchedule(row,v){
   if(!exact(v,['worldId','ruleModuleId','worldRevision','generation','nextSourceCheckAtSeconds','nextSettlementAtSeconds','settledCount','lastSettledBoundarySeconds','state'])||
      v.worldId!==row.worldId||v.ruleModuleId!==row.ruleModuleId||v.state!=='verified'||
@@ -190,7 +234,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  function verifiedRow(id){
   checkRoot();
   const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
-  if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+  if(!row||!['verified','active'].includes(row.state))fail('STREET_INITIALIZATION_REQUIRED');
   return row;
  }
  // Trusted E coordinator port only; the coordinator separately authenticates
@@ -200,6 +244,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
      scope.state!=='active'||!Number.isSafeInteger(scope.lifecycleRevision)||scope.lifecycleRevision<1)
    fail('PLATFORM_REGISTRATION_SCOPE_DENIED');
   const row=verifiedRow(scope.operatingStreetId),live=livePorts.get(row.operatingStreetId);
+  if(row.state!=='active'||row.lifecycleRevision!==scope.lifecycleRevision)fail('STREET_NOT_ACTIVE');
   if(row.worldId!==scope.worldId||row.ruleModuleId!==scope.ruleModuleId||row.settingsVersionId!==scope.settingsVersionId||
      !live?.registration)fail('D_MANAGED_REGISTRATION_UNAVAILABLE');
   return live.registration;
@@ -226,7 +271,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   return intentStore.withStreetLease(id,async()=>{
    registry.listStreets(context);
    const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
-   if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+   if(!row||!['verified','active'].includes(row.state))fail('STREET_INITIALIZATION_REQUIRED');
    if(serving.has(id))fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
    checkRoot();
    const v=await accountRuntime.readReservedAccountWorldSchedule({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin});
@@ -240,5 +285,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
 }
