@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
 const target=process.env.C115_TARGET;
-assert.ok(['D101','D102','D103.1','D106'].includes(target),'explicit exact candidate label required');
+assert.ok(['D101','D102','D103.1','D106','D110'].includes(target),'explicit exact candidate label required');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
 assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
@@ -73,6 +73,13 @@ try{
   assert.equal(await status(origin),1);
   browser=await chromium.launch({headless:true});
   let context=await browser.newContext(),page=await pageFor(origin,context);
+  const streetRoute='/api/account/street-lists';
+  const streetGet=async(suffix='')=>page.evaluate(async url=>{
+    const response=await fetch(url,{cache:'no-store'});
+    return {status:response.status,json:await response.json()};
+  },streetRoute+suffix);
+  const streetReadEnabled=target==='D110';
+  if(streetReadEnabled)assert.equal((await streetGet()).status,401);
   stage='registration';
   await page.locator('#account-register input[name=ownerName]').fill('auditowner');
   await page.locator('#account-register input[name=shopName]').fill('audit shop');
@@ -94,6 +101,47 @@ try{
     const d=await page.evaluate(async()=>{const r=await fetch('/api/account/commerce',{cache:'no-store'});return {status:r.status,json:await r.json()};});
     assert.equal(d.status,200);assert.equal(d.json.shop.id,100);return d.json;
   };
+  const streetBytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n))));
+  async function checkStreetLists(state,listed){
+    if(!streetReadEnabled)return;
+    const before=await streetBytes(), response=await streetGet();
+    assert.equal(response.status,200);
+    const dto=response.json;
+    assert.equal(dto.code,'STREET_LISTS');
+    assert.equal(dto.revision,state.revision);
+    assert.equal(dto.scope,'stable-independent-desktop');
+    assert.equal(dto.peerPurchaseAvailable,false);
+    assert.equal(dto.products.committable,false);
+    assert.equal(dto.shops.committable,false);
+    assert.deepEqual(dto.products.itemOptions,listed?[0,79]:[0]);
+    assert.equal(dto.products.rows.length,listed?1:0);
+    assert.equal(dto.shops.groups.length,1);
+    const group=dto.shops.groups[0];
+    assert.equal(group.shopId,state.shop.id);
+    assert.equal(group.shopname,'audit shop');
+    assert.equal(group.rows.length,listed?1:0);
+    if(listed){
+      const stock=state.warehouse.rows.find(x=>x.itemId===79).count;
+      assert.ok(stock>0);
+      for(const row of [dto.products.rows[0],group.rows[0]]){
+        assert.equal(row.shopId,state.shop.id);
+        assert.equal(row.shopname,'audit shop');
+        assert.equal(row.slot,0);
+        assert.equal(row.itemId,79);
+        assert.equal(row.price,state.shop.prices[0]);
+        assert.equal(row.stock,stock);
+        assert.equal(row.buy,null);
+        assert.equal(row.sourceBuyIntent.buy,[state.shop.id,0,79].join('!'));
+      }
+      assert.equal(group.rows[0].sourceBuyIntent.bk,'p!0');
+    }
+    for(const key of ['ownerName','nowSeconds','money','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','lastlogin'])
+      assert.ok(!JSON.stringify(dto).includes('"'+key+'"'),key);
+    assert.equal((await streetGet('?actor=100')).status,404);
+    assert.deepEqual(await streetBytes(),before);
+    assert.equal(await status(origin),state.revision);
+    log('STREET_LISTS_READ',{stage,revision:state.revision,listed,price:listed?state.shop.prices[0]:null,publication:false});
+  }
   const itemRow=name=>page.locator('#account-warehouse-rows tr').filter({has:page.getByText(name,{exact:true})});
   const useRow=offer=>page.locator('#account-use-rows .postal-field').filter({has:page.getByText(offer.itemName+'：'+offer.useName+'　持有 '+offer.owned+'　費用 '+offer.moneyPerUse+' G／次　時間 '+offer.timePerUseSeconds+' 秒／次',{exact:true})});
   async function mutateAt(button,endpoint,body){
@@ -121,6 +169,7 @@ try{
   stage='actual initial commerce DTO';
   let state=await readCommerce();
   assert.equal(state.revision,3);
+  await checkStreetLists(state,false);
   assert.equal(state.ownerClock.remainingSeconds,43200);
   assert.equal(state.ownerClock.remainingSeconds,state.nowSeconds-state.shop.time);
   assert.equal(await page.locator('#account-time').innerText(),state.ownerClock.label+(state.sweep?'（掃除可用 '+state.sweep.availableHours+' 小時）':''));
@@ -177,6 +226,7 @@ try{
   assert.equal(state.shop.money,beforeListing.shop.money);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,beforeListing.warehouse.rows.find(x=>x.itemId===79).count);
   assert.equal(state.shop.time,beforeListing.shop.time+600);
+  await checkStreetLists(state,true);
   stage='source legal repricing';
   const beforeReprice=state;
   await gift.locator('select[aria-label="展示架"]').selectOption('0');
@@ -187,12 +237,14 @@ try{
   assert.equal(state.shop.money,beforeReprice.shop.money);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,beforeReprice.warehouse.rows.find(x=>x.itemId===79).count);
   assert.equal(state.shop.time,beforeReprice.shop.time+600);
+  await checkStreetLists(state,true);
   const beforeRemove=state;
   result=await mutateAt(page.locator('#account-shelves-rows').getByRole('button',{name:'停止陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:0,per:100,priceOverride:0});
   assert.equal(result.details.displayedItemId,0);
   state=await readCommerce();
   assert.equal(state.shop.showcase[0],0);assert.equal(state.shop.prices[0],0);
   assert.equal(state.shop.money,beforeRemove.shop.money);assert.equal(state.shop.time,beforeRemove.shop.time+600);
+  await checkStreetLists(state,false);
   stage='reviewed #63 expansion';
   const resize=state.useOffers.find(o=>o.itemId===63&&o.useId===1);
   result=await useAt(resize,'use',state.revision);
@@ -229,11 +281,13 @@ try{
   context=await browser.newContext();await context.addCookies([{...retained,domain:'127.0.0.1'}]);
   page=await pageFor(origin,context);
   assert.equal(await page.locator('#account-owner').isVisible(),false);
+  if(streetReadEnabled)assert.equal((await streetGet()).status,401);
   assert.equal((await login(page,origin,'auditpass',200)).revision,before.revision+1);
   await page.locator('#account-owner').waitFor({state:'visible'});
   state=await readCommerce();
   assert.deepEqual(state.shop,before.shop);assert.deepEqual(state.warehouse,before.warehouse);
   assert.deepEqual(state.showcase,before.showcase);assert.deepEqual(state.balance,before.balance);
+  await checkStreetLists(state,false);
   await secretFree(page);
   stage='continued purchase after restart';
   const beforeContinuedBuy=state;
@@ -252,6 +306,7 @@ try{
   await page.locator('#account-guest').waitFor({state:'visible'});
   assert.equal(await status(origin),state.revision);
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
+  if(streetReadEnabled)assert.equal((await streetGet()).status,401);
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','showcase','use','discard','discard','sweep','login','buy','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
   for(const path of paths.keys())assert.ok(served.includes(path),path);

@@ -70,9 +70,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: F73
-            sha: 3f18d241b41f57cce2194b81584d9efba3ae0c85
-            tree: d738da526f1cc5c6f997ee191700e5904eca5985
+          - target: F77
+            sha: 3e928f6e6149498bd5cd56e81e37c8dde4cf41b8
+            tree: 34e434bc64396f70ebb3ca0dba398f15fbba8c8a
     steps:
       - uses: actions/checkout@v4
         with:
