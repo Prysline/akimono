@@ -572,7 +572,7 @@ test('B integration: guest and canonical source street list selectors use the co
  commerce=(await c.call(a+'/commerce')).json;
  const files=['world-a.json','world-b.json'].map(n=>join(directory,n));
  const bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
- const before=await bytes(),owner=await c.call(route),pub=await visitor.call(publicRoute);
+ const before=await bytes(),owner=await c.call(route+'?tp=0'),pub=await visitor.call(publicRoute);
  assert.equal(owner.status,200);assert.equal(pub.status,200);
  assert.equal(owner.json.guest,false);assert.equal(pub.json.guest,true);
  assert.equal(pub.json.revision,commerce.revision);assert.equal(pub.json.peerPurchaseAvailable,false);
@@ -776,4 +776,93 @@ test('D111 versioned managed reserved factory rejects missing admission before t
  assert.deepEqual(await restarted.registerPlatformOwner(args),{ok:true,code:'PLATFORM_REGISTRATION_ALREADY_COMMITTED',receipt});
  assert.equal(restarted.readCommittedSchedule(scope).generation,2);
  await restarted.close();
+});
+
+test('B integration: lord public and owner views read actual committed city, original absent army, ACL and restart',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-b-lord-read-'));
+ const children=[];const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
+ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const first=start(),origin=await first.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/lord',publicRoute=route+'/public';
+ const initial=await guest.call(publicRoute);
+ assert.equal(initial.status,200);assert.equal(initial.json.revision,1);
+ assert.equal(initial.json.guest,true);assert.equal(initial.json.leader.kind,'npc');
+ assert.equal((await guest.call(route)).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
+ const before=await bytes(),slot=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(slot.world);
+ const lines=world.period.disk.live['play.cgi'].bytes.split('\n'),[people,,,taxRate,state]=lines[1].split(',');
+ const keys=['leader','money','in','out','develop','devem','safety','safem','army','robina','robinb'];
+ const town=Object.fromEntries(state.split(':').map((x,i)=>[keys[i],Number(x)]));
+ assert.deepEqual(town,world.period.town);
+ assert.equal(Object.hasOwn(world.period.disk.live,'army.cgi'),false);
+ assert.equal(town.leader,0);assert.equal(town.army,0);assert.equal(Number(taxRate),0);
+ const owner=await c.call(route),pub=await guest.call(publicRoute);
+ assert.equal(owner.status,200);assert.equal(pub.status,200);
+ const dto=owner.json;
+ assert.deepEqual(pub.json,{...dto,guest:true});assert.equal(dto.revision,world.revision);
+ assert.equal(dto.code,'LORD_PUBLIC_VIEW');assert.equal(dto.scope,'stable-independent-unled-desktop');
+ assert.equal(dto.officeAvailable,false);assert.equal(dto.militaryMutationAvailable,false);
+ assert.equal(dto.committable,false);assert.deepEqual(dto.forms,[]);
+ assert.equal(dto.fiscal.people,Math.trunc(Number(people)/10));assert.equal(dto.fiscal.taxRate,Number(taxRate));
+ assert.equal(dto.military.guard.count,town.army+town.robina);
+ assert.equal(dto.military.status,'平穏');assert.equal(dto.military.rebel,null);
+ const {execFileSync}=await import('node:child_process');
+ const probe=fileURLToPath(new URL('./original-perl/b-account-lord-missing-army-probe.pl',import.meta.url));
+ for(const isGuest of [false,true]){
+   const oracle=JSON.parse(execFileSync('perl',[probe],{input:JSON.stringify({
+     view:'public',shops:world.shops,town,actorId:isGuest?null:world.shops[0].id,guest:isGuest,
+     taxRate:Number(taxRate),people:Number(people),userCount:world.shops.length,armyBytes:null,rebellion:false,mobile:false,
+     terms:['\\','','円','サラ金生活']}),encoding:'utf8',timeout:30000}));
+   assert.equal(oracle.armyExists,0);assert.equal(oracle.armyCount,0);assert.equal(oracle.riotCount,0);
+   const f=dto.fiscal,m=dto.military;
+   for(const label of [dto.leader.name,dto.leader.shopname,dto.leader.comment,f.people+'人',f.trend,f.purpose,f.money,f.taxBar.label,
+      f.income,f.expense,f.develop.label,f.safety.label,f.developmentBudget,f.safetyBudget,m.guard.label,m.upkeep,m.status])
+     assert.ok(oracle.html.includes(label),label);
+   assert.ok(!/<form\b/i.test(oracle.html));
+ }
+ for(const query of ['actor=100','taxRate=40','army=10','guest=1'])assert.equal((await guest.call(publicRoute+'?'+query)).status,404);
+ assert.equal((await c.call(route,{expectedRevision:world.revision})).status,404);
+ assert.equal((await c.call(a+'/lord-office')).status,404);
+ assert.equal((await c.call(a+'/lord-command',{expectedRevision:world.revision})).status,404);
+ assert.equal((await c.call(publicRoute)).status,401);
+ for(const cookie of ['akimono_owner=','akimono_owner=invalid','akimono_owner='+'0'.repeat(64),'akimono_owner=invalid; akimono_owner='+'0'.repeat(64)]){
+   guest.setCookie(cookie);assert.equal((await guest.call(publicRoute)).status,401);assert.equal((await guest.call(route)).status,401);
+ }
+ guest.setCookie('');assert.equal((await guest.call(publicRoute,undefined,{origin:'https://invalid.example'})).status,403);
+ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,world.revision);
+ const cookie=c.getCookie();await first.stop();
+ const second=start(),next=client(await second.ready);next.setCookie(cookie);
+ assert.equal((await next.call(route)).status,401);
+ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ assert.deepEqual((await next.call(route)).json,{...dto,revision:dto.revision+1});
+});
+
+test('B cumulative: legacy owner wire, explicit selectors, palace and lord read one committed revision without mutation',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-b-cumulative-external-'));
+ const child=launch(directory);t.after(async()=>{await child.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await child.ready,c=client(origin),visitor=client(origin),a='/api/account',street=a+'/street-lists',lord=a+'/lord',palace=a+'/palace';
+ for(const route of [street+'/public',lord+'/public']){
+   const view=await visitor.call(route);assert.equal(view.status,200);assert.equal(view.json.revision,1);assert.equal(view.json.guest,true);
+ }
+ for(const route of [street,lord,palace])assert.equal((await visitor.call(route)).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const view=(await c.call(a+'/commerce')).json;
+ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
+ const before=await bytes();
+ const legacy=await c.call(street),extended=await c.call(street+'?tp=0'),publicStreet=await visitor.call(street+'/public'),palaceView=await c.call(palace),ownerLord=await c.call(lord),publicLord=await visitor.call(lord+'/public');
+ for(const response of [legacy,extended,publicStreet,palaceView,ownerLord,publicLord]){assert.equal(response.status,200);assert.equal(response.json.revision,view.revision);}
+ assert.deepEqual(Object.keys(legacy.json).sort(),['code','ok','peerPurchaseAvailable','products','revision','scope','shops']);
+ assert.deepEqual(Object.keys(legacy.json.products).sort(),['committable','itemOptions','pageInfo','rows','shopOptions']);
+ assert.deepEqual(Object.keys(legacy.json.shops).sort(),['committable','groups','itemOptions','pageInfo','shopOptions']);
+ const {guest,filters,typeChoices,products,shops,...base}=extended.json;
+ const narrow=({itemChoices,shopChoices,...x})=>x;
+ assert.equal(guest,false);assert.deepEqual(legacy.json,{...base,products:narrow(products),shops:narrow(shops)});
+ assert.equal(publicStreet.json.peerPurchaseAvailable,false);assert.equal(palaceView.json.submissionAvailable,false);
+ assert.equal(ownerLord.json.officeAvailable,false);assert.equal(publicLord.json.militaryMutationAvailable,false);
+ for(const route of [street+'/public',lord+'/public'])assert.equal((await c.call(route)).status,401);
+ for(const route of [street+'?actor=100',lord+'?tp=0',palace+'?tp=0'])assert.equal((await c.call(route)).status,404);
+ for(const route of [street,street+'?tp=0',lord,palace])assert.equal((await c.call(route,{})).status,404);
+ assert.equal((await c.call(a+'/status')).json.revision,view.revision);assert.deepEqual(await bytes(),before);
 });

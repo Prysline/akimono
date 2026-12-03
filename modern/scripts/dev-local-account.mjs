@@ -24,6 +24,7 @@ import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mj
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
 import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
+import {reviewAccountLord} from '../src/b-account-lord-read.mjs';
 
 const root=new URL('../../',import.meta.url);
 const sourcePaths={
@@ -34,6 +35,10 @@ const sourcePaths={
  originalStreetProductSource:'modern/tests/original-perl/pinned-shop-a.cgi',
  originalStreetShopSource:'modern/tests/original-perl/pinned-shop-b.cgi',
  originalStreetPageSource:'modern/tests/original-perl/pinned-street-shop-page.cgi',
+ originalLordPublicSource:'modern/tests/original-perl/pinned-lord-public.cgi',
+ originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
+ originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
+ originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
@@ -78,6 +83,7 @@ const streetListSourceStrings=sources=>({product:sources.originalStreetProductSo
 const palaceSourceStrings=sources=>({view:sources.originalPalaceViewSource,handler:sources.originalPalaceSubmitSource,
  palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
  detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
+const lordSourceStrings=s=>({public:s.originalLordPublicSource,army:s.originalArmySource,detail:s.originalDetailSource,custom:s.originalCustomSource,func:s.originalDataReadSource,config:s.originalConfigSource,office:s.originalLordOfficeSource,command:s.originalLordCommandSource,calc:s.originalBuyCalcSource,write:s.originalDataWriteSource});
 async function loadAccountRuntime(){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
@@ -90,6 +96,7 @@ if(streetModule.capabilities.includes('open-shop')||
  throw Error('account source capabilities missing');
  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
  reviewAccountPalace(palaceSourceStrings(sources));
+ reviewAccountLord(lordSourceStrings(sources));
 const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
  readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
 const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
@@ -249,7 +256,7 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;
  function requireServing(){
