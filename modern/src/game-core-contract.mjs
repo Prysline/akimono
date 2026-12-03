@@ -306,14 +306,17 @@ export function executeMemoryCommand({repository,streetModule,command}){
   if(!repository||typeof repository.read!=='function'||
      typeof repository.compareAndSwap!=='function')
     reject('WorldState adapter interface');
-  const proposed=applyGameCommand({world:repository.read(),command,streetModule});
+  const before=repository.read();
+  const proposed=applyGameCommand({world:before,command,streetModule});
   if(!proposed.ok)return proposed;
   const committed=repository.compareAndSwap({
     expectedRevision:command.expectedRevision,nextWorld:proposed.world,command,
     advanceSeconds:['advance-source-time',
       'advance-source-time-reviewed-events','advance-reviewed-world-time'].includes(command.kind)?
       (command.kind==='advance-reviewed-world-time'&&streetModule.reviewedStableSourceTime===true?
-        command.exactSeconds:command.minutes*60):0,
+        command.exactSeconds:command.minutes*60):
+       (command.kind==='register-owner'&&streetModule.reviewedRegistrationRequestClock===true&&Object.hasOwn(command,'observedAtSeconds')&&before.shops.length===0?
+         command.observedAtSeconds-before.nowSeconds:0),
   });
   if(!committed.ok)return committed;
   return answer(true,'COMMITTED',committed.world,proposed.details);

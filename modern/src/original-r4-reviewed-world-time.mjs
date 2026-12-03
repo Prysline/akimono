@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {firstRegistrationClock} from './original-r4-account-registration-command.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 /** Opt-in source-reviewed local normal-time command and exact CAS reviewer.
@@ -169,6 +170,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),
+    reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){
       validate(before);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
@@ -206,11 +208,11 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         remember(after);return true;
       }
       if(disk){
-        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street))||before.nowSeconds!==after.nowSeconds)fail('unreviewed independent ordinary transition');
+        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street))||after.nowSeconds!==firstRegistrationClock({world:before,command}))fail('unreviewed independent ordinary transition');
         const result=applyGameCommand({world:before,command,streetModule:street});
         if(!result.ok)fail('source ordinary replay rejected');
         const p=disk.finalize({before,command,applied:{shops:result.world.shops,market:result.world.market,period:result.world.period,receipt:result.details}});
-        if(!same({...before,shops:p.shops,market:p.market,period:p.period,revision:before.revision+1},after))fail('independent ordinary CAS replay mismatch');
+        if(!same({...before,shops:p.shops,market:p.market,period:p.period,nowSeconds:p.nowSeconds??before.nowSeconds,revision:before.revision+1},after))fail('independent ordinary CAS replay mismatch');
         remember(after);return true;
       }
       if(!enabledKinds.includes(command?.kind)||before.nowSeconds!==after.nowSeconds||

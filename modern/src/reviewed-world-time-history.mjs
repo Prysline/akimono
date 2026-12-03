@@ -5,6 +5,7 @@
  * server-authenticated checkpoint; never a new arbitrary fresh anchor.
  */
 import {createHash} from 'node:crypto';
+import {firstRegistrationClock,isRegistrationCommand} from './original-r4-account-registration-command.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {R4_HASH_POLICY,R4_COMMAND_HASH_POLICY} from './original-r4-perl-hash-replay.mjs';
@@ -93,7 +94,7 @@ export function appendReviewedWorldHistory({proof,before,command,result,isOrdina
     fail('successful next source revision required');
   const entry=command.kind===REVIEWED_WORLD_TIME_COMMAND?
     makeReviewedTimeHistoryEntry({before,command,result}):
-    (isOrdinaryCommand(command)&&verifyOrdinaryDraws(before,command)&&result.world.nowSeconds===before.nowSeconds?
+    (isOrdinaryCommand(command)&&verifyOrdinaryDraws(before,command)&&result.world.nowSeconds===firstRegistrationClock({world:before,command})?
       structuredClone(command):fail('ordinary source command/draw or clock not reviewed'));
   let next={...proof,commands:[...proof.commands,entry]};
   if(continuation&&(next.commands.length>MAX_REVIEWED_HISTORY_COMMANDS||Buffer.byteLength(JSON.stringify(next))>MAX_REVIEWED_HISTORY_WIRE_BYTES)){
@@ -113,14 +114,21 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
   if(encodeMemorySnapshot(anchor)!==proof.anchor||anchor.worldId!==world.worldId||
      anchor.streetId!==world.streetId||anchor.revision+proof.commands.length!==world.revision)
     fail('anchor identity, canonical wire or revision lineage');
-  let elapsed=0;
+  let clock=anchor.nowSeconds;
   for(const entry of proof.commands){
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
-      elapsed+=entry.exactSeconds??entry.minutes*60;
-    }else if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
+      clock+=entry.exactSeconds??entry.minutes*60;
+    }else{
+      if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
+      if(entry.kind==='register-owner'&&Object.hasOwn(entry,'observedAtSeconds')){
+        if(streetModule.reviewedRegistrationRequestClock!==true||!isRegistrationCommand(entry)||entry.observedAtSeconds<clock)fail('unreviewed registration clock lineage');
+        clock=entry.observedAtSeconds;
+      }
+    }
+    if(!integer(clock))fail('invalid source clock lineage');
   }
-  if(!integer(elapsed)||anchor.nowSeconds+elapsed!==world.nowSeconds)fail('forged elapsed clock lineage');
+  if(clock!==world.nowSeconds)fail('forged elapsed clock lineage');
   if(proof.anchorKind==='fresh'){
     if(anchor.revision!==1||anchor.shops.length!==0)fail('fresh anchor shape');
     const seed=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:anchor.worldId,nowSeconds:anchor.nowSeconds}),streetModule});
@@ -138,7 +146,7 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
       const before=repository.read();
       if(!verifyOrdinaryDraws(before,entry))fail('ordinary source RNG mismatch');
       const result=executeMemoryCommand({repository,streetModule,command:entry});
-      if(!result.ok||result.world.nowSeconds!==before.nowSeconds)fail('ordinary source replay rejected or changed clock');
+      if(!result.ok||result.world.nowSeconds!==firstRegistrationClock({world:before,command:entry}))fail('ordinary source replay rejected or changed clock');
     }
   }
   if(encodeMemorySnapshot(repository.read())!==encodeMemorySnapshot(world))fail('full replayed WorldState differs from saved checkpoint');

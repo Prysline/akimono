@@ -3,6 +3,7 @@
  * No original account/session, dragon or guild membership is manufactured.
  */
 import {createHash} from 'node:crypto';
+import {firstRegistrationClock} from './original-r4-account-registration-command.mjs';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
 import {isStableShowcaseResizeUseCommand,projectStableShowcaseResizeLogRows} from './original-r4-stable-showcase-resize-use.mjs';
 import {isStableBookWorkUseCommand,projectStableBookWorkLogRows} from './original-r4-stable-book-work-use.mjs';
@@ -146,7 +147,9 @@ export function createIndependentDiskProjection({sources,sort,street}){
          applied.receipt.action!=='owner-login')fail('source login is read-only game state');
       return {...applied,market:before.market,period:before.period};
     }
-    const now=applied.nowSeconds??before.nowSeconds;
+    const clockedRegistration=command.kind==='register-owner'&&Object.hasOwn(command,'observedAtSeconds');
+    if(clockedRegistration&&!stableAccount)fail('stable registration clock required');
+    const now=clockedRegistration?firstRegistrationClock({world:before,command}):(applied.nowSeconds??before.nowSeconds);
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
@@ -212,7 +215,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
       if(![0,1].includes(crossings))fail('one source boundary per command');
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds:now,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
-    const next={...applied,shops,period:{...period,disk:d}};
+    const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
     validate({...after,period:next.period});
     return next;
   }

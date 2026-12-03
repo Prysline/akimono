@@ -39,12 +39,22 @@ function header(r,world){
  return {lasttime:parsed.lasttime,nextid:parsed.nextid,blockip:parsed.blockip};
 }
 export function isRegistrationCommand(command){
- return exact(command,['kind','expectedRevision','shopId','ownerName','shopName','icon','sourceIpToken'])&&
+ const keys=['kind','expectedRevision','shopId','ownerName','shopName','icon','sourceIpToken'];
+ const clocked=command&&Object.hasOwn(command,'observedAtSeconds');
+ return exact(command,clocked?[...keys,'observedAtSeconds']:keys)&&
+  (!clocked||(Number.isSafeInteger(command.observedAtSeconds)&&command.observedAtSeconds>=43200))&&
   command.kind==='register-owner'&&Number.isSafeInteger(command.expectedRevision)&&command.expectedRevision>=1&&
   Number.isSafeInteger(command.shopId)&&command.shopId>=100&&Number.isSafeInteger(command.icon)&&command.icon>=0&&
   typeof command.ownerName==='string'&&typeof command.shopName==='string'&&token(command.sourceIpToken);
 }
-export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken}){
+// First registration only: reset DTlasttime to the observed request NOW_TIME.
+// The old exact command shape is retained for historical controlled replays.
+export function firstRegistrationClock({world,command}){
+ if(command?.kind!=='register-owner'||!Object.hasOwn(command,'observedAtSeconds'))return world.nowSeconds;
+ if(!isRegistrationCommand(command)||world.shops.length!==0||world.period?.settledCount!==0||command.observedAtSeconds<world.nowSeconds)fail();
+ return command.observedAtSeconds;
+}
+export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds}){
  const r=reviews.get(reviewed);if(!r||!token(sourceIpToken))fail();
  const deny=code=>({ok:false,code});
  if(!exact(body,['expectedRevision','ownerName','shopName','icon','password','confirmation'])||
@@ -61,14 +71,16 @@ export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ow
  const lookup=projectOriginalRegistrationLookup({review:r.lookup,kind:'double-name',currentTown:'street',otherDir:[],files:{street:records.map(x=>({ip:x.ip,shopName:x.shopName}))},otherTownBlockEnabled:false,value:shopName});
  if(lookup.matchCount)return deny('SHOP_NAME_EXISTS');
  if(world.shops.length!==0)return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
- return {ok:true,command:{kind:'register-owner',expectedRevision:world.revision,shopId:h.nextid,ownerName,shopName,icon,sourceIpToken}};
+ const command={kind:'register-owner',expectedRevision:world.revision,shopId:h.nextid,ownerName,shopName,icon,sourceIpToken,...(observedAtSeconds===undefined?{}:{observedAtSeconds})};
+ firstRegistrationClock({world,command});
+ return {ok:true,command};
 }
 export function projectOriginalRegistrationCommand({reviewed,world,command}){
  const r=reviews.get(reviewed);
  if(!r||!isRegistrationCommand(command)||command.expectedRevision!==world.revision||world.shops.length!==0||!names(r,command.ownerName,command.shopName))fail();
  const h=header(r,world);
  if(command.shopId!==h.nextid||h.blockip===command.sourceIpToken)fail();
- const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:world.nowSeconds,identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
+ const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:firstRegistrationClock({world,command}),identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
  const {moneystock,...shop}=projected.shop; // runtime-only original scalar
  return {shops:[shop],receipt:{action:'register-owner',shopId:shop.id}};
 }
