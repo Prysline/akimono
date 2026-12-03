@@ -36,6 +36,9 @@ jobs:
       - name: A53 A55 original newspaper and query differential
         working-directory: modern
         run: node --test tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-news-query.test.mjs
+      - name: F100 A45 A46 original ranking and owner information differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-news-ranking.test.mjs
       - name: B cumulative external read source differential
         working-directory: modern
         run: node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs

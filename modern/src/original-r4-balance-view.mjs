@@ -50,3 +50,28 @@ export function describeOriginalBalance({reviewed,world}){
   accruedMaintenance,shelfMaintenance,previousMaintenance,previousTax,baseTaxRate,taxModeLabel:['','（免稅）','（倍稅）'][taxMode],
   totalExperiencePercent:Math.trunc(exp.reduce((a,b)=>a+b,0)/10),jobName:job?reviewed.jobs[job]:'自由業',dignityName:reviewed.names[level],dignity,rankingCount};
 }
+
+/** Shared pinned dignity definitions, including the common zero level. */
+export function readOriginalDignityConfig(configSource){
+ if(typeof configSource!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(configSource)+'\0').update(configSource).digest('hex')!==pins.configSource)fail('source drift configSource');
+ const names=[...configSource.match(/@DIGNITY=\([\s\S]*?\);/)?.[0].matchAll(/"([^"]+)"/g)??[]].map(x=>x[1]);
+ const points=configSource.match(/@DIG_POINT=\([^\n]*\n\s*([\d,]+)\s*\);/)?.[1].split(',').map(Number);
+ if(names.length!==7||points?.length!==7||points.some((v,i)=>!safe(v)||i&&v<=points[i-1])||points[0]!==0)fail('frozen dignity arrays');
+ return Object.freeze({names:Object.freeze(names),points:Object.freeze(points)});
+}
+export function sourceDignityLevel(dignity,points){
+ if(!safe(dignity)||!Array.isArray(points)||points.length!==7)fail('source dignity points');
+ let level=0;
+ for(let i=1;i<points.length;i++){if(dignity<points[i])break;level=i;}
+ return level;
+}
+
+/** Shared owner-only clock presentation. Not an authorization or time mutation. */
+export function projectOriginalOwnerClockFields({nowSeconds,time,maxStockSeconds=72*3600}){
+  const remaining=nowSeconds-time;
+  if(![nowSeconds,time,remaining,maxStockSeconds].every(Number.isSafeInteger)||maxStockSeconds<0)fail('source owner clock values');
+  const displaySeconds=remaining<0?-remaining:Math.min(remaining,maxStockSeconds);
+  const label=formatOriginalBalanceDuration(displaySeconds);
+  return {source:'r4-frozen-owner-clock.v1',remainingSeconds:remaining,displaySeconds,
+    label:remaining<0?'距離可以行動還有 '+label:label};
+}
