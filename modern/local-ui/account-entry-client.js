@@ -232,6 +232,19 @@ function wholesaleMarketView(v){
  if(offers.some(o=>!m.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)))return null;
  return {kind:'ok',revision:v.revision,title:m.title,guest:m.guest,page:m.page,pageMax:m.pageMax,pageNumbers:[...m.pageNumbers],rows:m.rows.map(r=>({itemId:r.itemId,name:r.name,typeId:r.typeId,shelf:r.shelf,priceText:r.priceText,stockText:r.stockText,ownedText:r.ownedText})),offers};
 }
+// F80: D110 committed single active shop, desktop, read-only. Never promote sourceBuyIntent to an action.
+function streetListsView(v){
+ if(!exact(v,'code,ok,peerPurchaseAvailable,products,revision,scope,shops')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false)return null;
+ const p=v.products,s=v.shops;
+ const meta=x=>plain(x)&&x.committable===false&&Array.isArray(x.pageInfo)&&x.pageInfo.length===6&&x.pageInfo.every(Number.isSafeInteger)&&x.pageInfo[0]===0&&x.pageInfo[5]===0&&Array.isArray(x.itemOptions)&&x.itemOptions[0]===0&&x.itemOptions.slice(1).every(itemId)&&Array.isArray(x.shopOptions)&&x.shopOptions.length===0;
+ if(!exact(p,'committable,itemOptions,pageInfo,rows,shopOptions')||!exact(s,'committable,groups,itemOptions,pageInfo,shopOptions')||!meta(p)||!meta(s)||!Array.isArray(p.rows)||!Array.isArray(s.groups)||s.groups.length!==1)return null;
+ const g=s.groups[0];
+ if(!exact(g,'guild,rank,rows,shopId,shopname')||!integer(g.shopId)||g.shopId<100||!label(g.shopname)||g.guild!==''||g.rank!==1||!Array.isArray(g.rows))return null;
+ const row=(r,product)=>exact(r,product?'buy,guild,itemId,itemType,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock':'buy,guild,itemId,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock')&&r.buy===null&&r.guild===''&&r.rank===1&&r.shopId===g.shopId&&r.shopname===g.shopname&&itemId(r.itemId)&&label(r.name)&&label(r.scale)&&integer(r.slot)&&integer(r.stock)&&integer(r.sold)&&integer(r.price)&&(!product||integer(r.itemType)&&r.itemType<=10)&&(r.stock===0?r.sourceBuyIntent===null:exact(r.sourceBuyIntent,'bk,buy')&&r.sourceBuyIntent.buy===r.shopId+'!'+r.slot+'!'+r.itemId&&r.sourceBuyIntent.bk===(product?'p2!0!0':'p!0'));
+ if(!p.rows.every(r=>row(r,true))||!g.rows.every(r=>row(r,false)))return null;
+ const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname});
+ return {kind:'ok',revision:v.revision,shopId:g.shopId,shopname:g.shopname,rank:g.rank,products:p.rows.map(copy),shops:g.rows.map(copy)};
+}
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
    try{
@@ -258,6 +271,11 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     if(!integer(page))return uncertain();
     try{const response=await fetcher('/api/account/market?pg='+page,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?wholesaleMarketView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   streetLists:async()=>{
+    try{const response=await fetcher('/api/account/street-lists',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?streetListsView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    status:()=>request('status'),

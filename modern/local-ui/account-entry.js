@@ -21,6 +21,8 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
+ const streetOpen=$('account-street-lists-open');if(streetOpen)streetOpen.disabled=pending||mode!=='owner';
+ const streetPanel=$('account-street-lists-panel');if(streetPanel)for(const button of streetPanel.querySelectorAll('button'))button.disabled=pending||mode!=='owner';
  const publicOpen=$('account-public-market-open');if(publicOpen)publicOpen.disabled=pending||mode==='unknown';
  const publicPanel=$('account-public-market-panel');if(publicPanel)for(const input of publicPanel.querySelectorAll('input,select,button'))input.disabled=pending||mode==='unknown';
 }
@@ -77,6 +79,28 @@ async function showPublicMarket(page=0){
   rows.push([name,r.priceText,r.stockText,r.ownedText??'',action]);
  }
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
+}
+// F80 original shop-a/shop-b headings and cells (frozen core zh_TW).
+// D110 only supplies the current desktop owner's first unfiltered page.
+let streetListsRequest=0;
+async function showStreetLists(byShop=false){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-street-lists-panel');if(!panel)return;
+ const request=++streetListsRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取商店街…'));
+ const v=await api.streetLists();
+ if(request!==streetListsRequest||mode!=='owner')return;
+ panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));return;}
+ for(const [name,shop] of [['依商品顯示',false],['依店名顯示',true]]){
+  const button=element('button',name);button.type='button';button.addEventListener('click',()=>void showStreetLists(shop));panel.append(button);
+ }
+ const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
+ if(byShop){
+  panel.append(element('p','RANK '+v.rank+' '+v.shopname));
+  tableRows(panel,[],v.shops.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
+ }else tableRows(panel,[],v.products.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
+ paint();
 }
 function positive(raw){
  return /^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
@@ -316,6 +340,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
+ streetListsRequest++;const streetPanel=$('account-street-lists-panel');if(streetPanel){streetPanel.hidden=true;streetPanel.replaceChildren();}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -401,6 +426,7 @@ sweep.addEventListener('submit',e=>{
 });
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
+const streetListsOpen=$('account-street-lists-open');if(streetListsOpen)streetListsOpen.addEventListener('click',()=>void showStreetLists());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){
