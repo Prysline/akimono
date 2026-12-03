@@ -329,6 +329,24 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const narrow=({itemChoices,shopChoices,...rows})=>rows;
     return {...legacy,products:narrow(products),shops:narrow(shops)};
   }
+  function readMarketSurvey({request,guest=false,filters}={}){
+    assertAvailable();
+    if(!streetLists||typeof streetModule.describeMarketSurvey!=='function')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!filters||Object.keys(filters).sort().join(',')!=='itn,page,senditem,tp'||Object.values(filters).some(n=>!Number.isSafeInteger(n)||n<0)||filters.tp>10||filters.itn>79)return deny('BAD_REQUEST');
+    const world=read();let viewerId=null;
+    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
+    else{
+      let actor;
+      try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+      if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+         !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+      const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
+      if(!shop)return deny('OWNER_SESSION_DENIED');viewerId=shop.id;
+    }
+    const survey=streetModule.describeMarketSurvey(world,{...filters,viewerId});
+    return survey?{ok:true,code:'MARKET_SURVEY',revision:world.revision,guest,filters:{...filters},survey}:deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+  }
   function readPalace({request}={}){
     assertAvailable();
     if(!palaceReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -481,5 +499,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
 }

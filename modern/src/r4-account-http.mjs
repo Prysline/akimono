@@ -60,14 +60,31 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
   try{
    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+   const surveyPath=typeof req.url==='string'?/^\/api\/account\/(market-survey(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
    const streetPath=typeof req.url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&!surveyPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
    const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
    // client-controlled mobile bypass, session token in body or generic state.
    const request={token:token(req),client};
+   if(surveyPath){
+     if(typeof publisher.readMarketSurvey!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
+     const guest=surveyPath[1]==='market-survey/public';
+     if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+     const filters={page:0,tp:0,itn:0,senditem:0},seen=new Set();
+     if(surveyPath[2]!==undefined){
+       for(const pair of surveyPath[2].split('&')){
+         const match=/^(page|tp|itn|senditem)=(0|[1-9][0-9]*)$/.exec(pair);
+         if(!match||seen.has(match[1])||!Number.isSafeInteger(Number(match[2])))return deny(res,404,'NOT_FOUND');
+         seen.add(match[1]);filters[match[1]]=Number(match[2]);
+       }
+     }
+     if(filters.tp>10||filters.itn>79)return deny(res,404,'NOT_FOUND');
+     const result=publisher.readMarketSurvey({request,guest,filters});
+     return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+   }
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
      if(path==='/lord'||path==='/lord/public'){

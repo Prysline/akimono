@@ -24,6 +24,15 @@ function launch(directory){
  ready.catch(()=>{});
  return {child,ready,exited,async stop(){if(child.connected)child.disconnect();await exited;},stderr:()=>stderr};
 }
+function rawGet(origin,path){
+ return new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:Number(new URL(origin).port),path,method:'GET'},res=>{
+   const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('error',reject);res.on('end',()=>{
+    try{resolve({status:res.statusCode,json:JSON.parse(Buffer.concat(chunks).toString('utf8'))});}catch(error){reject(error);}
+   });
+  });req.on('error',reject);req.end();
+ });
+}
 function client(origin){
  let cookie='';
  return {setCookie:value=>{cookie=value;},getCookie:()=>cookie,async call(path,body,extra={}){
@@ -913,3 +922,41 @@ test('B cumulative: legacy owner wire, explicit selectors, palace and lord read 
  for(const route of [street,street+'?tp=0',lord,palace])assert.equal((await c.call(route,{})).status,404);
  assert.equal((await c.call(a+'/status')).json.revision,view.revision);assert.deepEqual(await bytes(),before);
 });
+
+test('D124 F88 native source market survey committed owner and guest reads',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-f88-survey-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/market-survey',pub=route+'/public';
+ const initial=await guest.call(pub);assert.equal(initial.status,200);assert.equal(initial.json.revision,1);assert.deepEqual(initial.json.survey.rows,[]);
+ assert.equal((await guest.call(route)).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ let v=(await c.call(a+'/commerce')).json;
+ assert.equal((await c.call(route)).json.survey.total,0);
+ assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
+ v=(await c.call(a+'/commerce')).json;
+ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+ const before=await bytes(),owner=await c.call(route),visitor=await guest.call(pub);
+ assert.equal(owner.status,200);assert.equal(visitor.status,200);
+ assert.equal(owner.json.revision,v.revision);assert.equal(visitor.json.revision,v.revision);
+ assert.equal(owner.json.guest,false);assert.equal(visitor.json.guest,true);
+ const s=owner.json.survey;assert.equal(s.source,'r4-frozen-market-survey.v1');assert.equal(s.total,1);
+ const row=s.rows[0];assert.equal(row.itemId,79);assert.equal(row.marketPrice,10000);assert.equal(row.lowestPrice,10000);assert.equal(row.highestPrice,10000);
+ assert.deepEqual(visitor.json.survey.rows,s.rows);
+ assert.equal(s.shopSearch.options.length,1);assert.equal(visitor.json.survey.shopSearch.options[1].shopId,v.shop.id);
+ const w=v.warehouse.marketItems.find(r=>r.itemId===79);assert.equal(row.supplyPoint,w.supplyPoint);
+ const filtered=await guest.call(pub+'?page=999&tp='+row.typeId+'&itn=79&senditem='+v.shop.id);
+ assert.equal(filtered.status,200);assert.equal(filtered.json.survey.page,0);assert.equal(filtered.json.survey.productSearch.options[1].selected,true);assert.equal(filtered.json.survey.shopSearch.options[1].selected,true);
+ for(const q of ['page=-1','tp=11','itn=80','tp=1&tp=2','actor=100','page=01','page=9007199254740992','x=0','']){
+  const response=await rawGet(origin,pub+'?'+q);assert.equal(response.status,404,'raw query '+JSON.stringify(q));
+  if(q!=='')assert.equal((await guest.call(pub+'?'+q)).status,404,'fetch query '+JSON.stringify(q));
+ }
+ assert.equal((await guest.call(pub)).status,200,'query-less public route remains valid');
+ assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
+ assert.equal((await guest.call(pub,{})).status,404);
+ for(const key of ['ownerName','money','ownerCredentials','careerProof','remoteaddr','passwordHash','count','owned','nowSeconds'])assert.ok(!JSON.stringify(visitor.json).includes('"'+key+'"'),key);
+ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,v.revision);
+ assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:0,per:100,priceOverride:0})).status,200);
+ assert.deepEqual((await guest.call(pub)).json.survey.rows,[]);
+});
+

@@ -10,7 +10,7 @@ import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-b
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 import {reviewOriginalBalanceView,describeOriginalBalance} from './original-r4-balance-view.mjs';
-import {reviewOriginalWarehouse,describeOriginalWarehouse,reviewOriginalMarketSurvey,describeOriginalOwnerWarehouse} from './original-r4-warehouse-view.mjs';
+import {reviewOriginalWarehouse,describeOriginalWarehouse,reviewOriginalMarketSurvey,describeOriginalOwnerWarehouse,describeOriginalMarketSurvey} from './original-r4-warehouse-view.mjs';
 import {reviewOriginalShowcaseView,describeOriginalShowcase} from './original-r4-showcase-view.mjs';
 import {reviewOriginalWholesaleVoucher,runReviewedWholesaleVoucher} from './original-r4-wholesale-voucher.mjs';
 import {independentCandidateWorld} from './original-r4-independent-world-disk.mjs';
@@ -801,6 +801,19 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const overlay={saleRules:Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}]))};
       if(ownerWarehouseReview)return describeOriginalOwnerWarehouse({reviewed:ownerWarehouseReview,shops:world.shops,ownerId:world.shops[0].id,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,limits:giftMap.limits});
       return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits});
+    }}:{}),
+    ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
+      if(!world?.period?.eventState||!Array.isArray(world.shops)||world.shops.length>1)return null;
+      // The existing ordinary EVENT validator requires exactly one shop.
+      // Empty committed bootstrap is separate: no stock, no EVENT, no owner.
+      if(!world.shops.length){
+        if(viewerId!==null||Object.keys(world.period.eventState).length!==0||world.period.settledCount!==0||world.events!==null)return null;
+      }else if(!knownOrdinaryEvents(world))return null;
+      const items=world.shops.length?commerceReadItems(world):null;
+      if(world.shops.length&&!items)return null;
+      // Empty street has no displayed shelves; no EVENT-derived price can be emitted.
+      const overlay={saleRules:items?Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}])):reviewedMarketToolMetadata.saleRules};
+      return describeOriginalMarketSurvey({reviewed:ownerWarehouseReview,shops:world.shops,viewerId,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,page,tp,itn,senditem,mobile:false});
     }}:{}),
     ...(balanceReview?{describeBalance(world){
       if(!commerceReadItems(world))return null;
