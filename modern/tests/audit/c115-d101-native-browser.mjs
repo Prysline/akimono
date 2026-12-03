@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
 const target=process.env.C115_TARGET;
-assert.ok(['D101','D102','D103.1'].includes(target),'explicit exact candidate label required');
+assert.ok(['D101','D102','D103.1','D106'].includes(target),'explicit exact candidate label required');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
 assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
