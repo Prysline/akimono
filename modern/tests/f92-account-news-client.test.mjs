@@ -9,3 +9,9 @@ test('F92 strict news client rejects private guest rows, raw wire and false revi
  const v=await read(dto());assert.equal(v.kind,'ok');assert.equal(v.rows[0].message,'禮物卷');
  for(const mutate of [v=>v.news.rows[0].private=true,v=>v.news.rows[0].wire='private',v=>v.news.rows[0].id=100,v=>v.news.search.keyword='other',v=>v.news.pageMax=1,v=>v.news.mobile=true]){const d=dto();mutate(d);assert.deepEqual(await read(d),{kind:'unknown'});}
 });
+
+test('F95 literal apostrophe survives browser query canonicalization',async()=>{
+ const d=dto();d.news.search.keyword="O'Reilly";d.news.total=0;d.news.emptyRow={...d.news.rows[0],timestamp:0,message:'無',timeLabel:'--/--'};d.news.rows=[];
+ const v=await createAccountEntryClient(async(url,opts)=>{assert.equal(url,'/api/account/news/public?keyword=O%27Reilly');assert.equal(opts.method,'GET');return {status:200,json:async()=>d};}).news({guest:true,filters:{keyword:"O'Reilly"}});
+ assert.equal(v.kind,'ok');assert.equal(v.search.keyword,"O'Reilly");
+});

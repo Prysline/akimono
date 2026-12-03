@@ -322,7 +322,7 @@ try{
    assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
    await vp.getByRole('button',{name:'市場調查',exact:true}).click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
-   const sr=vp.locator('tr').filter({has:vp.getByRole('button',{name:listed.name,exact:true})});
+   const sr=vp.locator('tr').filter({hasText:listed.name});
    await sr.waitFor();
    assert.deepEqual((await sr.locator('td').allTextContents()).slice(1,6),[survey.survey.rows[0].soldToday+'/'+survey.survey.rows[0].soldYesterday,...['lowestPrice','highestPrice','marketPrice','standardPrice'].map(k=>survey.survey.rows[0][k].toLocaleString('zh-TW')+' G')]);
    for(const img of await sr.locator('img').all())await img.evaluate(x=>x.decode());
@@ -367,9 +367,14 @@ try{
   const np=page.locator('#account-owner-news-panel');await np.getByRole('heading',{name:ownNews.news.title,exact:true}).waitFor();
   assert.ok((await np.locator('.account-news-private').allTextContents()).some(x=>x.includes('禮物卷')&&x.includes('陳列')));
   await np.getByLabel('新聞關鍵字',{exact:true}).fill('禮物卷');
+  const searched=page.waitForResponse(r=>r.url()===origin+'/api/account/news?keyword='+encodeURIComponent('禮物卷')&&r.request().method()==='GET');
   await np.getByRole('button',{name:ownNews.news.search.submitLabel,exact:true}).click();
-  await np.getByLabel('新聞關鍵字',{exact:true}).waitFor();
-  assert.ok((await np.locator('.account-news-private').allTextContents()).every(x=>x.includes('禮物卷')));
+  const searchedResponse=await searched;assert.equal(searchedResponse.status(),200);
+  const searchedNews=await searchedResponse.json();assert.equal(searchedNews.revision,state.revision);
+  await np.locator('.account-news-private').first().waitFor();
+  const foundPrivate=await np.locator('.account-news-private').allTextContents();
+  assert.ok(foundPrivate.length>0);assert.ok(foundPrivate.every(x=>x.includes('禮物卷')));
+  assert.equal(foundPrivate.length,searchedNews.news.rows.filter(r=>r.private).length);
   const topic=await page.evaluate(async()=>await(await fetch('/api/account/news/topic')).json());
   await page.locator('#account-owner-topic-open').click();
   const tp=page.locator('#account-owner-topic-panel');await tp.getByRole('heading',{name:topic.news.title,exact:true}).waitFor();

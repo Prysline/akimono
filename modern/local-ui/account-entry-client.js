@@ -381,7 +381,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    },
    news:async({guest=false,topic=false,filters={}}={})=>{
     const f=newsFilters(filters);if(!f||typeof guest!=='boolean'||typeof topic!=='boolean'||(topic&&(guest||f.page||f.mode||f.keyword||f.target)))return uncertain();
-    try{const q=newsKeys.filter(k=>f[k]!==0&&f[k]!=='').map(k=>k+'='+encodeURIComponent(f[k])).join('&');
+    try{const q=newsKeys.filter(k=>f[k]!==0&&f[k]!=='').map(k=>k+'='+encodeURIComponent(f[k]).replace(/'/g,'%27')).join('&');
      const response=await fetcher('/api/account/news'+(guest?'/public':topic?'/topic':'')+(q?'?'+q:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?newsView(v,guest,topic,f)??uncertain():uncertain();
     }catch{return uncertain();}

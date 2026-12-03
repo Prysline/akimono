@@ -647,6 +647,8 @@ test('F91 native newspaper reads committed source logs with guest privacy and li
  assert.equal(match.status,200);assert.equal(match.json.news.page,0);assert.ok(match.json.news.rows.some(r=>r.private&&r.message.includes('陳列')));
  const none=await guest.call(pub+'?keyword='+encodeURIComponent('禮物卷'));
  assert.equal(none.status,200);assert.ok(none.json.news.rows.every(r=>!r.private));assert.ok(!none.json.news.rows.some(r=>privateRows.some(p=>p.message===r.message)));
+ const quote=await guest.call(pub+'?keyword=O%27Reilly');
+ assert.equal(quote.status,200);assert.equal(quote.json.news.search.keyword,"O'Reilly");assert.ok(quote.json.news.rows.every(r=>!r.private));
  assert.equal(topic.json.news.topic,true);assert.equal(topic.json.news.pageRows,10);assert.equal(topic.json.news.search,null);
  for(const q of ['mode=4','page=-1','page=01','page=9007199254740992','keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','target=%FF',''])assert.equal((await guest.call(pub+'?'+q)).status,404,q);
  assert.equal((await c.call(route+'/topic?page=0')).status,404);assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');

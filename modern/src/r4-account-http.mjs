@@ -100,7 +100,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
            if(!/^(0|[1-9][0-9]*)$/.test(raw)||!Number.isSafeInteger(Number(raw)))return deny(res,404,'NOT_FOUND');
            filters[key]=Number(raw);
          }else{
-           let value;try{value=decodeURIComponent(raw);if(encodeURIComponent(value)!==raw)return deny(res,404,'NOT_FOUND');}catch{return deny(res,404,'NOT_FOUND');}
+           let value;try{value=decodeURIComponent(raw);if(encodeURIComponent(value).replace(/'/g,'%27')!==raw)return deny(res,404,'NOT_FOUND');}catch{return deny(res,404,'NOT_FOUND');}
            if(value.length>256||/[\x00-\x1f\x7f]/.test(value))return deny(res,404,'NOT_FOUND');
            filters[key]=value;
          }
