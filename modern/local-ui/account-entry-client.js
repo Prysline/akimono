@@ -232,18 +232,35 @@ function wholesaleMarketView(v){
  if(offers.some(o=>!m.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)))return null;
  return {kind:'ok',revision:v.revision,title:m.title,guest:m.guest,page:m.page,pageMax:m.pageMax,pageNumbers:[...m.pageNumbers],rows:m.rows.map(r=>({itemId:r.itemId,name:r.name,typeId:r.typeId,shelf:r.shelf,priceText:r.priceText,stockText:r.stockText,ownedText:r.ownedText})),offers};
 }
-// F80: D110 committed single active shop, desktop, read-only. Never promote sourceBuyIntent to an action.
-function streetListsView(v){
- if(!exact(v,'code,ok,peerPurchaseAvailable,products,revision,scope,shops')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false)return null;
+// F85: D114 committed read-only DTO. No source intent leaves this boundary.
+const streetKeys=['productPage','shopPage','tp','itn','ds','senditem'];
+function streetFilters(input){
+ if(!plain(input)||Object.keys(input).some(k=>!streetKeys.includes(k)))return null;
+ const result=Object.fromEntries(streetKeys.map(k=>[k,Object.hasOwn(input,k)?input[k]:0]));
+ return streetKeys.every(k=>integer(result[k])&&result[k]<=(k==='tp'?10:k==='itn'?79:Number.MAX_SAFE_INTEGER))?result:null;
+}
+function streetListsView(v,guest,filters){
+ if(!exact(v,'code,filters,guest,ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
+ if(!Array.isArray(v.typeChoices)||v.typeChoices.length!==11||!v.typeChoices.every((o,i)=>exact(o,'id,name')&&o.id===i&&label(o.name)))return null;
  const p=v.products,s=v.shops;
- const meta=x=>plain(x)&&x.committable===false&&Array.isArray(x.pageInfo)&&x.pageInfo.length===6&&x.pageInfo.every(Number.isSafeInteger)&&x.pageInfo[0]===0&&x.pageInfo[5]===0&&Array.isArray(x.itemOptions)&&x.itemOptions[0]===0&&x.itemOptions.slice(1).every(itemId)&&Array.isArray(x.shopOptions)&&x.shopOptions.length===0;
- if(!exact(p,'committable,itemOptions,pageInfo,rows,shopOptions')||!exact(s,'committable,groups,itemOptions,pageInfo,shopOptions')||!meta(p)||!meta(s)||!Array.isArray(p.rows)||!Array.isArray(s.groups)||s.groups.length!==1)return null;
+ const meta=(x,product)=>plain(x)&&x.committable===false&&Array.isArray(x.pageInfo)&&x.pageInfo.length===6&&x.pageInfo.every(Number.isSafeInteger)&&x.pageInfo[0]===0&&x.pageInfo[1]===0&&x.pageInfo[2]>=-1&&x.pageInfo[2]<=(product?24:0)&&x.pageInfo[3]===0&&x.pageInfo[4]===(!product&&filters.ds?0:-1)&&x.pageInfo[5]===0&&Array.isArray(x.itemOptions)&&x.itemOptions[0]===0&&x.itemOptions.slice(1).every(itemId)&&new Set(x.itemOptions).size===x.itemOptions.length&&Array.isArray(x.itemChoices)&&x.itemChoices.length===x.itemOptions.length&&x.itemChoices.every((o,i)=>exact(o,'id,name')&&o.id===x.itemOptions[i]&&label(o.name))&&Array.isArray(x.shopOptions)&&x.shopOptions.length<=(guest?1:0)&&Array.isArray(x.shopChoices)&&x.shopChoices.length===x.shopOptions.length&&x.shopOptions.every((o,i)=>exact(o,'id,selected')&&integer(o.id)&&o.id>=100&&o.selected===(o.id===filters.senditem)&&exact(x.shopChoices[i],'id,name,selected')&&x.shopChoices[i].id===o.id&&x.shopChoices[i].selected===o.selected&&label(x.shopChoices[i].name));
+ if(!exact(p,'committable,itemChoices,itemOptions,pageInfo,rows,shopChoices,shopOptions')||!exact(s,'committable,groups,itemChoices,itemOptions,pageInfo,shopChoices,shopOptions')||!meta(p,true)||!meta(s,false)||!Array.isArray(p.rows)||!Array.isArray(s.groups)||s.groups.length>(guest?1:1)||(!guest&&s.groups.length!==1))return null;
  const g=s.groups[0];
- if(!exact(g,'guild,rank,rows,shopId,shopname')||!integer(g.shopId)||g.shopId<100||!label(g.shopname)||g.guild!==''||g.rank!==1||!Array.isArray(g.rows))return null;
- const row=(r,product)=>exact(r,product?'buy,guild,itemId,itemType,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock':'buy,guild,itemId,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock')&&r.buy===null&&r.guild===''&&r.rank===1&&r.shopId===g.shopId&&r.shopname===g.shopname&&itemId(r.itemId)&&label(r.name)&&label(r.scale)&&integer(r.slot)&&integer(r.stock)&&integer(r.sold)&&integer(r.price)&&(!product||integer(r.itemType)&&r.itemType<=10)&&(r.stock===0?r.sourceBuyIntent===null:exact(r.sourceBuyIntent,'bk,buy')&&r.sourceBuyIntent.buy===r.shopId+'!'+r.slot+'!'+r.itemId&&r.sourceBuyIntent.bk===(product?'p2!0!0':'p!0'));
- if(!p.rows.every(r=>row(r,true))||!g.rows.every(r=>row(r,false)))return null;
+ if(g&&(!exact(g,'guild,rank,rows,shopId,shopname')||!integer(g.shopId)||g.shopId<100||!label(g.shopname)||g.guild!==''||g.rank!==1||!Array.isArray(g.rows)))return null;
+ if(filters.ds&&g?.shopId!==filters.ds)return null;
+ if(guest&&[p,s].some(x=>x.shopChoices.length!==(g?1:0)||x.shopChoices.some(o=>o.id!==g.shopId||o.name!==g.shopname)))return null;
+ const row=(r,product)=>!!g&&exact(r,product?'buy,guild,itemId,itemType,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock':'buy,guild,itemId,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock')&&r.buy===null&&r.guild===''&&r.rank===1&&r.shopId===g.shopId&&r.shopname===g.shopname&&itemId(r.itemId)&&label(r.name)&&label(r.scale)&&integer(r.slot)&&integer(r.stock)&&integer(r.sold)&&integer(r.price)&&(!product||integer(r.itemType)&&r.itemType<=10)&&((guest||r.stock===0)?r.sourceBuyIntent===null:exact(r.sourceBuyIntent,'bk,buy')&&r.sourceBuyIntent.buy===r.shopId+'!'+r.slot+'!'+r.itemId&&r.sourceBuyIntent.bk===(product?'p2!0!'+filters.itn:'p!0'));
+ if(!p.rows.every(r=>row(r,true))||!(g?.rows??[]).every(r=>row(r,false))||p.rows.length!==p.pageInfo[2]+1||s.groups.length!==s.pageInfo[2]+1)return null;
  const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname});
- return {kind:'ok',revision:v.revision,shopId:g.shopId,shopname:g.shopname,rank:g.rank,products:p.rows.map(copy),shops:g.rows.map(copy)};
+ return {kind:'ok',revision:v.revision,guest,filters,shopId:g?.shopId??null,shopname:g?.shopname??'',rank:g?.rank??null,products:p.rows.map(copy),shops:(g?.rows??[]).map(copy),typeChoices:v.typeChoices.map(o=>({...o})),productItemChoices:p.itemChoices.map(o=>({...o})),shopItemChoices:s.itemChoices.map(o=>({...o})),shopChoices:s.shopChoices.map(o=>({...o})),productPageInfo:[...p.pageInfo],shopPageInfo:[...s.pageInfo]};
+}
+function palaceView(v){
+ if(!exact(v,'audience,canComplete,canMeet,code,dignity,mission,ok,ownerName,point,requiredPoint,revision,scope,shopName,sourceSubmitVisible,submissionAvailable')||v.ok!==true||v.code!=='PALACE_VIEW'||v.scope!=='stable-independent-desktop'||!integer(v.revision)||!label(v.ownerName)||!label(v.shopName)||!Number.isSafeInteger(v.point)||v.requiredPoint!==20000||v.canMeet!==(v.point>=v.requiredPoint)||v.audience!==(v.canMeet?'granted':'denied')||v.sourceSubmitVisible!==v.canMeet||v.submissionAvailable!==false)return null;
+ const m=v.mission;
+ if(v.canMeet){
+  if(!integer(v.dignity)||!exact(m,'count,index,item,message,owned')||!integer(m.index)||!label(m.message)||!integer(m.count)||m.count===0||!integer(m.owned)||!exact(m.item,'itemId,name,scale,type')||!itemId(m.item.itemId)||!label(m.item.name)||!label(m.item.scale)||!integer(m.item.type)||m.item.type<1||m.item.type>10||v.canComplete!==(m.owned>=m.count))return null;
+ }else if(m!==null||v.dignity!==null||v.canComplete!==false)return null;
+ return {kind:'ok',revision:v.revision,ownerName:v.ownerName,shopName:v.shopName,canMeet:v.canMeet,dignity:v.dignity,mission:m===null?null:{...m,item:{...m.item}}};
 }
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
@@ -273,9 +290,16 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?wholesaleMarketView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
-   streetLists:async()=>{
-    try{const response=await fetcher('/api/account/street-lists',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
-     const v=await response.json();return response.status===200?streetListsView(v)??uncertain():uncertain();
+   streetLists:async({guest=false,filters={}}={})=>{
+    const f=streetFilters(filters);if(typeof guest!=='boolean'||!f)return uncertain();
+    const query=streetKeys.filter(k=>f[k]!==0).map(k=>k+'='+f[k]).join('&');
+    try{const response=await fetcher('/api/account/street-lists'+(guest?'/public':'')+(query?'?'+query:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?streetListsView(v,guest,f)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   palace:async()=>{
+    try{const response=await fetcher('/api/account/palace',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?palaceView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    status:()=>request('status'),

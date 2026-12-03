@@ -21,8 +21,10 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
- const streetOpen=$('account-street-lists-open');if(streetOpen)streetOpen.disabled=pending||mode!=='owner';
- const streetPanel=$('account-street-lists-panel');if(streetPanel)for(const button of streetPanel.querySelectorAll('button'))button.disabled=pending||mode!=='owner';
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner']]){
+  const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
+  if(panel)for(const control of panel.querySelectorAll('button,select'))control.disabled=pending||mode!==required;
+ }
  const publicOpen=$('account-public-market-open');if(publicOpen)publicOpen.disabled=pending||mode==='unknown';
  const publicPanel=$('account-public-market-panel');if(publicPanel)for(const input of publicPanel.querySelectorAll('input,select,button'))input.disabled=pending||mode==='unknown';
 }
@@ -80,27 +82,46 @@ async function showPublicMarket(page=0){
  }
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
-// F80 original shop-a/shop-b headings and cells (frozen core zh_TW).
-// D110 only supplies the current desktop owner's first unfiltered page.
-let streetListsRequest=0;
-async function showStreetLists(byShop=false){
- if(pending||mode!=='owner')return;
- const panel=$('account-street-lists-panel');if(!panel)return;
+// F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
+let streetListsRequest=0,palaceRequest=0;
+async function showStreetLists(byShop=false,filters={}){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取商店街…'));
- const v=await api.streetLists();
- if(request!==streetListsRequest||mode!=='owner')return;
+ const v=await api.streetLists({guest,filters});
+ if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
- if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));return;}
- for(const [name,shop] of [['依商品顯示',false],['依店名顯示',true]]){
-  const button=element('button',name);button.type='button';button.addEventListener('click',()=>void showStreetLists(shop));panel.append(button);
- }
+ if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.shopId!==ownerId)){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));return;}
+ const button=(name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);panel.append(b);};
+ for(const [name,shop] of [['依商品顯示',false],['依店名顯示',true]])button(name,()=>void showStreetLists(shop,v.filters));
+ const selector=(name,choices,value)=>{const s=element('select');s.setAttribute('aria-label',name);
+  for(const c of choices){const o=element('option',c.name);o.value=String(c.id);s.append(o);}
+  if(choices.some(c=>c.id===value))s.value=String(value);panel.append(s);return s;};
+ const type=selector('商品分類',v.typeChoices,v.filters.tp);
+ button('商品分類篩選',()=>void showStreetLists(false,{...v.filters,tp:Number(type.value),itn:0,productPage:0}));
+ const item=selector('商品搜尋',byShop?v.shopItemChoices:v.productItemChoices,v.filters.itn);
+ button('依商品搜尋',()=>void showStreetLists(false,{...v.filters,itn:Number(item.value),tp:byShop?0:v.filters.tp,productPage:0}));
+ const shop=selector('店名搜尋',[{id:0,name:'全部'},...v.shopChoices],v.filters.ds);
+ button('依店名搜尋',()=>void showStreetLists(true,{...v.filters,ds:Number(shop.value),senditem:Number(shop.value),shopPage:0}));
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
-  panel.append(element('p','RANK '+v.rank+' '+v.shopname));
+  if(v.shopId!==null)panel.append(element('p','RANK '+v.rank+' '+v.shopname));
   tableRows(panel,[],v.shops.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
  }else tableRows(panel,[],v.products.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
+ // Current D114 single-shop scope has max page zero; no fictitious next page.
  paint();
+}
+async function showPalace(){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-palace-panel');if(!panel)return;const request=++palaceRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取宮殿…'));
+ const v=await api.palace();
+ if(request!==palaceRequest||mode!=='owner')return;
+ panel.replaceChildren(element('h3','●宮殿'));
+ if(v.kind!=='ok'||v.revision!==revision){panel.append(element('p','宮殿狀態未能確認，請重新讀取。'));return;}
+ if(!v.canMeet){panel.append(element('p',v.shopName+'的'+v.ownerName+'，國王陛下目前無法接見您。請再提升經營能力後前來。'));return;}
+ panel.append(element('p',v.mission.message),element('p',v.mission.item.name+' '+v.mission.count+v.mission.item.scale),element('p','持有：'+v.mission.owned+v.mission.item.scale),element('p','使命提交尚未開放。'));
 }
 function positive(raw){
  return /^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
@@ -340,7 +361,8 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- streetListsRequest++;const streetPanel=$('account-street-lists-panel');if(streetPanel){streetPanel.hidden=true;streetPanel.replaceChildren();}
+ streetListsRequest++;palaceRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -426,7 +448,8 @@ sweep.addEventListener('submit',e=>{
 });
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
-const streetListsOpen=$('account-street-lists-open');if(streetListsOpen)streetListsOpen.addEventListener('click',()=>void showStreetLists());
+for(const id of ['account-street-lists-open','account-guest-street-lists-open']){const open=$(id);if(open)open.addEventListener('click',()=>void showStreetLists());}
+const palaceOpen=$('account-palace-open');if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){
