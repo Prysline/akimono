@@ -148,3 +148,20 @@ jobs:
       - name: Native source DataWrite and DataRead regression
         working-directory: modern
         run: node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs tests/r4-registration-file-order.test.mjs
+
+  signed-cash-publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and pinned source
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object custom/inc-item-data.cgi)" = "7a18185e98b32aee82ca1ce30d6f3c395157dbcb"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+      - name: Legal economy signed debt publication and recovery
+        working-directory: modern
+        run: node --test tests/offline/d128-signed-cash-publication.test.mjs
