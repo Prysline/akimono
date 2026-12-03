@@ -626,6 +626,39 @@ test('B integration: guest and canonical source street list selectors use the co
  assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
 });
 
+test('F88 native source market survey committed owner and guest reads',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-f88-survey-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/market-survey',pub=route+'/public';
+ const initial=await guest.call(pub);assert.equal(initial.status,200);assert.equal(initial.json.revision,1);assert.deepEqual(initial.json.survey.rows,[]);
+ assert.equal((await guest.call(route)).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ let v=(await c.call(a+'/commerce')).json;
+ assert.equal((await c.call(route)).json.survey.total,0);
+ assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
+ v=(await c.call(a+'/commerce')).json;
+ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+ const before=await bytes(),owner=await c.call(route),visitor=await guest.call(pub);
+ assert.equal(owner.status,200);assert.equal(visitor.status,200);
+ assert.equal(owner.json.revision,v.revision);assert.equal(visitor.json.revision,v.revision);
+ assert.equal(owner.json.guest,false);assert.equal(visitor.json.guest,true);
+ const s=owner.json.survey;assert.equal(s.source,'r4-frozen-market-survey.v1');assert.equal(s.total,1);
+ const row=s.rows[0];assert.equal(row.itemId,79);assert.equal(row.marketPrice,10000);assert.equal(row.lowestPrice,10000);assert.equal(row.highestPrice,10000);
+ assert.deepEqual(visitor.json.survey.rows,s.rows);
+ assert.equal(s.shopSearch.options.length,1);assert.equal(visitor.json.survey.shopSearch.options[1].shopId,v.shop.id);
+ const w=v.warehouse.marketItems.find(r=>r.itemId===79);assert.equal(row.supplyPoint,w.supplyPoint);
+ const filtered=await guest.call(pub+'?page=999&tp='+row.typeId+'&itn=79&senditem='+v.shop.id);
+ assert.equal(filtered.status,200);assert.equal(filtered.json.survey.page,0);assert.equal(filtered.json.survey.productSearch.options[1].selected,true);assert.equal(filtered.json.survey.shopSearch.options[1].selected,true);
+ for(const q of ['page=-1','tp=11','itn=80','tp=1&tp=2','actor=100','page=01','page=9007199254740992','x=0',''])assert.equal((await guest.call(pub+'?'+q)).status,404,q);
+ assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
+ assert.equal((await guest.call(pub,{})).status,404);
+ for(const key of ['ownerName','money','ownerCredentials','careerProof','remoteaddr','passwordHash','count','owned','nowSeconds'])assert.ok(!JSON.stringify(visitor.json).includes('"'+key+'"'),key);
+ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,v.revision);
+ assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:0,per:100,priceOverride:0})).status,200);
+ assert.deepEqual((await guest.call(pub)).json.survey.rows,[]);
+});
+
 test('B integration: original palace audience reads signed play wire and hides ungranted mission',{timeout:120000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'akimono-b-palace-view-'));
  const children=[];

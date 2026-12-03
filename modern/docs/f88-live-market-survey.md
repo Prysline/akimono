@@ -1,0 +1,2 @@
+# F88 — A52 live shop-c read
+Owner/public GET endpoints using D signed committed world and A52 source projection, no write/Turn. Empty street has no shelves; uses reviewed metadata only for empty projection. Existing EVENT overlay for active owner. Canonical filters, explicit guest cookie rejection, no private stock. Native HTTP legal display/remove, price, source supply point, privacy, immutable disk, invalid filters. F89 UI next. New CI pending.
