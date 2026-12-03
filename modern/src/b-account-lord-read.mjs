@@ -9,7 +9,7 @@ export function reviewAccountLord(sources){
  const lord=reviewLordViews(sources);
  const townReview=reviewTownFiles({custom:sources.custom,read:sources.func,write:sources.write});
  const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.func,detailSource:sources.detail,configSource:sources.config},
-   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
+   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
  const token=Object.freeze({committable:false});reviews.set(token,{lord,townReview,play});return token;
 }
 export function projectAccountLord({review,world,actor=null,guest=false}){

@@ -11,7 +11,7 @@ export function reviewAccountPalace(sources){
    configSource:sources.palaceConfig,readSource:sources.read});
  const townReview=reviewTownFiles({custom:sources.custom,read:sources.read,write:sources.write});
  const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,
-   detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
+   detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
  const token=Object.freeze({committable:false});
  reviews.set(token,{palace,townReview,play});return token;
 }
