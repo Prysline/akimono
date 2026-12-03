@@ -988,7 +988,7 @@ test('D117 D118 controlled D113-shaped settlement debt native residual different
   actualBoundaryCash:got.shops[0].money,firstSpan:2339,residualSpan:1261}));
 });
 
-test('D118 native full crossing debt, EVENT order, signed play wire and next source Turn',()=>{
+test('D118 native full crossing debt, EVENT order, signed play wire and next source Turn',async t=>{
  const {repository}=fresh(true),world=structuredClone(repository.read());
  world.nowSeconds=1023661;world.period.eventState={};
  Object.assign(world.shops[0],{money:6754,costtoday:2000000,pass:'',comment:'',remoteaddr:'',
@@ -1047,6 +1047,52 @@ test('D118 native full crossing debt, EVENT order, signed play wire and next sou
  assert.ok(next.shops[0].money<0);
  assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
  assert.equal(JSON.stringify(world),before);
+ // Reuse actual original settlement output, not a newly chosen debt value.
+ // The separate Perl two-shop writer/reader receives it only as a controlled
+ // wire fixture. This is not a multi-owner Turn or production CAS proof.
+ await t.test('D132 signed stable-multi wire matches native SortDT, DataWrite and two reloads',()=>{
+   const nativeDebt=perl.shops[0].money;
+   assert.ok(Number.isSafeInteger(nativeDebt)&&nativeDebt<0);
+   const sources={writeSource:source.originalDataWriteSource,incFuncSource:source.originalDataReadSource,
+     detailSource:source.originalDetailSource,configSource:source.originalConfigSource};
+   const scope={crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true};
+   const multi=reviewPeriodPlay(sources,{...scope,signedCash:true});
+   const strict=reviewPeriodPlay(sources,scope);
+   assert.equal(multi.committable,false);
+   assert.equal(multi.signedCash,true);
+   assert.equal(multi.stableMultiSource,true);
+   assert.equal(strict.signedCash,undefined);
+   const observation=JSON.parse(execFileSync('perl',['original-r4-data-write-files-probe.pl','--stable-multi-signed'],{
+     cwd:perlDir,encoding:'utf8',maxBuffer:8*1024*1024,input:JSON.stringify({sourceDebtCash:nativeDebt})
+   }));
+   assert.equal(observation.cases.length,2);
+   for(const [i,c] of observation.cases.entries()){
+     assert.equal(c.staged,c.live);
+     assert.equal(c.commitMarkerGone,true);
+     assert.equal(c.stagedMoved,true);
+     const original=structuredClone(c.input);
+     const multiWorld={...c.input,wholesale:c.input.wholesale.map(Number),wholesaleCsv:c.live.split('\n')[2]};
+     const write=world=>serializePeriodPlay({reviewed:multi,townReview:diskReviews.town,world});
+     const read=bytes=>parsePeriodPlay({reviewed:multi,townReview:diskReviews.town,bytes});
+     assert.equal(write(multiWorld),c.live);
+     const loaded=read(c.live);
+     assert.deepEqual(loaded.shops.map(s=>s.id),i===0?[101,100]:[100,101]);
+     assert.equal(loaded.shops.find(s=>s.id===100).money,nativeDebt);
+     assert.equal(loaded.shops.find(s=>s.id===101).money,23000);
+     assert.equal(loaded.shops.find(s=>s.id===101).item[78],2);
+     assert.equal(loaded.shops.find(s=>s.id===100).showcasecount,2);
+     assert.equal(loaded.nextid,102);
+     assert.equal(loaded.events.happy,2000000);
+     assert.equal(write(loaded),c.live);
+     assert.deepEqual(c.input,original);
+     assert.throws(()=>serializePeriodPlay({reviewed:strict,townReview:diskReviews.town,world:multiWorld}),/money/);
+     assert.throws(()=>parsePeriodPlay({reviewed:strict,townReview:diskReviews.town,bytes:c.live}),/money/);
+     const single=reviewPeriodPlay(sources,{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
+     assert.throws(()=>parsePeriodPlay({reviewed:single,townReview:diskReviews.town,bytes:c.live}),/play layout/);
+   }
+   assert.throws(()=>reviewPeriodPlay(sources,{stableMultiSource:true,signedCash:true}),/signed settlement/);
+   assert.throws(()=>reviewPeriodPlay(sources,{...scope,stableSingleSource:true,signedCash:true}),/isolated stable multi/);
+ });
 });
 
 test('D118 signed natural sale still uses original stock, tax and RNG, not a debt clamp',()=>{

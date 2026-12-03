@@ -1,4 +1,5 @@
 /** B-50-specific play wire: explicit full 32/11 fields, one or zero shops.
+ * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
@@ -65,7 +66,9 @@ function sparseWire(world){
   return p.originalCsv;
 }
 export function reviewPeriodPlay(sources,{crossPeriod=false,ordinaryMultiShelf=false,twoShopSource=false,stableSingleSource=false,stableMultiSource=false,signedCash=false}={}){
-  if(typeof signedCash!=='boolean'||signedCash&&(!crossPeriod||stableMultiSource))fail('explicit independent signed settlement cash wire review only');
+  // Signed settlement is an explicit wire opt-in, including the separately
+  // reviewed stable-multi layout. Neither option grants publication authority.
+  if(typeof signedCash!=='boolean'||signedCash&&!crossPeriod)fail('explicit independent signed settlement cash wire review only');
   if(typeof twoShopSource!=='boolean'||twoShopSource&&crossPeriod)fail('isolated two-shop source review only');
   // New candidate is deliberately separate from every live account review.
   // Frozen new.cgi checks MAX_USER; DataWrite orders all active rows.
