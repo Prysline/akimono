@@ -1,3 +1,5 @@
+import {reviewOriginalWholesaleMarket,describeOriginalWholesaleMarket} from './original-r4-wholesale-market.mjs';
+import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 /** Single-process durable publication boundary for an authenticated account
  * generation. Uses the existing GameCore memory CAS and the same dual-slot
  * save/replay authority. Not an HTTP service. Only the opt-in reviewed
@@ -20,7 +22,7 @@ import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountL
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -33,6 +35,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
   if(ownerClockSources!==null&&!registrationReview)fail();
+  if(wholesaleMarketSources!==null&&!registrationReview)fail();
+  const wholesaleReview=wholesaleMarketSources===null?null:reviewOriginalWholesaleMarket(wholesaleMarketSources);
+  const wholesaleItems=wholesaleReview?reviewNormalCommerceItems(wholesaleMarketSources):null;
   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
   // This opt-in is server construction only. Review tokens never become
   // request data or history authority. Production startup does not enable it.
@@ -279,6 +284,26 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
       itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
   }
+  // One committed snapshot, no Turn, no guest access to the private quote DTO.
+  function readWholesaleMarket({request,page=0}={}){
+    assertAvailable();
+    if(!wholesaleReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!request||!Number.isSafeInteger(page)||page<0)return deny('BAD_REQUEST');
+    const world=read();let owner=null;
+    if(request.token!==null){
+      let actor;
+      try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+      if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+         !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+      owner=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
+      if(!owner)return deny('OWNER_SESSION_DENIED');
+    }
+    const market=describeOriginalWholesaleMarket({reviewed:wholesaleReview,normalCommerce:wholesaleItems,wholesale:world.market.wholesale,owner,page,mobile:false});
+    // Existing D stable single-owner purchase authority only. Never use the first shop as another actor.
+    const offers=owner&&world.shops.length===1&&world.shops[0].id===owner.id&&streetModule.reviewedStableMarketBuy===true?
+      streetModule.listMarketOffers(world).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
+    return Object.freeze({ok:true,code:'WHOLESALE_MARKET',revision:world.revision,market,offers});
+  }
   function readOwnerCommerce({request}={}){
     assertAvailable();
     if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -421,5 +446,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

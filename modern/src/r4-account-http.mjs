@@ -70,13 +70,21 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      if(!match)return deny(res,400,'BAD_REQUEST');
      return send(res,200,library(match[1]===undefined?null:Number(match[1])));
    }
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
-   const path=req.url.slice('/api/account'.length);
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
    // client-controlled mobile bypass, session token in body or generic state.
    const request={token:token(req),client};
+   if(typeof req.url==='string'&&(req.url==='/api/account/market'||req.url.startsWith('/api/account/market?'))){
+     if(typeof publisher.readWholesaleMarket!=='function')return deny(res,404,'NOT_FOUND');
+     if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
+     const match=/^\/api\/account\/market(?:\?pg=(0|[1-9]\d*))?$/.exec(req.url);
+     if(!match||!Number.isSafeInteger(Number(match[1]??0)))return deny(res,400,'BAD_REQUEST');
+     const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
+     return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+   }
+   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+   const path=req.url.slice('/api/account'.length);
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
      if(path!=='/commerce')return deny(res,404,'NOT_FOUND');

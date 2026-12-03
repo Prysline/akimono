@@ -38,6 +38,7 @@ const sourcePaths={
  originalBuyItemSource:'modern/tests/original-perl/item.cgi',
  originalBuyCalcSource:'modern/tests/original-perl/calc.cgi',
  originalMarketSource:'modern/tests/original-perl/market.cgi',
+ originalWholesaleMarketListSource:'modern/tests/original-perl/core-shop-m.cgi',originalWholesalePageSource:'modern/tests/original-perl/core-page.cgi',originalWholesaleLocaleSource:'modern/tests/original-perl/core-news-zh_TW.po',originalWholesaleImageSource:'modern/tests/original-perl/core-img.cgi',
  originalItemSource:'modern/tests/original-perl/item.cgi',
  originalDetailSource:'modern/tests/original-perl/core-detail.cgi',
  originalPeriodSource:'modern/tests/original-perl/period.cgi',
@@ -239,6 +240,7 @@ try{
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,
+  wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;
  function requireServing(){

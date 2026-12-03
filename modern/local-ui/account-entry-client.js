@@ -224,6 +224,14 @@ function libraryView(v,id){
   c.parts.every(p=>exact(p,'heading,text')&&typeof p.heading==='boolean'&&label(p.text)&&!/[<>]/.test(p.text))?
   {chapter:{id:c.id,title:c.title,parts:c.parts.map(p=>({heading:p.heading,text:p.text}))}}:null;
 }
+function wholesaleMarketView(v){
+ const m=v?.market;
+ if(v?.ok!==true||v.code!=='WHOLESALE_MARKET'||!integer(v.revision)||!plain(m)||m.source!=='r4-frozen-wholesale-market.v1'||!label(m.title)||typeof m.guest!=='boolean'||m.mobile!==false||m.pageRows!==25||!integer(m.page)||!integer(m.pageMax)||m.page>m.pageMax||m.pageMax>3||!integer(m.total)||m.total>79||!Array.isArray(m.pageNumbers)||m.pageNumbers.some(n=>!integer(n)||n>m.pageMax)||!Array.isArray(m.rows)||m.rows.length>25)return null;
+ const offers=marketView(v.offers);if(!offers||m.guest&&offers.length)return null;
+ if(m.rows.some((r,i)=>!plain(r)||!itemId(r.itemId)||!label(r.name)||!integer(r.typeId)||r.typeId<1||r.typeId>10||!integer(r.shelf)||r.shelf!==m.page*25+i||!integer(r.price)||!integer(r.stock)||r.stock<1||!label(r.priceText)||!label(r.stockText)||(m.guest?(r.owned!==null||r.ownedText!==null||r.purchaseLink!==null):(!integer(r.owned)||!(r.ownedText===null||label(r.ownedText))||r.purchaseLink?.kind!=='buy'||r.purchaseLink.buy!=='0!'+r.shelf+'!'+r.itemId||r.purchaseLink.bk!=='m!'+m.page))))return null;
+ if(offers.some(o=>!m.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)))return null;
+ return {kind:'ok',revision:v.revision,title:m.title,guest:m.guest,page:m.page,pageMax:m.pageMax,pageNumbers:[...m.pageNumbers],rows:m.rows.map(r=>({itemId:r.itemId,name:r.name,typeId:r.typeId,shelf:r.shelf,priceText:r.priceText,stockText:r.stockText,ownedText:r.ownedText})),offers};
+}
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
    try{
@@ -244,6 +252,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const response=await fetcher('/api/account/library'+(id===null?'':'?t='+id),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json(),view=response.status===200?libraryView(v,id):null;
      return view?{kind:'ok',...view}:uncertain();
+    }catch{return uncertain();}
+   },
+   wholesaleMarket:async(page=0)=>{
+    if(!integer(page))return uncertain();
+    try{const response=await fetcher('/api/account/market?pg='+page,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?wholesaleMarketView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    status:()=>request('status'),

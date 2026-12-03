@@ -21,6 +21,8 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
+ const publicOpen=$('account-public-market-open');if(publicOpen)publicOpen.disabled=pending||mode==='unknown';
+ const publicPanel=$('account-public-market-panel');if(publicPanel)for(const input of publicPanel.querySelectorAll('input,select,button'))input.disabled=pending||mode==='unknown';
 }
 
 function element(tag,text){
@@ -54,6 +56,26 @@ async function showAccountLibrary(id=null){
   for(const part of view.chapter.parts)body.append(element(part.heading?'strong':'span',part.text));
   section.append(body);
  }
+}
+let publicMarketRequest=0;
+async function showPublicMarket(page=0){
+ if(pending||mode==='unknown')return;
+ const panel=$('account-public-market-panel'),request=++publicMarketRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取市場…'));
+ const v=await api.wholesaleMarket(page);
+ if(request!==publicMarketRequest)return;
+ panel.replaceChildren(element('h3','● 市場'));
+ if(v.kind!=='ok'||v.revision!==revision||v.guest!==(mode==='guest')){panel.append(element('p','市場狀態未能確認，請重新讀取。'));return;}
+ const nav=()=>{const n=element('div');for(const index of v.pageNumbers){const b=element('button',index===v.page?'['+(index+1)+']':String(index+1));b.type='button';b.addEventListener('click',()=>void showPublicMarket(index));n.append(b);}return n;};
+ if(v.pageNumbers.length)panel.append(nav());
+ const rows=[];
+ for(const r of v.rows){
+  const name=element('span'),img=element('img');img.src='/assets/image/item-type'+r.typeId+'.png';img.width=16;img.height=16;img.alt='';name.append(img,element('span',r.name));
+  const action=element('div'),o=v.offers.find(x=>x.itemId===r.itemId);
+  if(!v.guest&&o?.canBuy&&!o.formInvalid&&o.form?.available!==false)commerceForm(action,'進貨',(expectedRevision,requestedCount)=>api.buy({expectedRevision,itemId:o.itemId,requestedCount,marketShelf:o.shelf,expectedPrice:o.price}),{options:o.form?.options??[]});
+  rows.push([name,r.priceText,r.stockText,r.ownedText??'',action]);
+ }
+ tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 function positive(raw){
  return /^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
@@ -293,6 +315,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
+ publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
  for(const id of ['market','use','warehouse','shelves','balance']){$('account-'+id).hidden=true;$('account-'+id+'-rows').replaceChildren();}
@@ -377,6 +400,7 @@ sweep.addEventListener('submit',e=>{
 });
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
+const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){
  const option=document.createElement('option');option.value=String(i);option.textContent='圖片'+i;
