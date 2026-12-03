@@ -21,7 +21,7 @@ import {normalizeLocalSourceText} from '../../src/local-source-text.mjs';
 // No fabricated shop cash, inventory, checkpoint, random tape or replay anchor.
 // The fixed test world must succeed as-is; any source boundary failure remains red.
 test('D128 legal purchases, settlement debt, authenticated recovery and subsequent committed Turn', {timeout: 1200000}, async t=>{
- const platformMode=false,sourceTimeHttp=true,exactTime=true,stableWork=false,stableDiscard=true,stableHttp=false,stableSweep=false,stableRead=true,stableVariants=false,stableBuy=true,stableGift=true;
+ const platformMode=false,sourceTimeHttp=true,exactTime=true,stableWork=false,stableDiscard=true,stableHttp=false,stableSweep=false,stableRead=true,stableVariants=true,stableBuy=true,stableGift=true;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -86,6 +86,17 @@ test('D128 legal purchases, settlement debt, authenticated recovery and subseque
    assert.equal(buy(offer,2).details.totalPaid,29410);
  }
  assert.equal(publisher.read().shops[0].money,11770);
+ // B19 exact D128 overlay reached the first settlement with cash 1770
+ // and maintenance 1596, leaving 174. Keep the original economic path
+ // and use the last legitimately owned gift for source #79/4 (one #25).
+ // ITEM #25 maintenance is 1000/day; never put it in the showcase.
+ assert.equal(publisher.read().shops[0].item[78],1);
+ assert.equal(publisher.read().shops[0].item[24],0);
+ assert.equal(streetModule.reviewedB41.p3TurnItems.costs[25],1000);
+ mutate('exchangeOwnerGift',{itemId:79,useId:4,requestedCount:1});
+ assert.equal(publisher.read().shops[0].item[78],0);
+ assert.equal(publisher.read().shops[0].item[24],1);
+ assert.equal(publisher.read().shops[0].money,11770);
  assert.equal(publisher.read().shops[0].showcase[0],0);
  function advance(seconds){
    const before=publisher.status();
@@ -116,6 +127,8 @@ test('D128 legal purchases, settlement debt, authenticated recovery and subseque
  const pre=publisher.read();
  t.diagnostic(JSON.stringify({stage:'pre-settlement',cash:pre.shops[0].money,costtoday:pre.shops[0].costtoday,now:pre.nowSeconds,stock:pre.shops[0].item}));
  assert.equal(pre.period.settledCount,0);
+ assert.equal(pre.shops[0].item[24],1);
+ assert.equal(pre.shops[0].showcase[0],0);
  assert.ok(pre.shops[0].money>=0);
  advance(3600);
  const debt=publisher.read(),shop=debt.shops[0];
