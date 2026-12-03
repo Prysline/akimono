@@ -317,6 +317,18 @@ function newsView(v,guest,topic,f){
  else if(!exact(s,'keyword,mode,modes,submitLabel,target,targets')||s.keyword!==f.keyword||s.target!==f.target||s.mode!==f.mode||!label(s.submitLabel)||!Array.isArray(s.modes)||s.modes.length!==4||!s.modes.every((m,i)=>exact(m,'label,value')&&m.value===i&&label(m.label))||!Array.isArray(s.targets)||s.targets.length<1||s.targets.length>2||s.targets[0].name!==''||!s.targets.every(t=>exact(t,'label,name')&&label(t.label)&&label(t.name)))return null;
  return {kind:'ok',revision:v.revision,guest,topic,filters:f,title:n.title,page,pageMax:max,pageNumbers:[...n.pageNumbers],eventMessages:[...n.eventMessages],rows:n.rows.map(r=>({...r})),emptyRow:n.emptyRow===null?null:{...n.emptyRow},search:s===null?null:{...s,modes:s.modes.map(m=>({...m})),targets:s.targets.map(t=>({...t}))}};
 }
+// F94: D116 reviewed unled independent scope only; no office forms.
+function lordView(v,guest){
+ if(!exact(v,'code,committable,fiscal,forms,guest,leader,military,militaryMutationAvailable,officeAvailable,ok,revision,scope')||v.ok!==true||v.code!=='LORD_PUBLIC_VIEW'||v.scope!=='stable-independent-unled-desktop'||v.guest!==guest||!integer(v.revision)||v.committable!==false||v.officeAvailable!==false||v.militaryMutationAvailable!==false||!Array.isArray(v.forms)||v.forms.length)return null;
+ const l=v.leader,f=v.fiscal,m=v.military;
+ if(!exact(l,'comment,dignity,icon,id,kind,name,shopname')||l.kind!=='npc'||l.id!==null||l.icon!=='bal'||l.name!=='バルバロス'||l.shopname!=='山賊'||l.dignity!==''||l.comment!=='この街はオレの物だ。ぐわっはっは！')return null;
+ const money=x=>label(x)&&/^\\-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
+ const bar=(b,filled)=>exact(b,'empty,filled,label,mobile')&&label(b.label)&&b.mobile===false&&integer(b.filled)&&b.filled<=100&&b.empty===100-b.filled&&(filled===undefined||b.filled===filled);
+ if(!exact(f,'develop,developmentBudget,doubleShops,expense,freeShops,income,money,people,purpose,safety,safetyBudget,taxBar,taxRate,trend')||!integer(f.people)||!['(↓衰退)','(→停滞)','(↑発展)'].includes(f.trend)||f.purpose!=='人民解放'||f.taxRate!==0||!bar(f.taxBar,0)||f.taxBar.label!=='0%'||!bar(f.develop)||f.develop.label!==f.develop.filled+'%'||!bar(f.safety)||f.safety.label!==f.safety.filled+'%'||!['money','income','expense','developmentBudget','safetyBudget'].every(k=>money(f[k]))||!['freeShops','doubleShops'].every(k=>Array.isArray(f[k])&&f[k].length<=1&&f[k].every(label)))return null;
+ const g=m?.guard;
+ if(!exact(m,'guard,rebel,rebelLeader,status,unitUpkeep,upkeep')||m.status!=='平穏'||m.rebel!==null||m.rebelLeader!==null||m.upkeep!=='\\0'||!Number.isSafeInteger(m.unitUpkeep)||m.unitUpkeep<100||m.unitUpkeep>200||!exact(g,'color,count,empty,filled,label,mobile')||g.color!=='b'||g.mobile!==false||!integer(g.count)||g.label!==g.count+'人'||g.filled!==Math.min(100,Math.trunc(g.count/500))||g.empty!==100-g.filled)return null;
+ return {kind:'ok',revision:v.revision,guest,leader:{...l},fiscal:{...f,taxBar:{...f.taxBar},develop:{...f.develop},safety:{...f.safety},freeShops:[...f.freeShops],doubleShops:[...f.doubleShops]},military:{...m,guard:{...g}}};
+}
 function palaceView(v){
  if(!exact(v,'audience,canComplete,canMeet,code,dignity,mission,ok,ownerName,point,requiredPoint,revision,scope,shopName,sourceSubmitVisible,submissionAvailable')||v.ok!==true||v.code!=='PALACE_VIEW'||v.scope!=='stable-independent-desktop'||!integer(v.revision)||!label(v.ownerName)||!label(v.shopName)||!Number.isSafeInteger(v.point)||v.requiredPoint!==20000||v.canMeet!==(v.point>=v.requiredPoint)||v.audience!==(v.canMeet?'granted':'denied')||v.sourceSubmitVisible!==v.canMeet||v.submissionAvailable!==false)return null;
  const m=v.mission;
@@ -372,6 +384,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     try{const q=newsKeys.filter(k=>f[k]!==0&&f[k]!=='').map(k=>k+'='+encodeURIComponent(f[k])).join('&');
      const response=await fetcher('/api/account/news'+(guest?'/public':topic?'/topic':'')+(q?'?'+q:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?newsView(v,guest,topic,f)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   lord:async({guest=false}={})=>{
+    if(typeof guest!=='boolean')return uncertain();
+    try{const response=await fetcher('/api/account/lord'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?lordView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    palace:async()=>{

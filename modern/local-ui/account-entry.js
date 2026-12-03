@@ -21,7 +21,7 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-guest-news','guest'],['account-owner-news','owner'],['account-owner-topic','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-guest-news','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -83,7 +83,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,newsRequest=0,topicRequest=0;
+let streetListsRequest=0,palaceRequest=0,newsRequest=0,topicRequest=0,lordRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
@@ -173,6 +173,23 @@ async function showNews(topic=false,filters={}){
   rows.append(line);
  }
  panel.append(rows);if(v.pageNumbers.length)panel.append(nav());paint();
+}
+async function showLord(){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest',panel=$(guest?'account-guest-lord-panel':'account-owner-lord-panel'),request=++lordRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取領主情報…'));
+ const v=await api.lord({guest});if(request!==lordRequest||mode!==(guest?'guest':'owner'))return;
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','領主情報未能確認，請重新讀取。'));return;}
+ panel.replaceChildren(element('h3','●領主情報'));
+ const l=v.leader,f=v.fiscal,m=v.military;
+ const portrait=element('img');portrait.src='/assets/image/kao/kaobal.png';portrait.width=48;portrait.height=48;portrait.alt=l.name;
+ panel.append(portrait,element('p','領主：'+l.name+'（'+l.shopname+'）'),element('p','>> 這個城鎮是俺的啦。哇哈哈哈！'));
+ // Frozen locale zh_TW and the reviewed source bar widths. No office/military mutation.
+ const bar=(b,color,label=b.label)=>{const span=element('span');for(const [asset,width] of [[color,b.filled],['t',b.empty]]){if(width){const img=element('img');img.src='/assets/image/'+asset+'.gif';img.width=width;img.height=12;img.alt='';span.append(img);}}span.append(element('span',' '+label));return span;};
+ panel.append(element('h3','●內政狀態'));
+ tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針','無為而治'],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget],['免稅店',f.freeShops.join('， '),'倍稅店',f.doubleShops.join('， ')]]);
+ panel.append(element('h3','●軍事狀態'));
+ tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],['反叛軍','不明','狀態','平均']]);paint();
 }
 async function showPalace(){
  if(pending||mode!=='owner')return;
@@ -424,8 +441,8 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- streetListsRequest++;palaceRequest++;newsRequest++;topicRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;newsRequest++;topicRequest++;lordRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -514,6 +531,7 @@ $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()))
 for(const id of ['account-street-lists-open','account-guest-street-lists-open']){const open=$(id);if(open)open.addEventListener('click',()=>void showStreetLists());}
 for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addEventListener('click',()=>void showNews());
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
+for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const palaceOpen=$('account-palace-open');if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());

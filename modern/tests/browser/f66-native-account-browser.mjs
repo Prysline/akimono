@@ -339,6 +339,15 @@ try{
    assert.equal(await np.locator('.account-news-private').count(),0);
    assert.equal(await np.locator('.account-news-row').count(),publicNews.news.rows.length||1);
    assert.ok(!(await np.innerText()).includes('陳列在展示架'));
+   stage='F94 native guest lord fiscal and military read';
+   const guestLord=await (await fetch(origin+'/api/account/lord/public')).json();
+   assert.equal(guestLord.revision,state.revision);assert.equal(guestLord.officeAvailable,false);
+   await visitor.locator('#account-guest-lord-open').click();
+   const lp=visitor.locator('#account-guest-lord-panel');await lp.getByRole('heading',{name:'●領主情報'}).waitFor();
+   assert.ok((await lp.innerText()).includes(String(guestLord.fiscal.people)+'人'));
+   assert.ok((await lp.innerText()).includes(guestLord.military.guard.label));
+   assert.equal(await lp.locator('form,button,a').count(),0);
+   for(const img of await lp.locator('img').all())await img.evaluate(x=>x.decode());
   }finally{await visitorContext.close();}
   stage='F89 native owner market survey';
   const ownerSurvey=await page.evaluate(async()=>await(await fetch('/api/account/market-survey')).json());
@@ -366,6 +375,16 @@ try{
   const tp=page.locator('#account-owner-topic-panel');await tp.getByRole('heading',{name:topic.news.title,exact:true}).waitFor();
   assert.equal(await tp.locator('.account-news-row').count(),topic.news.rows.length||1);
   assert.equal(await tp.locator('form').count(),0);assert.equal(await status(origin),state.revision);
+  stage='F94 native owner lord read';
+  const ownLord=await page.evaluate(async()=>await(await fetch('/api/account/lord')).json());
+  await page.locator('#account-owner-lord-open').click();
+  const lp=page.locator('#account-owner-lord-panel');await lp.getByRole('heading',{name:'●領主情報'}).waitFor();
+  assert.equal(ownLord.revision,state.revision);assert.ok((await lp.innerText()).includes(ownLord.fiscal.money));
+  assert.equal(await lp.locator('form,button,a').count(),0);
+  const lordFile='image/kao/kaobal.png',lordBytes=await readFile(join(sourceRoot,'assets',lordFile));
+  assert.equal(createHash('sha256').update(lordBytes).digest('hex'),manifest.assets[lordFile].sha256);
+  assert.deepEqual(Buffer.from(await (await fetch(origin+'/assets/'+lordFile)).arrayBuffer()),lordBytes);
+  assert.equal(await status(origin),state.revision);
   const palace=await page.evaluate(async()=>await(await fetch('/api/account/palace')).json());
   assert.equal(palace.revision,state.revision);assert.equal(palace.canMeet,false);assert.equal(palace.mission,null);
   await page.locator('#account-palace-open').click();

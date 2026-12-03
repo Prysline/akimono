@@ -1,0 +1,2 @@
+# F94 native lord public UI
+D116 unled independent scope, same committed revision, source fiscal and guard fields, exact existing NPC portrait/graph assets, locale labels, strict client rejects office/rebel/mutation or foreign asset. Guest/owner native Chromium tests and static allowlist. No office, military, town or fiscal command. Exact CI pending.
