@@ -6,6 +6,7 @@
  */
 import {createHash} from 'node:crypto';
 import {firstRegistrationClock,isRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {R4_HASH_POLICY,R4_COMMAND_HASH_POLICY} from './original-r4-perl-hash-replay.mjs';
@@ -107,6 +108,41 @@ export function appendReviewedWorldHistory({proof,before,command,result,isOrdina
   }
   withinBounds(next);return next;
 }
+// Structural preflight only: source clock and shop identity lineage, not
+// admission, credential validation, a CAS or an authenticated replay.
+// Current reviewed ordinary policies only add shops; closure/restart
+// effects must be reviewed before any such command becomes admissible.
+export function preflightReviewedHistoryLineage({anchor,commands,streetModule,isOrdinaryCommand}){
+  let clock=anchor.nowSeconds;
+  if(!integer(clock)||!Array.isArray(anchor.shops)||!Array.isArray(commands))fail('invalid source clock lineage');
+  const activeIds=new Set();
+  for(const shop of anchor.shops){
+    if(!integer(shop.id,1)||activeIds.has(shop.id))fail('invalid active shop lineage');
+    if(streetModule.reviewedAccountRegistration===true&&shop.status!==1)fail('invalid active shop lineage');
+    activeIds.add(shop.id);
+  }
+  for(const entry of commands){
+    if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
+      if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
+      clock+=entry.exactSeconds??entry.minutes*60;
+    }else{
+      if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
+      if(entry.kind==='register-owner'){
+        if(!isRegistrationCommand(entry)||activeIds.has(entry.shopId)||activeIds.size>=50)fail('invalid registration shop lineage');
+        if(Object.hasOwn(entry,'observedAtSeconds')){
+          if(streetModule.reviewedRegistrationRequestClock!==true||entry.observedAtSeconds<clock)fail('unreviewed registration clock lineage');
+          clock=projectRegistrationClock({lasttime:clock,activeShopCount:activeIds.size,observedAtSeconds:entry.observedAtSeconds}).lasttimeSeconds;
+        }
+        activeIds.add(entry.shopId);
+      }else if(entry.kind==='open-shop'){
+        if(!integer(entry.shopId,1)||activeIds.has(entry.shopId))fail('invalid active shop lineage');
+        activeIds.add(entry.shopId);
+      }
+    }
+    if(!integer(clock))fail('invalid source clock lineage');
+  }
+  return Object.freeze({nowSeconds:clock,activeShopIds:Object.freeze([...activeIds].sort((a,b)=>a-b))});
+}
 export function verifyReviewedWorldHistory({world,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore=null,generation=null}){
   withinBounds(proof);
   if(streetModule.reviewedNormalTime!==true||streetModule.validateReviewedWorldTimeState(world)!==true)fail('reviewed runtime state required');
@@ -114,21 +150,9 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
   if(encodeMemorySnapshot(anchor)!==proof.anchor||anchor.worldId!==world.worldId||
      anchor.streetId!==world.streetId||anchor.revision+proof.commands.length!==world.revision)
     fail('anchor identity, canonical wire or revision lineage');
-  let clock=anchor.nowSeconds;
-  for(const entry of proof.commands){
-    if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
-      if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
-      clock+=entry.exactSeconds??entry.minutes*60;
-    }else{
-      if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
-      if(entry.kind==='register-owner'&&Object.hasOwn(entry,'observedAtSeconds')){
-        if(streetModule.reviewedRegistrationRequestClock!==true||!isRegistrationCommand(entry)||entry.observedAtSeconds<clock)fail('unreviewed registration clock lineage');
-        clock=entry.observedAtSeconds;
-      }
-    }
-    if(!integer(clock))fail('invalid source clock lineage');
-  }
-  if(clock!==world.nowSeconds)fail('forged elapsed clock lineage');
+  const lineage=preflightReviewedHistoryLineage({anchor,commands:proof.commands,streetModule,isOrdinaryCommand});
+  if(lineage.nowSeconds!==world.nowSeconds)fail('forged elapsed clock lineage');
+  if(streetModule.reviewedAccountRegistration===true&&JSON.stringify(lineage.activeShopIds)!==JSON.stringify(world.shops.map(s=>s.id).sort((a,b)=>a-b)))fail('forged active shop lineage');
   if(proof.anchorKind==='fresh'){
     if(anchor.revision!==1||anchor.shops.length!==0)fail('fresh anchor shape');
     const seed=createSourceReviewedMemoryWorldAdapter({initialWorld:createInitialWorld({worldId:anchor.worldId,nowSeconds:anchor.nowSeconds}),streetModule});

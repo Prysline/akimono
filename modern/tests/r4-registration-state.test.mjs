@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {reviewRegistrationState,projectRegistrationState} from '../src/original-r4-registration-state.mjs';
 import {projectRegistrationClock} from '../src/original-r4-lifecycle-header.mjs';
-import {firstRegistrationClock} from '../src/original-r4-account-registration-command.mjs';
+import {firstRegistrationClock,isRegistrationCommand} from '../src/original-r4-account-registration-command.mjs';
+import {preflightReviewedHistoryLineage} from '../src/reviewed-world-time-history.mjs';
 const read=p=>normalizeLocalSourceText(readFileSync(new URL(p,import.meta.url),'utf8'));
 const sources={read:read('./original-perl/inc-func.cgi'),write:read('./original-perl/write.cgi'),
   register:read('./original-perl/new.cgi'),membership:read('./original-perl/pinned-membership-user.cgi'),
@@ -76,6 +77,8 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
   const observations=out.split('\n').filter(l=>l.startsWith(prefix)).map(l=>JSON.parse(l.slice(prefix.length)));
   assert.equal(observations.length,3);
   let previous;
+  const commands=[];
+  const anchor={nowSeconds:observations[0].before.lasttime,shops:observations[0].before.shops};
   for(const [i,p] of observations.entries()){
     const beforeBytes=serializePeriodPlay({...codec,world:p.before});
     if(previous)assert.equal(beforeBytes,previous,'next registration reads prior canonical source state');
@@ -90,6 +93,14 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
     assert.deepEqual(clock,{observedAtSeconds:p.observedAtSeconds,lasttimeSeconds:p.after.lasttime});
     assert.equal(clock.lasttimeSeconds,p.lasttimeMtime);
     assert.ok(Object.isFrozen(clock));
+    // Structural command lineage from the exact native observations.
+    // The keyed IP token is a controlled wire value, not real admission.
+    commands.push({kind:'register-owner',expectedRevision:1+i,shopId:100+i,
+      ownerName:p.identity.name,shopName:p.identity.shopname,icon:p.identity.icon,
+      sourceIpToken:'ip-'+'a'.repeat(64),observedAtSeconds:p.observedAtSeconds});
+    const lineage=preflightReviewedHistoryLineage({anchor,commands,streetModule:{reviewedAccountRegistration:true,reviewedRegistrationRequestClock:true},isOrdinaryCommand:isRegistrationCommand});
+    assert.equal(lineage.nowSeconds,p.after.lasttime);
+    assert.deepEqual(lineage.activeShopIds,p.after.shops.map(s=>s.id).sort((a,b)=>a-b));
     assert.equal(result.allocatedId,100+i);
     assert.deepEqual(result.sourceOrder,p.after.shops.map(s=>s.id));
     assert.deepEqual(parsePeriodPlay({...codec,bytes:result.afterBytes}),p.after);
@@ -129,4 +140,24 @@ test('D131 common registration clock separates observation from simulation witho
   assert.throws(()=>firstRegistrationClock({world:{...world,period:{settledCount:1}},command}),/reviewed authority/);
   assert.throws(()=>firstRegistrationClock({world,command:{...command,observedAtSeconds:world.nowSeconds-1}}),/reviewed authority/);
   assert.throws(()=>firstRegistrationClock({world,command:{...command,untrustedClock:true}}),/reviewed authority/);
+});
+
+test('D134 structural history preflight tracks first and later observed clocks without granting admission',()=>{
+  const anchor={nowSeconds:2000000,shops:[]};
+  const streetModule={reviewedAccountRegistration:true,reviewedRegistrationRequestClock:true};
+  const command={kind:'register-owner',expectedRevision:1,shopId:100,ownerName:'owner',shopName:'source shop',icon:3,sourceIpToken:'ip-'+'a'.repeat(64),observedAtSeconds:2000061};
+  const later={...command,expectedRevision:2,shopId:101,ownerName:'owner2',shopName:'other shop',observedAtSeconds:2000122};
+  const inspect=(commands,other={})=>preflightReviewedHistoryLineage({anchor,commands,streetModule,isOrdinaryCommand:isRegistrationCommand,...other});
+  assert.deepEqual(inspect([command,later]),{nowSeconds:2000061,activeShopIds:[100,101]});
+  const {observedAtSeconds,...historical}=command;
+  assert.deepEqual(inspect([historical,later]),{nowSeconds:2000000,activeShopIds:[100,101]});
+  const checkpointAnchor={nowSeconds:2000061,shops:[{id:100,status:1}]};
+  assert.deepEqual(inspect([later],{anchor:checkpointAnchor}),{nowSeconds:2000061,activeShopIds:[100,101]});
+  assert.throws(()=>inspect([command,{...later,shopId:100}]),/registration shop lineage/);
+  assert.throws(()=>inspect([command,{...later,observedAtSeconds:2000060}]),/registration clock lineage/);
+  assert.throws(()=>inspect([command],{streetModule:{...streetModule,reviewedRegistrationRequestClock:false}}),/registration clock lineage/);
+  assert.throws(()=>inspect([later],{anchor:{nowSeconds:2000061,shops:[{id:100,status:0}]}}),/active shop lineage/);
+  assert.throws(()=>inspect([later],{anchor:{nowSeconds:2000061,shops:Array.from({length:50},(_,i)=>({id:200+i,status:1}))}}),/registration shop lineage/);
+  // The formal append/replay clock still denies the later account command.
+  assert.throws(()=>firstRegistrationClock({world:{...checkpointAnchor,period:{settledCount:0}},command:later}),/reviewed authority/);
 });
