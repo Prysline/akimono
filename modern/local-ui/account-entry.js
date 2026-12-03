@@ -241,13 +241,13 @@ function renderWarehouseRows(commerce,wh,shelfRows){
    if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');
    headers.push('操作');
    const cells=rows.map(r=>{
-    const name=sourceItemName(r.itemId),actions=element('div');
+    const name=r.name??sourceItemName(r.itemId),actions=element('div');
     const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
     if(r.count>0&&discard)commerceForm(actions,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
     if(!storage&&r.count>0&&shelfRows.length)shelfForm(actions,r,shelfRows);
     const detail=warehouse.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.count&&m.storage===r.storage);
     const nameCell=element('span',name);
-    if(r.count>0&&detail){
+    if(r.count>0&&detail&&(!Object.hasOwn(r,'itemLink')||r.itemLink!==null)){
      const panel=element('details');panel.append(element('summary',name));
      panel.append(element('p','庫存：'+detail.count+'／'+detail.stockLimit),element('p','標準價格：'+moneyText(detail.standardPrice)),element('p','維持費：'+moneyText(detail.compiledCost)));
      if(!detail.storage){
@@ -258,8 +258,9 @@ function renderWarehouseRows(commerce,wh,shelfRows){
      const warning={'not-listable':'此商品無法販售。','no-sales':'此商品即使陳列也不會售出。','rare-sales':'此商品即使陳列也幾乎不會售出。'}[detail.saleWarning];
      if(warning)panel.append(element('p',warning));nameCell.replaceChildren(panel);
     }
-    const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,r.experience?Math.trunc(r.experience/10)+'%':''];
-    if(!storage)result.push(r.soldToday+'／'+r.soldYesterday,shelfRows.filter(s=>s.itemId===r.itemId).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—',moneyText(r.marketPrice),r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%'));
+    const xp=Object.hasOwn(r,'experiencePercent')?r.experiencePercent:(r.experience?Math.trunc(r.experience/10):null);
+    const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,xp===null?'':xp+'%'];
+    if(!storage)result.push(r.soldToday+'／'+r.soldYesterday,(r.shelfListings??shelfRows.filter(s=>s.itemId===r.itemId)).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—',moneyText(r.marketPrice),r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%'));
     return [...result,actions];
    });
    tableRows(wh,headers,cells);

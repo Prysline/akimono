@@ -282,6 +282,16 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.equal((await api.login({ownerName:'owner',password:'old_pw'})).kind,'ok');
  let v=await api.commerce();assert.equal(v.kind,'ok');assert.equal(v.revision,3);
  assert.ok(v.warehouse&&!v.warehouse.blocked);assert.ok(v.balance);assert.equal(v.showcase.rows.length,1);
+ // F86: actual served A52 source owner view, not a fixture or caller-selected owner.
+ assert.equal(v.warehouse.source,'r4-frozen-owner-warehouse.v1');assert.equal(v.warehouse.shopId,v.shop.id);
+ const rawWarehouse=(await c.call('/api/account/commerce')).json.warehouse;
+ assert.equal(rawWarehouse.source,v.warehouse.source);assert.equal(rawWarehouse.shopId,v.shop.id);
+ assert.equal(rawWarehouse.marketItems.length,79);
+ assert.deepEqual(rawWarehouse.rows,[...rawWarehouse.storageRows,...rawWarehouse.retailRows]);
+ const voucher=v.warehouse.rows.find(r=>r.itemId===79);
+ assert.equal(voucher.name,'禮物卷');assert.deepEqual(voucher.itemLink,{kind:'item',no:79,bk:'s'});
+ assert.deepEqual(voucher.shelfListings,[]);assert.equal(voucher.experiencePercent,null);
+ assert.equal((await client(origin).call('/api/account/commerce')).status,401);
  assert.equal(v.marketOffers.some(o=>o.itemId===13),false);
  assert.equal(v.useOffers.find(o=>o.itemId===13&&o.useId===0).canUse,false);
  const denied=await api.use({expectedRevision:v.revision,itemId:13,useId:0,requestedCount:1});assert.equal(denied.kind,'denied');
