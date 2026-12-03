@@ -12,6 +12,7 @@ const directory=await mkdtemp(join(tmpdir(),'f56-account-'));
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
 const ownerInformation=process.env.F67_OWNER_INFORMATION==='1';
 const useResult=process.env.F69_USE_RESULT==='1';
+const publicMarket=process.env.F77_PUBLIC_MARKET==='1';
 const log=(key,value)=>console.log('F66 '+key+' '+JSON.stringify(value));
 let child,exited,browser,stage='boot';
 async function boot(){
@@ -103,6 +104,14 @@ try{
   const libResponse=await fetch(origin+'/'+libAsset);assert.equal(libResponse.status,200);assert.deepEqual(Buffer.from(await libResponse.arrayBuffer()),libBytes);
   assert.equal(createHash('sha256').update(libBytes).digest('hex'),manifest.assets[libAsset.slice(7)].sha256);
   assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
+  if(publicMarket){
+   stage='F77 guest blank wholesale';
+   await page.locator('#account-public-market-open').click();
+   const m=page.locator('#account-public-market-panel');
+   await m.locator('table').waitFor({state:'attached'});
+   assert.equal(await m.locator('tr').count(),0);
+   assert.equal(await m.locator('form').count(),0);assert.equal(await status(origin),1);
+  }
   stage='registration';
   await page.locator('#account-register input[name=ownerName]').fill('f56owner');
   await page.locator('#account-register input[name=shopName]').fill('f56 source shop');
@@ -228,8 +237,29 @@ try{
   assert.ok(offer?.canBuy&&offer.price>0&&offer.marketStock>0);
   const market=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
   assert.equal(await market.count(),1);
-  await market.locator('input[aria-label="自訂數量"]').fill('1');
-  result=await mutateAt(market.getByRole('button',{name:'進貨',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+  let purchaseRow=market;
+  if(publicMarket){
+   stage='F77 live public market owner purchase';
+   const publicRead=await (await fetch(origin+'/api/account/market')).json();
+   assert.equal(publicRead.market.guest,true);assert.deepEqual(publicRead.offers,[]);
+   assert.ok(publicRead.market.rows.every(r=>r.owned===null&&r.purchaseLink===null));
+   const ownerRead=await page.evaluate(async()=>await(await fetch('/api/account/market')).json());
+   assert.equal(ownerRead.revision,state.revision);assert.equal(ownerRead.market.guest,false);
+   const sourceRow=ownerRead.market.rows.find(r=>r.itemId===9);assert.ok(sourceRow);
+   assert.equal(sourceRow.price,offer.price);assert.equal(sourceRow.shelf,offer.shelf);
+   await page.locator('#account-public-market-open').click();
+   purchaseRow=page.locator('#account-public-market-panel tr').filter({has:page.getByText(offer.name,{exact:true})});
+   await purchaseRow.waitFor();assert.equal(await purchaseRow.count(),1);
+   assert.ok((await purchaseRow.innerText()).includes(sourceRow.priceText));
+   assert.ok((await purchaseRow.innerText()).includes(sourceRow.stockText));
+   const icon=purchaseRow.locator('img');await icon.evaluate(img=>img.decode());
+   const file='image/item-type'+sourceRow.typeId+'.png',bytes=await readFile(join(sourceRoot,'assets',file));
+   assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);
+   assert.deepEqual(Buffer.from(await (await fetch(origin+'/assets/'+file)).arrayBuffer()),bytes);
+   assert.equal(await status(origin),state.revision);
+  }
+  await purchaseRow.locator('input[aria-label="自訂數量"]').fill('1');
+  result=await mutateAt(purchaseRow.getByRole('button',{name:'進貨',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
   assert.equal(result.details.totalPaid,offer.price);assert.equal(result.details.purchasedCount,1);
   state=await readCommerce();
   assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);

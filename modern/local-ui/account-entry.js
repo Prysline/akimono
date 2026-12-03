@@ -66,7 +66,8 @@ async function showPublicMarket(page=0){
  if(request!==publicMarketRequest)return;
  panel.replaceChildren(element('h3','● 市場'));
  if(v.kind!=='ok'||v.revision!==revision||v.guest!==(mode==='guest')){panel.append(element('p','市場狀態未能確認，請重新讀取。'));return;}
- const nav=()=>{const n=element('div');for(const index of v.pageNumbers){const b=element('button',index===v.page?'['+(index+1)+']':String(index+1));b.type='button';b.addEventListener('click',()=>void showPublicMarket(index));n.append(b);}return n;};
+ const nav=()=>{const n=element('div');const link=(text,index,disabled=false)=>{if(disabled){n.append(element('span',text+' '));return;}const b=element('button',text);b.type='button';b.addEventListener('click',()=>void showPublicMarket(index));n.append(b);};
+  link('≪',0);link('＜',v.page-1,v.page===0);for(const index of v.pageNumbers)link(index===v.page?'['+(index+1)+']':String(index+1),index,index===v.page);link('＞',v.page+1,v.page===v.pageMax);link('≫',v.pageMax);return n;};
  if(v.pageNumbers.length)panel.append(nav());
  const rows=[];
  for(const r of v.rows){
@@ -131,7 +132,7 @@ function renderCommerce(commerce){
    row.append(materials);
   }
   if(o.proficiency!==undefined)row.append(element('p','熟練度：'+Math.trunc(o.proficiency/10)+'%'+(o.requiredProficiency?'／需要 '+Math.trunc(o.requiredProficiency/10)+'%':'')));
-  const reviewed=o.itemId===79&&o.useId<=4||o.itemId===63&&o.useId<=7||o.itemId===13&&o.useId<=1;
+  const reviewed=o.itemId===79&&o.useId<=4||o.itemId===63&&o.useId<=7||o.itemId===13&&o.useId<=1||o.itemId===78&&o.useId<=13;
   if(!reviewed||!o.canUse||o.maxUseCount<1){row.append(element('p',o.reason??'目前無法使用'));continue;}
   row.append(element('p','最大回數：'+o.maxUseCount+(o.maxUseCountReason?'（'+o.maxUseCountReason+'）':'')));
   commerceForm(row,'使用',(expectedRevision,requestedCount)=>

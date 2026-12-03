@@ -1,0 +1,3 @@
+# F77 — source blank market and native browser
+
+F76 HTTP test's initial nonempty-stock assertion conflicts with original B34 blank market initializer. Corrected to assert empty initial market, then acquire #9 through legal gift USE and discard into public market. No fixtures/asset injection. Added third native Chromium mode preserving the preceding two modes; real public guest/owner read, exact source quote and fixed type icon, same existing buy transaction and restart assertions. Added source first/prev/next/last pagination controls. Expose #78 reviewed canUse offers (0–13) in existing renderer; no production time activation, no bypass of source command gates. Browser and exact Node pending.
