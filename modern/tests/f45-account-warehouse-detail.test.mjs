@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {parseDsl} from '../src/parse-dsl.mjs';
 const src=readFileSync(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
 const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
@@ -24,16 +26,29 @@ test('F45 source USE material count, holding, shortfall and proficiency are pres
 });
 function node(tag){return {tag,textContent:'',children:[],events:{},append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.events[k]=f}};}
 const flat=n=>[n,...n.children.flatMap(flat)];
+const sourceItemDetails=JSON.parse(ui.match(/^const sourceItemDetails=Object.freeze\((.*)\);$/m)[1]);
+test('F114 all 79 static ITEM descriptions and units match pinned source without executing HTML',()=>{
+ const raw=readFileSync(new URL('../../custom/inc-item-data.cgi',import.meta.url));
+ assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'7a18185e98b32aee82ca1ce30d6f3c395157dbcb');
+ const items=parseDsl(raw.toString('utf8'),'custom/inc-item-data.cgi').blocks.filter(b=>b.kind==='ITEM');
+ assert.equal(items.length,79);assert.deepEqual(sourceItemDetails,Object.fromEntries(items.map(b=>[b.fields.no[0].value,[b.fields.scale[0].value,b.fields.info[0].value]])));
+ assert.equal(sourceItemDetails[11][1],'夢想快速致富（抽獎日<B>機率</B>大概是2天抽1次）');
+});
 test('F45 source ten category controls filter sale rows only, retain storage and hide zero stock details',()=>{
  const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
- const render=new Function('document','sourceItemName','tableRows','moneyText','element','commerceForm','shelfForm','paint',
- 'let warehouseType=0,mode="owner",pending=false,revision=7;'+ui.slice(start,end)+';return renderWarehouseRows;')({createElement:node},id=>'物品'+id,
+ const render=new Function('document','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint',
+ 'let warehouseType=0,mode="owner",pending=false,revision=7;'+ui.slice(start,end)+';return renderWarehouseRows;')({createElement:node},id=>'物品'+id,sourceItemDetails,
  (host,header,rows)=>{for(const row of rows){const tr=node('tr');for(const c of row){if(typeof c==='string'){const n=node('td');n.textContent=c;tr.append(n);}else tr.append(c);}host.append(tr);}},
  String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{});
  const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10},zero={...row,itemId:10,count:0,typeId:1};
  render({warehouse:{blocked:false,types,rows:[row,storage,zero],marketItems:[marketItems[8],{...marketItems[62],storage:true}, {...marketItems[9],count:0}]}},root,[]);
  assert.equal(flat(root).filter(n=>n.tag==='button').length,11);
  assert.equal(flat(root).filter(n=>n.tag==='details').length,2);
+ assert.ok(flat(root).some(n=>n.textContent==='庫存：1 份／3'));
+ assert.ok(flat(root).some(n=>n.textContent==='可以採集各種礦物'));
+ const lottery=node('div');render({warehouse:{blocked:false,types,rows:[{...row,itemId:11}],marketItems:[marketItems[10]]}},lottery,[]);
+ assert.deepEqual(flat(lottery).filter(n=>n.tag==='strong').map(n=>n.textContent),['機率']);
+ assert.ok(!flat(lottery).some(n=>n.textContent.includes('<B>')));
  flat(root).find(n=>n.textContent==='類1').events.click();
  assert.equal(flat(root).filter(n=>n.tag==='details').length,1);
  assert.ok(flat(root).some(n=>n.textContent==='物品10'));assert.ok(!flat(root).some(n=>n.textContent==='物品9'));

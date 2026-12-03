@@ -259,6 +259,13 @@ try{
   assert.equal(await categories.count(),11);
   const voucher=state.warehouse.rows.find(x=>x.itemId===79);
   assert.ok(voucher&&voucher.storage===false);
+  const detail=state.warehouse.marketItems.find(x=>x.itemId===79);assert.equal(detail.count,voucher.count);
+  const voucherDetails=itemRow('禮物卷').locator('details'),beforeDetailPosts=posts.length;
+  await voucherDetails.locator('summary').click();
+  assert.equal(await voucherDetails.getAttribute('open'),'');
+  assert.equal(await voucherDetails.locator('.account-item-source-description').textContent(),'說明：得到你想要的！');
+  assert.ok((await voucherDetails.innerText()).includes('庫存：'+detail.count+' 枚／'+detail.stockLimit));
+  assert.equal(posts.length,beforeDetailPosts);assert.equal(await status(origin),state.revision);
   const other=state.warehouse.types.find(x=>x.id!==voucher.typeId);
   await categories.nth(other.id).click();
   assert.equal(await itemRow('禮物卷').count(),0);
