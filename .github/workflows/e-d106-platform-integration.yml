@@ -1,0 +1,55 @@
+name: E D106 managed registration and committed schedule
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-registration-integration.mjs'
+      - 'modern/tests/platform/e-committed-schedule-integration.mjs'
+      - '.github/workflows/e-d106-platform-integration.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  d106-private-ports:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 0d4e47fbd549a4e3a72dd6a33e8f238941adcdb4
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate pins and copy E-owned files only
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 0d4e47fbd549a4e3a72dd6a33e8f238941adcdb4
+          test "$(git -C d-core rev-parse HEAD^{tree})" = a1804d797fc479fa54621d31753feeef0df303e1
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = ffd8f827240f96c3c083151fe26f291e4db7fb1a
+          test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-registration-integration.mjs d-core/modern/tests/platform/
+          cp e-candidate/modern/tests/platform/e-committed-schedule-integration.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+          node --version
+          perl -v
+      - name: Exact private port integration (not full D certification)
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test modern/tests/platform/e-managed-registration-integration.mjs modern/tests/platform/e-committed-schedule-integration.mjs
+          git diff --exit-code HEAD --
