@@ -12,6 +12,7 @@ import {createPlatformOwnerBindingResolver} from '../../src/platform/owner-bindi
 const version='standard-street-source-v1',rule='standard-street';
 // Explicit exact-candidate CI expectation; never discover a production capability from test output.
 const expectFirstClock=process.env.E_EXPECT_FIRST_REGISTRATION_CLOCK==='1';
+const expectD126NewsIsolation=process.env.E_EXPECT_D126_NEWS_ISOLATION==='1';
 async function assertFirstClock(directory,priorSchedule,currentSchedule,receipt,lower,upper){
  const prior=JSON.parse(await readFile(join(directory,'world-b.json'),'utf8'));
  const saved=JSON.parse(await readFile(join(directory,'world-a.json'),'utf8'));
@@ -153,6 +154,9 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
  assert.deepEqual(await coordinator.reconcile({request:otherMaster,selection:a}),{state:'pending',operationId:denied.operationId});
  assert.deepEqual(await coordinator.register(otherArgs),denied);
+ assert.equal(store.listIntents().length,3);
+ assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-b'}),null);
+ assert.ok(!store.listIntents().some(r=>r.accountId==='account-other'&&r.operatingStreetId==='street-b'));
  assert.deepEqual(await snapshot(worldRoot),beforeDenied);
  assert.equal(s.readVerifiedLiveSchedule(admin,a).generation,2);
  assert.equal(s.readVerifiedLiveSchedule(admin,b).generation,2);
@@ -161,6 +165,21 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.equal(l.status,200);assert.ok(l.cookie);
  assert.equal((await call(ha.origin,'commerce',undefined,l.cookie)).status,200);
  assert.equal((await call(hb.origin,'commerce',undefined,l.cookie)).status,401);
+ // D126 adds committed newspaper reads. This exact-candidate assertion
+ // checks the platform's two independent live worlds, not new game rules.
+ if(expectD126NewsIsolation){
+  const beforeNews=await snapshot(worldRoot);
+  const ownerNews=await call(ha.origin,'news',undefined,l.cookie);
+  assert.equal(ownerNews.status,200);assert.equal(ownerNews.body.revision,3);assert.equal(ownerNews.body.news.guest,false);
+  const guestNews=await call(hb.origin,'news/public');
+  assert.equal(guestNews.status,200);assert.equal(guestNews.body.revision,2);assert.equal(guestNews.body.news.guest,true);
+  assert.ok(guestNews.body.news.rows.every(row=>row.private===false));
+  assert.equal((await call(hb.origin,'news',undefined,l.cookie)).status,401);
+  assert.equal((await call(hb.origin,'news/topic',undefined,l.cookie)).status,401);
+  assert.equal((await call(hb.origin,'news/public',undefined,l.cookie)).status,401);
+  assert.deepEqual(await snapshot(worldRoot),beforeNews);
+  t.diagnostic('D126 exact two managed streets: committed newspaper read, cross-street cookie denial and unchanged world bytes');
+ }
  const sa=s.readVerifiedLiveSchedule(admin,a),sb=s.readVerifiedLiveSchedule(admin,b);
  assert.equal(sa.worldRevision,3);assert.equal(sa.generation,3);assert.equal(sb.worldRevision,2);assert.equal(sb.generation,2);
  const oldPort=s.readManagedRegistrationPort(resolver.resolveScope({request,operatingStreetId:'street-a'}));
@@ -205,6 +224,10 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.deepEqual(await coordinator.reconcile({request,selection:b}),rb);
  const replayed=await Promise.all([a,b,b,a].map(selection=>coordinator.register({request,selection,body})));
  assert.deepEqual(replayed,[ra,rb,rb,ra]);
+ assert.equal(store.listIntents().length,3);
+ assert.deepEqual(store.listIntents().find(r=>r.accountId==='account-other'&&r.operatingStreetId==='street-a'),pending);
+ assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-b'}),null);
+ assert.ok(!store.listIntents().some(r=>r.accountId==='account-other'&&r.operatingStreetId==='street-b'));
  assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),
   {accountId:'account-one',operatingStreetId:'street-a',worldId:ra.worldId,shopId:100,bindingRevision:1});
  assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-b'}),
