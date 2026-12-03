@@ -295,7 +295,10 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.ok(v.warehouse&&!v.warehouse.blocked);assert.ok(v.balance);assert.equal(v.showcase.rows.length,1);
  // F86: actual served A52 source owner view, not a fixture or caller-selected owner.
  assert.equal(v.warehouse.source,'r4-frozen-owner-warehouse.v1');assert.equal(v.warehouse.shopId,v.shop.id);
- const rawWarehouse=(await c.call('/api/account/commerce')).json.warehouse;
+ const slots=['world-a.json','world-b.json'].map(n=>join(directory,n));
+ const beforeWarehouse=await Promise.all(slots.map(p=>readFile(p,'utf8')));
+ const raw=(await c.call('/api/account/commerce')).json,rawWarehouse=raw.warehouse;
+ assert.equal(raw.revision,v.revision);
  assert.equal(rawWarehouse.source,v.warehouse.source);assert.equal(rawWarehouse.shopId,v.shop.id);
  assert.equal(rawWarehouse.marketItems.length,79);
  assert.deepEqual(rawWarehouse.rows,[...rawWarehouse.storageRows,...rawWarehouse.retailRows]);
@@ -303,6 +306,7 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.equal(voucher.name,'禮物卷');assert.deepEqual(voucher.itemLink,{kind:'item',no:79,bk:'s'});
  assert.deepEqual(voucher.shelfListings,[]);assert.equal(voucher.experiencePercent,null);
  assert.equal((await client(origin).call('/api/account/commerce')).status,401);
+ assert.deepEqual(await Promise.all(slots.map(p=>readFile(p,'utf8'))),beforeWarehouse);
  assert.equal(v.marketOffers.some(o=>o.itemId===13),false);
  assert.equal(v.useOffers.find(o=>o.itemId===13&&o.useId===0).canUse,false);
  const denied=await api.use({expectedRevision:v.revision,itemId:13,useId:0,requestedCount:1});assert.equal(denied.kind,'denied');
