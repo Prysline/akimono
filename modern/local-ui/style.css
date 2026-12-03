@@ -533,3 +533,7 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .account-news-important{font-size:1.12em}
 .account-news-event{font-weight:bold}
 .account-news-row{line-height:1.5}
+
+/* F112 frozen ranking/top debt emphasis and original score alignment. */
+.account-ranking-score{display:block;text-align:right}
+.account-ranking-debt{color:#cc2266}

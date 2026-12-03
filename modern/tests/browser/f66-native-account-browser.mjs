@@ -46,6 +46,20 @@ async function pageFor(origin,context){
   return page;
 }
 const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
+async function assertRankingRows(panel,wire){
+  for(const [i,row] of wire.ranking.rows.entries()){
+    const tr=panel.locator('tr').nth(i+1),score=tr.locator('.account-ranking-score'),wealth=tr.locator('.account-ranking-wealth');
+    assert.equal(await score.locator('strong').textContent(),'No.'+row.rankPosition);
+    assert.equal(await score.locator('br').count(),1);
+    assert.equal(await score.locator('span').last().textContent(),String(row.point));
+    if(row.rankChange.previousRank===null){assert.equal(await score.locator('small').count(),0);assert.equal(await score.locator('span').first().textContent(),row.rankChange.text);}
+    else assert.equal(await score.locator('small').textContent(),'('+row.rankChange.text+')');
+    assert.equal(await wealth.textContent(),row.wealth.text);
+    if(row.wealth.kind==='debt')assert.equal(await wealth.locator('strong.account-ranking-debt').textContent(),row.wealth.text);
+    if(row.wealth.kind==='ceiling')assert.equal(await wealth.locator('small').count(),1);
+    assert.equal(await tr.locator('.account-ranking-founded').textContent(),'【'+row.foundedText+'】'+(row.comment&&row.comment!=='0'?row.comment:''));
+  }
+}
 const secretFree=async page=>{
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('akimono_owner'));
@@ -164,6 +178,7 @@ try{
   try{await home.getByRole('heading',{name:registeredTop.ranking.title,exact:true}).waitFor();}
   catch(error){console.error('F106 public TOP render diagnostics '+JSON.stringify({panelText:await home.textContent(),panelHidden:await home.getAttribute('hidden'),errors}));throw error;}
   assert.equal(await home.locator('tr').count(),2);
+  await assertRankingRows(home,registeredTop);
   assert.ok((await home.innerText()).includes('f56 source shop'));for(const img of await home.locator('img').all())await img.evaluate(x=>x.decode());
   stage='login';
   assert.equal((await login(page,origin,'f56old',200)).revision,3);
@@ -402,6 +417,7 @@ try{
       await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
       assert.equal(v.ownerInfo===null,true);
       assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
+       if(kind!=='dignity')await assertRankingRows(np,v);
       for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
       assert.equal(await status(origin),state.revision);
     }
@@ -466,6 +482,7 @@ try{
       await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
       assert.equal(v.ownerInfo===null,false);
       assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
+       if(kind!=='dignity')await assertRankingRows(np,v);
       for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
       assert.equal(await status(origin),state.revision);
     }

@@ -232,8 +232,20 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
   if(r.specialtyTypeId)products.append(img('item-typesign'+r.specialtyTypeId+'.png',r.specialtyTypeName));
   for(const i of r.showcase){if(i.typeId>0)products.append(img('item-type'+i.typeId+'.png',i.typeName));else products.append(element('span',i.name));}
   if(r.representative)products.append(element('span',r.representative.name+' '+r.representative.priceText));
-  products.append(element('br'),element('span','【'+r.foundedText+'】 '+r.comment));
-  return ['No.'+r.rankPosition+' '+r.rankChange.text+' '+r.point,portrait,job,shop,r.salesTodayText,r.wealth.text,r.experiencePercent+'%',products];
+  // Frozen ranking/top: Perl's false comment includes the literal '0'.
+  const founded=element('span','【'+r.foundedText+'】'+(r.comment&&r.comment!=='0'?r.comment:''));founded.className='account-ranking-founded';
+  products.append(element('br'),founded);
+  const score=element('span');score.className='account-ranking-score';
+  score.append(element('strong','No.'+r.rankPosition));
+  score.append(r.rankChange.previousRank===null?element('span',r.rankChange.text):element('small','('+r.rankChange.text+')'));
+  score.append(element('br'),element('span',String(r.point)));
+  const wealth=element('span');wealth.className='account-ranking-wealth';
+  if(r.wealth.kind==='debt'){const debt=element('strong',r.wealth.text);debt.className='account-ranking-debt';wealth.append(debt);}
+  else if(r.wealth.kind==='ceiling'){
+   const amount=/^(\d+)(.*)$/.exec(r.wealth.text);
+   if(amount)wealth.append(element('span',amount[1]),element('small',amount[2]));else wealth.textContent=r.wealth.text;
+  }else wealth.textContent=r.wealth.text;
+  return [score,portrait,job,shop,r.salesTodayText,wealth,r.experiencePercent+'%',products];
  }));
  if(a.detailLink)button(panel,'詳細',()=>void showNewsRanking('ranking'));
  paint();
