@@ -1,7 +1,7 @@
 /** Server-private E/D103 integration. No activation, HTTP, session or asset authority. */
 import fs from 'node:fs';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import * as accountRuntime from '../../scripts/dev-local-account.mjs';
 const {prepareReservedAccountWorld}=accountRuntime;
 import {createPlatformRegistry} from './registry.mjs';
@@ -21,11 +21,24 @@ function privateDirectory(dir){
  return st;
 }
 const within=(a,b)=>a===b||a.startsWith(b.endsWith(path.sep)?b:b+path.sep);
+// D108 is the first reviewed managed factory intake. Refuse a legacy
+// patched factory that may silently ignore a platformRegistration option.
+// Update this exact entrypoint pin only after reviewing the next D contract.
+const managedEntrypointBlob='15075739bc555c6670cd680eef817a46d5521394';
+function requireManagedRuntime(){
+ const bytes=fs.readFileSync(new URL('../../scripts/dev-local-account.mjs',import.meta.url));
+ const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+ if(blob!==managedEntrypointBlob||typeof accountRuntime.readReservedAccountWorldSchedule!=='function')
+  fail('D_MANAGED_SERVER_UNAVAILABLE');
+}
 
 // All constructor arguments are trusted deployment configuration. In particular,
 // the pin is supplied from a reviewed fixed settings release, not auto-adopted
 // from the running code on every request or selected by the client.
-export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin}={}){
+export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null}={}){
+ if(managedRegistration!==null&&(!exact(managedRegistration,['authorizeIntent','readClientContext'])||
+    typeof managedRegistration.authorizeIntent!=='function'||typeof managedRegistration.readClientContext!=='function'))fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
+ const managed=managedRegistration===null?null:Object.freeze({...managedRegistration});
  if(!exact(runtimePin,keys)||runtimePin.settingsVersionId!==version||runtimePin.ruleModuleId!==rule||
     typeof runtimePin.sourceFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(runtimePin.sourceFingerprint)||
     typeof runtimePin.interpreter!=='string'||!runtimePin.interpreter)fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
@@ -87,13 +100,15 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);
   return intentStore.listIntents();
  }
- const serving=new Map();
+ const serving=new Map(),livePorts=new Map();
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.
  async function serveVerifiedStreet(context,request){
   registry.listStreets(context);
   if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SERVE_REQUEST');
-  if(typeof accountRuntime.startReservedAccountServer!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
+  const factory=accountRuntime.startReservedAccountServer;
+  if(typeof factory!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
+  if(managed!==null)requireManagedRuntime();
   const id=request.operatingStreetId;
   return intentStore.withStreetLease(id,async()=>{
    registry.listStreets(context);
@@ -101,12 +116,15 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
    if(serving.has(id))fail('PLATFORM_STREET_ALREADY_SERVING');
    checkRoot();
-   const opened=await accountRuntime.startReservedAccountServer({directory:path.join(worldRoot,id),
-     worldId:row.worldId,runtimePin:pin});
+   const opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
+     ...(managed===null?{}:{platformRegistration:Object.freeze({operatingStreetId:id,
+       settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})})});
    serving.set(id,opened);
    let stopping;
    const close=()=>{
     if(!stopping)stopping=(async()=>{
+     // Revoke E access to private ports before waiting for D to drain.
+     livePorts.delete(id);
      await opened.close();
      if(serving.get(id)===opened)serving.delete(id);
     })();
@@ -127,6 +145,19 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
        !Number.isSafeInteger(receipt.generation)||receipt.generation<row.receipt.generation||
        !Number.isSafeInteger(receipt.revision)||receipt.revision<row.receipt.revision||
        !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(opened.origin))fail('WORLD_SERVING_NOT_VERIFIED');
+    if(managed!==null&&['readCommittedSchedule','inspectPlatformRegistration','registerPlatformOwner'].some(k=>typeof opened[k]!=='function'))
+     fail('D_MANAGED_SERVER_PORTS_UNAVAILABLE');
+    // Do not publish private ports in the externally usable serving handle.
+    livePorts.set(id,Object.freeze({opened,
+     registration:managed===null?null:Object.freeze({
+      inspectPlatformRegistration:args=>opened.inspectPlatformRegistration(args),
+      registerPlatformOwner:({context,intent,request,body}={})=>{
+       // The server composition derives the trusted client context. A browser
+       // cannot select an IP via registration body or a supplied request.client.
+       const client=managed.readClientContext(request);
+       return opened.registerPlatformOwner({context,intent,request:{client},body});
+      }
+     })}));
     return Object.freeze({operatingStreetId:id,origin:opened.origin,receipt,close});
    }catch(error){
     // Failed close retains the live handle and prevents a second launch or
@@ -137,6 +168,48 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   });
  }
 
+ function checkedSchedule(row,v){
+  if(!exact(v,['worldId','ruleModuleId','worldRevision','generation','nextSourceCheckAtSeconds','nextSettlementAtSeconds','settledCount','lastSettledBoundarySeconds','state'])||
+     v.worldId!==row.worldId||v.ruleModuleId!==row.ruleModuleId||v.state!=='verified'||
+     !Number.isSafeInteger(v.generation)||v.generation<row.receipt.generation||
+     !Number.isSafeInteger(v.worldRevision)||v.worldRevision<row.receipt.revision||
+     !Number.isSafeInteger(v.nextSourceCheckAtSeconds)||v.nextSourceCheckAtSeconds<0||
+     !Number.isSafeInteger(v.nextSettlementAtSeconds)||v.nextSettlementAtSeconds<0||
+     !Number.isSafeInteger(v.settledCount)||v.settledCount<0||
+     (v.settledCount===0?v.lastSettledBoundarySeconds!==null:
+      !Number.isSafeInteger(v.lastSettledBoundarySeconds)||v.lastSettledBoundarySeconds<0||
+      v.nextSettlementAtSeconds<=v.lastSettledBoundarySeconds))fail('D_COMMITTED_SCHEDULE_UNVERIFIED');
+  return Object.freeze({...v});
+ }
+ function verifiedRow(id){
+  checkRoot();
+  const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+  if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+  return row;
+ }
+ // Trusted E coordinator port only; the coordinator separately authenticates
+ // current master/active lifecycle scope and authorizes every durable intent.
+ function readManagedRegistrationPort(scope){
+  if(!exact(scope,['accountId','operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
+     scope.state!=='active'||!Number.isSafeInteger(scope.lifecycleRevision)||scope.lifecycleRevision<1)
+   fail('PLATFORM_REGISTRATION_SCOPE_DENIED');
+  const row=verifiedRow(scope.operatingStreetId),live=livePorts.get(row.operatingStreetId);
+  if(row.worldId!==scope.worldId||row.ruleModuleId!==scope.ruleModuleId||row.settingsVersionId!==scope.settingsVersionId||
+     !live?.registration)fail('D_MANAGED_REGISTRATION_UNAVAILABLE');
+  return live.registration;
+ }
+ // Read using the already-held D lock; never reopen a live world separately.
+ function readVerifiedLiveSchedule(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SCHEDULE_REQUEST');
+  const row=verifiedRow(request.operatingStreetId),live=livePorts.get(row.operatingStreetId);
+  if(typeof live?.opened.readCommittedSchedule!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
+  const schedule=live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId});
+  registry.listStreets(context);
+  if(livePorts.get(row.operatingStreetId)!==live||JSON.stringify(verifiedRow(row.operatingStreetId))!==JSON.stringify(row))
+   fail('STREET_INTENT_CONFLICT');
+  return checkedSchedule(row,schedule);
+ }
  // D105 authenticates the stopped world under its own lock. This is only
  // an observation, not activation or permission to execute a source Turn.
  async function readVerifiedStoppedSchedule(context,request){
@@ -154,22 +227,12 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    checkRoot();registry.listStreets(context);
    const current=intentStore.listIntents().find(r=>r.operatingStreetId===id);
    if(!current||JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
-   if(!exact(v,['worldId','ruleModuleId','worldRevision','generation','nextSourceCheckAtSeconds','nextSettlementAtSeconds','settledCount','lastSettledBoundarySeconds','state'])||
-      v.worldId!==row.worldId||v.ruleModuleId!==row.ruleModuleId||v.state!=='verified'||
-      !Number.isSafeInteger(v.generation)||v.generation<row.receipt.generation||
-      !Number.isSafeInteger(v.worldRevision)||v.worldRevision<row.receipt.revision||
-      !Number.isSafeInteger(v.nextSourceCheckAtSeconds)||v.nextSourceCheckAtSeconds<0||
-      !Number.isSafeInteger(v.nextSettlementAtSeconds)||v.nextSettlementAtSeconds<0||
-      !Number.isSafeInteger(v.settledCount)||v.settledCount<0||
-      (v.settledCount===0?v.lastSettledBoundarySeconds!==null:
-       !Number.isSafeInteger(v.lastSettledBoundarySeconds)||v.lastSettledBoundarySeconds<0||
-       v.nextSettlementAtSeconds<=v.lastSettledBoundarySeconds))fail('D_COMMITTED_SCHEDULE_UNVERIFIED');
-   return Object.freeze({...v});
+   return checkedSchedule(row,v);
   });
  }
  function close(){
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,readVerifiedStoppedSchedule,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
 }
