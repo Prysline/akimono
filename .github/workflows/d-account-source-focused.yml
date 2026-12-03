@@ -135,4 +135,4 @@ jobs:
           test "$(git hash-object custom/inc-item-data.cgi)" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
       - name: Native source DataWrite and DataRead regression
         working-directory: modern
-        run: node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs
+        run: node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs tests/r4-registration-file-order.test.mjs

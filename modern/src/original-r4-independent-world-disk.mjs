@@ -30,6 +30,48 @@ export function independentCandidateWorld(world){
   return {...world,period:{...period,state:period.state===R4_SETTLED_STATE?CANDIDATE:period.state}};
 }
 function sha1(s){return typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null}
+// D112: the deterministic file-generation projection is shared by the
+// existing publisher and a future distinct request-clock transition.
+// This does not authorize a command, change the persisted schema or do IO.
+// Frozen new.cgi renews logs BEFORE DataWrite; other reviewed paths retain
+// their existing order. Source file mtimes use the observed write instant,
+// except lasttime.cgi which write.cgi explicitly touches to DTlasttime.
+export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind}){
+  if(!safe(observedAtSeconds)||!safe(lasttimeSeconds)||lasttimeSeconds>observedAtSeconds||
+     ![0,1].includes(crossings)||typeof play!=='string'||!Array.isArray(logRows)||
+     (commandKind==='register-owner'&&crossings!==0))fail('source file write clock or operation');
+  const now=observedAtSeconds;
+  const entry=(bytes,mtime)=>({bytes,mtime});
+  const live={...old.live};
+  const captureCopy=files=>Object.fromEntries(backups.map(n=>[n,entry(files[n]?.bytes??'',now)]));
+  // period.cgi copies the prior LIVE files, not the new settled play.
+  const generations=crossings?[captureCopy(old.live),...old.generations.slice(0,2)]:old.generations;
+  const rotates=logRows.length>0&&old.live['log1.cgi'].mtime<now-129600;
+  function rotateLiveLogs(){
+    live['log2.cgi']=old.live['log1.cgi'];
+    live['log1.cgi']=old.live['log0.cgi'];
+    delete live['log0.cgi']; // original rename removes live log0 until commit
+  }
+  if(commandKind==='register-owner'&&rotates)rotateLiveLogs();
+  // Source DataFilesBackup reads live paths (not staged log0/play).
+  // In registration+rotation, log0 has been moved, so source writes an
+  // empty backup log0. Never substitute the staged announcement.
+  const copy=old.backup['play.cgi'].mtime<now-3600;
+  const backup=copy?captureCopy(live):old.backup;
+  if(crossings){live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);}
+  live['play.cgi']=entry(play,now);live['lasttime.cgi']=entry('',lasttimeSeconds);
+  if(logRows.length){
+    if(rotates){
+      if(commandKind!=='register-owner')rotateLiveLogs();
+      live['log0.cgi']=entry(logRows.join(''),now);
+    }else live['log0.cgi']=entry(logRows.join('')+old.live['log0.cgi'].bytes,now);
+  }
+  // Preserve the canonical key order of the existing live envelope, even
+  // when the source temporarily removed log0 before committing the stage.
+  const orderedLive=Object.fromEntries(Object.keys(old.live).map(n=>[n,live[n]]));
+  return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations};
+}
+
 export function createIndependentDiskProjection({sources,sort,street}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
@@ -151,19 +193,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(![0,1].includes(crossings))fail('one source boundary per command');
-      const live={...old.live};
-      // period.cgi copies the prior LIVE files, not the new settled play.
-      const generations=crossings?[Object.fromEntries(backups.map(n=>[n,entry(old.live[n].bytes,now)])),...old.generations.slice(0,2)]:old.generations;
-      // DataWrite checks the original backup play mtime, before RenewLog.
-      const copy=old.backup['play.cgi'].mtime<now-3600;
-      const backup=copy?Object.fromEntries(backups.map(n=>[n,entry(old.live[n].bytes,now)])):old.backup;
-      if(crossings){live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);}
-      live['play.cgi']=entry(play,now);live['lasttime.cgi']=entry('',now);
-      if(newRows.length){
-        if(old.live['log1.cgi'].mtime<now-129600){live['log2.cgi']=old.live['log1.cgi'];live['log1.cgi']=old.live['log0.cgi'];live['log0.cgi']=entry(newRows.join(''),now);}
-        else live['log0.cgi']=entry(newRows.join('')+old.live['log0.cgi'].bytes,now);
-      }
-      d={source:R4_INDEPENDENT_DISK,live,backup,generations};
+      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds:now,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
     const next={...applied,shops,period:{...period,disk:d}};
     validate({...after,period:next.period});
