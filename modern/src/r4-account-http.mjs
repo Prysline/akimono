@@ -84,6 +84,14 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
+   const awardPath=typeof req.url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(req.url);
+   if(awardPath){
+     if(typeof publisher.readNewsAwards!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
+     const guest=req.url.endsWith('/public');
+     if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+     const result=publisher.readNewsAwards({request,guest});
+     return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+   }
    const newsPath=typeof req.url==='string'?/^\/api\/account\/(news(?:\/public|\/topic)?)(?:\?([^#]*))?$/.exec(req.url):null;
    if(newsPath){
      if(typeof publisher.readStreetNews!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');

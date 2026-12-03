@@ -637,6 +637,30 @@ test('B integration: guest and canonical source street list selectors use the co
  assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
 });
 
+test('F97 native awards reads only committed same street rows',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-f97-awards-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/news-awards',pub=route+'/public';
+ const initial=await guest.call(pub);assert.equal(initial.status,200);assert.equal(initial.json.revision,1);assert.deepEqual(initial.json.awards.rows,[]);
+ assert.equal((await guest.call(route)).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'award shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const commerce=(await c.call(a+'/commerce')).json;
+ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+ const before=await bytes(),owner=await c.call(route),visitor=await guest.call(pub);
+ assert.equal(owner.status,200);assert.equal(visitor.status,200);
+ assert.equal(owner.json.revision,commerce.revision);assert.equal(visitor.json.revision,commerce.revision);
+ assert.equal(owner.json.guest,false);assert.equal(visitor.json.guest,true);assert.deepEqual(owner.json.awards,visitor.json.awards);
+ assert.equal(visitor.json.awards.rows.length,8);
+ assert.deepEqual(visitor.json.awards.rows.map(r=>r.key),['most-wins','top-tax','richest','poorest','highest-maintenance','most-garbage','most-popular','least-popular']);
+ for(const row of visitor.json.awards.rows){assert.equal(row.shopId,commerce.shop.id);assert.equal(row.shopName,'award shop');assert.equal(row.ownerName,'owner');assert.equal(row.icon,'3');}
+ assert.equal(visitor.json.awards.rows[2].value,visitor.json.awards.rows[3].value);
+ for(const q of ['','ownerId=100','page=0','mobile=1'])assert.equal((await rawGet(origin,pub+'?'+q)).status,404,q);
+ assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
+ assert.equal((await guest.call(pub,{})).status,404);
+ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
+});
+
 test('F91 native newspaper reads committed source logs with guest privacy and literal search',{timeout:120000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'akimono-f91-news-'));
  const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
