@@ -212,23 +212,20 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
  }finally{opened.release();}
 }
 
-async function runAccountServer(){
+// E2.10 candidate lifecycle: share exactly one startup path with CLI.
+// The optional D106 platformRegistration is supplied only by the trusted
+// reserved-world supervisor, never read from env or player HTTP.
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
 const env=process.env;
-// F68: the A49 reviewed read projection is a local CLI-only opt-in.
-// The reserved-world factory and runtime-pin discovery never read this flag.
-if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
-if(env.AKIMONO_REVIEWED_USE_RESULT!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_USE_RESULT))throw Error('invalid USE result review mode');
-if(env.AKIMONO_REVIEWED_CAREER_CHANGE!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_CAREER_CHANGE))throw Error('invalid career change review mode');
-if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
-const port=Number(env.AKIMONO_PORT??'4173');
 if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
 let server,opened;
 try{
  const libraryReview=reviewOriginalLibrary(normalizeLocalSourceText(await readFile(new URL('custom/library.cgi',root),'utf8')));
  const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
- opened=await openAccountWorld({directory:env.AKIMONO_SAVE_DIR,enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',enableReviewedStableCareerChange:env.AKIMONO_REVIEWED_CAREER_CHANGE==='1'});
+ opened=await openAccountWorld({directory,worldId,runtimePin,initialize,enableReviewedOwnerInformation,enableReviewedStableCareerChange});
+ if(opened===null)throw new AccountRecoveryRequiredError();
  const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
  const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  let publisher;
@@ -241,31 +238,81 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
- let handler;
- server=http.createServer((req,res)=>handler(req,res));
+ let handler,closing,active=0,idle;
+ function requireServing(){
+  if(closing)throw Object.assign(Error('Account server is closing or closed'),{code:'ACCOUNT_SERVER_CLOSING'});
+ }
+ function finish(){
+  if(--active===0&&idle){const resolve=idle;idle=null;resolve();}
+ }
+ // Both HTTP and trusted private asynchronous operations share admission
+ // and drain accounting. Socket close alone is not a CAS/KDF barrier.
+ server=http.createServer((req,res)=>{
+  if(!handler||closing){res.writeHead(503);res.end();return;}
+  active++;
+  Promise.resolve().then(()=>handler(req,res)).catch(()=>{
+   if(res.headersSent)res.destroy();else {res.writeHead(500);res.end();}
+  }).finally(finish);
+ });
  server.listen(port,'127.0.0.1');await once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
- const useResultPresenter=env.AKIMONO_REVIEWED_USE_RESULT==='1'?createAccountUseResultPresenter({
+ const useResultPresenter=enableReviewedUseResult?createAccountUseResultPresenter({
   submitSource:sources.originalUseSubmitSource,useSource:sources.originalUseSource,itemDsl:sources.itemDsl,
   compilerSource:sources.originalCompilerSource,calcSource:sources.originalBuyCalcSource,readSource:sources.originalDataReadSource,
   localeSource:sources.coreLocaleSource}):null;
  const accountHandler=createAccountHttpHandler({publisher,sessions,origin,useResultPresenter,library:id=>describeOriginalLibrary(libraryReview,id)});
  handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
- let stopping=false;
- function stop(){
-  if(stopping)return;stopping=true;
-  server.close(()=>{opened.release();});
+ function close(){
+  if(!closing)closing=(async()=>{
+   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   if(active)await new Promise(resolve=>{idle=resolve;});
+   opened.release();
+  })();
+  return closing;
  }
- process.once('SIGINT',stop);process.once('SIGTERM',stop);
- // Supervisor disconnect is a graceful process lifecycle, not a game API.
- if(process.connected)process.once('disconnect',stop);
- console.log('AKIMONO_ACCOUNT_READY '+origin);
+ function readCommittedSchedule(scope){
+  requireServing();return publisher.readCommittedSchedule(scope);
+ }
+ function inspectPlatformRegistration(args){
+  requireServing();return publisher.inspectPlatformRegistration(args);
+ }
+ async function registerPlatformOwner(args){
+  requireServing();active++;
+  try{return await publisher.registerPlatformOwner(args);}
+  finally{finish();}
+ }
+ // Never expose raw publisher, saveStore, session authority or mutable world.
+ // Schedule/managed receipt methods exist only on the trusted private handle.
+ return Object.freeze({origin,receipt:opened.receipt,close,
+  ...(worldId!==null?{readCommittedSchedule}:{}),
+  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner}:{})});
 }catch(error){
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
  opened?.release();throw error;
 }
 
+}
+// E owns the namespace lease and genuine platform admission callback.
+// Starting an already-reserved world never bootstraps or repairs it.
+export async function startReservedAccountServer({directory,worldId,runtimePin,port=0,platformRegistration=null}={}){
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration});
+}
+async function runAccountServer(){
+ const env=process.env;
+ // F68: the A49 reviewed read projection is a local CLI-only opt-in.
+// The reserved-world factory and runtime-pin discovery never read this flag.
+if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
+if(env.AKIMONO_REVIEWED_USE_RESULT!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_USE_RESULT))throw Error('invalid USE result review mode');
+if(env.AKIMONO_REVIEWED_CAREER_CHANGE!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_CAREER_CHANGE))throw Error('invalid career change review mode');
+ if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
+ const started=await startAccountServer({directory:env.AKIMONO_SAVE_DIR,port:Number(env.AKIMONO_PORT??'4173'),enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',enableReviewedStableCareerChange:env.AKIMONO_REVIEWED_CAREER_CHANGE==='1',enableReviewedUseResult:env.AKIMONO_REVIEWED_USE_RESULT==='1'});
+ const stop=()=>{started.close().catch(error=>{console.error(error);process.exitCode=1;});};
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ // Supervisor disconnect is a graceful process lifecycle, not a game API.
+ if(process.connected)process.once('disconnect',stop);
+ console.log('AKIMONO_ACCOUNT_READY '+started.origin);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await runAccountServer();

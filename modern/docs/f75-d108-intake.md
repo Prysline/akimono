@@ -1,0 +1,3 @@
+# F75 — D108 reserved serving intake
+
+D108 4d2a216fbb3ed759388384e9afe0c0b2aea617c4 / 86fa60fb1eaddaebf63f0b15a66997cf0639cbca as second parent. Four nonconflicting files copied from D108, including D108 test, source-pin checks and D migration target (not repinned to F). Shared entrypoint composed with D108 admission/drain, private managed registration, committed schedule and reserved-world startup. F owner information/career/USE result flags remain explicit CLI-only options; library remains read-only HTTP. No production time authority or automatic cross-runtime migration. New exact CI pending.
