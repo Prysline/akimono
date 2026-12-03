@@ -13,6 +13,7 @@
     <header class="site-heading">
       <div class="heading-top"><span>商人物語 Standard Street</span><button id="dev-toggle" type="button" aria-pressed="false" title="顯示或隱藏目前頁面的測試工具">開發工具：關</button></div>
       <h1>商人物語 <span class="town-name">標準街</span></h1>
+      <div id="header-job-art" class="header-job-art" aria-hidden="true"></div>
       <nav class="menu-main" aria-label="原版主選單">
         <button type="button" data-group="self" class="selected" aria-pressed="true">【自店】</button>
         <button type="button" data-group="trade" aria-pressed="false">【交易】</button>
@@ -25,33 +26,35 @@
         <span class="subgroup" data-subgroup="self">
           <button type="button" data-tab="shop" class="selected" aria-current="page">［店內］</button>
           <button type="button" data-tab="stock">［倉庫］</button>
-          <button type="button" disabled title="尚未實作">［掃除］</button>
+          <button type="button" data-tab="sweep" id="sweep-tab" disabled title="待伺服器清掃投影">［掃除］</button>
           <button type="button" data-tab="balance">［收支］</button>
           <button type="button" disabled title="尚未實作">［手續］</button>
         </span>
         <span class="subgroup" data-subgroup="trade" hidden>
           <button type="button" data-tab="market">［市場］</button>
-          <button type="button" disabled title="尚未實作">［商店街］</button>
-          <button type="button" disabled title="尚未實作">［委託所］</button>
+          <button type="button" disabled title="其他商店搜尋待接線">［商店街］</button>
+          <button type="button" data-tab="survey" id="survey-tab" disabled title="待原版行情投影">［行情調查］</button>
+          <button type="button" data-tab="request" id="request-tab" disabled>［委託所］</button>
           <button type="button" disabled title="尚未實作">［宮殿］</button>
         </span>
         <span class="subgroup" data-subgroup="info" hidden>
-          <button type="button" disabled>［風景］</button>
+          <button type="button" data-tab="town" id="town-tab" disabled>［風景］</button>
           <button type="button" disabled>［新聞］</button>
           <button type="button" data-tab="library">［圖書館］</button>
         </span>
         <span class="subgroup" data-subgroup="facility" hidden>
-          <button type="button" disabled>［領主邸］</button>
-          <button type="button" disabled>［公會］</button>
-          <button type="button" disabled>［競技場］</button>
-          <button type="button" disabled>［傭兵所］</button>
-          <button type="button" disabled>［住宅地］</button>
+          <button type="button" data-tab="lord" id="lord-tab" disabled>［領主邸］</button>
+          <button type="button" data-tab="guild" id="guild-tab" disabled>［公會］</button>
+          <button type="button" data-tab="arena" id="arena-tab" disabled>［競技場］</button>
+          <button type="button" data-tab="army" id="army-tab" disabled>［傭兵所］</button>
+          <button type="button" data-tab="hometown" id="hometown-tab" disabled>［住宅地］</button>
+          <button type="button" data-tab="church" id="church-tab" disabled>［教會］</button>
         </span>
         <span class="subgroup" data-subgroup="social" hidden>
-          <button type="button" disabled>［郵局］</button>
-          <button type="button" disabled>［宅配］</button>
-          <button type="button" disabled>［留言板］</button>
-          <button type="button" disabled>［私訊］</button>
+          <button type="button" data-tab="postal" id="postal-tab" disabled>［郵局］</button>
+          <button type="button" data-tab="dwarf" id="dwarf-tab" disabled>［宅配］</button>
+          <button type="button" data-tab="board" id="board-tab" disabled>［留言板］</button>
+          <button type="button" data-tab="wis" id="wis-tab" disabled>［私訊］</button>
         </span>
       </nav>
       <div class="location-line"><span id="menu-location">自店 &gt; 店內</span><span id="settlement-status">下次決算：未開放</span></div>
@@ -71,6 +74,26 @@
 
     <div id="local-mode-note" class="local-note" role="note">目前為單機測試：存檔需手動儲存。</div>
 
+    <section id="street-home" class="section street-home" aria-labelledby="street-home-title">
+      <h2 id="street-home-title">商人物語・標準街</h2>
+      <nav class="street-home-links" aria-label="街道">
+        <span>街道 &gt;</span>
+        <button type="button" class="text-link" id="home-town-link" data-go-tab="town" disabled title="待正式風景介面接線">［風景］</button>
+        <button type="button" class="text-link" disabled title="待正式新聞介面接線">［新聞］</button>
+        <button type="button" class="text-link" data-go-tab="library">［圖書館］</button>
+      </nav>
+      <div class="street-home-brand">
+        <div id="street-home-art" class="street-home-art"><div id="street-home-logo-fallback" class="street-home-logo-fallback">標準街</div></div>
+        <div class="street-home-entry">
+          <h3>【開設新店舖】</h3>
+          <p>正式登記、登入及剩餘名額待接線。</p>
+          <p>目前請使用下方本機建立商店或存讀檔功能。</p>
+        </div>
+      </div>
+      <h3 class="sub-title">● 排名前5的店舖</h3>
+      <p class="street-home-pending">正式街道排行榜待接線；不以本機資料或示範店舖代替。</p>
+    </section>
+
     <details id="setup" class="setup section" open>
       <summary>建立商店</summary>
       <div class="setup-content">
@@ -85,6 +108,10 @@
 
     <section class="section feedback" role="status" aria-live="polite">
       <p id="feedback">請先建立商店，或載入本機存檔。</p>
+      <div id="market-result-actions" hidden>
+        <button type="button" class="text-link" data-go-tab="stock">［前往倉庫］</button>
+        <button type="button" class="text-link" data-go-tab="market">［繼續進貨］</button>
+      </div>
       <details id="receipt-details" class="dev-panel" data-dev-panel hidden>
         <summary>查看操作收據與版本差異</summary>
         <pre id="receipt" hidden></pre>
@@ -93,23 +120,42 @@
     <section id="tab-shop" class="section pane">
       <h2 class="section-title">● <span id="shop-title">店內</span></h2>
       <section id="owner-help" class="help-text" hidden aria-label="原版小幫手">
+        <div id="owner-help-art" class="owner-help-art" aria-hidden="true"></div>
         <strong id="owner-help-speaker"></strong>
         <div id="owner-help-lines"></div>
         <button type="button" class="text-link" id="owner-help-library" hidden>［遊戲遊玩］</button>
       </section>
-      <h3 class="sub-title">店家資訊</h3>
+      <div class="shop-c-overview">
+      <section id="shop-c-view" class="shop-c-view" aria-label="C 版店內場景">
+        <div class="shop-c-view-header">
+          <span>店內場景</span><span id="shop-c-image-status" class="muted">圖片待接線</span>
+        </div>
+        <div class="shop-c-scroll"><div id="shop-c-frame" class="shop-c-frame">
+          <div id="shop-c-clerk" class="shop-c-clerk" aria-hidden="true"></div>
+          <button id="shop-c-mail" type="button" class="shop-c-fixture shop-c-mail" disabled aria-label="信箱（待接線）" title="信箱（待接線）"><span>信箱</span></button>
+          <button id="shop-c-news" type="button" class="shop-c-fixture shop-c-news" disabled aria-label="新聞（待接線）" title="新聞（待接線）"><span>新聞</span></button>
+          <button id="shop-c-dwarf" type="button" data-go-tab="dwarf" class="shop-c-fixture shop-c-dwarf" disabled aria-label="矮人宅急便（待接線）" title="矮人宅急便（待接線）"><span>宅急便</span></button>
+          <div class="shop-c-stock"><button type="button" class="text-link" data-go-tab="stock" aria-label="倉庫" title="倉庫"><span>［倉庫］</span></button></div>
+          <div id="shop-c-gold" class="shop-c-gold" aria-hidden="true"></div>
+          <button id="shop-c-bags" class="shop-c-bags" type="button" data-go-tab="sweep" aria-label="打掃" title="打掃" hidden disabled></button>
+          <div id="shop-c-items" class="shop-c-items" aria-label="場景展示商品"></div>
+          <p id="shop-c-empty" class="shop-c-empty">目前沒有展示商品</p>
+        </div></div>
+      </section>
+      <div class="shop-c-overview-info"><h3 class="sub-title">店家資訊</h3>
       <div class="table-scroll"><table class="shop-info-table"><tbody>
-        <tr><td rowspan="5" class="shop-icon-cell"><span class="portrait-placeholder" aria-hidden="true">店</span></td><th scope="row">店名</th><td id="shop-info-name">尚未開店</td></tr>
+        <tr><td rowspan="6" class="shop-icon-cell"><div id="owner-portrait"><span class="portrait-placeholder" aria-hidden="true">店</span></div></td><th scope="row">店名</th><td id="shop-info-name">尚未開店</td></tr>
         <tr><th scope="row">店主</th><td id="owner-name">—</td></tr>
         <tr><th scope="row">資金</th><td id="shop-info-money">—</td></tr>
         <tr><th scope="row">行動時間</th><td id="shop-info-time">—</td></tr>
         <tr><th scope="row">人氣</th><td id="shop-info-popularity">—</td></tr>
-      </tbody></table></div>
+        <tr><th scope="row">垃圾</th><td id="shop-garbage">—</td></tr>
+      </tbody></table></div></div></div>
       <p class="muted dev-panel" data-dev-panel>原版人氣內部數值：<output id="dev-popularity-raw">—</output>；頂端點數依 GetDTPoint 獨立計算。</p>
-      <h3 class="sub-title">展示架</h3>
+      <h3 class="sub-title">展示架 <small>現在 <span id="shop-shelf-count">—</span> 個：維護費 <span id="shop-shelf-maintenance">—</span></small></h3>
       <div class="table-scroll"><table class="shelf-table">
-        <thead><tr><th>架號</th><th>商品名稱</th><th>售價</th><th>標準價格</th><th>庫存</th><th>本期售出</th><th>前期售出</th><th>操作</th></tr></thead>
-        <tbody id="showcase-shelves"><tr><td colspan="8">尚未開店</td></tr></tbody>
+        <thead><tr><th>架號</th><th>商品名稱</th><th>售價</th><th>標準價格</th><th>銷售稅<span id="shelf-tax-mode"></span></th><th>庫存</th><th>本期售出</th><th>前期售出</th><th>操作</th></tr></thead>
+        <tbody id="showcase-shelves"><tr><td colspan="9">尚未開店</td></tr></tbody>
       </table></div>
       <p class="shelf-remove-note">調整或下架展示架消耗 <strong id="shop-showcase-time">—</strong> 行動時間；下架後商品仍保留在倉庫。</p>
       <table class="shop-turnover-table" aria-label="本期即時營業摘要"><tbody><tr>
@@ -177,20 +223,34 @@
 
     </section>
 
+    <section id="tab-survey" class="section pane" hidden>
+      <h2 class="section-title">● 商店街：行情調查</h2>
+      <p class="muted">目前僅顯示已審閱的單機街道行情；其他商店搜尋與交易尚未接線。</p>
+      <div id="survey-page-top" class="market-pages" hidden></div>
+      <div class="table-scroll"><table class="warehouse-table survey-table"><thead><tr><th>商品名</th><th>本期／前期<br>總銷售數</th><th>最低價</th><th>最高價</th><th>販售市價</th><th>標準價格</th><th>供需平衡</th></tr></thead>
+      <tbody id="survey-rows"><tr><td colspan="7">行情資料尚未接線。</td></tr></tbody></table></div>
+      <div id="survey-page-bottom" class="market-pages" hidden></div>
+    </section>
+
     <section id="tab-stock" class="section pane" hidden>
       <h2 class="section-title">● 倉庫</h2>
-      <p class="page-intro">點選商品名稱可查看明細、設定展示架或使用商品。</p>
+      <p class="page-intro">點選有庫存的商品名稱可查看明細、設定展示架或使用商品。</p>
+      <p id="stock-projection-status" role="status"></p>
+      <div id="stock-blocked" hidden class="help-text"><p>小幫手：商品被垃圾淹沒，找不到商品了。先清掃店內吧。</p><button type="button" class="text-link" id="stock-sweep" data-go-tab="sweep" disabled>［前往打掃］</button></div>
+      <div id="stock-tables">
       <h3 class="sub-title">保管倉庫</h3>
       <div class="table-scroll"><table class="warehouse-table">
         <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>持有／上限</th><th>熟練度</th></tr></thead>
         <tbody id="storage-inventory"><tr><td colspan="5">目前沒有保管商品</td></tr></tbody>
       </table></div>
       <h3 class="sub-title">販售倉庫</h3>
+      <nav id="warehouse-categories" class="warehouse-categories" aria-label="販售商品分類" hidden></nav>
       <div class="table-scroll"><table class="warehouse-table">
-        <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>數量／上限</th><th>熟練度</th><th>陳列</th></tr></thead>
-        <tbody id="inventory"><tr><td colspan="6">目前沒有販售商品</td></tr></tbody>
+        <thead><tr><th>名稱</th><th>標準價格</th><th>維持費</th><th>數量／上限</th><th>本期／前期售出</th><th>熟練度</th><th>陳列</th><th>販售市價</th><th>供需平衡</th></tr></thead>
+        <tbody id="inventory"><tr><td colspan="9">目前沒有販售商品</td></tr></tbody>
       </table></div>
-      <p class="muted dev-panel" data-dev-panel>熟練度來源：商品 EXP，1000 點＝100%；原始 EXP 顯示於各商品百分比下方。行情與供需尚未完成，不顯示推測值。</p>
+      </div>
+      <p class="muted dev-panel" data-dev-panel>熟練度來源：商品 EXP，1000 點＝100%；原始 EXP 顯示於各商品百分比下方。行情與供需依來源投影顯示，未接時不推測。</p>
     </section>
 
     <section id="tab-item" class="section pane" hidden>
@@ -204,7 +264,12 @@
         <tr><th scope="row">說明</th><td id="item-detail-info">—</td></tr>
         <tr><th scope="row">持有上限</th><td id="item-detail-limit">—</td></tr>
         <tr><th scope="row">展示架</th><td id="item-detail-shelf">—</td></tr>
+        <tr id="item-market-price-row" hidden><th scope="row">行情</th><td id="item-market-price">—</td></tr>
+        <tr id="item-market-low-row" hidden><th scope="row">最低價</th><td id="item-market-low">—</td></tr>
+        <tr id="item-market-high-row" hidden><th scope="row">最高價</th><td id="item-market-high">—</td></tr>
+        <tr id="item-market-graph-row" hidden><th scope="row">供需</th><td id="item-market-graph">—</td></tr>
       </tbody></table>
+      <p id="item-sale-warning" class="help-text" hidden></p>
       <form id="showcase-form" class="shelf-form">
         <fieldset>
           <legend>展示架設定</legend>
@@ -236,10 +301,13 @@
         <p class="shelf-time-note">調整展示架消耗 <strong id="showcase-time-cost">—</strong> 行動時間。</p>
       </form>
       <div class="discard-section">
-        <h3 class="sub-title">丟棄商品</h3>
+        <h3 id="discard-title" class="sub-title">丟棄商品</h3>
         <form id="discard-form" class="inline-form">
-          <label>丟棄數量
-            <input type="number" id="discard-count" min="1" step="1" value="1" required>
+          <label><span id="discard-choice-caption">丟棄數量</span>
+            <select id="discard-options"><option value="0">請選擇</option></select>
+          </label>
+          <label>或自訂數量
+            <input type="number" id="discard-count" min="1" step="1">
           </label>
           <button type="submit" id="discard-submit" class="secondary">丟棄</button>
         </form>
@@ -292,15 +360,45 @@
       <div class="back-row"><button type="button" class="text-link" id="result-back-to-item">［返回商品明細］</button></div>
     </section>
 
+    <section id="tab-sweep" class="section pane" hidden>
+      <h2 class="section-title">● 打掃</h2>
+      <p id="sweep-status" class="help-text" role="status">清掃尚未接線。</p>
+      <form id="sweep-form" class="inline-form sweep-form" hidden>
+        <label>● 指定時間：
+          <select id="sweep-hours"><option value="0">請選擇</option></select>
+        </label>
+        <span>小時，或者是</span>
+        <label><input id="sweep-custom" type="number" min="1" step="1" aria-label="自訂清掃時數"></label>
+        <span>小時</span>
+        <button type="submit" class="primary">進行清掃</button>
+      </form>
+      <section id="sweep-result" hidden aria-label="清掃報告">
+        <h3 class="sub-title">● 清掃報告</h3>
+        <table class="item-detail-table"><tbody>
+          <tr><th scope="row">預定所需時間</th><td id="sweep-effective">—</td></tr>
+          <tr><th scope="row">實際耗時</th><td id="sweep-spent">—</td></tr>
+          <tr><th scope="row">原有垃圾</th><td id="sweep-before">—</td></tr>
+          <tr><th scope="row">清除垃圾</th><td id="sweep-removed">—</td></tr>
+          <tr><th scope="row">剩餘垃圾</th><td id="sweep-after">—</td></tr>
+        </tbody></table>
+      </section>
+    </section>
+
     <section id="tab-balance" class="section pane" hidden>
       <h2 class="section-title">● 收支／店舖資訊</h2>
+      <div class="balance-identity-art" aria-hidden="true"><div id="balance-portrait"><span class="portrait-placeholder">店</span></div><div id="balance-job-art"></div></div>
       <table class="balance-table"><tbody>
         <tr><th scope="row">店名</th><td id="balance-name">—</td><th scope="row">店主</th><td id="balance-owner">—</td></tr>
         <tr><th scope="row">資金</th><td id="balance-money">—</td><th scope="row">行動時間</th><td id="balance-time">—</td></tr>
         <tr><th scope="row">人氣</th><td id="balance-popularity">—</td><th scope="row">創業時間</th><td id="balance-founded">—</td></tr>
         <tr><th scope="row">本期營業額</th><td id="sales">—</td><th scope="row">本期支出</th><td id="paid">—</td></tr>
-        <tr><th scope="row">本期維持費（累計）</th><td id="balance-cost">—</td><th scope="row">本期稅額</th><td id="balance-tax">—</td></tr>
+        <tr><th scope="row">本期維持費（決算時徵收）</th><td id="balance-cost">—</td><th scope="row">本期稅額</th><td id="balance-tax">—</td></tr>
         <tr><th scope="row">前期營業額</th><td id="balance-prev-sales">—</td><th scope="row">前期支出</th><td id="balance-prev-paid">—</td></tr>
+        <tr><th scope="row">前期維持費</th><td id="balance-prev-cost">—</td><th scope="row">前期銷售稅</th><td id="balance-prev-tax">—</td></tr>
+        <tr><th scope="row">基本銷售稅率</th><td id="balance-base-tax">—</td><th scope="row">熟練度合計</th><td id="balance-experience">—</td></tr>
+        <tr><th scope="row">爵位</th><td id="balance-dignity">—</td><th scope="row">職業</th><td id="balance-job">—</td></tr>
+        <tr><th scope="row">優勝回數</th><td id="balance-rank-count">—</td><th scope="row">點數</th><td id="balance-point">—</td></tr>
+        <tr><th scope="row">垃圾</th><td id="balance-garbage" colspan="3">—</td></tr>
       </tbody></table>
       <p class="muted" id="balance-note">其他店舖資訊尚未開放。</p>
     </section>
@@ -317,6 +415,81 @@
       </article>
     </section>
 
+    <section id="tab-town" class="section pane" hidden>
+      <h2 class="section-title">● 風景</h2>
+      <p id="town-status" class="muted">尚未取得原版伺服器地圖資料。</p>
+      <div id="town-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-hometown" class="section pane" hidden>
+      <h2 class="section-title">● 住宅地</h2>
+      <p id="hometown-status" class="muted">尚未取得原版伺服器地圖資料。</p>
+      <div id="hometown-map" class="source-map-scroll"></div>
+    </section>
+    <section id="tab-lord" class="section pane" hidden>
+      <h2 class="section-title">● 領主邸</h2>
+      <p id="lord-status" role="status">尚未取得原版伺服器領主資料。</p>
+      <div id="lord-view"></div>
+    </section>
+    <section id="tab-arena" class="section pane" hidden>
+      <h2 class="section-title">● 競技場</h2>
+      <p id="arena-status" role="status">尚未取得原版伺服器競技場資料。</p>
+      <div id="arena-view"></div>
+    </section>
+    <section id="tab-guild" class="section pane" hidden>
+      <h2 class="section-title">● 公會</h2>
+      <p id="guild-status" role="status">尚未取得原版伺服器公會資料。</p>
+      <div id="guild-view"></div>
+    </section>
+    <section id="tab-army" class="section pane" hidden>
+      <h2 class="section-title">● 傭兵所</h2>
+      <p id="army-status" role="status">尚未取得原版伺服器傭兵資料。</p>
+      <div id="army-view"></div>
+    </section>
+    <section id="tab-request" class="section pane" hidden>
+      <h2 class="section-title">● 委託所</h2>
+      <p id="request-status" role="status">尚未取得原版伺服器委託資料。</p>
+      <div id="request-view"></div>
+    </section>
+    <section id="tab-church" class="section pane" hidden>
+      <h2 class="section-title">● 教會／住宅</h2>
+      <p id="church-status" role="status">尚未取得原版伺服器教會資料。</p>
+      <div id="church-view"></div>
+    </section>
+    <section id="tab-dwarf" class="section pane" hidden>
+      <h2 class="section-title">● 矮人宅急便</h2>
+      <p id="dwarf-status" role="status">尚未取得原版伺服器宅配資料。</p>
+      <div id="dwarf-view"></div>
+    </section>
+    <section id="tab-board" class="section pane" hidden>
+      <h2 class="section-title">● 留言板</h2><p id="board-status" role="status">尚未取得原版留言板資料。</p><div id="board-view"></div>
+    </section>
+    <section id="tab-wis" class="section pane" hidden>
+      <h2 class="section-title">● 私訊</h2><p id="wis-status" role="status">尚未取得原版私訊資料。</p><div id="wis-view"></div>
+    </section>
+    <section id="tab-postal" class="section pane" hidden>
+      <h2 class="section-title">● 郵局</h2>
+      <p id="postal-status" role="status">尚未取得原版伺服器郵局資料。</p>
+      <div id="postal-view"></div>
+    </section>
+    <section id="tab-staff" class="section pane" hidden>
+      <h2 class="section-title">● 開發人員名錄（開発スタッフロール）</h2>
+      <div class="staff-intro">
+        <div id="staff-guide"></div>
+        <p>遊戲各部分的著作權分別歸屬於下列創作者。請勿直接從遊戲取出素材使用。</p>
+      </div>
+      <dl class="staff-credits">
+        <dt>製作・著作</dt><dd>由來 … <a href="http://akimono.org/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">商人物語</a></dd>
+        <dt>原作</dt><dd>MU … <a href="http://mutoys.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">MUTOYS</a></dd>
+        <dt>商品アイコン</dt><dd>NAYUTA</dd>
+        <dt>ロゴ・ジョブイラスト</dt><dd>しず … <a href="http://www2.holon.dyndns.org/~musou/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">壁紙の家 しずっち</a></dd>
+        <dt>アイコン（追加）</dt><dd>せんた ・ アシュ</dd>
+        <dt>マップ・キャラ</dt><dd>REFMAP … <a href="http://www.mogunet.net/~fsm/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">FIRST SEED MATERIAL</a></dd>
+        <dt>音楽</dt><dd>多夢 … <a href="http://www.tam-music.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ＴＡＭ Ｍｕｓｉｃ Ｆａｃｔｏｒｙ</a></dd>
+        <dt>背景素材</dt><dd>師匠田マリ子 … <a href="http://moe.que.jp/mariko/free/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">師匠小屋</a></dd>
+      </dl>
+      <p class="muted">以上保留原版 2005/03/30 的著作權名錄與歷史連結，不代表目前網站仍可使用。此移植版已取得使用者確認的 GPT 生成替代圖片，並非將原版第三方圖像直接重新散布。</p>
+      <div class="back-row"><button type="button" class="text-link" data-go-tab="shop">［返回街道／店內］</button></div>
+    </section>
     <section id="tab-pending" class="section pane" hidden>
       <h2 id="pending-title" class="section-title">尚未實作</h2>
       <p class="help-text">保留原版選單位置，這個分類的功能尚未連接到新版 Core，不能操作。</p>
@@ -331,7 +504,7 @@
       </div>
     </details>
 
-    <footer>商人物語・標準街｜單機測試版本；未完成的功能不會模擬正式交易。</footer>
+    <footer>商人物語・標準街｜單機測試版本；未完成的功能不會模擬正式交易。<div><button type="button" class="text-link" data-tab="staff">［開發人員名錄］</button></div></footer>
   </main>
 </body>
 </html>

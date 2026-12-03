@@ -8,6 +8,9 @@ const entries=[
  ['/account-entry-client.js','account-entry-client.js','text/javascript; charset=utf-8'],
  ['/style.css','style.css','text/css; charset=utf-8'],
  ['/assets/logo.gif','assets/logo.gif','image/gif'],
+ // F71 original library attendant, fixed source asset; no general image path.
+ ['/assets/image/kao/kaolib.png','assets/image/kao/kaolib.png','image/png'],
+ ...Array.from({length:10},(_,i)=>['/assets/image/item-type'+(i+1)+'.png','assets/image/item-type'+(i+1)+'.png','image/png']),
  ...Array.from({length:25},(_,i)=>['/assets/image/kao/kao'+(i+1)+'.png','assets/image/kao/kao'+(i+1)+'.png','image/png']),
 ];
 export async function createAccountEntryStaticHandler({uiRoot}){

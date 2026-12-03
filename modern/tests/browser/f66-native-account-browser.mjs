@@ -1,0 +1,348 @@
+// F66: same F66 assertions, but execute the native account server and static files from a single candidate tree. Not formal player acceptance.
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
+import {chromium} from 'playwright';
+const root=resolve('modern/local-ui'),sourceRoot=root,script=resolve('modern/scripts/dev-local-account.mjs');
+const directory=await mkdtemp(join(tmpdir(),'f56-account-'));
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+const ownerInformation=process.env.F67_OWNER_INFORMATION==='1';
+const useResult=process.env.F69_USE_RESULT==='1';
+const publicMarket=process.env.F77_PUBLIC_MARKET==='1';
+const log=(key,value)=>console.log('F66 '+key+' '+JSON.stringify(value));
+let child,exited,browser,stage='boot';
+async function boot(){
+  child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0',...(ownerInformation?{AKIMONO_REVIEWED_OWNER_INFORMATION:'1'}:{}),...(useResult?{AKIMONO_REVIEWED_USE_RESULT:'1'}:{})},stdio:['ignore','pipe','pipe','ipc']});
+  exited=once(child,'exit');
+  let stdout='',stderr='',timer;
+  child.stderr.on('data',b=>stderr+=b);
+  try{return await Promise.race([new Promise((resolve,reject)=>{
+    child.stdout.on('data',b=>{stdout+=b;const m=stdout.match(/AKIMONO_ACCOUNT_READY (http:\/\/127\.0\.0\.1:\d+)\n/);if(m)resolve(m[1]);});
+    exited.then(([code])=>reject(Error('account process exited '+code+' '+stderr)),reject);
+  }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('boot timeout')),30000);})]);}
+  finally{clearTimeout(timer);}
+}
+async function stop(){if(child?.connected)child.disconnect();if(exited)await exited;child=null;exited=null;}
+const manifest=JSON.parse(await readFile(join(sourceRoot,'assets/manifest.json'),'utf8'));
+const paths=new Map([['/','account-entry.html'],['/account-entry.js','account-entry.js'],
+  ['/account-entry-client.js','account-entry-client.js'],['/style.css','style.css'],['/assets/logo.gif','assets/logo.gif']]);
+const errors=[],posts=[],served=[];
+async function pageFor(origin,context){
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);});
+  page.on('response',r=>{if(r.status()===200)served.push(new URL(r.url()).pathname);});
+  await page.goto(origin,{waitUntil:'domcontentloaded'});
+  await page.locator('#account-guest').waitFor({state:'visible'});
+  await page.locator('#account-login input[name=ownerName]').waitFor({state:'visible'});
+  return page;
+}
+const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
+const secretFree=async page=>{
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.ok(!(await page.evaluate(()=>document.cookie)).includes('akimono_owner'));
+  assert.deepEqual(await page.locator('input[type=password]').evaluateAll(a=>a.map(x=>x.value)),['','','','','']);
+};
+async function submit(page,origin,form,endpoint,expected){
+  const response=page.waitForResponse(r=>r.url()===origin+'/api/account/'+endpoint&&r.request().method()==='POST');
+  await page.locator(form+' button[type=submit]').click();
+  const r=await response;assert.equal(r.status(),expected);
+  const json=await r.json();assert.equal(json.ok,expected===200);
+  await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+  return json;
+}
+async function login(page,origin,password,expected){
+  await page.locator('#account-login input[name=ownerName]').fill('f56owner');
+  await page.locator('#account-login input[name=password]').fill(password);
+  return submit(page,origin,'#account-login','login',expected);
+}
+try{
+  let origin=await boot();
+  if(ownerInformation){const guest=await fetch(origin+'/api/account/commerce');assert.equal(guest.status,401);const denied=await guest.json();assert.equal(denied.ok,false);assert.equal(Object.hasOwn(denied,'balance'),false);assert.equal(Object.hasOwn(denied,'showcase'),false);}
+  for(const [path,file] of paths){
+    const response=await fetch(origin+path);
+    assert.equal(response.status,200,path);
+    const bytes=await readFile(join(sourceRoot,file));
+    assert.deepEqual(await readFile(join(root,file)),bytes,'native candidate static bytes '+file);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,path);
+    if(file.startsWith('assets/'))assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
+  }
+  // Verify every approved portrait and deny unapproved paths without altering D authority.
+  for(let i=1;i<=25;i++){
+    const file='assets/image/kao/kao'+i+'.png',bytes=await readFile(join(sourceRoot,file));
+    const response=await fetch(origin+'/'+file);assert.equal(response.status,200,file);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,file);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
+    const head=await fetch(origin+'/'+file,{method:'HEAD'});assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),bytes.length);assert.equal((await head.arrayBuffer()).byteLength,0);
+  }
+  for(const path of ['/assets/manifest.json','/assets/image/item-no-9.png','/assets/image/map/consul.png']){
+    const denied=await fetch(origin+path);assert.equal(denied.status,404,path);
+  }
+  const clientBytes=await readFile(join(sourceRoot,'account-entry-client.js'));
+  const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientBytes.toString('base64'));
+  assert.equal(await status(origin),1);
+  browser=await chromium.launch({headless:true});
+  let context=await browser.newContext(),page=await pageFor(origin,context);
+  stage='original library guest navigation';
+  const libraryStart=await status(origin);
+  const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
+  await page.locator('#account-library-open').click();
+  const panel=page.locator('#account-library-panel');await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
+  for(const chapter of libraryIndex.chapters){
+   await panel.getByRole('button',{name:'●'+chapter.title,exact:true}).click();
+   const v=await (await fetch(origin+'/api/account/library?t='+chapter.id)).json();
+   await panel.locator('pre').waitFor();
+   assert.equal(await panel.locator('pre').textContent(),v.chapter.parts.map(p=>p.text).join(''));
+   await panel.getByRole('button',{name:'[回到項目列表]',exact:true}).click();
+   await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
+  }
+  const libAsset='assets/image/kao/kaolib.png',libBytes=await readFile(join(sourceRoot,libAsset));
+  const libResponse=await fetch(origin+'/'+libAsset);assert.equal(libResponse.status,200);assert.deepEqual(Buffer.from(await libResponse.arrayBuffer()),libBytes);
+  assert.equal(createHash('sha256').update(libBytes).digest('hex'),manifest.assets[libAsset.slice(7)].sha256);
+  assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
+  if(publicMarket){
+   stage='F77 guest blank wholesale';
+   await page.locator('#account-public-market-open').click();
+   const m=page.locator('#account-public-market-panel');
+   await m.locator('table').waitFor({state:'attached'});
+   assert.equal(await m.locator('tr').count(),0);
+   assert.equal(await m.locator('form').count(),0);assert.equal(await status(origin),1);
+  }
+  stage='registration';
+  await page.locator('#account-register input[name=ownerName]').fill('f56owner');
+  await page.locator('#account-register input[name=shopName]').fill('f56 source shop');
+  await page.locator('#account-register select[name=icon]').selectOption('3');
+  await page.locator('#account-register input[name=password]').fill('f56old');
+  await page.locator('#account-register input[name=confirmation]').fill('f56old');
+  assert.equal((await submit(page,origin,'#account-register','register',200)).revision,2);
+  await page.locator('#account-guest').waitFor({state:'visible'});
+  await secretFree(page);
+  stage='login';
+  assert.equal((await login(page,origin,'f56old',200)).revision,3);
+  await page.locator('#account-owner').waitFor({state:'visible'});
+  assert.equal(await page.locator('#account-owner-name').innerText(),'店主：f56owner');
+  assert.equal(await page.locator('#account-shop-name').innerText(),'店名：f56 source shop');
+  const oldCookie=(await context.cookies()).find(c=>c.name==='akimono_owner');
+  assert.ok(oldCookie?.httpOnly);assert.equal(oldCookie.path,'/api/account');assert.equal(oldCookie.sameSite,'Strict');
+  await secretFree(page);
+  const readCommerce=async()=>{
+    const d=await page.evaluate(async()=>{const r=await fetch('/api/account/commerce',{cache:'no-store'});return {status:r.status,json:await r.json()};});
+    assert.equal(d.status,200);assert.equal(d.json.shop.id,100);
+    const cookie=(await context.cookies()).find(c=>c.name==='akimono_owner');
+    assert.ok(cookie?.httpOnly);
+    // Actual F candidate client makes a real read against D98; no fabricated DTO.
+    const f=createAccountEntryClient((path,options)=>{
+      assert.equal(path,'/api/account/commerce');assert.equal(options.method,'GET');
+      return fetch(origin+path,{...options,headers:{...options.headers,cookie:cookie.name+'='+cookie.value}});
+    });
+    const projected=await f.commerce();
+    assert.equal(projected.kind,'ok','exact F candidate client rejected native candidate commerce');
+    assert.equal(projected.revision,d.json.revision);
+    assert.equal(projected.ownerClock.remainingSeconds,d.json.nowSeconds-d.json.shop.time);
+    assert.deepEqual(projected.ownerClock,d.json.ownerClock);
+    assert.equal(projected.warehouse?.blocked,d.json.warehouse.blocked);
+    assert.equal(projected.showcase?.rows.length,d.json.shop.showcaseCount);
+    assert.ok(projected.balance);
+    if(ownerInformation){
+      const {balance,showcase,shop}=d.json;
+      assert.equal(balance.source,'r4-frozen-inc-info-owner.v1');assert.equal(showcase.source,'r4-frozen-inc-sc-owner.v1');
+      assert.equal(projected.balance.source,balance.source);assert.equal(projected.showcase.source,showcase.source);
+      assert.equal(balance.shopId,shop.id);assert.equal(showcase.shopId,shop.id);assert.equal(balance.ownerName,shop.ownerName);assert.equal(balance.shopName,shop.shopName);assert.equal(balance.money,shop.money);assert.deepEqual(balance.clock,d.json.ownerClock);
+      assert.equal(balance.rankPosition,1);assert.equal(balance.guildFee,null);assert.equal(balance.baseTaxRate,0);assert.equal(showcase.showcaseCount,shop.showcaseCount);
+      assert.equal(await status(origin),d.json.revision,'read-only owner projection must not publish a new revision');
+      for(const forbidden of ['ownerCredentials','ownerDirectory','careerProof','passwordHash','f56old'])assert.ok(!JSON.stringify(d.json).includes(forbidden));
+      const body=await page.locator('#account-balance-rows').innerText();assert.ok(body.includes('本期銷售額'));assert.ok(body.includes('前期支出'));assert.ok(body.includes(String(balance.point)));
+      for(const row of showcase.rows){assert.equal(row.itemId,shop.showcase[row.shelf]);if(row.itemId){assert.equal(row.price,shop.prices[row.shelf]);assert.equal(row.removeLink.no,row.shelf);assert.equal(Boolean(row.itemLink),row.stock>0);}else{assert.equal(row.removeLink,null);assert.equal(row.itemLink,null);}}
+    }
+    assert.equal(await page.locator('#account-time').innerText(),'行動時間：'+d.json.ownerClock.label+(d.json.sweep?'（掃除可用 '+d.json.sweep.availableHours+' 小時）':''));
+    return d.json;
+  };
+  const itemRow=name=>page.locator('#account-warehouse-rows tr').filter({has:page.getByText(name,{exact:true})});
+  const useRow=offer=>page.locator('#account-use-rows .postal-field').filter({has:page.getByText(offer.itemName+'：'+offer.useName+'　持有 '+offer.owned+'　費用 '+offer.moneyPerUse+' G／次　時間 '+offer.timePerUseSeconds+' 秒／次',{exact:true})});
+  async function mutateAt(button,endpoint,body){
+    const response=page.waitForResponse(r=>r.url()===origin+'/api/account/'+endpoint&&r.request().method()==='POST');
+    await button.click();
+    const res=await response;
+    assert.deepEqual(res.request().postDataJSON(),body);
+    const result=await res.json();assert.equal(res.status(),200,JSON.stringify({code:result.code,stage}));
+    assert.equal(result.details.shopId,100);
+    assert.equal(result.revision,body.expectedRevision+1);
+    await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+    assert.equal(await page.locator('#account-owner').isVisible(),true,'successful receipt and refresh must remain owner-visible');
+    assert.ok((await page.locator('#account-notice').innerText()).includes('已由伺服器確認'));
+    return result;
+  }
+  const useAt=async(offer,endpoint,revision)=>{
+    assert.ok(offer?.canUse&&offer.maxUseCount>=1,'actual source offer required');
+    const row=useRow(offer);
+    assert.equal(await row.count(),1);
+    const input=row.locator('input[aria-label="自訂數量"]');
+    if(!offer.singleUseOnly)await input.fill('1');
+    return mutateAt(row.getByRole('button',{name:'使用',exact:true}),endpoint,{expectedRevision:revision,itemId:offer.itemId,useId:offer.useId,requestedCount:1});
+  };
+  stage='actual initial commerce DTO';
+  let state=await readCommerce();
+  assert.equal(state.revision,3);
+  assert.equal(state.warehouse.blocked,false);
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,5);
+  assert.equal(state.shop.showcaseCount,1);
+  assert.equal(await page.locator('#account-warehouse').isVisible(),true);
+  assert.equal(await page.locator('#account-shelves').isVisible(),true);
+  assert.equal(await page.locator('#account-balance').isVisible(),true);
+  assert.ok((await page.locator('#account-balance-rows').innerText()).includes(state.balance.jobName));
+  assert.equal(await itemRow('禮物卷').count(),1);
+  // F45 real category controls on the actually served renderer.
+  const categories=page.locator('#account-warehouse-rows nav[aria-label="販售商品分類"] button');
+  assert.equal(await categories.count(),11);
+  const voucher=state.warehouse.rows.find(x=>x.itemId===79);
+  assert.ok(voucher&&voucher.storage===false);
+  const other=state.warehouse.types.find(x=>x.id!==voucher.typeId);
+  await categories.nth(other.id).click();
+  assert.equal(await itemRow('禮物卷').count(),0);
+  await categories.first().click();assert.equal(await itemRow('禮物卷').count(),1);
+  assert.equal(state.balance.source,ownerInformation?'r4-frozen-inc-info-owner.v1':'r4-frozen-inc-info-independent.v1');
+  assert.equal(state.showcase.source,ownerInformation?'r4-frozen-inc-sc-owner.v1':'r4-frozen-inc-sc.v1');
+  for(const o of state.useOffers.filter(x=>x.itemId===13)){
+    assert.equal(o.owned,0);assert.equal(o.canUse,false);
+    assert.equal(await useRow(o).getByRole('button',{name:'使用',exact:true}).count(),0);
+  }
+  stage='gift map exchange';
+  let result=await useAt(state.useOffers.find(o=>o.itemId===79&&o.useId===0),'gift',state.revision);
+  assert.equal(result.details.effectiveCount,1);
+  if(useResult){
+   const v=result.details.useResult;assert.equal(result.details.useResultStatus,'available');assert.equal(v.revision,result.revision);
+   assert.equal(v.shopId,100);assert.equal(v.itemId,79);assert.equal(v.useId,0);
+   assert.equal(v.lines.find(l=>l.kind==='consumed').rows.find(r=>r.itemId===79).remaining,3);
+   assert.equal(v.lines.find(l=>l.kind==='acquired').rows.find(r=>r.itemId===9).remaining,1);
+   assert.equal(await page.locator('#account-use-result').isVisible(),true);
+   assert.ok((await page.locator('#account-use-result').innerText()).includes(v.lines.find(l=>l.kind==='consumed').text.trim()));
+  }
+  state=await readCommerce();
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,3);
+  stage='legal discard to market';
+  const maps=itemRow('到附近礦山的地圖');
+  assert.equal(await maps.count(),1);
+  assert.equal(await maps.getByRole('button',{name:'陳列',exact:true}).count(),0,'source #9 noshowcase');
+  await maps.locator('input[aria-label="自訂數量"]').fill('1');
+  result=await mutateAt(maps.getByRole('button',{name:'丟棄',exact:true}),'discard',{expectedRevision:state.revision,itemId:9,count:1});
+  assert.equal(result.details.discardedCount,1);assert.equal(result.details.stockAfter,0);
+  state=await readCommerce();
+  stage='live market quote and paid purchase';
+  const offer=state.marketOffers.find(x=>x.itemId===9);
+  assert.ok(offer?.canBuy&&offer.price>0&&offer.marketStock>0);
+  const market=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
+  assert.equal(await market.count(),1);
+  let purchaseRow=market;
+  if(publicMarket){
+   stage='F77 live public market owner purchase';
+   const publicRead=await (await fetch(origin+'/api/account/market')).json();
+   assert.equal(publicRead.market.guest,true);assert.deepEqual(publicRead.offers,[]);
+   assert.ok(publicRead.market.rows.every(r=>r.owned===null&&r.purchaseLink===null));
+   const ownerRead=await page.evaluate(async()=>await(await fetch('/api/account/market')).json());
+   assert.equal(ownerRead.revision,state.revision);assert.equal(ownerRead.market.guest,false);
+   const sourceRow=ownerRead.market.rows.find(r=>r.itemId===9);assert.ok(sourceRow);
+   assert.equal(sourceRow.price,offer.price);assert.equal(sourceRow.shelf,offer.shelf);
+   await page.locator('#account-public-market-open').click();
+   purchaseRow=page.locator('#account-public-market-panel tr').filter({has:page.getByText(offer.name,{exact:true})});
+   await purchaseRow.waitFor();assert.equal(await purchaseRow.count(),1);
+   assert.ok((await purchaseRow.innerText()).includes(sourceRow.priceText));
+   assert.ok((await purchaseRow.innerText()).includes(sourceRow.stockText));
+   const icon=purchaseRow.locator('img');await icon.evaluate(img=>img.decode());
+   const file='image/item-type'+sourceRow.typeId+'.png',bytes=await readFile(join(sourceRoot,'assets',file));
+   assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);
+   assert.deepEqual(Buffer.from(await (await fetch(origin+'/assets/'+file)).arrayBuffer()),bytes);
+   assert.equal(await status(origin),state.revision);
+  }
+  await purchaseRow.locator('input[aria-label="自訂數量"]').fill('1');
+  result=await mutateAt(purchaseRow.getByRole('button',{name:'進貨',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+  assert.equal(result.details.totalPaid,offer.price);assert.equal(result.details.purchasedCount,1);
+  state=await readCommerce();
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
+  stage='F80 owner-only committed street lists empty';
+  const streetRoute=origin+'/api/account/street-lists';
+  assert.equal((await fetch(streetRoute)).status,401);
+  const streetPanel=page.locator('#account-street-lists-panel');
+  const streetOpen=page.locator('#account-street-lists-open');
+  const streetRead=()=>page.evaluate(async()=>await(await fetch('/api/account/street-lists')).json());
+  await streetOpen.click();
+  await streetPanel.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
+  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
+  assert.equal(await streetPanel.locator('tr').count(),0);
+  assert.equal(await status(origin),state.revision);
+  stage='source legal shelf listing and removal';
+  const gift=itemRow('禮物卷');
+  assert.equal(state.warehouse.rows.find(x=>x.itemId===79).storage,false);
+  assert.equal(await gift.getByRole('button',{name:'陳列',exact:true}).count(),1);
+  await gift.locator('select[aria-label="展示架"]').selectOption('0');
+  await gift.locator('select[aria-label="標準價格百分比"]').selectOption('100');
+  result=await mutateAt(gift.getByRole('button',{name:'陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:79,per:100,priceOverride:0});
+  assert.equal(result.details.displayedItemId,79);
+  state=await readCommerce();
+  assert.equal(state.shop.showcase[0],79);assert.equal(state.shop.prices[0],result.details.unitPrice);
+  stage='F80 legal listing visible through both live street views';
+  const listing=await streetRead();assert.equal(listing.revision,state.revision);
+  assert.equal(listing.peerPurchaseAvailable,false);assert.equal(listing.products.rows.length,1);
+  const listed=listing.products.rows[0];assert.equal(listed.itemId,79);assert.equal(listed.price,state.shop.prices[0]);assert.equal(listed.buy,null);
+  await streetOpen.click();await streetPanel.getByText(listed.name,{exact:true}).waitFor();
+  assert.equal(await streetPanel.locator('tr').count(),1);
+  assert.deepEqual(await streetPanel.locator('tr td').allTextContents(),[listed.name,'@'+listed.price.toLocaleString('zh-TW')+' G',listed.stock?'剩下'+listed.stock+listed.scale:'已售完','RANK '+listed.rank,listed.shopname]);
+  assert.equal(await streetPanel.locator('a,form').count(),0);
+  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).click();
+  await streetPanel.getByRole('heading',{name:'●商店街：依店名顯示'}).waitFor();
+  await streetPanel.getByText(listed.name,{exact:true}).waitFor();
+  const grouped=listing.shops.groups[0].rows[0];
+  assert.deepEqual(await streetPanel.locator('tr td').allTextContents(),[grouped.name,'@'+grouped.price.toLocaleString('zh-TW')+' G',grouped.stock?'剩下'+grouped.stock+grouped.scale:'已售完','已售'+grouped.sold+grouped.scale]);
+  assert.equal(await status(origin),state.revision);
+  result=await mutateAt(page.locator('#account-shelves-rows').getByRole('button',{name:'停止陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:0,per:100,priceOverride:0});
+  assert.equal(result.details.displayedItemId,0);
+  state=await readCommerce();
+  assert.equal(state.shop.showcase[0],0);
+  assert.equal(await streetPanel.isVisible(),false);
+  await streetOpen.click();
+  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
+  assert.equal(await streetPanel.locator('tr').count(),0);
+  assert.equal(await status(origin),state.revision);
+  stage='reviewed #63 expansion';
+  const resize=state.useOffers.find(o=>o.itemId===63&&o.useId===1);
+  result=await useAt(resize,'use',state.revision);
+  assert.equal(result.details.showcaseCountAfter,2);
+  if(useResult){const v=result.details.useResult;assert.equal(result.details.useResultStatus,'available');assert.equal(v.revision,result.revision);assert.equal(v.lines.find(l=>l.kind==='consumed').rows.find(r=>r.itemId===63).remaining,0);assert.ok((await page.locator('#account-use-result').innerText()).includes('展示架已經改成2個了'));}
+  state=await readCommerce();
+  assert.equal(state.shop.showcaseCount,2);
+  if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}
+  else assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
+  const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
+  assert.ok(retained?.httpOnly);
+  const before=state;
+  await secretFree(page);
+  await context.close();await stop();
+  stage='restart actual D98';
+  origin=await boot();assert.equal(await status(origin),before.revision);
+  context=await browser.newContext();await context.addCookies([{...retained,domain:'127.0.0.1'}]);
+  page=await pageFor(origin,context);
+  assert.equal(await page.locator('#account-owner').isVisible(),false);
+  assert.equal((await login(page,origin,'f56old',200)).revision,before.revision+1);
+  await page.locator('#account-owner').waitFor({state:'visible'});
+  state=await readCommerce();
+  assert.deepEqual(state.shop,before.shop);assert.deepEqual(state.warehouse,before.warehouse);
+  assert.deepEqual(state.showcase,before.showcase);assert.deepEqual(state.balance,before.balance);
+  await secretFree(page);
+  stage='logout';
+  const response=page.waitForResponse(r=>r.url()===origin+'/api/account/logout'&&r.request().method()==='POST');
+  await page.locator('#account-logout').click();assert.equal((await response).status(),200);
+  await page.locator('#account-guest').waitFor({state:'visible'});
+  assert.equal(await status(origin),state.revision);
+  assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
+  assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
+  assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','use','login','logout'].map(x=>'/api/account/'+x));
+  assert.deepEqual(errors,[]);
+  for(const path of paths.keys())assert.ok(served.includes(path),path);
+  log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:ownerInformation,committedStreetLists:true,formalPlayerAcceptance:false});
+  await context.close();
+}catch(e){console.error('F66 stage='+stage+' '+e.message);process.exitCode=1;}
+finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}

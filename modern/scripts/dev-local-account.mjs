@@ -21,6 +21,8 @@ import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from '../src/r4-committed-account-schedule.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
+import {reviewOriginalLibrary,describeOriginalLibrary} from '../src/original-library-view.mjs';
+import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
 
@@ -40,6 +42,7 @@ const sourcePaths={
  originalBuyItemSource:'modern/tests/original-perl/item.cgi',
  originalBuyCalcSource:'modern/tests/original-perl/calc.cgi',
  originalMarketSource:'modern/tests/original-perl/market.cgi',
+ originalWholesaleMarketListSource:'modern/tests/original-perl/core-shop-m.cgi',originalWholesalePageSource:'modern/tests/original-perl/core-page.cgi',originalWholesaleLocaleSource:'modern/tests/original-perl/core-news-zh_TW.po',originalWholesaleImageSource:'modern/tests/original-perl/core-img.cgi',
  originalItemSource:'modern/tests/original-perl/item.cgi',
  originalDetailSource:'modern/tests/original-perl/core-detail.cgi',
  originalPeriodSource:'modern/tests/original-perl/period.cgi',
@@ -70,10 +73,11 @@ const sourcePaths={
 const SETTINGS_VERSION='standard-street-source-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource});
-async function loadAccountRuntime(){
+async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
+ enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
@@ -99,8 +103,8 @@ export async function getAccountWorldRuntimePin(){
  return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:'standard-street',...identity});
 }
 
-async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true}){
- const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime();
+async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}){
+ const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
     !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||
     runtimePin.settingsVersionId!==SETTINGS_VERSION||runtimePin.ruleModuleId!==streetModule.id||
@@ -218,15 +222,16 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
 // E2.10 candidate lifecycle: share exactly one startup path with CLI.
 // The optional D106 platformRegistration is supplied only by the trusted
 // reserved-world supervisor, never read from env or player HTTP.
-async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null}){
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
 const env=process.env;
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
 if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
 let server,opened;
 try{
+ const libraryReview=reviewOriginalLibrary(normalizeLocalSourceText(await readFile(new URL('custom/library.cgi',root),'utf8')));
  const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
- opened=await openAccountWorld({directory,worldId,runtimePin,initialize});
+ opened=await openAccountWorld({directory,worldId,runtimePin,initialize,enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(opened===null)throw new AccountRecoveryRequiredError();
  const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
  const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
@@ -241,6 +246,7 @@ try{
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),
+  wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;
  function requireServing(){
@@ -260,7 +266,11 @@ try{
  });
  server.listen(port,'127.0.0.1');await once(server,'listening');
  const origin='http://127.0.0.1:'+server.address().port;
- const accountHandler=createAccountHttpHandler({publisher,sessions,origin});
+ const useResultPresenter=enableReviewedUseResult?createAccountUseResultPresenter({
+  submitSource:sources.originalUseSubmitSource,useSource:sources.originalUseSource,itemDsl:sources.itemDsl,
+  compilerSource:sources.originalCompilerSource,calcSource:sources.originalBuyCalcSource,readSource:sources.originalDataReadSource,
+  localeSource:sources.coreLocaleSource}):null;
+ const accountHandler=createAccountHttpHandler({publisher,sessions,origin,useResultPresenter,library:id=>describeOriginalLibrary(libraryReview,id)});
  handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
  function close(){
   if(!closing)closing=(async()=>{
@@ -317,8 +327,13 @@ export async function startManagedReservedAccountServerV1({directory,worldId,run
 }
 async function runAccountServer(){
  const env=process.env;
+ // F68: the A49 reviewed read projection is a local CLI-only opt-in.
+// The reserved-world factory and runtime-pin discovery never read this flag.
+if(env.AKIMONO_REVIEWED_OWNER_INFORMATION!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_OWNER_INFORMATION))throw Error('invalid owner information review mode');
+if(env.AKIMONO_REVIEWED_USE_RESULT!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_USE_RESULT))throw Error('invalid USE result review mode');
+if(env.AKIMONO_REVIEWED_CAREER_CHANGE!==undefined&&!['0','1'].includes(env.AKIMONO_REVIEWED_CAREER_CHANGE))throw Error('invalid career change review mode');
  if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
- const started=await startAccountServer({directory:env.AKIMONO_SAVE_DIR,port:Number(env.AKIMONO_PORT??'4173')});
+ const started=await startAccountServer({directory:env.AKIMONO_SAVE_DIR,port:Number(env.AKIMONO_PORT??'4173'),enableReviewedOwnerInformation:env.AKIMONO_REVIEWED_OWNER_INFORMATION==='1',enableReviewedStableCareerChange:env.AKIMONO_REVIEWED_CAREER_CHANGE==='1',enableReviewedUseResult:env.AKIMONO_REVIEWED_USE_RESULT==='1'});
  const stop=()=>{started.close().catch(error=>{console.error(error);process.exitCode=1;});};
  process.once('SIGINT',stop);process.once('SIGTERM',stop);
  // Supervisor disconnect is a graceful process lifecycle, not a game API.

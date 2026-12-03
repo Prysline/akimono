@@ -2,6 +2,7 @@
  * remain in the existing shared USE core; only exact command/log eligibility. */
 import {createHash} from 'node:crypto';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
+import {isStableCareerUseCommand} from './original-r4-stable-career-use.mjs';
 import {isStableBookWorkUseCommand} from './original-r4-stable-book-work-use.mjs';
 const pins={submitSource:'bf895cb9c4672fe984cc9be352d52a856d3ac4e3',useSource:'1bf4537cc41e344c144d840d43175c4c232765bb',wholeSource:'778badaf157326bcfd1f8fa1e310d94f94995eb3',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',helperSource:'bb0244748088be0c5f1d24de7f9f7f05225278cb',logSource:'0f9143c49d1552233f27754e3937e1cdc2740f0a',configSource:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
 const fail=()=>{throw new RangeError('R4 stable showcase resize: exact source and receipt required');};
@@ -25,7 +26,7 @@ export function isStableShowcaseResizeUseCommand(c,street){
  c.kind==='use-item'&&c.itemId===63&&Number.isSafeInteger(c.useId)&&c.useId>=0&&c.useId<=7&&c.requestedCount===1&&
  Number.isSafeInteger(c.shopId)&&c.shopId>=100&&Number.isSafeInteger(c.expectedRevision)&&c.expectedRevision>=0);
 }
-export function isStableOwnerUseCommand(c,street){return Boolean(isStableGiftUseCommand(c,street)||isStableShowcaseResizeUseCommand(c,street)||isStableBookWorkUseCommand(c,street));}
+export function isStableOwnerUseCommand(c,street){return Boolean(isStableGiftUseCommand(c,street)||isStableShowcaseResizeUseCommand(c,street)||isStableBookWorkUseCommand(c,street)||isStableCareerUseCommand(c,street));}
 export function projectStableShowcaseResizeLogRows({street,command,receipt,before,after,nowSeconds}){
  if(!isStableShowcaseResizeUseCommand(command,street)||!exactRule(street.useItem?.getRule(63,command.useId),command.useId)||
  !Number.isSafeInteger(nowSeconds)||nowSeconds<0||before?.id!==command.shopId||after?.id!==command.shopId||before.shopname!==after.shopname||

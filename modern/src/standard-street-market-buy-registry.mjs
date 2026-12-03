@@ -24,6 +24,21 @@ function positive(raw,label){
      !Number.isSafeInteger(Number(raw)))fail('unsupported '+label);
   return Number(raw);
 }
+export function calculateSourceWholesalePrice({basePrice,marketStock,priceBase=0,priceHalf=0}){
+  if(![basePrice,marketStock,priceBase,priceHalf].every(Number.isSafeInteger)||
+     basePrice<0||marketStock<=0||priceBase<0||priceHalf<0)
+    fail('invalid original market quote');
+  let price=basePrice;
+  if(priceHalf){
+    const denominator=((marketStock-priceBase)/priceHalf)+1;
+    if(!Number.isFinite(denominator)||denominator===0)
+      fail('original GetWholeStore unsupported zero denominator');
+    price=Math.trunc(basePrice/denominator);
+    if(price<=0&&basePrice)price=1;
+  }
+  if(!Number.isSafeInteger(price)||price<0)fail('invalid original market quote');
+  return price;
+}
 export function quoteCompiledWholesaleRule(rule,marketStock,shop=null){
   if(!rule||!['common-static','common-dynamic'].includes(rule.classification))
     fail('unsupported rule cannot be quoted');
@@ -43,11 +58,7 @@ export function quoteCompiledWholesaleRule(rule,marketStock,shop=null){
     if(!Number.isSafeInteger(a)||a<0||!Number.isSafeInteger(b)||b<=0)
       fail('unreviewed source BASE compilation');
     // Frozen whole.cgi::GetWholeStore, followed by source minimum price.
-    const denominator=((marketStock-a)/b)+1;
-    if(!Number.isFinite(denominator)||denominator===0)
-      fail('original GetWholeStore unsupported zero denominator');
-    price=Math.trunc(base/denominator);
-    if(price<=0)price=1;
+    price=calculateSourceWholesalePrice({basePrice:base,marketStock,priceBase:a,priceHalf:b});
   }
   if(!Number.isSafeInteger(price)||price<(zero?0:1)||(zero&&price!==0))
     fail('invalid original market quote');

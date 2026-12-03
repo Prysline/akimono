@@ -1,0 +1,5 @@
+# F79 — D111 versioned managed serving intake
+
+Fixed D111 ce40ba83a0b2bab2d21a16677d59ed4ba99cab15/tree c8b41b8fbf38d72d1922adde67f6405d59c029cc. Preserve the four nonconflicting D blobs (including original D111 lifecycle test and D migration target pin), insert D111 managed factory verbatim into F78 entry, add D111 to existing F focused workflow without removing D108/D110. The versioned capability delegates to the existing D108 lifecycle and requires explicit admission; no unmanaged fallback, new public registration, or separate state authority. F owner/market/street lists remain. Runtime fingerprint differs; D must approve deployment pins and migration. No actual E latest adapter or public master login claim.
+
+F75 raw exact run47085902779 tree d3f0c253b10de238c91dc89155510b2101375484: Perl 2829/2829, focused job144181741848 10+1+8 zero fail/skip, native job144181741730 HTTP3/3 and both Chromium modes, E overlay job144181742088 1/1, D98 overlay job144181741924 HTTP3/3+Chromium. Full Node still in progress at check; F76/F77/F78 queued. F79 pending CI.

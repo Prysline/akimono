@@ -1,6 +1,7 @@
 /** Local loopback account HTTP boundary. The publisher remains the ONLY
  * durable authority. No generic commands, raw worlds, reset, UI or proxy trust.
  * Startup owns the account store and wires session readers to request DTOs. */
+import {attachCommittedUseResult} from './r4-account-use-result.mjs';
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
 const cookieName='akimono_owner';
@@ -50,22 +51,40 @@ function resultStatus(code){
  if(code==='PERSISTENCE_REJECTED')return 503;
  return 409;
 }
-export function createAccountHttpHandler({publisher,sessions,origin}={}){
+export function createAccountHttpHandler({publisher,sessions,origin,useResultPresenter=null,library=null}={}){
  if(!isStableOwnerSessionAuthority(sessions)||typeof publisher?.readOwnerCommerce!=='function'||typeof publisher?.status!=='function'||
     typeof origin!=='string'||!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin)||Number(new URL(origin).port)>65535)
    throw new TypeError('trusted local account authority required');
+ if(library!==null&&typeof library!=='function')throw new TypeError('trusted library projection required');
+ if(useResultPresenter!==null&&typeof useResultPresenter!=='function')throw new TypeError('trusted USE presentation required');
  const host=new URL(origin).host;
  return async function handler(req,res){
   try{
    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
-   const path=req.url.slice('/api/account'.length);
+   // Original library is static public guidance, not a main.cgi Turn or owner read.
+   if(typeof req.url==='string'&&(req.url==='/api/account/library'||req.url.startsWith('/api/account/library?'))){
+     if(!library)return deny(res,404,'NOT_FOUND');
+     if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
+     const match=/^\/api\/account\/library(?:\?t=([0-7]))?$/.exec(req.url);
+     if(!match)return deny(res,400,'BAD_REQUEST');
+     return send(res,200,library(match[1]===undefined?null:Number(match[1])));
+   }
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
    // client-controlled mobile bypass, session token in body or generic state.
    const request={token:token(req),client};
+   if(typeof req.url==='string'&&(req.url==='/api/account/market'||req.url.startsWith('/api/account/market?'))){
+     if(typeof publisher.readWholesaleMarket!=='function')return deny(res,404,'NOT_FOUND');
+     if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
+     const match=/^\/api\/account\/market(?:\?pg=(0|[1-9]\d*))?$/.exec(req.url);
+     if(!match||!Number.isSafeInteger(Number(match[1]??0)))return deny(res,400,'BAD_REQUEST');
+     const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
+     return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+   }
+   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+   const path=req.url.slice('/api/account'.length);
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
      if(path==='/street-lists'){
@@ -108,7 +127,9 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
    const result=await publisher[method]({request,body:payload});
    if(!result.ok)return deny(res,resultStatus(result.code),result.code);
    const fields=receiptFields.get(method);
-   const details=fields?Object.fromEntries(fields.filter(k=>Object.hasOwn(result.details,k)).map(k=>[k,result.details[k]])):undefined;
+   let details=fields?Object.fromEntries(fields.filter(k=>Object.hasOwn(result.details,k)).map(k=>[k,result.details[k]])):undefined;
+   if(useResultPresenter&&['useOwnerItem','exchangeOwnerGift'].includes(method))
+     details=attachCommittedUseResult(details,result,useResultPresenter);
    return send(res,200,{ok:true,code:result.code,revision:result.world.revision,...(fields?{details}:{})},path==='/password'?clearCookie:undefined);
   }catch(error){
    if(res.headersSent){res.destroy();return;}

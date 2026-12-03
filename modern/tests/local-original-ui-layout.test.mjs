@@ -46,7 +46,7 @@ test('warehouse categories link to original-style item details without fabricate
   assert.match(adapter,/costRaw:item\?\.costRaw/);
   assert.match(html,/class="muted dev-panel" data-dev-panel>熟練度來源：商品 EXP/);
   assert.match(html,/<th>持有／上限<\/th><th>熟練度<\/th>/);
-  assert.match(html,/<th>數量／上限<\/th><th>熟練度<\/th><th>陳列<\/th>/);
+  assert.match(html,/<th>數量／上限<\/th><th>本期／前期售出<\/th><th>熟練度<\/th><th>陳列<\/th><th>販售市價<\/th><th>供需平衡<\/th>/);
   assert.match(script,/sourceProficiency\(shop,item\.itemId\)/);
   assert.match(script,/number\(item\.count\)\+'／'\+number\(item\.stockLimit\)/);
   assert.match(script,/dev\.className='dev-panel dev-raw-value'/);
@@ -181,8 +181,15 @@ test('shop overview and shelf restore original compact data tables without dupli
   assert.match(script,/cell\(Number\.isSafeInteger\(offer\.timeSeconds\)\?\s*conciseTimeText\(offer\.timeSeconds\):'—'\)/);
   assert.match(script,/\$\('showcase-shelves'\)\.addEventListener\('click'/);
   assert.match(script,/expectedRevision:snapshot\.world\.revision,itemId:0,per:100,shelf/);
-  assert.doesNotMatch(shop,/data-go-tab=/,
-    'top navigation replaces redundant in-shop links');
+  // The supplied C scene has a warehouse hotspot, conditional sweep from
+  // DevelopImage, and B's source-projected dwarf entrance; all other redundant navigation is prohibited.
+  const scene=shop.match(/<section id="shop-c-view"[\s\S]*?<\/section>/)?.[0]??'';
+  assert.match(scene,/class="shop-c-stock"[\s\S]*?data-go-tab="stock"/);
+  assert.match(scene,/id="shop-c-bags"[^>]*data-go-tab="sweep"[^>]*hidden disabled/);
+  assert.deepEqual([...scene.matchAll(/data-go-tab="([^"]+)"/g)].map(m=>m[1]),['dwarf','stock','sweep']);
+  assert.match(scene,/id="shop-c-dwarf"[^>]*data-go-tab="dwarf"[^>]*disabled/);
+  assert.doesNotMatch(shop.replace(scene,''),/data-go-tab=/,
+    'top navigation replaces all other redundant in-shop links');
   assert.match(css,/#tab-shop \.shop-info-table,#tab-shop \.shelf-table/);
   assert.match(script,/text\('shop-info-popularity',Number\.isSafeInteger\(shop\?\.rank\)\?/);
   assert.match(script,/Math\.trunc\(shop\.rank\/100\)\+'%'/);

@@ -25,9 +25,9 @@ test('F37 account entry uses exact D80 request DTOs and same-origin private cook
  assert.ok(calls.every(c=>!c[1].headers?.cookie&&!c[1].headers?.origin));
 });
 test('F37 authenticated read only selects explicit D80 shop display and rejects fake success',async()=>{
- let v={ok:true,code:'OWNER_COMMERCE',revision:3,shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12時間'},secret:'never displayed'};
+ let v={ok:true,code:'OWNER_COMMERCE',revision:3,nowSeconds:46800,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},secret:'never displayed'};
  const api=createAccountEntryClient(async()=>response(200,v));
- assert.deepEqual(await api.commerce(),{kind:'ok',revision:3,shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12時間'}});
+ assert.deepEqual(await api.commerce(),{kind:'ok',revision:3,shop:{id:100,shopName:'商店',ownerName:'店主',money:50000,time:3600},ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'}});
  const clock=v.ownerClock;delete v.ownerClock;assert.equal((await api.commerce()).kind,'unknown');v.ownerClock=clock;
  v.shop.id=1;assert.equal((await api.commerce()).kind,'unknown');
  v={ok:true,code:'OWNER_LOGIN'};assert.equal((await api.login({ownerName:'a',password:'b'})).kind,'unknown');

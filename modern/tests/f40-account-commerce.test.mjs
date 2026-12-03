@@ -4,11 +4,10 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 const response=(status,json)=>({status,json:async()=>json});
-const clock={source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12時間'};
 const shop={id:100,shopName:'店',ownerName:'主',money:100,time:1};
 test('F40 exact market quote and zero-stock denied source rows remain unaltered',async()=>{
  const rows=[{itemId:9,name:'地圖',price:10000,marketStock:1,shelf:0,owned:0,canBuy:true,reason:null},{itemId:13,name:'書',price:0,marketStock:0,shelf:null,owned:0,canBuy:false}];
- const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,ownerClock:clock,shop,marketOffers:rows}));
+ const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},marketOffers:rows}));
  const r=await api.commerce();
  assert.deepEqual(r.marketOffers.map(o=>[o.itemId,o.price,o.marketStock,o.shelf,o.canBuy,o.form]),[[9,10000,1,0,true,null],[13,0,0,null,false,null]]);
 });
@@ -30,7 +29,7 @@ test('F40 exact buy/gift/use routes and whitelisted receipt, no retry or client 
 });
 test('F40 USE projection preserves authoritative count and denies malformed DTOs',async()=>{
  const row={itemId:63,useId:1,itemName:'工具',useName:'擴建',owned:1,maxUseCount:1,moneyPerUse:20000,timePerUseSeconds:3600,canUse:true,singleUseOnly:true};
- let rows=[row];const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,ownerClock:clock,shop,useOffers:rows}));
+ let rows=[row];const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},useOffers:rows}));
  assert.deepEqual((await api.commerce()).useOffers,[{...row,reason:null}]);
  rows=[{...row,maxUseCount:-1}];assert.equal((await api.commerce()).useOffers,null);
 });

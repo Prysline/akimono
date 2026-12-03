@@ -12,6 +12,10 @@
 <div class="street-home-brand"><img src="/assets/logo.gif" alt="商人物語" width="350" height="70"></div>
 <p id="account-notice" class="help-text" role="status" aria-live="polite">正在確認帳號服務。</p>
 <button id="account-refresh" type="button" disabled>重新讀取帳號狀態</button>
+<button id="account-library-open" type="button">圖書館</button>
+<section id="account-library-panel" hidden aria-live="polite"></section>
+<button id="account-public-market-open" type="button" disabled>市場</button>
+<section id="account-public-market-panel" hidden aria-live="polite"></section>
 <div id="account-guest" hidden>
 <form id="account-login" method="post" class="inline-form">
 <label>名稱 <input name="ownerName" autocomplete="username" required disabled></label>
@@ -37,6 +41,8 @@
 <h3>● 店舖</h3>
 <p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p>
 <button id="account-logout" type="button" disabled>LogOut</button>
+<button id="account-street-lists-open" type="button" disabled>商店街</button>
+<section id="account-street-lists-panel" hidden aria-live="polite"></section>
 <hr>
 <h3>● 各種手續</h3>
 <form id="account-password" method="post" class="inline-form">
@@ -57,6 +63,7 @@
 </section>
 <hr>
 <section id="account-market" hidden><h3>● 市場</h3><div id="account-market-rows"></div></section>
+<section id="account-use-result" hidden aria-live="polite"></section>
 <section id="account-use" hidden><h3>● 物品使用</h3><div id="account-use-rows"></div></section>
 <hr>
 <section id="account-shelves" hidden><h3>● 展示架</h3><div id="account-shelves-rows"></div></section>

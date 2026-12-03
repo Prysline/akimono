@@ -22,3 +22,28 @@ export function describeOriginalShowcase({reviewed,world,normalCommerce}){
  });
  return {source:reviewed.source,taxModeLabel:['','（免稅）','（倍稅）'][mode],rows};
 }
+
+/** Full authenticated owner inc-sc read view. D resolves effective GetUserTaxRate
+ * with B's fiscal authority; only existing source GetSaleTax is evaluated here.
+ * Links are data, not HTTP grants, and never include credentials. */
+export function describeOriginalOwnerShowcase({reviewed,shop,normalCommerce,effectiveTaxRate,mobile=false,back='sc'}){
+ const nat=n=>Number.isSafeInteger(n)&&n>=0;
+ if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!shop||shop.status!==1||!nat(shop.id)||!shop.id||
+    !nat(effectiveTaxRate)||effectiveTaxRate>80||typeof mobile!=='boolean'||!['main','sc'].includes(back)||
+    ![0,1,2].includes(shop.taxmode??0)||(shop.taxmode===1&&effectiveTaxRate!==0)||
+    !nat(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
+    !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item)||shop.item.length!==79||
+    shop.showcase.length!==shop.showcasecount||shop.price.length!==shop.showcasecount)fail('authenticated source shelf input');
+ const rows=shop.showcase.map((itemId,shelf)=>{
+  if(!nat(itemId)||itemId>79||!nat(shop.price[shelf]))fail('source shelf row');
+  if(!itemId)return {shelf,itemId,stock:0,itemLink:null,removeLink:null};
+  const item=normalCommerce.items[itemId-1],price=shop.price[shelf],stock=shop.item[itemId-1],soldToday=shop.itemtoday?.[itemId]??0,soldYesterday=shop.itemyesterday?.[itemId]??0;
+  if(![stock,soldToday,soldYesterday].every(nat)||!item||item.flag.includes('s')||price<1)fail('source displayed ITEM');
+  return {shelf,itemId,price,standardPrice:item.price,stock,soldToday,soldYesterday,
+   ...calculateSourceSaleTax({basePrice:item.price,count:1,totalPrice:price,plusTaxRate:effectiveTaxRate}),
+   itemLink:stock?{kind:'item',no:itemId,sc:shelf+1,pr:price,bk:back}:null,
+   removeLink:{kind:'sc-s',item:0,no:shelf,bk:'sc'}};
+ });
+ return {source:'r4-frozen-inc-sc-owner.v1',shopId:shop.id,mobile,showcaseCount:shop.showcasecount,
+  taxModeLabel:['','（免稅）','（倍稅）'][shop.taxmode??0],rows};
+}

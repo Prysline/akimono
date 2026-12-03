@@ -1,0 +1,3 @@
+# F76 — A51 wholesale candidate
+
+A51 exact read projection and Perl source test copied from A 884bf16195586382adfa1dcdf50ca600e8bf1b49. Shared checked BASE formula extracted without replacing D registry. GET market uses one committed publisher snapshot; guest has no private quote or holdings, owner resolved via D session/credential binding. Existing stable single-shop buy quote/ACL/CAS only; no Turn or new assets authority. Desktop HTTP 25 rows (5-row source projection covered by A51 Perl, mobile HTTP not yet connected). Public market UI uses source display values, fixed existing ten type icons and same-revision purchase forms. New exact tests pending; native browser public market and D review of new fingerprint/migration still required.
