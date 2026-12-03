@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,rm,realpath} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,readdir,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin,prepareReservedAccountWorld} from '../../scripts/dev-local-account.mjs';
@@ -16,6 +16,16 @@ async function call(origin,route,body,cookie){
   ...(body===undefined?{}:{body:JSON.stringify(body)})});
  return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
+// Byte-level comparison of actual live world directories; E binding metadata
+// is deliberately checked separately (a denied request retains its intent).
+async function snapshot(dir){
+ const out={};
+ for(const entry of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){
+  const p=join(dir,entry.name);
+  out[entry.name]=entry.isDirectory()?await snapshot(p):await readFile(p);
+ }
+ return out;
+}
 test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catalog, signed registration, live schedule planning, restart and revocation',{timeout:240000},async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-e-d108-')));
  const metadataDirectory=join(root,'streets'),bindingDirectory=join(root,'bindings'),worldRoot=join(root,'worlds');
@@ -25,7 +35,7 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  let s,store,coordinator,resolver;
  const managedRegistration={
   authorizeIntent:args=>coordinator.authorizeIntent(args),
-  readClientContext:r=>{assert.equal(r,request);return {ip:'127.0.0.1',userAgent:'controlled E private admission',mobile:false};}
+  readClientContext:r=>{assert.ok(r===request||r===otherMaster);return {ip:r===request?'127.0.0.1':'127.0.0.2',userAgent:'controlled E private admission',mobile:false};}
  };
  function open(mode){
   store=createFileShopBindingStore({directory:bindingDirectory,mode});
@@ -89,6 +99,26 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
  assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  assert.equal((await coordinator.register({request,selection:a,body:{...body,shopName:'other shop'}})).code,'PLATFORM_REGISTRATION_CONFLICT');
+ // A different authenticated master is not a second game owner merely
+ // because the E scope is active. Use a current CAS, distinct names and
+ // distinct trusted client IP so the D first-shop-only gate is exercised.
+ const beforeDenied=await snapshot(worldRoot);
+ const secondBody={expectedRevision:2,ownerName:'secondowner',shopName:'second shop',icon:3,password:'other_pw',confirmation:'other_pw'};
+ const otherArgs={request:otherMaster,selection:a,body:secondBody};
+ await assert.rejects(coordinator.register({...otherArgs,body:{...secondBody,observedAtSeconds:2000000}}),{code:'INVALID_PLATFORM_REGISTRATION_BODY'});
+ assert.equal(store.listIntents().length,2);
+ const denied=await coordinator.register(otherArgs);
+ assert.equal(denied.state,'denied');assert.equal(denied.code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
+ const pending=store.listIntents().find(r=>r.accountId==='account-other'&&r.operatingStreetId==='street-a');
+ assert.equal(pending.state,'pending');assert.equal(pending.operationId,denied.operationId);
+ assert.notEqual(pending.operationId,ra.operationId);
+ assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
+ assert.deepEqual(await coordinator.reconcile({request:otherMaster,selection:a}),{state:'pending',operationId:denied.operationId});
+ assert.deepEqual(await coordinator.register(otherArgs),denied);
+ assert.deepEqual(await snapshot(worldRoot),beforeDenied);
+ assert.equal(s.readVerifiedLiveSchedule(admin,a).generation,2);
+ assert.equal(s.readVerifiedLiveSchedule(admin,b).generation,2);
+ assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  const l=await call(ha.origin,'login',{ownerName:'owner',password:'old_pw'});
  assert.equal(l.status,200);assert.ok(l.cookie);
  assert.equal((await call(ha.origin,'commerce',undefined,l.cookie)).status,200);
@@ -117,9 +147,11 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
  assert.deepEqual(await s.activateStreet(admin,a),activeA);
  assert.deepEqual(await coordinator.reconcile({request,selection:a}),ra);
+ assert.deepEqual(await coordinator.reconcile({request:otherMaster,selection:a}),{state:'pending',operationId:denied.operationId});
+ assert.equal(resolver.readAuthenticatedBinding({request:otherMaster,operatingStreetId:'street-a'}),null);
  assert.deepEqual(await coordinator.register({request,selection:a,body}),ra);
  assert.deepEqual(s.readVerifiedLiveSchedule(admin,a),sa);
  const wire=await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8');
- for(const secret of ['old_pw','ownerCredentials','source shop','password','initialOwnerName'])assert.ok(!wire.includes(secret));
+ for(const secret of ['old_pw','other_pw','secondowner','second shop','ownerCredentials','source shop','password','initialOwnerName'])assert.ok(!wire.includes(secret));
  await restarted.close();
 });
