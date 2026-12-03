@@ -211,3 +211,69 @@ jobs:
           node --test --test-name-pattern='D108 reserved|D110 B integration|D111 versioned|B integration: guest|B integration: original palace|B integration: lord|B cumulative:|B controlled palace DTO|B13 controlled signed cash:|F88 native source market survey|F91 native newspaper|F97 native|F101 native' tests/r4-account-local-process.test.mjs
           node --test tests/r4-normal-commerce-wholesale-market.test.mjs tests/f76-account-wholesale-http.test.mjs tests/f80-account-street-lists-client.test.mjs tests/f89-account-market-survey-client.test.mjs tests/f92-account-news-client.test.mjs tests/f94-account-lord-client.test.mjs tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-news-query.test.mjs tests/r4-normal-commerce-news-awards.test.mjs tests/f98-account-news-awards-client.test.mjs tests/r4-normal-commerce-news-ranking.test.mjs tests/f103-account-news-ranking-client.test.mjs
 
+  offline-d80-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: current
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          path: d80
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact historical and candidate trees
+        run: |
+          set -euo pipefail
+          test "$(git -C current rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C d80 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d80 rev-parse HEAD)" = 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08
+          test "$(git -C d80 rev-parse HEAD^{tree})" = 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2
+      - name: Real D80 paid account isolated migration and current restart
+        working-directory: current/modern
+        env:
+          AKIMONO_D80_CHECKOUT: ${{ github.workspace }}/d80
+        run: |
+          node --check scripts/migrate-d80-fresh-account.mjs
+          set -euo pipefail
+          node --test tests/offline/d97-d80-migration.test.mjs | tee "$RUNNER_TEMP/f-d80-migration.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f-d80-migration.log"; done
+
+  offline-d101-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: current
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c0fc6626e92bb6b2c329cd245e5066722bb79b48'
+          path: d101
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact historical and candidate trees
+        run: |
+          set -euo pipefail
+          test "$(git -C current rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C d101 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d101 rev-parse HEAD)" = c0fc6626e92bb6b2c329cd245e5066722bb79b48
+          test "$(git -C d101 rev-parse HEAD^{tree})" = 3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8
+      - name: Real D101 paid account isolated migration and current restart
+        working-directory: current/modern
+        env:
+          AKIMONO_D101_CHECKOUT: ${{ github.workspace }}/d101
+        run: |
+          set -euo pipefail
+          node --test tests/offline/d102-d101-migration.test.mjs | tee "$RUNNER_TEMP/f-d101-migration.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f-d101-migration.log"; done
