@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {assertMigratedOwnerWarehouse} from './assert-migrated-owner-warehouse.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
@@ -90,6 +91,6 @@ test('D102 exact D101 account fresh history migrates offline and retains reserve
  assert.equal((await next('login',{ownerName:'owner',password:'old_pw'})).status,200);
  const after=(await next('commerce')).body;
  assert.equal(after.revision,before.revision+1);assert.equal(after.shop.id,before.shop.id);
- assert.equal(after.shop.money,before.shop.money);assert.deepEqual(after.warehouse,before.warehouse);
+ assert.equal(after.shop.money,before.shop.money);assertMigratedOwnerWarehouse(after.warehouse,before.warehouse,before.shop.id);
  assert.deepEqual(snapshot(source),original);
 });
