@@ -13,7 +13,7 @@ const OLD_ENTRY='2792d86321d325056ba68c5165b979132ddbb4c2';
 const D101='c0fc6626e92bb6b2c329cd245e5066722bb79b48';
 const D101_TREE='3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8';
 const D101_ENTRY='7d2f0883914418cb0a4894cbdd9c52ab4c3aaa00';
-const NEW_ENTRY='31abc0262fde29f3f2bdb692eb01fc6a5116f521';
+const NEW_ENTRY='26d2f666b37baa4993fc05dd5bca4cc11c5a0e47';
 const targetRoot=fileURLToPath(new URL('../../',import.meta.url));
 const fail=code=>{throw new Error('D96 '+code)};
 const sha=b=>createHash('sha256').update(b).digest('hex');
