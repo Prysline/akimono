@@ -681,5 +681,84 @@ if($ENV{AKIMONO_D_RESTART_STABLE_ID_ORACLE}){
     point=>0+$stableShop->{point},now=>0+$NOW_TIME,
   }));
 }
+# D109: separate fresh source street; the compiler-generated FUNCNEW,
+# new.cgi, DataWrite/Commit and DataRead are real. Presentation and log
+# calls are the existing trace adapters, not a full log persistence oracle.
+if($ENV{AKIMONO_D109_REGISTRATION_CLOCK_ORACLE}){
+  local $MYDIR='d109clock';
+  local $DATA_DIR="$root/$MYDIR/data";
+  local $TEMP_DIR="$DATA_DIR/temp";
+  local $BACKUP_DIR="$DATA_DIR/backup";
+  local $SESSION_DIR="$DATA_DIR/session";
+  local $SUBDATA_DIR="$DATA_DIR/subdata";
+  local $NOW_TIME=2_000_000;
+  local $NEW_SHOP_BLOCKIP=1;
+  local $DEFINE_FUNCNEW=1;
+  local @OtherDir=();
+  make_path($TEMP_DIR,$BACKUP_DIR,$SESSION_DIR,$SUBDATA_DIR);
+  chdir "$root/$MYDIR" or die 'enter D109 clock street';
+  my @rows=@initial[0..5];
+  $rows[0]=$NOW_TIME-300;
+  my @header=split(/,/,$rows[1],-1);
+  $header[1]=100;$header[2]='';$rows[1]=join(',',@header);
+  put_file("$DATA_DIR/play.cgi",encode_utf8(join("\n",@rows)."\n"));
+  put_file("$DATA_DIR/lasttime.cgi",'time');
+  put_file("$DATA_DIR/user.cgi",'');
+  put_file("$DATA_DIR/$LOCK_FILE",'available');
+  put_file("$BACKUP_DIR/play.cgi",'fresh backup');
+  utime($NOW_TIME-300,$NOW_TIME-300,"$DATA_DIR/lasttime.cgi") or die 'initial lasttime';
+  utime($NOW_TIME-1,$NOW_TIME-1,"$BACKUP_DIR/play.cgi") or die 'initial backup';
+  DataRead();
+  my %textField=map{$_=>1}qw(name shopname pass comment remoteaddr guild blocklogin nocheckip job);
+  my $observe=sub{
+    my @wire=split(/\n/,decode_utf8(raw_file("$DATA_DIR/play.cgi")),-1);
+    my @shops=map{
+      my $s=$_;
+      my %scalars=map{
+        my $k=$_;
+        ($k, $k eq 'pass'?'':$textField{$k}||($k eq 'rankingyesterday'&&!length($s->{$k}//''))?
+          ($s->{$k}//''):0+($s->{$k}//0))
+      } @DTindexnamelist;
+      +{%scalars,status=>1,showcase=>[map{0+$_}@{$s->{showcase}}],
+        price=>[map{0+$_}@{$s->{price}}],item=>[map{0+($s->{item}[$_]//0)}0..78],
+        itemyesterday=>{map{$_=>0+$s->{itemyesterday}{$_}}keys %{$s->{itemyesterday}}},
+        itemtoday=>{map{$_=>0+$s->{itemtoday}{$_}}keys %{$s->{itemtoday}}},
+        exp=>{map{$_=>0+$s->{exp}{$_}}keys %{$s->{exp}}},user=>{%{$s->{user}}}}
+    } @DT;
+    die 'D109 fixture unexpectedly contains EVENT or town' if $wire[3] ne '' || $wire[4] ne '';
+    return {lasttime=>0+$DTlasttime,people=>0+$DTpeople,nextid=>0+$DTnextid,
+      blockip=>"$DTblockip",taxRate=>0+$DTTaxrate,
+      state=>{map{$_=>0+$STATE->{$_}}@STATEnamelist},
+      wholesale=>[map{0+($DTwholestore[$_]//0)}0..78],wholesaleCsv=>$wire[2],
+      events=>{},town=>{},shops=>\@shops};
+  };
+  for my $i(0..2){
+    $NOW_TIME+=61 if $i;
+    my $before=$observe->();
+    my $identity={name=>"clockowner$i",shopname=>"clock shop $i",icon=>3,sourceIp=>"192.0.2.".($i+10)};
+    delete $INC{"$ITEM_DIR/funcnew.cgi"};
+    my ($oldLogs,$oldRenew)=($logs,$renewed);
+    like(registration(name=>$identity->{name},shop=>$identity->{shopname},ip=>$identity->{sourceIp}),
+      qr/__SOURCE_RENDER__/,"D109 actual registration $i");
+    my @wire=split(/\n/,decode_utf8(raw_file("$DATA_DIR/play.cgi")),-1);
+    my @rawHeader=split(/,/,$wire[1],-1);
+    my $mtime=(stat("$DATA_DIR/lasttime.cgi"))[9];
+    DataRead();
+    my $after=$observe->();
+    is($DTusercount,$i+1,'D109 source count');
+    is($DTnextid,101+$i,'D109 source allocator reload');
+    is($DTlasttime,2_000_000,'D109 first-only DTlasttime initialization');
+    is($mtime,$DTlasttime,'D109 real lasttime file mtime');
+    is($logs-$oldLogs,1,'D109 original registration log call');
+    is($renewed-$oldRenew,1,'D109 original RenewLog call');
+    ok(!-e "$DATA_DIR/commit.cgi" && !-e "$TEMP_DIR/play.cgi" && $LOCKED eq '', 'D109 real source commit and unlock');
+    note('D109_REGISTRATION_CLOCK '.JSON::PP->new->ascii->canonical->encode({
+      before=>$before,after=>$after,identity=>$identity,observedAtSeconds=>0+$NOW_TIME,
+      rawHeader=>{lasttime=>0+$wire[0],nextid=>0+$rawHeader[1],blockip=>$rawHeader[2]},
+      lasttimeMtime=>0+$mtime
+    }));
+  }
+}
+
 chdir $cwd or die 'restore cwd';
 done_testing();

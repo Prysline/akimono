@@ -201,6 +201,6 @@ jobs:
           node --test tests/f69-account-use-result.test.mjs tests/r4-normal-commerce-use-result.test.mjs tests/r2-career-change-source.test.mjs tests/f71-account-library-http.test.mjs
           node --test --test-name-pattern='F70 controlled' tests/r4-account-registration-publication.test.mjs
           node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs
-          node --test --test-name-pattern='D108 reserved' tests/r4-account-local-process.test.mjs
+          node --test --test-name-pattern='D108 reserved|D110 B integration' tests/r4-account-local-process.test.mjs
           node --test tests/r4-normal-commerce-wholesale-market.test.mjs tests/f76-account-wholesale-http.test.mjs
 

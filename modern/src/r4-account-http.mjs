@@ -87,6 +87,11 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    const path=req.url.slice('/api/account'.length);
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
+     if(path==='/street-lists'){
+       if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readStreetLists({request});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(path!=='/commerce')return deny(res,404,'NOT_FOUND');
      // The aggregate owner room is the reviewed main.cgi entry in the
      // controlled source-clock mode. Turn precedes DataRead/auth there.

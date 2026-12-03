@@ -59,3 +59,43 @@ test('R4 registration projection first store uses trusted allocator, not local I
   assert.equal(got.committable,false);
   assert.throws(()=>reviewRegistrationState({...sources,dsl:sources.dsl+'\n'}),/source drift/);
 });
+
+test('D109 actual first, second and third registration preserve NOW_TIME, DTlasttime and source order',async()=>{
+  const {reviewStableRegistrationPlay,projectStableRegistrationPlay}=await import('../src/original-r4-stable-registration-play.mjs');
+  const {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
+  const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
+  const config=read('../../_config.cgi'),custom=read('./original-perl/pinned-custom.cgi');
+  const token=reviewStableRegistrationPlay({...sources,config,custom});
+  const codec={reviewed:reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,detailSource:sources.detail,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true}),
+    townReview:reviewTownFiles({custom,read:sources.read,write:sources.write})};
+  const runner=fileURLToPath(new URL('./original-perl/original-r4-shop-lifecycle-wrapper.t',import.meta.url));
+  const out=execFileSync('perl',[runner],{encoding:'utf8',env:{...process.env,AKIMONO_D109_REGISTRATION_CLOCK_ORACLE:'1'},maxBuffer:8*1024*1024});
+  const prefix='# D109_REGISTRATION_CLOCK ';
+  const observations=out.split('\n').filter(l=>l.startsWith(prefix)).map(l=>JSON.parse(l.slice(prefix.length)));
+  assert.equal(observations.length,3);
+  let previous;
+  for(const [i,p] of observations.entries()){
+    const beforeBytes=serializePeriodPlay({...codec,world:p.before});
+    if(previous)assert.equal(beforeBytes,previous,'next registration reads prior canonical source state');
+    const args={reviewed:token,beforeBytes,observedAtSeconds:p.observedAtSeconds,identity:p.identity};
+    const result=projectStableRegistrationPlay(args);
+    assert.equal(result.committable,false);assert.equal(result.worldStateWritten,false);
+    assert.deepEqual(result.rawWrittenHeader,p.rawHeader);
+    assert.equal(result.lasttimeMtime,p.lasttimeMtime);
+    assert.equal(result.allocatedId,100+i);
+    assert.deepEqual(result.sourceOrder,p.after.shops.map(s=>s.id));
+    assert.deepEqual(parsePeriodPlay({...codec,bytes:result.afterBytes}),p.after);
+    const shop=p.after.shops.find(s=>s.id===100+i);
+    assert.equal(shop.foundation,p.observedAtSeconds);assert.equal(shop.lastlogin,p.observedAtSeconds);
+    assert.equal(shop.time,p.observedAtSeconds-43200);assert.equal(shop.item[62],1);assert.equal(shop.item[78],5);
+    assert.equal(p.after.lasttime,2000000);
+    assert.equal(p.observedAtSeconds-p.after.lasttime,61*i);
+    assert.throws(()=>projectStableRegistrationPlay({...args,observedAtSeconds:p.before.lasttime-1}),/NOW_TIME/);
+    assert.throws(()=>projectStableRegistrationPlay({...args,reviewed:{}}),/source review/);
+    previous=result.afterBytes;
+  }
+  const last=observations.at(-1);
+  const seed=last.after.shops[0];
+  const full={...last.after,nextid:150,shops:Array.from({length:50},(_,i)=>({...seed,id:100+i,name:'owner'+i,shopname:'shop '+i}))};
+  assert.throws(()=>projectStableRegistrationPlay({reviewed:token,beforeBytes:serializePeriodPlay({...codec,world:full}),observedAtSeconds:last.observedAtSeconds,identity:last.identity}),/capacity/);
+});
