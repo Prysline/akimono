@@ -24,6 +24,17 @@ function launch(directory){
  ready.catch(()=>{});
  return {child,ready,exited,async stop(){if(child.connected)child.disconnect();await exited;},stderr:()=>stderr};
 }
+// Preserve the exact HTTP request-target, including a trailing empty '?'.
+// Fetch/Undici serializes that target as the query-less URL on this runtime.
+function rawGet(origin,path){
+ return new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:Number(new URL(origin).port),path,method:'GET'},res=>{
+   const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('error',reject);res.on('end',()=>{
+    try{resolve({status:res.statusCode,json:JSON.parse(Buffer.concat(chunks).toString('utf8'))});}catch(error){reject(error);}
+   });
+  });req.on('error',reject);req.end();
+ });
+}
 function client(origin){
  let cookie='';
  return {setCookie:value=>{cookie=value;},getCookie:()=>cookie,async call(path,body,extra={}){
@@ -650,7 +661,11 @@ test('F91 native newspaper reads committed source logs with guest privacy and li
  const quote=await guest.call(pub+'?keyword=O%27Reilly');
  assert.equal(quote.status,200);assert.equal(quote.json.news.search.keyword,"O'Reilly");assert.ok(quote.json.news.rows.every(r=>!r.private));
  assert.equal(topic.json.news.topic,true);assert.equal(topic.json.news.pageRows,10);assert.equal(topic.json.news.search,null);
- for(const q of ['mode=4','page=-1','page=01','page=9007199254740992','keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','target=%FF',''])assert.equal((await guest.call(pub+'?'+q)).status,404,q);
+ for(const q of ['mode=4','page=-1','page=01','page=9007199254740992','keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','target=%FF','']){
+  const response=await rawGet(origin,pub+'?'+q);assert.equal(response.status,404,'raw query '+JSON.stringify(q));
+  if(q!=='')assert.equal((await guest.call(pub+'?'+q)).status,404,'fetch query '+JSON.stringify(q));
+ }
+ assert.equal((await guest.call(pub)).status,200,'query-less public route remains valid');
  assert.equal((await c.call(route+'/topic?page=0')).status,404);assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
  assert.equal((await guest.call(pub,{})).status,404);
  for(const response of [owner,visitor,topic])for(const row of response.json.news.rows)assert.ok(!Object.hasOwn(row,'wire')&&!Object.hasOwn(row,'id'));
@@ -682,7 +697,11 @@ test('F88 native source market survey committed owner and guest reads',{timeout:
  const w=v.warehouse.marketItems.find(r=>r.itemId===79);assert.equal(row.supplyPoint,w.supplyPoint);
  const filtered=await guest.call(pub+'?page=999&tp='+row.typeId+'&itn=79&senditem='+v.shop.id);
  assert.equal(filtered.status,200);assert.equal(filtered.json.survey.page,0);assert.equal(filtered.json.survey.productSearch.options[1].selected,true);assert.equal(filtered.json.survey.shopSearch.options[1].selected,true);
- for(const q of ['page=-1','tp=11','itn=80','tp=1&tp=2','actor=100','page=01','page=9007199254740992','x=0',''])assert.equal((await guest.call(pub+'?'+q)).status,404,q);
+ for(const q of ['page=-1','tp=11','itn=80','tp=1&tp=2','actor=100','page=01','page=9007199254740992','x=0','']){
+  const response=await rawGet(origin,pub+'?'+q);assert.equal(response.status,404,'raw query '+JSON.stringify(q));
+  if(q!=='')assert.equal((await guest.call(pub+'?'+q)).status,404,'fetch query '+JSON.stringify(q));
+ }
+ assert.equal((await guest.call(pub)).status,200,'query-less public route remains valid');
  assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
  assert.equal((await guest.call(pub,{})).status,404);
  for(const key of ['ownerName','money','ownerCredentials','careerProof','remoteaddr','passwordHash','count','owned','nowSeconds'])assert.ok(!JSON.stringify(visitor.json).includes('"'+key+'"'),key);
