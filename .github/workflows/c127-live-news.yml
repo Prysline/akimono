@@ -1,0 +1,47 @@
+name: C127 exact F95 live newspaper and raw request-target
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c127-live-news.yml'
+      - 'modern/tests/audit/c127-f95-live-news.mjs'
+permissions:
+  contents: read
+jobs:
+  live-f95-news:
+    if: github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dde46b9ec9f84b487d359c2e731b5fb2e6f18dbb
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact tree and independent raw HTTP / Perl differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = dde46b9ec9f84b487d359c2e731b5fb2e6f18dbb
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = c669f1743b1af4dd894ba61100c4a5d42ca63b4d
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c127"
+          node --check audit/modern/tests/audit/c127-f95-live-news.mjs
+          node audit/modern/tests/audit/c127-f95-live-news.mjs target 2>&1 | tee "$RUNNER_TEMP/c127/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c127/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c127-live-f95-news
+          path: ${{ runner.temp }}/c127/
+          retention-days: 30
