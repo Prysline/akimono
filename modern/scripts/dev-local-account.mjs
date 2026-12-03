@@ -26,6 +26,7 @@ import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs'
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
 import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
+import {reviewOriginalStreetNews} from '../src/original-r4-news-view.mjs';
 
 const root=new URL('../../',import.meta.url);
 const sourcePaths={
@@ -55,6 +56,9 @@ const sourcePaths={
  originalNewSource:'modern/tests/original-perl/new.cgi',
  originalCustomSource:'modern/tests/original-perl/pinned-custom.cgi',
  originalLogSource:'modern/tests/original-perl/pinned-log.cgi',
+ originalNewsViewSource:'modern/tests/original-perl/core-log-view.cgi',
+ originalNewsHtmlSource:'modern/tests/original-perl/core-inc-html-log.cgi',
+ originalNewsTimeSource:'modern/tests/original-perl/core-time.cgi',
  originalShowcaseSource:'modern/tests/original-perl/sc-s.cgi',
  coreLocaleSource:'modern/tests/original-perl/pinned-core-zh_TW.po',localLocaleSource:'locale/zh_TW.po',localeLoaderSource:'custom/inc-locale.cgi',
  originalMembershipSource:'modern/tests/original-perl/pinned-membership-user.cgi',
@@ -81,6 +85,7 @@ const streetListSourceStrings=sources=>({product:sources.originalStreetProductSo
 const palaceSourceStrings=sources=>({view:sources.originalPalaceViewSource,handler:sources.originalPalaceSubmitSource,
  palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
  detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
+const newsSourceStrings=sources=>({newsViewSource:sources.originalNewsViewSource,newsHtmlSource:sources.originalNewsHtmlSource,newsPageSource:sources.originalWholesalePageSource,newsTimeSource:sources.originalNewsTimeSource,logSource:sources.originalLogSource,configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,ownerMainSource:sources.originalLoginMainSource,readSource:sources.originalDataReadSource,localeSource:sources.originalWholesaleLocaleSource});
 async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
@@ -94,6 +99,7 @@ if(streetModule.capabilities.includes('open-shop')||
  throw Error('account source capabilities missing');
  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
  reviewAccountPalace(palaceSourceStrings(sources));
+ reviewOriginalStreetNews(newsSourceStrings(sources));
 const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
  readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
 const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
@@ -254,7 +260,7 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),newsSources:newsSourceStrings(sources),
   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;

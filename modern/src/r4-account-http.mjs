@@ -84,6 +84,32 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
+   const newsPath=typeof req.url==='string'?/^\/api\/account\/(news(?:\/public|\/topic)?)(?:\?([^#]*))?$/.exec(req.url):null;
+   if(newsPath){
+     if(typeof publisher.readStreetNews!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
+     const guest=newsPath[1]==='news/public',topic=newsPath[1]==='news/topic';
+     if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+     const filters={page:0,mode:0,keyword:'',target:''},seen=new Set();
+     if(newsPath[2]!==undefined){
+       if(topic||newsPath[2].length>4096)return deny(res,404,'NOT_FOUND');
+       for(const pair of newsPath[2].split('&')){
+         const match=/^(page|mode|keyword|target)=([^&]*)$/.exec(pair);
+         if(!match||seen.has(match[1]))return deny(res,404,'NOT_FOUND');
+         const [,key,raw]=match;seen.add(key);
+         if(key==='page'||key==='mode'){
+           if(!/^(0|[1-9][0-9]*)$/.test(raw)||!Number.isSafeInteger(Number(raw)))return deny(res,404,'NOT_FOUND');
+           filters[key]=Number(raw);
+         }else{
+           let value;try{value=decodeURIComponent(raw);if(encodeURIComponent(value)!==raw)return deny(res,404,'NOT_FOUND');}catch{return deny(res,404,'NOT_FOUND');}
+           if(value.length>256||/[\x00-\x1f\x7f]/.test(value))return deny(res,404,'NOT_FOUND');
+           filters[key]=value;
+         }
+       }
+     }
+     if(filters.mode>3)return deny(res,404,'NOT_FOUND');
+     const result=publisher.readStreetNews({request,guest,topic,filters});
+     return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+   }
    const surveyPath=typeof req.url==='string'?/^\/api\/account\/(market-survey(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
    if(surveyPath){
      if(typeof publisher.readMarketSurvey!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');

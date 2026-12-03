@@ -1,0 +1,2 @@
+# F91 — A53/A55.1 source newspaper HTTP
+Seven exact A56 source/fixture/test blobs copied. Native owner, explicit public, owner topic GET from the same signed committed live log0/log1 and EVENT; no archive, no caller owner ID, no Turn/write. Literal UTF-8 filters, source page/fold, private log rows denied to guest. Real HTTP legal listing generates private row; owner/guest/search/topic, malformed filters and disk immutability. Source keyword/target transport cap 256 UTF-16 units, no gameplay change. Exact CI pending. UI next; prize/ranking/unread separate.

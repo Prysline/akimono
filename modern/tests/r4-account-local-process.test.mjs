@@ -626,6 +626,36 @@ test('B integration: guest and canonical source street list selectors use the co
  assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
 });
 
+test('F91 native newspaper reads committed source logs with guest privacy and literal search',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-f91-news-'));
+ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
+ const origin=await proc.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/news',pub=route+'/public';
+ const initial=await guest.call(pub);assert.equal(initial.status,200);assert.equal(initial.json.revision,1);assert.equal(initial.json.news.guest,true);assert.deepEqual(initial.json.news.rows,[]);
+ assert.ok(initial.json.news.emptyRow);assert.equal((await guest.call(route)).status,401);assert.equal((await guest.call(route+'/topic')).status,401);
+ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ let v=(await c.call(a+'/commerce')).json;
+ assert.equal((await c.call(a+'/showcase',{expectedRevision:v.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
+ v=(await c.call(a+'/commerce')).json;
+ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
+ const before=await bytes(),owner=await c.call(route),visitor=await guest.call(pub),topic=await c.call(route+'/topic');
+ assert.equal(owner.status,200);assert.equal(visitor.status,200);assert.equal(topic.status,200);
+ assert.equal(owner.json.revision,v.revision);assert.equal(visitor.json.revision,v.revision);assert.equal(topic.json.revision,v.revision);
+ const privateRows=owner.json.news.rows.filter(r=>r.private);assert.ok(privateRows.some(r=>r.message.includes('禮物卷')&&r.message.includes('陳列')));
+ assert.ok(visitor.json.news.rows.every(r=>!r.private));assert.ok(!visitor.json.news.rows.some(r=>privateRows.some(p=>p.message===r.message)));
+ const match=await c.call(route+'?keyword='+encodeURIComponent('禮物卷')+'&page=999');
+ assert.equal(match.status,200);assert.equal(match.json.news.page,0);assert.ok(match.json.news.rows.some(r=>r.private&&r.message.includes('陳列')));
+ const none=await guest.call(pub+'?keyword='+encodeURIComponent('禮物卷'));
+ assert.equal(none.status,200);assert.ok(none.json.news.rows.every(r=>!r.private));assert.ok(!none.json.news.rows.some(r=>privateRows.some(p=>p.message===r.message)));
+ assert.equal(topic.json.news.topic,true);assert.equal(topic.json.news.pageRows,10);assert.equal(topic.json.news.search,null);
+ for(const q of ['mode=4','page=-1','page=01','page=9007199254740992','keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','target=%FF',''])assert.equal((await guest.call(pub+'?'+q)).status,404,q);
+ assert.equal((await c.call(route+'/topic?page=0')).status,404);assert.equal((await c.call(pub)).status,401);guest.setCookie('akimono_owner=invalid');assert.equal((await guest.call(pub)).status,401);guest.setCookie('');
+ assert.equal((await guest.call(pub,{})).status,404);
+ for(const response of [owner,visitor,topic])for(const row of response.json.news.rows)assert.ok(!Object.hasOwn(row,'wire')&&!Object.hasOwn(row,'id'));
+ for(const key of ['ownerCredentials','careerProof','passwordHash','remoteaddr','ownerDirectory'])assert.ok(!JSON.stringify(visitor.json).includes('"'+key+'"'),key);
+ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,v.revision);
+});
+
 test('F88 native source market survey committed owner and guest reads',{timeout:120000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'akimono-f88-survey-'));
  const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
