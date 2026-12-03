@@ -11,6 +11,11 @@ import {createManagedRegistrationCoordinator} from '../../src/platform/managed-r
 // CI-only cross-process test. Neither runtime is modified or re-signed.
 // The shared directory is disposable and never a production save.
 const phase=process.env.E_PIN_TEST_PHASE;
+// Historical D108 remains the default; the additional exact D111 seed/recover
+// job must explicitly assert the versioned factory instead.
+const seedFactory=process.env.E_PIN_TEST_SEED_FACTORY??'legacy';
+assert.ok(['legacy','versioned'].includes(seedFactory));
+const expectedSeedFactoryType=seedFactory==='legacy'?'undefined':'function';
 assert.ok(['seed','reject','recover'].includes(phase));
 assert.ok(process.env.E_PIN_TEST_ROOT);
 const root=await realpath(process.env.E_PIN_TEST_ROOT);
@@ -49,7 +54,7 @@ function composition(mode,runtimePin){
 test('E managed runtime pin compatibility: '+phase,{timeout:240000},async()=>{
  const actualPin=await runtime.getAccountWorldRuntimePin();
  if(phase==='seed'){
-  assert.equal(typeof runtime.startManagedReservedAccountServerV1,'undefined');
+  assert.equal(typeof runtime.startManagedReservedAccountServerV1,expectedSeedFactoryType);
   for(const dir of [metadataDirectory,bindingDirectory,worldRoot])await mkdir(dir,{mode:0o700});
   const c=composition('create',actualPin);
   let h;
@@ -92,7 +97,7 @@ test('E managed runtime pin compatibility: '+phase,{timeout:240000},async()=>{
   return;
  }
  assert.deepEqual(actualPin,proof.pin);
- assert.equal(typeof runtime.startManagedReservedAccountServerV1,'undefined');
+ assert.equal(typeof runtime.startManagedReservedAccountServerV1,expectedSeedFactoryType);
  const c=composition('open',actualPin);
  let h;
  try{
