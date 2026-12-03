@@ -136,9 +136,40 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    }
   });
  }
+
+ // D105 authenticates the stopped world under its own lock. This is only
+ // an observation, not activation or permission to execute a source Turn.
+ async function readVerifiedStoppedSchedule(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SCHEDULE_REQUEST');
+  if(typeof accountRuntime.readReservedAccountWorldSchedule!=='function')fail('D_COMMITTED_SCHEDULE_UNAVAILABLE');
+  const id=request.operatingStreetId;
+  return intentStore.withStreetLease(id,async()=>{
+   registry.listStreets(context);
+   const row=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+   if(row?.state!=='verified')fail('STREET_INITIALIZATION_REQUIRED');
+   if(serving.has(id))fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
+   checkRoot();
+   const v=await accountRuntime.readReservedAccountWorldSchedule({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin});
+   checkRoot();registry.listStreets(context);
+   const current=intentStore.listIntents().find(r=>r.operatingStreetId===id);
+   if(!current||JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
+   if(!exact(v,['worldId','ruleModuleId','worldRevision','generation','nextSourceCheckAtSeconds','nextSettlementAtSeconds','settledCount','lastSettledBoundarySeconds','state'])||
+      v.worldId!==row.worldId||v.ruleModuleId!==row.ruleModuleId||v.state!=='verified'||
+      !Number.isSafeInteger(v.generation)||v.generation<row.receipt.generation||
+      !Number.isSafeInteger(v.worldRevision)||v.worldRevision<row.receipt.revision||
+      !Number.isSafeInteger(v.nextSourceCheckAtSeconds)||v.nextSourceCheckAtSeconds<0||
+      !Number.isSafeInteger(v.nextSettlementAtSeconds)||v.nextSettlementAtSeconds<0||
+      !Number.isSafeInteger(v.settledCount)||v.settledCount<0||
+      (v.settledCount===0?v.lastSettledBoundarySeconds!==null:
+       !Number.isSafeInteger(v.lastSettledBoundarySeconds)||v.lastSettledBoundarySeconds<0||
+       v.nextSettlementAtSeconds<=v.lastSettledBoundarySeconds))fail('D_COMMITTED_SCHEDULE_UNVERIFIED');
+   return Object.freeze({...v});
+  });
+ }
  function close(){
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,readVerifiedStoppedSchedule,close});
 }
