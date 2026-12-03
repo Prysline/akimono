@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
 const target=process.env.C115_TARGET;
-assert.ok(['D101','D102','D103.1','D106','D110'].includes(target),'explicit exact candidate label required');
+assert.ok(['D101','D102','D103.1','D106','D110','D113'].includes(target),'explicit exact candidate label required');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
 assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
@@ -78,7 +78,7 @@ try{
     const response=await fetch(url,{cache:'no-store'});
     return {status:response.status,json:await response.json()};
   },streetRoute+suffix);
-  const streetReadEnabled=target==='D110';
+  const streetReadEnabled=['D110','D113'].includes(target);
   if(streetReadEnabled)assert.equal((await streetGet()).status,401);
   stage='registration';
   await page.locator('#account-register input[name=ownerName]').fill('auditowner');
