@@ -3,6 +3,7 @@
  * Startup owns the account store and wires session readers to request DTOs. */
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
+import {parseAccountStreetListFilters} from './b-account-street-lists.mjs';
 const cookieName='akimono_owner';
 const cookiePrefix=cookieName+'=';
 const cookieAttrs='; Path=/api/account; HttpOnly; SameSite=Strict';
@@ -59,8 +60,9 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
   try{
    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
-   const path=req.url.slice('/api/account'.length);
+   const streetPath=typeof req.url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
+   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+   const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
@@ -68,9 +70,18 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
    const request={token:token(req),client};
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
-     if(path==='/street-lists'){
+     if(streetPath){
        if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
-       const result=publisher.readStreetLists({request});
+       const filters=parseAccountStreetListFilters(streetPath[2]);
+       if(!filters)return deny(res,404,'NOT_FOUND');
+       const guest=path==='/street-lists/public';
+       if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+       const result=publisher.readStreetLists({request,guest,filters});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
+     if(path==='/palace'){
+       if(typeof publisher.readPalace!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readPalace({request});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path!=='/commerce')return deny(res,404,'NOT_FOUND');
