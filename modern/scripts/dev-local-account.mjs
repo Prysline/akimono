@@ -66,6 +66,8 @@ const sourcePaths={
  originalNameSource:'modern/tests/original-perl/core-name.cgi',
  originalStockViewSource:'modern/tests/original-perl/core-stock.cgi',
  originalMarketSurveySource:'modern/tests/original-perl/core-shop-c.cgi',
+ originalWholesalePageSource:'modern/tests/original-perl/core-page.cgi',
+ originalWholesaleLocaleSource:'modern/tests/original-perl/core-news-zh_TW.po',
  originalItemDetailViewSource:'modern/tests/original-perl/core-item-detail.cgi',
  originalShowcaseViewSource:'modern/tests/original-perl/core-inc-sc.cgi',
  originalBalanceViewSource:'modern/tests/original-perl/core-balance.cgi',

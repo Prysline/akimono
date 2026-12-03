@@ -10,7 +10,7 @@ import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-b
 import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 import {reviewOriginalBalanceView,describeOriginalBalance} from './original-r4-balance-view.mjs';
-import {reviewOriginalWarehouse,describeOriginalWarehouse} from './original-r4-warehouse-view.mjs';
+import {reviewOriginalWarehouse,describeOriginalWarehouse,reviewOriginalMarketSurvey,describeOriginalOwnerWarehouse} from './original-r4-warehouse-view.mjs';
 import {reviewOriginalShowcaseView,describeOriginalShowcase} from './original-r4-showcase-view.mjs';
 import {reviewOriginalWholesaleVoucher,runReviewedWholesaleVoucher} from './original-r4-wholesale-voucher.mjs';
 import {independentCandidateWorld} from './original-r4-independent-world-disk.mjs';
@@ -195,6 +195,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   coreLocaleSource=null,localLocaleSource=null,localeLoaderSource=null,
   originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
   originalMarketSurveySource=null,originalItemDetailViewSource=null,originalShowcaseViewSource=null,
+  originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
   enableReviewedDiscard=false,enableReviewedSweep=false,
@@ -675,6 +676,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       compilerSource:originalCompilerSource,itemDsl}):null;
   const warehouseReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalStockViewSource!==null?
     reviewOriginalWarehouse({stockViewSource:originalStockViewSource,marketSource:originalMarketSource,itemDsl,configSource:originalConfigSource,marketSurveySource:originalMarketSurveySource,itemDetailViewSource:originalItemDetailViewSource}):null;
+  // F86 A52: native account scope only, never a caller-selected owner or new authority.
+  const ownerWarehouseReview=registrationReview&&warehouseReview?.itemDetailReviewed&&warehouseReview.surveyReviewed&&originalWholesalePageSource!==null&&originalWholesaleLocaleSource!==null?
+    reviewOriginalMarketSurvey({stockViewSource:originalStockViewSource,marketSource:originalMarketSource,itemDsl,configSource:originalConfigSource,marketSurveySource:originalMarketSurveySource,itemDetailViewSource:originalItemDetailViewSource,compilerSource:originalCompilerSource,localeSource:originalWholesaleLocaleSource,pageSource:originalWholesalePageSource}):null;
   const showcaseViewReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalShowcaseViewSource!==null?
     reviewOriginalShowcaseView({showcaseViewSource:originalShowcaseViewSource,saleTaxSource:originalBuyItemSource,detailSource:originalDetailSource,configSource:originalConfigSource}):null;
   const balanceReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalBalanceViewSource!==null?
@@ -795,6 +799,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       // The read overlay is derived from the existing source ITEM review;
       // never register these read-only values as a transaction overlay.
       const overlay={saleRules:Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}]))};
+      if(ownerWarehouseReview)return describeOriginalOwnerWarehouse({reviewed:ownerWarehouseReview,shops:world.shops,ownerId:world.shops[0].id,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,limits:giftMap.limits});
       return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits});
     }}:{}),
     ...(balanceReview?{describeBalance(world){
