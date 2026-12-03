@@ -150,7 +150,7 @@ async function showNews(topic=false,filters={}){
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','新聞狀態未能確認，請重新讀取。'));return;}
  panel.replaceChildren(element('h3',v.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
- if(!topic)button(panel,'入賞列表',()=>void showNewsAwards());
+ if(!topic){button(panel,'入賞列表',()=>void showNewsAwards());button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
  if(v.search){
   const s=v.search,form=element('form');form.className='inline-form';
   const target=element('select');target.setAttribute('aria-label','新聞店名');
@@ -194,6 +194,41 @@ async function showNewsAwards(){
   return [portrait,winner,metric,r.comment];
  });
  tableRows(panel,[],rows);paint();
+}
+async function showNewsRanking(kind='ranking',page=0){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest',panel=$(guest?'account-guest-news-panel':'account-owner-news-panel'),request=++newsRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取榜單…'));
+ const v=await api.newsRanking({guest,kind,page});
+ if(request!==newsRequest||mode!==(guest?'guest':'owner'))return;
+ if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.ownerInfo.shopId!==ownerId)){panel.replaceChildren(element('p','榜單未能確認，請重新讀取。'));return;}
+ const a=v.ranking;
+ panel.replaceChildren(element('h3',a.title));
+ const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);};
+ button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
+ button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));
+ if(v.ownerInfo){const o=v.ownerInfo;panel.append(element('p',o.labels.rank+' '+o.rankPosition+' '+o.shopName+' '+o.labels.point+' '+o.point+' '+o.labels.money+' '+o.moneyText+' '+o.labels.time+' '+o.clock.label));}
+ if(kind==='dignity'){tableRows(panel,a.headings,a.rows.map(r=>[r.name,r.shopNamesText]));paint();return;}
+ const img=(path,alt)=>{const el=element('img');el.src='/assets/image/'+path;el.alt=alt;return el;};
+ const jobs=['','armor','book','cow','drug','guest','material','peddle','tool','weapon'];
+ tableRows(panel,a.headings,a.rows.map(r=>{
+  const portrait=img('kao/kao'+r.icon+'.png',r.ownerName);portrait.width=48;portrait.height=48;
+  const job=element('span',r.job.name);if(jobs.includes(r.job.code))job.prepend(img('job/job'+r.job.code+'.gif',r.job.name));
+  const shop=element('div');
+  if(r.shopLink?.kind==='shop-b')button(shop,r.shopName,()=>void showStreetLists(true,{ds:r.shopId,senditem:r.shopId}));else shop.append(element('span',r.shopName));
+  if(r.wins)shop.append(img('rank'+r.wins.level+'.png',r.wins.text));
+  shop.append(element('br'));
+  for(const [asset,width] of [['b',r.popularity.bar.filled],['t',r.popularity.bar.empty]])if(width){const i=img(asset+'.gif','');i.width=width;i.height=12;shop.append(i);}
+  shop.append(element('span',r.popularity.text));
+  const products=element('div');
+  if(r.specialtyTypeId)products.append(img('item-typesign'+r.specialtyTypeId+'.png',r.specialtyTypeName));
+  for(const i of r.showcase){if(i.typeId>0)products.append(img('item-type'+i.typeId+'.png',i.typeName));else products.append(element('span',i.name));}
+  if(r.representative)products.append(element('span',r.representative.name+' '+r.representative.priceText));
+  products.append(element('br'),element('span','【'+r.foundedText+'】 '+r.comment));
+  return ['No.'+r.rankPosition+' '+r.rankChange.text+' '+r.point,portrait,job,shop,r.salesTodayText,r.wealth.text,r.experiencePercent+'%',products];
+ }));
+ if(a.detailLink)button(panel,'詳細',()=>void showNewsRanking('ranking'));
+ paint();
 }
 async function showLord(){
  if(pending||mode==='unknown')return;

@@ -348,6 +348,19 @@ try{
    assert.equal(await np.locator('tr').count(),8);
    for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
    assert.equal(await status(origin),state.revision);
+   stage='F103 native guest ranking dignity top';
+    await np.getByRole('button',{name:'新聞',exact:true}).click();
+    await np.getByRole('button',{name:'順位列表',exact:true}).waitFor();
+    for(const [kind,label] of [['ranking','順位列表'],['dignity','爵位列表'],['top','首頁榜單']]){
+      const result=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-'+kind+'/public'&&r.request().method()==='GET');
+      await np.getByRole('button',{name:label,exact:true}).click();
+      const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);
+      await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
+      assert.equal(v.ownerInfo===null,true);
+      assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
+      for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
+      assert.equal(await status(origin),state.revision);
+    }
    stage='F94 native guest lord fiscal and military read';
    const guestLord=await (await fetch(origin+'/api/account/lord/public')).json();
    assert.equal(guestLord.revision,state.revision);assert.equal(guestLord.officeAvailable,false);
@@ -399,7 +412,20 @@ try{
   for(const [i,r] of awards.awards.rows.entries()){assert.ok((await np.locator('tr').nth(i).innerText()).includes(r.shopName));assert.ok((await np.locator('tr').nth(i).innerText()).includes(r.display.text));}
   for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
   assert.equal(await status(origin),state.revision);
-  stage='F94 native owner lord read';
+  stage='F103 native owner ranking dignity top';
+    await np.getByRole('button',{name:'新聞',exact:true}).click();
+    await np.getByRole('button',{name:'順位列表',exact:true}).waitFor();
+    for(const [kind,label] of [['ranking','順位列表'],['dignity','爵位列表'],['top','首頁榜單']]){
+      const result=page.waitForResponse(r=>r.url()===origin+'/api/account/news-'+kind&&r.request().method()==='GET');
+      await np.getByRole('button',{name:label,exact:true}).click();
+      const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);
+      await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
+      assert.equal(v.ownerInfo===null,false);
+      assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
+      for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
+      assert.equal(await status(origin),state.revision);
+    }
+   stage='F94 native owner lord read';
   const ownLord=await page.evaluate(async()=>await(await fetch('/api/account/lord')).json());
   await page.locator('#account-owner-lord-open').click();
   const lp=page.locator('#account-owner-lord-panel');await lp.getByRole('heading',{name:'●領主情報'}).waitFor();
