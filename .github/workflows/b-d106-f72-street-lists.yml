@@ -1,0 +1,51 @@
+name: B D106 and F72 street lists public read integration
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+permissions:
+  contents: read
+jobs:
+  exact-street-lists:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: d106
+            ref: 0d4e47fbd549a4e3a72dd6a33e8f238941adcdb4
+            tree: a1804d797fc479fa54621d31753feeef0df303e1
+          - name: f72
+            ref: 7a5b2f35a973a8cb1ae1797610e41850823bdc3e
+            tree: 7a90193a120e6eecbf88d45a641ed31304c17102
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact base, patch, source and true process tests
+        working-directory: target
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          test "$(git rev-parse 'HEAD^{tree}')" = "${{ matrix.tree }}"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          candidate=../b/modern/docs/b-integration-candidates/${{ matrix.name }}-street-lists-public.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern
+          git diff --cached --stat
+          git write-tree
+          cd modern
+          node --test tests/r4-street-shop-list-source.test.mjs tests/r4-account-local-process.test.mjs
