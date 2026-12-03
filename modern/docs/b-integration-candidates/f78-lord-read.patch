@@ -1,0 +1,254 @@
+diff --git a/modern/src/r4-account-world-publisher.mjs b/modern/src/r4-account-world-publisher.mjs
+--- a/modern/src/r4-account-world-publisher.mjs
++++ b/modern/src/r4-account-world-publisher.mjs
+@@ -22,8 +22,9 @@
+ import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+ import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
+ import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-street-lists.mjs';
++import {reviewAccountLord,projectAccountLord} from './b-account-lord-read.mjs';
+ const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
+-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null}={}){
++export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,lordSources=null}={}){
+   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
+      !streetModule||streetModule.reviewedNormalTime!==true||
+      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
+@@ -42,6 +43,8 @@
+   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
+   if(streetListSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
+   const streetLists=streetListSources===null?null:reviewAccountStreetLists({sources:streetListSources,streetModule,itemDsl:registration.itemDsl});
++  if(lordSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
++  const lordReview=lordSources===null?null:reviewAccountLord(lordSources);
+   // This opt-in is server construction only. Review tokens never become
+   // request data or history authority. Production startup does not enable it.
+   if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
+@@ -307,6 +310,23 @@
+       streetModule.listMarketOffers(world).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
+     return Object.freeze({ok:true,code:'WHOLESALE_MARKET',revision:world.revision,market,offers});
+   }
++  function readLord({request,guest=false}={}){
++    assertAvailable();
++    if(!lordReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    const world=read();
++    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    if(guest){
++      if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
++      return projectAccountLord({review:lordReview,world,guest:true});
++    }
++    let actor;
++    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
++    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
++       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
++    const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
++    if(!shop)return deny('OWNER_SESSION_DENIED');
++    return projectAccountLord({review:lordReview,world,actor});
++  }
+   function readStreetLists({request}={}){
+     assertAvailable();
+     if(!streetLists)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+@@ -461,5 +481,5 @@
+     }
+     return commitInternal(command,{records:[...current.ownerCredentials,record]});
+   }
+-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
++  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(lordReview?{readLord}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+ }
+diff --git a/modern/src/r4-account-http.mjs b/modern/src/r4-account-http.mjs
+--- a/modern/src/r4-account-http.mjs
++++ b/modern/src/r4-account-http.mjs
+@@ -87,6 +87,13 @@
+    const path=req.url.slice('/api/account'.length);
+    if(req.method==='GET'){
+      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
++     if(path==='/lord'||path==='/lord/public'){
++       if(typeof publisher.readLord!=='function')return deny(res,404,'NOT_FOUND');
++       const guest=path==='/lord/public';
++       if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
++       const result=publisher.readLord({request,guest});
++       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
++     }
+      if(path==='/street-lists'){
+        if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
+        const result=publisher.readStreetLists({request});
+diff --git a/modern/scripts/dev-local-account.mjs b/modern/scripts/dev-local-account.mjs
+--- a/modern/scripts/dev-local-account.mjs
++++ b/modern/scripts/dev-local-account.mjs
+@@ -25,6 +25,7 @@
+ import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs';
+ import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
+ import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
++import {reviewAccountLord} from '../src/b-account-lord-read.mjs';
+ 
+ const root=new URL('../../',import.meta.url);
+ const sourcePaths={
+@@ -32,6 +33,10 @@
+  originalStreetProductSource:'modern/tests/original-perl/pinned-shop-a.cgi',
+  originalStreetShopSource:'modern/tests/original-perl/pinned-shop-b.cgi',
+  originalStreetPageSource:'modern/tests/original-perl/pinned-street-shop-page.cgi',
++ originalLordPublicSource:'modern/tests/original-perl/pinned-lord-public.cgi',
++ originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
++ originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
++ originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
+  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
+  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
+  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
+@@ -73,6 +78,7 @@
+ const SETTINGS_VERSION='standard-street-source-v1';
+ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+ const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource});
++const lordSourceStrings=s=>({public:s.originalLordPublicSource,army:s.originalArmySource,detail:s.originalDetailSource,custom:s.originalCustomSource,func:s.originalDataReadSource,config:s.originalConfigSource,office:s.originalLordOfficeSource,command:s.originalLordCommandSource,calc:s.originalBuyCalcSource,write:s.originalDataWriteSource});
+ async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
+ const runtime=checkRuntimeEnvironment();
+ const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
+@@ -85,6 +91,7 @@
+  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
+  throw Error('account source capabilities missing');
+  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
++ reviewAccountLord(lordSourceStrings(sources));
+ const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
+  readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+ const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
+@@ -245,7 +252,7 @@
+   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
+   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
+  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
+-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),
++  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),lordSources:lordSourceStrings(sources),
+   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
+   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
+  let handler,closing,active=0,idle;
+diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
+--- a/modern/tests/r4-account-local-process.test.mjs
++++ b/modern/tests/r4-account-local-process.test.mjs
+@@ -556,3 +556,63 @@
+  assert.equal(after.json.revision,dto.revision+1);
+  assert.deepEqual(after.json.products,dto.products);assert.deepEqual(after.json.shops,dto.shops);
+ });
++
++test('B integration: lord public and owner views read actual committed city, original absent army, ACL and restart',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-lord-read-'));
++ const children=[];const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
++ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const first=start(),origin=await first.ready,c=client(origin),guest=client(origin),a='/api/account',route=a+'/lord',publicRoute=route+'/public';
++ const initial=await guest.call(publicRoute);
++ assert.equal(initial.status,200);assert.equal(initial.json.revision,1);
++ assert.equal(initial.json.guest,true);assert.equal(initial.json.leader.kind,'npc');
++ assert.equal((await guest.call(route)).status,401);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),slot=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(slot.world);
++ const lines=world.period.disk.live['play.cgi'].bytes.split('\n'),[people,,,taxRate,state]=lines[1].split(',');
++ const keys=['leader','money','in','out','develop','devem','safety','safem','army','robina','robinb'];
++ const town=Object.fromEntries(state.split(':').map((x,i)=>[keys[i],Number(x)]));
++ assert.deepEqual(town,world.period.town);
++ assert.equal(Object.hasOwn(world.period.disk.live,'army.cgi'),false);
++ assert.equal(town.leader,0);assert.equal(town.army,0);assert.equal(Number(taxRate),0);
++ const owner=await c.call(route),pub=await guest.call(publicRoute);
++ assert.equal(owner.status,200);assert.equal(pub.status,200);
++ const dto=owner.json;
++ assert.deepEqual(pub.json,{...dto,guest:true});assert.equal(dto.revision,world.revision);
++ assert.equal(dto.code,'LORD_PUBLIC_VIEW');assert.equal(dto.scope,'stable-independent-unled-desktop');
++ assert.equal(dto.officeAvailable,false);assert.equal(dto.militaryMutationAvailable,false);
++ assert.equal(dto.committable,false);assert.deepEqual(dto.forms,[]);
++ assert.equal(dto.fiscal.people,Math.trunc(Number(people)/10));assert.equal(dto.fiscal.taxRate,Number(taxRate));
++ assert.equal(dto.military.guard.count,town.army+town.robina);
++ assert.equal(dto.military.status,'平穏');assert.equal(dto.military.rebel,null);
++ const {execFileSync}=await import('node:child_process');
++ const probe=fileURLToPath(new URL('./original-perl/b-account-lord-missing-army-probe.pl',import.meta.url));
++ for(const isGuest of [false,true]){
++   const oracle=JSON.parse(execFileSync('perl',[probe],{input:JSON.stringify({
++     view:'public',shops:world.shops,town,actorId:isGuest?null:world.shops[0].id,guest:isGuest,
++     taxRate:Number(taxRate),people:Number(people),userCount:world.shops.length,armyBytes:null,rebellion:false,mobile:false,
++     terms:['\\','','円','サラ金生活']}),encoding:'utf8',timeout:30000}));
++   assert.equal(oracle.armyExists,0);assert.equal(oracle.armyCount,0);assert.equal(oracle.riotCount,0);
++   const f=dto.fiscal,m=dto.military;
++   for(const label of [dto.leader.name,dto.leader.shopname,dto.leader.comment,f.people+'人',f.trend,f.purpose,f.money,f.taxBar.label,
++      f.income,f.expense,f.develop.label,f.safety.label,f.developmentBudget,f.safetyBudget,m.guard.label,m.upkeep,m.status])
++     assert.ok(oracle.html.includes(label),label);
++   assert.ok(!/<form\b/i.test(oracle.html));
++ }
++ for(const query of ['actor=100','taxRate=40','army=10','guest=1'])assert.equal((await guest.call(publicRoute+'?'+query)).status,404);
++ assert.equal((await c.call(route,{expectedRevision:world.revision})).status,404);
++ assert.equal((await c.call(a+'/lord-office')).status,404);
++ assert.equal((await c.call(a+'/lord-command',{expectedRevision:world.revision})).status,404);
++ assert.equal((await c.call(publicRoute)).status,401);
++ for(const cookie of ['akimono_owner=','akimono_owner=invalid','akimono_owner='+'0'.repeat(64),'akimono_owner=invalid; akimono_owner='+'0'.repeat(64)]){
++   guest.setCookie(cookie);assert.equal((await guest.call(publicRoute)).status,401);assert.equal((await guest.call(route)).status,401);
++ }
++ guest.setCookie('');assert.equal((await guest.call(publicRoute,undefined,{origin:'https://invalid.example'})).status,403);
++ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,world.revision);
++ const cookie=c.getCookie();await first.stop();
++ const second=start(),next=client(await second.ready);next.setCookie(cookie);
++ assert.equal((await next.call(route)).status,401);
++ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ assert.deepEqual((await next.call(route)).json,{...dto,revision:dto.revision+1});
++});
+diff --git a/modern/src/b-account-lord-read.mjs b/modern/src/b-account-lord-read.mjs
+new file mode 100644
+--- /dev/null
++++ b/modern/src/b-account-lord-read.mjs
+@@ -0,0 +1,41 @@
++/** B read-only candidate: original lord.cgi on D's committed independent source wire.
++ * No office mutation, army file publisher, fiscal authority or RNG. */
++import {reviewLordViews,projectLordPublicView} from './original-r4-lord-views.mjs';
++import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
++import {reviewTownFiles} from './original-r4-town-files.mjs';
++const reviews=new WeakMap();
++const fail=()=>{throw new RangeError('Account lord: trusted committed play wire required');};
++export function reviewAccountLord(sources){
++ const lord=reviewLordViews(sources);
++ const townReview=reviewTownFiles({custom:sources.custom,read:sources.func,write:sources.write});
++ const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.func,detailSource:sources.detail,configSource:sources.config},
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++ const token=Object.freeze({committable:false});reviews.set(token,{lord,townReview,play});return token;
++}
++export function projectAccountLord({review,world,actor=null,guest=false}){
++ const r=reviews.get(review),s=world?.shops?.[0];
++ if(!r||!Array.isArray(world?.shops)||typeof guest!=='boolean')fail();
++ if(guest?actor!==null:(!s||actor?.revision!==world.revision||actor.worldId!==world.worldId||
++   actor.streetId!==world.streetId||actor.shopId!==s.id||actor.ownerName!==s.name))fail();
++ const disk=world.period?.disk,entry=disk?.live?.['play.cgi'];
++ if(disk?.source!=='r4-independent-source-disk.v1'||typeof entry?.bytes!=='string')fail();
++ const unsupported=()=>({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
++ if(world.shops.length>1||world.shops.some(x=>x.status!==1||x.guild!==''||x.id<100)||
++    Object.hasOwn(disk.live,'army.cgi'))return unsupported();
++ const decoded=parsePeriodPlay({reviewed:r.play,townReview:r.townReview,bytes:entry.bytes});
++ if(decoded.lasttime!==world.nowSeconds||decoded.people!==world.period.dtPeople||
++    decoded.shops.length!==world.shops.length||decoded.shops.some((x,i)=>x.id!==world.shops[i].id||x.name!==world.shops[i].name)||
++    Object.keys(decoded.state).some(k=>decoded.state[k]!==world.period.town[k]))fail();
++ // The independent D disk validator explicitly excludes army.cgi; original
++ // ReadArmy clears ARMY/RIOT before trying to open that absent file. The
++ // blank two-line value below is only the source projector's representation
++ // of that read result, never a manufactured persisted file or army authority.
++ // Do not extrapolate this empty independent scope to a real military world.
++ if(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
++    decoded.events.rebel||decoded.taxRate!==0)return unsupported();
++ const view=projectLordPublicView({review:r.lord,shops:world.shops,town:decoded.state,
++   actorId:guest?null:actor.shopId,guest,taxRate:decoded.taxRate,people:decoded.people,
++   userCount:decoded.shops.length,armyBytes:'\n\n',rebellion:false,mobile:false});
++ return {ok:true,code:'LORD_PUBLIC_VIEW',revision:world.revision,scope:'stable-independent-unled-desktop',
++   guest,officeAvailable:false,militaryMutationAvailable:false,...view};
++}
+diff --git a/modern/tests/original-perl/b-account-lord-missing-army-probe.pl b/modern/tests/original-perl/b-account-lord-missing-army-probe.pl
+new file mode 100644
+--- /dev/null
++++ b/modern/tests/original-perl/b-account-lord-missing-army-probe.pl
+@@ -0,0 +1,18 @@
++use utf8;use JSON::PP;use FindBin;use File::Temp qw(tempdir);
++my $in=decode_json(do{local $/;<STDIN>});
++my $tmp=tempdir(CLEANUP=>1);$STATE=$in->{town};@DT=@{$in->{shops}};%id2idx=map{($DT[$_]{id}=>$_)}0..$#DT;
++$DT=$in->{guest}?{}:$DT[$id2idx{$in->{actorId}}];$GUEST_USER=$in->{guest};$DTTaxrate=$in->{taxRate};$DTpeople=$in->{people};$DTusercount=$in->{userCount};$DTevent{rebel}=$in->{rebellion};$MOBILE=$in->{mobile};@term=@{$in->{terms}};$IMAGE_URL='/fixture';
++$BAL_NAME='バルバロス';$BAL_JOB='山賊';@DIG_POINT=(0,1,2,4,8,16,32);@DIGNITY=('平民','士爵','子爵','伯爵','侯爵','公爵','大公');
++$TB='<TABLE>';$TR='<ROW>';$TD='|';$TDB='|B|';$TDNW='|N|';$TRE='</ROW>';$TBE='</TABLE>';
++sub GetPath {"$tmp/$_[0]"} sub l {my($s,@a)=@_;$s=~s/%(\d+)/$a[$1-1]/ge;return $s;}
++sub GetTagImgKao {''} sub DataRead {} sub CheckUserPass {} sub OutSkin {}
++sub OutError {die "source-refusal:$_[0]";}
++if(defined $in->{armyBytes}){open(my $f,'>:encoding(UTF-8)',GetPath('army')) or die $!;print {$f}$in->{armyBytes};close $f;}
++require "$FindBin::Bin/pinned-army.cgi";require "$FindBin::Bin/pinned-custom.cgi";
++for my $pair(['inc-func.cgi','GetMoneyString'],['core-detail.cgi','GetRankMessage']){
++ my($file,$name)=@$pair;open(my $src,'<:encoding(UTF-8)',"$FindBin::Bin/$file") or die $!;my $s=do{local $/;<$src>};close $src;
++ my($code)=$s=~/^(sub $name\b.*?^\})/ms;die "missing $name" unless $code;eval $code;die $@ if $@;
++}
++if($in->{view} eq 'office'){$DTlasttime=$in->{lasttime};$TZ_JST=32400;$DATE_REVISE_TIME=21600;$ONE_DAY_TIME=129600;require "$FindBin::Bin/pinned-lord-f.cgi";}
++else{require "$FindBin::Bin/pinned-lord-public.cgi";}
++print encode_json({html=>$disp,armyExists=>0+(-e GetPath('army')?1:0),armyCount=>scalar(keys %ARMY),riotCount=>scalar(keys %RIOT)});
