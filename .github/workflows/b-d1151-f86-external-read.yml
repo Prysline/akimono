@@ -128,4 +128,5 @@ jobs:
           set -euo pipefail
           cp modern/tests/browser/f66-native-account-browser.mjs "$RUNNER_TEMP/b-f86-pw/native.mjs"
           node "$RUNNER_TEMP/b-f86-pw/native.mjs" | tee "$RUNNER_TEMP/b-f86-owner-native.log"
+          F69_USE_RESULT=1 F67_OWNER_INFORMATION=1 node "$RUNNER_TEMP/b-f86-pw/native.mjs" | tee "$RUNNER_TEMP/b-f86-warehouse-native.log"
           F77_PUBLIC_MARKET=1 node "$RUNNER_TEMP/b-f86-pw/native.mjs" | tee "$RUNNER_TEMP/b-f86-native.log"
