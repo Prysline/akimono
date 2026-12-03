@@ -95,7 +95,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
-  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount}),
+  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
   const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount});

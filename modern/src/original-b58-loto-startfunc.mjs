@@ -1,3 +1,4 @@
+import {isReviewedB41Sale,validateP3Inventory} from './original-b41-playable-sale.mjs';
 /**
  * B-58: actual frozen Standard Street EVENT loto STARTFUNC. Each owned
  * ITEM #11 ticket is consumed before one original rand(6096454) per ticket.
@@ -89,17 +90,22 @@ export function reviewOriginalLotoStartfunc({
   if(stableSingleSource)stableReviews.add(review);
   return review;
 }
-export function projectOriginalLotoStartfunc({reviewed,shop,randomDraws}){
+export function projectOriginalLotoStartfunc({reviewed,shop,randomDraws,reviewedInventory=null}){
   if(reviewed?.source!==B58_LOTO_SOURCE||
      reviewed.ticketId!==11||reviewed.stockIndex!==10||
      reviewed.maxTickets!==50||reviewed.startProba!==500||
      reviewed.ticketDrawRange!==LOTO_RANGE||reviewed.maxMoney!==MAX_MONEY)
     FAIL('reviewed source loto contract missing');
+  // Source funding and lottery operate on signed settlement balances.
+  // Admit debt only through the reviewed common inventory context; legacy
+  // standalone callback boundaries and all other field caps stay intact.
+  const signedDebt=shop?.money<0&&reviewedInventory!==null&&isReviewedB41Sale(reviewedInventory.sale);
+  if(signedDebt)validateP3Inventory(shop,reviewedInventory.compiled,reviewedInventory.sale);
   if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      typeof shop.shopname!=='string'||!shop.shopname||
      !Array.isArray(shop.item)||shop.item.length!==79||
      shop.item.some(x=>!Number.isSafeInteger(x)||x<0)||
-     !Number.isSafeInteger(shop.money)||shop.money<0||
+     !Number.isSafeInteger(shop.money)||(!signedDebt&&shop.money<0)||
      shop.money>MAX_MONEY)
     FAIL('reviewed real source single-shop or inventory invalid');
   const count=shop.item[10];

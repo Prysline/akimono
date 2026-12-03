@@ -39,6 +39,8 @@ import {B63_MAP_SOURCE} from './original-b63-sword-map-all-outcomes.mjs';
 
 // Narrow market time admission tied to an actual frozen metadata review.
 const marketToolTimeReviews=new WeakSet();
+const sourceSaleReviews=new WeakSet();
+export const isReviewedB41Sale=reviewed=>sourceSaleReviews.has(reviewed);
 export const B41_SOURCE='b41-real-market10-showcase-natural-region-then-59-plus';
 const bad=x=>{throw new RangeError('B-41 original sale boundary: '+x);};
 const safe=(x,label,min=0)=>{
@@ -236,6 +238,7 @@ export function reviewB41Sale({reviewedNatural,reviewedBuy,reviewedAllPlus,
     maxMinutes:60,periodSeconds:129600,clockShiftSeconds:10800,
     sourceScope:'six source-reviewed ITEM price/POP/POINT/COST; one-shop original 1..200% pricing and GetSaleTax; reviewed empty-holder item callbacks, then 59 PLUS. EVENT, SortDT and 36h settlement still unsupported',
   });
+  sourceSaleReviews.add(result);
   if(reviewedMarketToolMetadata!==null)marketToolTimeReviews.add(result);
   return result;
 }
@@ -325,6 +328,9 @@ function projectSourcePreEventSaleSlice({
      world.period.eventState===null||
      (overlay===null&&(!validateOriginalPeriodSeed(world.period)||activeKeys.length||reviewedEventTimeSlice||r4ReviewedSort!==null))))
     bad('P3 pre-EVENT projection requires known bootstrap and no active EVENT');
+  // Settlement can leave signed cash. Only the actual reviewed R4 DataRead
+  // stage may continue that balance; retain the older B41/P3 boundary.
+  const reviewedSignedCash=overlay!==null&&p3InventoryStage&&reviewedEventTimeSlice===true&&isReviewedB41Sale(reviewed);
   const saleRules=p3InventoryStage?reviewed.p3TurnItems?.rules:reviewed.saleRules;
   const upkeepCosts=p3InventoryStage?reviewed.p3TurnItems?.costs:reviewed.upkeepCosts;
   if(shop?.id!==shopId||shop.status!==1||
@@ -359,7 +365,7 @@ function projectSourcePreEventSaleSlice({
     (!reviewedB62Map&&
       shop.paytoday%(reviewed.ticketSourceReviewed?1000:5000)!==0)))||
     !Number.isSafeInteger(shop.paytoday)||shop.paytoday<0||
-    !Number.isSafeInteger(shop.money)||shop.money<0||
+    !Number.isSafeInteger(shop.money)||(!reviewedSignedCash&&shop.money<0)||
     !Number.isSafeInteger(shop.rank)||shop.rank<0||shop.rank>10000||
     !Number.isSafeInteger(shop.trush??0)|| (shop.trush??0)<0||
     !Number.isFinite(shop.costtoday)||shop.costtoday<0||
@@ -425,7 +431,7 @@ function projectSourcePreEventSaleSlice({
   const natural=projectSharedNaturalSale({
     shop,rule,saleRules:shop.showcasecount>1?saleRules:null,
     upkeepCosts,
-    spanSeconds:span,randomDraws:randomDraws.slice(0,121),popularOverride,
+    spanSeconds:span,randomDraws:randomDraws.slice(0,121),popularOverride,reviewedSignedCash,
     ...(boundary===null?{}:{population:world.period.dtPeople}),
     ...(sourceDemandBaseBefore===null?{}:{sourceDemandBaseBefore}),
   });
