@@ -1,4 +1,4 @@
-name: E D106 managed registration and committed schedule
+name: E managed registration and committed schedule
 on:
   pull_request:
     paths:
@@ -10,7 +10,7 @@ on:
     branches:
       - work/e-multi-street-platform
 jobs:
-  d106-private-ports:
+  d108-private-ports:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,12 +21,12 @@ jobs:
           path: e-candidate
       - uses: actions/checkout@v4
         with:
-          ref: 0d4e47fbd549a4e3a72dd6a33e8f238941adcdb4
+          ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
           path: d-core
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact candidate pins and copy E-owned files only
+      - name: Verify exact pins and overlay E files on official D108
         env:
           E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -34,9 +34,9 @@ jobs:
           git -C e-candidate rev-parse HEAD HEAD^{tree}
           test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
           git -C d-core rev-parse HEAD HEAD^{tree}
-          test "$(git -C d-core rev-parse HEAD)" = 0d4e47fbd549a4e3a72dd6a33e8f238941adcdb4
-          test "$(git -C d-core rev-parse HEAD^{tree})" = a1804d797fc479fa54621d31753feeef0df303e1
-          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = ffd8f827240f96c3c083151fe26f291e4db7fb1a
+          test "$(git -C d-core rev-parse HEAD)" = 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 15075739bc555c6670cd680eef817a46d5521394
           test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
@@ -44,10 +44,14 @@ jobs:
           mkdir d-core/modern/tests/platform
           cp e-candidate/modern/tests/platform/e-managed-registration-integration.mjs d-core/modern/tests/platform/
           cp e-candidate/modern/tests/platform/e-committed-schedule-integration.mjs d-core/modern/tests/platform/
+          for f in e-candidate/modern/tests/e-platform-*.test.mjs; do
+            test ! -e "d-core/modern/tests/$(basename "$f")"
+            cp "$f" d-core/modern/tests/
+          done
           git -C d-core diff --exit-code HEAD --
           node --version
           perl -v
-      - name: Exact private port integration (not full D certification)
+      - name: Exact D108 native port regression
         working-directory: d-core
         run: |
           set -euo pipefail

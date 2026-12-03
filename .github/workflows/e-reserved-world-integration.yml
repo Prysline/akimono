@@ -3,13 +3,14 @@ on:
   pull_request:
     paths:
       - 'modern/src/platform/**'
+      - 'modern/tests/e-platform-*.test.mjs'
       - 'modern/tests/platform/e-reserved-world-integration.mjs'
       - '.github/workflows/e-reserved-world-integration.yml'
   push:
     branches:
       - work/e-multi-street-platform
 jobs:
-  d103-platform:
+  d108-platform:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,12 +21,12 @@ jobs:
           path: e-candidate
       - uses: actions/checkout@v4
         with:
-          ref: adf5d75c5d35c1c07311aac4c06506c2eb0536b2
+          ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
           path: d-core
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact pins and overlay E-only files on actual D
+      - name: Verify exact pins and overlay E files on official D108
         env:
           E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -33,8 +34,10 @@ jobs:
           git -C e-candidate rev-parse HEAD HEAD^{tree}
           test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
           git -C d-core rev-parse HEAD HEAD^{tree}
-          test "$(git -C d-core rev-parse HEAD)" = adf5d75c5d35c1c07311aac4c06506c2eb0536b2
-          test "$(git -C d-core rev-parse HEAD^{tree})" = ef04028cc0966b7efb7f4c2c93cd96ac4d88f622
+          test "$(git -C d-core rev-parse HEAD)" = 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 15075739bc555c6670cd680eef817a46d5521394
+          test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
           cp -a e-candidate/modern/src/platform d-core/modern/src/
@@ -45,11 +48,11 @@ jobs:
             cp "$f" d-core/modern/tests/
           done
           git -C d-core diff --exit-code HEAD --
-          git -C d-core status --short --untracked-files=all
           node --version
           perl -v
-      - name: Real D factory and existing E platform regression
+      - name: Exact D108 native port regression
         working-directory: d-core
         run: |
+          set -euo pipefail
           node --test modern/tests/e-platform-*.test.mjs modern/tests/platform/e-reserved-world-integration.mjs
           git diff --exit-code HEAD --

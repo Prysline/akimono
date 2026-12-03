@@ -147,11 +147,17 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
        !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(opened.origin))fail('WORLD_SERVING_NOT_VERIFIED');
     if(managed!==null&&['readCommittedSchedule','inspectPlatformRegistration','registerPlatformOwner'].some(k=>typeof opened[k]!=='function'))
      fail('D_MANAGED_SERVER_PORTS_UNAVAILABLE');
+    function requireLive(){
+     if(livePorts.get(id)?.opened!==opened)fail('PLATFORM_LIVE_PORT_REVOKED');
+     const current=verifiedRow(id);
+     if(JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
+    }
     // Do not publish private ports in the externally usable serving handle.
     livePorts.set(id,Object.freeze({opened,
      registration:managed===null?null:Object.freeze({
-      inspectPlatformRegistration:args=>opened.inspectPlatformRegistration(args),
+      inspectPlatformRegistration:args=>{requireLive();return opened.inspectPlatformRegistration(args);},
       registerPlatformOwner:({context,intent,request,body}={})=>{
+       requireLive();
        // The server composition derives the trusted client context. A browser
        // cannot select an IP via registration body or a supplied request.client.
        const client=managed.readClientContext(request);
