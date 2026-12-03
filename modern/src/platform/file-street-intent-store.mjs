@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createPlatformRegistry} from './registry.mjs';
 
-const FORMAT='akimono.platform.street-intents.v1';
+const FORMAT='akimono.platform.street-intents.v1',ACTIVE_FORMAT='akimono.platform.street-intents.v2';
 const FILE='street-intents.json',LOCK='.street-intents-lock',MAX_BYTES=1024*1024;
 const KEYS=['operatingStreetId','settingsVersionId','ruleModuleId','worldId'];
 const RECEIPT_KEYS=[...KEYS,'generation','revision'];
@@ -30,22 +30,33 @@ function validateReceipt(o,identity){
 }
 function validateSnapshot(revision,rows){
  if(!Number.isSafeInteger(revision)||revision<0||!Array.isArray(rows))fail('INVALID_STREET_INTENT_STORE');
- const streets=new Set(),worlds=new Set();let verified=0;
+ const streets=new Set(),worlds=new Set();let verified=0,activated=0;
  const clean=rows.map(row=>{
-  if(!exact(row,[...KEYS,'state','receipt']))fail('INVALID_STREET_INTENT');
+  const basic=exact(row,[...KEYS,'state','receipt']),
+   active=exact(row,[...KEYS,'state','receipt','activationReceipt','lifecycleRevision']);
+  if(!basic&&!active)fail('INVALID_STREET_INTENT');
+  if(active!==(row.state==='active'))fail('INVALID_STREET_INTENT');
   const identity=validateIdentity(pick(row));
   if(streets.has(identity.operatingStreetId)||worlds.has(identity.worldId))fail('INVALID_STREET_INTENT_STORE');
   streets.add(identity.operatingStreetId);worlds.add(identity.worldId);
   if(row.state==='pending'&&row.receipt===null)return Object.freeze({...identity,state:'pending',receipt:null});
-  if(row.state!=='verified')fail('INVALID_STREET_INTENT');
+  if(!['verified','active'].includes(row.state))fail('INVALID_STREET_INTENT');
   verified++;
-  return Object.freeze({...identity,state:'verified',receipt:validateReceipt(row.receipt,identity)});
+  const receipt=validateReceipt(row.receipt,identity);
+  if(row.state==='verified')return Object.freeze({...identity,state:'verified',receipt});
+  // First activation only. No closure, reopen, or settings-change policy.
+  // A previously operated world cannot be adopted as a newly active street.
+  const activationReceipt=validateReceipt(row.activationReceipt,identity);
+  if(row.lifecycleRevision!==1||activationReceipt.generation!==receipt.generation||
+     activationReceipt.revision!==receipt.revision)fail('INVALID_STREET_ACTIVATION');
+  activated++;
+  return Object.freeze({...identity,state:'active',receipt,activationReceipt,lifecycleRevision:1});
  });
- if(revision!==clean.length+verified)fail('INVALID_STREET_INTENT_STORE');
+ if(revision!==clean.length+verified+activated)fail('INVALID_STREET_INTENT_STORE');
  return Object.freeze({revision,rows:Object.freeze(clean)});
 }
 function encode(snapshot){
- const body={format:FORMAT,revision:snapshot.revision,rows:snapshot.rows};
+ const body={format:snapshot.rows.some(r=>r.state==='active')?ACTIVE_FORMAT:FORMAT,revision:snapshot.revision,rows:snapshot.rows};
  const raw=JSON.stringify({...body,checksum:sha(JSON.stringify(body))})+'\n';
  if(Buffer.byteLength(raw)>MAX_BYTES)fail('STREET_INTENT_STORE_TOO_LARGE');
  return raw;
@@ -65,7 +76,7 @@ function readVerified(file){
  }finally{fs.closeSync(fd)}
  if(Buffer.byteLength(raw)>MAX_BYTES)fail('STREET_INTENT_STORE_TOO_LARGE');
  const wire=JSON.parse(raw);
- if(!exact(wire,['format','revision','rows','checksum'])||wire.format!==FORMAT)fail('INVALID_STREET_INTENT_STORE');
+ if(!exact(wire,['format','revision','rows','checksum'])||![FORMAT,ACTIVE_FORMAT].includes(wire.format))fail('INVALID_STREET_INTENT_STORE');
  const snapshot=validateSnapshot(wire.revision,wire.rows);
  if(encode(snapshot)!==raw)fail('INVALID_STREET_INTENT_STORE');
  return {raw,snapshot};
@@ -182,6 +193,24 @@ export function createFileStreetIntentStore({directory,mode}={}){
   publish(validateSnapshot(snap.revision+1,snap.rows.map(row=>row===prior?{...identity,state:'verified',receipt:verified}:row)));
   return current.rows.find(r=>r.operatingStreetId===identity.operatingStreetId);
  }
+ // Trusted service calls this only after inspecting the live managed D
+ // publisher under the same street lease. No game mutation occurs here.
+ function activate(input,receipt){
+  const identity=validateIdentity(input);leased(identity.operatingStreetId);
+  const snap=readCurrent(),prior=snap.rows.find(r=>r.operatingStreetId===identity.operatingStreetId);
+  if(!same(prior,identity)||!['verified','active'].includes(prior.state))fail('STREET_INITIALIZATION_REQUIRED');
+  const observed=validateReceipt(receipt,identity);
+  if(prior.state==='active'){
+   if(observed.generation<prior.activationReceipt.generation||observed.revision<prior.activationReceipt.revision)
+    fail('STREET_ACTIVATION_RECEIPT_CONFLICT');
+   return prior;
+  }
+  if(observed.generation!==prior.receipt.generation||observed.revision!==prior.receipt.revision)
+   fail('STREET_ACTIVATION_PHASE_ENDED');
+  publish(validateSnapshot(snap.revision+1,snap.rows.map(row=>row===prior?{
+   ...identity,state:'active',receipt:prior.receipt,activationReceipt:observed,lifecycleRevision:1}:row)));
+  return current.rows.find(r=>r.operatingStreetId===identity.operatingStreetId);
+ }
  function close(){
   if(closed)return;
   if(leases.size)fail('STREET_INTENT_STORE_BUSY');
@@ -190,5 +219,5 @@ export function createFileStreetIntentStore({directory,mode}={}){
   if(publicationUncertain)fail('STREET_INTENT_RECOVERY_REQUIRED');
   release();closed=true;
  }
- return Object.freeze({withStreetLease,reserve,complete,listIntents(){return readCurrent().rows},close});
+ return Object.freeze({withStreetLease,reserve,complete,activate,listIntents(){return readCurrent().rows},close});
 }
