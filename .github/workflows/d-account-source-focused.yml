@@ -26,7 +26,7 @@ jobs:
       - name: Stable account and source-stage tests
         working-directory: modern
         run: |
-          node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[0123456]|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
+          node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[012345678]|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
   source-event-regression:
     runs-on: ubuntu-latest
     steps:
@@ -131,6 +131,8 @@ jobs:
           test "$(git hash-object modern/tests/original-perl/write.cgi)" = 203f33b37511e838800a45b84183af98fcf46e4c
           test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
           test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = 9a83d26fb29edee4032958f1e6de837a250f3384
+          test "$(git hash-object modern/tests/original-perl/inc-makeitem.cgi)" = 1da8cce1e76ad6159325a37faec68efaa82c7f69
+          test "$(git hash-object custom/inc-item-data.cgi)" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
       - name: Native source DataWrite and DataRead regression
         working-directory: modern
         run: node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs

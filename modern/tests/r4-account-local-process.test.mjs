@@ -417,3 +417,83 @@ test('D103 reserved world parent fsync uncertainty retains lock and authenticate
  assert.equal(verified.generation,1);assert.equal(verified.revision,1);
  assert.deepEqual(await readFile(slot),before);
 });
+
+
+test('D108 reserved serving drains private managed registration and preserves authenticated schedule and receipt',{timeout:120000},async t=>{
+ const {realpath}=await import('node:fs/promises');
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld,startReservedAccountServer,readReservedAccountWorldSchedule}=await import('../scripts/dev-local-account.mjs');
+ const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-reserved-serving-')));
+ const handles=[];
+ t.after(async()=>{for(const h of handles)await h.close();await rm(root,{recursive:true,force:true});});
+ const worldId='b0ed6849-e110-4cbb-9c63-09ae326adb77',other='aaed6849-e110-4cbb-9c63-09ae326adb77';
+ const directory=join(root,'street-a'),runtimePin=await getAccountWorldRuntimePin();
+ const scope={worldId,ruleModuleId:'standard-street'};
+ const reservation={directory,worldId,runtimePin};
+ await assert.rejects(startReservedAccountServer(reservation),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+ assert.deepEqual(await readdir(root),[]);
+ const initial=await prepareReservedAccountWorld({...reservation,initialize:true});
+ const initialBytes=await readFile(join(directory,'world-b.json'));
+ await assert.rejects(startReservedAccountServer({...reservation,worldId:other}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+ await assert.rejects(startReservedAccountServer({...reservation,runtimePin:{...runtimePin,sourceFingerprint:'0'.repeat(64)}}),/ACCOUNT_WORLD_SOURCE_PIN_MISMATCH/);
+ assert.deepEqual(await readFile(join(directory,'world-b.json')),initialBytes);
+ const start=async options=>{const h=await startReservedAccountServer({...reservation,...options});handles.push(h);return h;};
+ // E2.10 legacy reserved-serving signature still works, but the managed
+ // registration methods are not present without the D106 trusted composition.
+ const standalone=await start({});
+ assert.deepEqual(standalone.receipt,initial);
+ assert.equal(standalone.registerPlatformOwner,undefined);
+ assert.equal(standalone.inspectPlatformRegistration,undefined);
+ const scheduled=standalone.readCommittedSchedule(scope);
+ assert.equal(scheduled.generation,1);assert.equal(scheduled.worldRevision,1);
+ assert.equal(scheduled.state,'verified');
+ await assert.rejects(startReservedAccountServer(reservation),{code:'EEXIST'});
+ await standalone.close();
+ assert.deepEqual(await readReservedAccountWorldSchedule(reservation),scheduled);
+ assert.throws(()=>standalone.readCommittedSchedule(scope),{code:'ACCOUNT_SERVER_CLOSING'});
+ const context={};
+ // Controlled private E admission fixture, not production master-account
+ // authentication or spoofed player HTTP IP. The genuine adapter is E-owned.
+ const platformRegistration={operatingStreetId:'street-a',settingsVersionId:'standard-street-source-v1',
+  authorizeIntent:({context:c})=>c===context};
+ const h=await start({platformRegistration}),c=client(h.origin);
+ const intent={operatingStreetId:'street-a',accountId:'account-owner',worldId,ruleModuleId:'standard-street',
+  settingsVersionId:'standard-street-source-v1',operationId:'22222222-2222-4222-8222-222222222222'};
+ const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
+ const args={context,intent,request:{client:{ip:'127.0.0.1',userAgent:'controlled E composition',mobile:false}},body};
+ assert.deepEqual(h.receipt,initial);
+ assert.deepEqual(h.readCommittedSchedule(scope),scheduled);
+ assert.throws(()=>h.readCommittedSchedule({...scope,worldId:other}),/trusted account authority/);
+ assert.equal(h.inspectPlatformRegistration(args),null);
+ assert.throws(()=>h.inspectPlatformRegistration({...args,context:{}}),{code:'PLATFORM_REGISTRATION_DENIED'});
+ assert.equal((await h.registerPlatformOwner({...args,context:{}})).code,'PLATFORM_REGISTRATION_DENIED');
+ assert.equal((await c.call('/api/account/register',body)).json.code,'PLATFORM_REGISTRATION_REQUIRED');
+ assert.equal((await c.call('/api/account/register-platform-owner',body)).status,404);
+ assert.equal((await c.call('/api/account/schedule')).status,404);
+ assert.deepEqual(await readFile(join(directory,'world-b.json')),initialBytes);
+ const pending=h.registerPlatformOwner(args);
+ const closing=h.close();
+ assert.equal(h.close(),closing);
+ assert.throws(()=>h.inspectPlatformRegistration(args),{code:'ACCOUNT_SERVER_CLOSING'});
+ await assert.rejects(h.registerPlatformOwner(args),{code:'ACCOUNT_SERVER_CLOSING'});
+ assert.ok((await readdir(directory)).includes('.account-server-lock'));
+ const committed=await pending;
+ const receipt={...intent,shopId:100,generation:2,revision:2,state:'committed',reloadVerified:true};
+ assert.deepEqual(committed,{ok:true,code:'COMMITTED',receipt});
+ await closing;
+ assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
+ assert.equal((await prepareReservedAccountWorld({...reservation,initialize:false})).generation,2);
+ assert.deepEqual(await readReservedAccountWorldSchedule(reservation),{...scheduled,generation:2,worldRevision:2});
+ await assert.rejects(startReservedAccountServer(reservation),/trusted account authority/);
+ const restarted=await start({platformRegistration}),next=client(restarted.origin);
+ assert.equal(restarted.receipt.generation,2);
+ assert.deepEqual(restarted.inspectPlatformRegistration(args),receipt);
+ assert.deepEqual(await restarted.registerPlatformOwner(args),{ok:true,code:'PLATFORM_REGISTRATION_ALREADY_COMMITTED',receipt});
+ assert.throws(()=>h.readCommittedSchedule(scope),{code:'ACCOUNT_SERVER_CLOSING'});
+ assert.equal((await next.call('/api/account/login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const commerce=await next.call('/api/account/commerce');
+ assert.equal(commerce.status,200);assert.equal(commerce.json.shop.id,100);assert.equal(commerce.json.shop.money,100000);
+ assert.equal(commerce.json.revision,3);
+ assert.deepEqual(restarted.inspectPlatformRegistration(args),receipt);
+ assert.deepEqual(restarted.readCommittedSchedule(scope),{...scheduled,generation:3,worldRevision:3});
+ await restarted.close();
+});
