@@ -16,7 +16,7 @@ async function call(origin,route,body,cookie){
   ...(body===undefined?{}:{body:JSON.stringify(body)})});
  return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
-test('E2.12 E3.5 E4.4 actual D108: durable active catalog, signed registration, live schedule planning, restart and revocation',{timeout:240000},async t=>{
+test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catalog, signed registration, live schedule planning, restart and revocation',{timeout:240000},async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-e-d108-')));
  const metadataDirectory=join(root,'streets'),bindingDirectory=join(root,'bindings'),worldRoot=join(root,'worlds');
  for(const dir of [metadataDirectory,bindingDirectory,worldRoot])await mkdir(dir,{mode:0o700});

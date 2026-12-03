@@ -22,15 +22,21 @@ function privateDirectory(dir){
  return st;
 }
 const within=(a,b)=>a===b||a.startsWith(b.endsWith(path.sep)?b:b+path.sep);
-// D108 is the first reviewed managed factory intake. Refuse a legacy
-// patched factory that may silently ignore a platformRegistration option.
-// Update this exact entrypoint pin only after reviewing the next D contract.
-const managedEntrypointBlob='15075739bc555c6670cd680eef817a46d5521394';
-function requireManagedRuntime(){
+// Prefer D111's explicit server-private versioned capability. The only
+// legacy managed compatibility path is the exact reviewed D108 entrypoint.
+// A legacy factory from any other revision may ignore platformRegistration;
+// never fall back to it. The D startup independently verifies runtimePin.
+const d108ManagedEntrypointBlob='15075739bc555c6670cd680eef817a46d5521394';
+function requireManagedFactory(){
+ if(typeof accountRuntime.readReservedAccountWorldSchedule!=='function')
+  fail('D_MANAGED_SERVER_UNAVAILABLE');
+ if(typeof accountRuntime.startManagedReservedAccountServerV1==='function')
+  return accountRuntime.startManagedReservedAccountServerV1;
  const bytes=fs.readFileSync(new URL('../../scripts/dev-local-account.mjs',import.meta.url));
  const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
- if(blob!==managedEntrypointBlob||typeof accountRuntime.readReservedAccountWorldSchedule!=='function')
+ if(blob!==d108ManagedEntrypointBlob||typeof accountRuntime.startReservedAccountServer!=='function')
   fail('D_MANAGED_SERVER_UNAVAILABLE');
+ return accountRuntime.startReservedAccountServer;
 }
 
 // All constructor arguments are trusted deployment configuration. In particular,
@@ -113,9 +119,8 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  async function serveVerifiedStreet(context,request){
   registry.listStreets(context);
   if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SERVE_REQUEST');
-  const factory=accountRuntime.startReservedAccountServer;
+  const factory=managed===null?accountRuntime.startReservedAccountServer:requireManagedFactory();
   if(typeof factory!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
-  if(managed!==null)requireManagedRuntime();
   const id=request.operatingStreetId;
   return intentStore.withStreetLease(id,async()=>{
    registry.listStreets(context);

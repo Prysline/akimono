@@ -1,4 +1,4 @@
-name: E reserved street native D108 serving
+name: E reserved street native D108 and D111 serving
 on:
   pull_request:
     paths:
@@ -6,6 +6,7 @@ on:
       - 'modern/tests/e-platform-*.test.mjs'
       - 'modern/tests/platform/e-reserved-*.mjs'
       - 'modern/tests/platform/e-managed-serving-integration.mjs'
+      - 'modern/tests/platform/e-managed-capability-rejection.mjs'
       - '.github/workflows/e-reserved-street-serving.yml'
   push:
     branches:
@@ -13,6 +14,18 @@ on:
 jobs:
   native-serving:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revision: d108
+            head: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+            tree: 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+            entry: 15075739bc555c6670cd680eef817a46d5521394
+          - revision: d111
+            head: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+            tree: c8b41b8fbf38d72d1922adde67f6405d59c029cc
+            entry: 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
     permissions:
       contents: read
     steps:
@@ -22,12 +35,12 @@ jobs:
           path: e-candidate
       - uses: actions/checkout@v4
         with:
-          ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+          ref: ${{ matrix.head }}
           path: d-core
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify exact pins and overlay E files on official D108
+      - name: Verify exact pins and overlay E files on reviewed D108/D111
         env:
           E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -35,9 +48,9 @@ jobs:
           git -C e-candidate rev-parse HEAD HEAD^{tree}
           test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
           git -C d-core rev-parse HEAD HEAD^{tree}
-          test "$(git -C d-core rev-parse HEAD)" = 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
-          test "$(git -C d-core rev-parse HEAD^{tree})" = 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
-          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 15075739bc555c6670cd680eef817a46d5521394
+          test "$(git -C d-core rev-parse HEAD)" = ${{ matrix.head }}
+          test "$(git -C d-core rev-parse HEAD^{tree})" = ${{ matrix.tree }}
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = ${{ matrix.entry }}
           test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
@@ -53,9 +66,52 @@ jobs:
           git -C d-core diff --exit-code HEAD --
           node --version
           perl -v
-      - name: Exact D108 native port regression
+      - name: Exact D108/D111 native port regression
         working-directory: d-core
         run: |
           set -euo pipefail
           node --test modern/tests/r4-account-local-process.test.mjs modern/tests/e-platform-*.test.mjs modern/tests/platform/e-reserved-world-integration.mjs modern/tests/platform/e-reserved-street-serving.mjs modern/tests/platform/e-managed-serving-integration.mjs
+          git diff --exit-code HEAD --
+
+  d110-managed-capability-denial:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 98c0fcbbb55b3eeba706c3543d9e9c4023269213
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact negative-control pins and overlay E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 98c0fcbbb55b3eeba706c3543d9e9c4023269213
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 63aa91bb2ec8237448ac0c3a4f37641290378d65
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = c54df0094bed6fdc5f3e90670a0848b69e8c85be
+          test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-capability-rejection.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+          node --version
+          perl -v
+      - name: Exact D110 managed factory negative control
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test modern/tests/platform/e-managed-capability-rejection.mjs
           git diff --exit-code HEAD --
