@@ -60,10 +60,11 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
   try{
    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+   const rankingPath=typeof req.url==='string'?/^\/api\/account\/news-(ranking|dignity|top)(\/public)?(?:\?page=(0|[1-9]\d*))?$/.exec(req.url):null;
    const newsPath=typeof req.url==='string'?/^\/api\/account\/(news(?:\/public|\/topic)?)(?:\?([^#]*))?$/.exec(req.url):null;
    const surveyPath=typeof req.url==='string'?/^\/api\/account\/(market-survey(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
    const streetPath=typeof req.url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&!surveyPath&&!newsPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&!surveyPath&&!newsPath&&!rankingPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
    const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
@@ -95,6 +96,14 @@ export function createAccountHttpHandler({publisher,sessions,origin}={}){
      const result=publisher.readStreetNews({request,guest,topic,filters});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
+    if(rankingPath){
+      if(typeof publisher.readNewsRanking!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
+      const kind=rankingPath[1],guest=Boolean(rankingPath[2]),page=Number(rankingPath[3]??0);
+      if(!Number.isSafeInteger(page)||(kind!=='ranking'&&rankingPath[3]!==undefined))return deny(res,404,'NOT_FOUND');
+      if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+      const result=publisher.readNewsRanking({request,guest,kind,page});
+      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+    }
    const awardPath=typeof req.url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(req.url);
    if(awardPath){
      if(typeof publisher.readNewsAwards!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
