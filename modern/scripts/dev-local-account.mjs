@@ -22,10 +22,14 @@ import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from '..
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
+import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
 
 const root=new URL('../../',import.meta.url);
 const sourcePaths={
  itemDsl:'custom/inc-item-data.cgi',rebelDsl:'custom/inc-rebel-data.cgi',originalConfigSource:'_config.cgi',
+ originalStreetProductSource:'modern/tests/original-perl/pinned-shop-a.cgi',
+ originalStreetShopSource:'modern/tests/original-perl/pinned-shop-b.cgi',
+ originalStreetPageSource:'modern/tests/original-perl/pinned-street-shop-page.cgi',
  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
@@ -65,6 +69,7 @@ const sourcePaths={
 };
 const SETTINGS_VERSION='standard-street-source-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource});
 async function loadAccountRuntime(){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
@@ -75,6 +80,7 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
  throw Error('account source capabilities missing');
+ reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
 const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
  readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
 const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
@@ -234,7 +240,7 @@ try{
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;
  function requireServing(){
