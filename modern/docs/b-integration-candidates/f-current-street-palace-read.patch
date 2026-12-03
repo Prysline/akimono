@@ -167,7 +167,7 @@ diff --git a/modern/scripts/dev-local-account.mjs b/modern/scripts/dev-local-acc
 diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
 --- a/modern/tests/r4-account-local-process.test.mjs
 +++ b/modern/tests/r4-account-local-process.test.mjs
-@@ -417,3 +417,169 @@
+@@ -417,3 +417,234 @@
   assert.equal(verified.generation,1);assert.equal(verified.revision,1);
   assert.deepEqual(await readFile(slot),before);
  });
@@ -336,6 +336,71 @@ diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-ac
 + assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
 + const after=await next.call(route);assert.equal(after.status,200);
 + assert.deepEqual(after.json,{...dto,revision:dto.revision+1});
++});
++
++test('B controlled palace DTO: exact audience threshold, all six source tasks and inventory boundary (not player acquisition)',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-palace-dto-'));
++ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const c=client(await proc.ready),a='/api/account';
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),original=JSON.parse(before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0].world);
++ const {loadNormalCommerceAuditSources}=await import('./support/r4-source-inputs.mjs');
++ const {normalizeLocalSourceText}=await import('../src/local-source-text.mjs');
++ const {createStandardStreetModule}=await import('../src/standard-street-module.mjs');
++ const {reviewAccountStreetLists}=await import('../src/b-account-street-lists.mjs');
++ const {reviewAccountPalace,projectAccountPalace}=await import('../src/b-account-palace-read.mjs');
++ const {reviewPeriodPlay,parsePeriodPlay,serializePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
++ const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
++ const {calculateSourceShopPoint}=await import('../src/original-period-solo-sort.mjs');
++ const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
++ const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
++ const streetModule=createStandardStreetModule({...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true});
++ const streetReview=reviewAccountStreetLists({streetModule,itemDsl:sources.itemDsl,sources:{
++   product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
++   page:await read('./original-perl/pinned-street-shop-page.cgi'),config:sources.originalConfigSource,read:sources.originalDataReadSource}});
++ const palaceSources={view:await read('./original-perl/pinned-palace.cgi'),handler:await read('./original-perl/pinned-palace-s.cgi'),
++   palaceConfig:await read('../../custom/inc-palace.cgi'),read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource};
++ const review=reviewAccountPalace(palaceSources);
++ const townReview=reviewTownFiles({custom:palaceSources.custom,read:palaceSources.read,write:palaceSources.write});
++ const reviewed=reviewPeriodPlay({writeSource:palaceSources.write,incFuncSource:palaceSources.read,detailSource:palaceSources.detail,configSource:palaceSources.config},
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++ const actor={worldId:original.worldId,streetId:original.streetId,revision:original.revision,shopId:original.shops[0].id,ownerName:original.shops[0].name};
++ const tasks=[[57,300],[68,50],[31,2000],[41,200],[53,200],[47,200]];
++ function fixture(index,owned,rank){
++   // Deliberately controlled memory-only DTO inputs derived from an actual
++   // canonical wire; never injected into CLI, publisher, store or replay.
++   const world=structuredClone(original),shop=world.shops[0],itemId=tasks[index][0];
++   Object.assign(shop,{rank,profitstock:500000,saletoday:0,taxtoday:0,paytoday:0,rankingcount:0});
++   shop.item[itemId-1]=owned;shop.point=calculateSourceShopPoint(shop);
++   const entry=world.period.disk.live['play.cgi'];
++   const parsed=parsePeriodPlay({reviewed,townReview,bytes:entry.bytes});
++   parsed.shops=[shop];parsed.town=index===0?{}:{evt:String(index)};
++   entry.bytes=serializePeriodPlay({reviewed,townReview,world:parsed});
++   return world;
++ }
++ for(const [index,[itemId,count]] of tasks.entries()){
++   const hidden=projectAccountPalace({review,streetReview,world:fixture(index,count,4999),actor});
++   assert.equal(hidden.point,19996);assert.equal(hidden.canMeet,false);assert.equal(hidden.mission,null);
++   for(const owned of [count-1,count]){
++     const world=fixture(index,owned,5000),snapshot=JSON.stringify(world);
++     const dto=projectAccountPalace({review,streetReview,world,actor});
++     assert.equal(dto.point,20000);assert.equal(dto.audience,'granted');assert.equal(dto.canMeet,true);
++     assert.equal(dto.sourceSubmitVisible,true);assert.equal(dto.submissionAvailable,false);
++     assert.equal(dto.canComplete,owned===count);
++     assert.equal(dto.mission.index,index);assert.equal(dto.mission.item.itemId,itemId);
++     assert.equal(dto.mission.count,count);assert.equal(dto.mission.owned,owned);
++     const sourceItem=streetModule.catalog.items.find(x=>x.id===itemId);
++     assert.equal(dto.mission.item.name,sourceItem.name);
++     assert.equal(dto.mission.item.scale,sourceItem.scaleRaw??'個');
++     assert.equal(JSON.stringify(world),snapshot);
++   }
++ }
++ assert.throws(()=>projectAccountPalace({review,streetReview,world:fixture(0,300,5000),actor:{...actor,revision:actor.revision+1}}),/trusted committed play wire/);
++ assert.deepEqual(await bytes(),before);
++ assert.equal((await c.call(a+'/status')).json.revision,original.revision);
 +});
 diff --git a/modern/src/b-account-street-lists.mjs b/modern/src/b-account-street-lists.mjs
 new file mode 100644
