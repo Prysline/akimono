@@ -84,7 +84,16 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
-   const awardPath=typeof req.url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(req.url);
+   const rankingPath=typeof req.url==='string'?/^\/api\/account\/news-(ranking|dignity|top)(\/public)?(?:\?page=(0|[1-9]\d*))?$/.exec(req.url):null;
+    if(rankingPath){
+      if(typeof publisher.readNewsRanking!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
+      const kind=rankingPath[1],guest=Boolean(rankingPath[2]),page=Number(rankingPath[3]??0);
+      if(!Number.isSafeInteger(page)||(kind!=='ranking'&&rankingPath[3]!==undefined))return deny(res,404,'NOT_FOUND');
+      if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+      const result=publisher.readNewsRanking({request,guest,kind,page});
+      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+    }
+    const awardPath=typeof req.url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(req.url);
    if(awardPath){
      if(typeof publisher.readNewsAwards!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
      const guest=req.url.endsWith('/public');
