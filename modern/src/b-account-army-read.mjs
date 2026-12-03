@@ -1,7 +1,7 @@
 /** B24: source-backed owner-only mercenary facility quote.
  * D's authenticated current committed WorldState is the only authority.
  * No army mutation, file IO, RNG, clock advancement or publication here. */
-import {reviewR4ArmyView,describeR4StableAccountArmyView} from './original-r4-army-view.mjs';
+import {reviewR4ArmyView,describeR4StableAccountArmyView,hasReviewedIndependentAbsentArmyScope} from './original-r4-army-view.mjs';
 import {reviewArmyFiles} from './original-r4-army-files.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -24,7 +24,7 @@ export function projectAccountArmy({review,world,actor}){
  const disk=world.period?.disk,entry=disk?.live?.['play.cgi'];
  if(disk?.source!=='r4-independent-source-disk.v1'||typeof entry?.bytes!=='string')fail();
  // Unknown or nonempty military authority must not be reported as zero.
- if(world.shops.length!==1||s.guild!==''||Object.hasOwn(disk.live,'army.cgi')||
+ if(world.shops.length!==1||s.guild!==''||!hasReviewedIndependentAbsentArmyScope(world)||
     world.period.town?.leader!==0||world.period.town?.army!==0||
     world.period.town?.robinb!==0||world.period.eventState?.rebel)return unsupported();
  const decoded=parsePeriodPlay({reviewed:r.play,townReview:r.townReview,bytes:entry.bytes});

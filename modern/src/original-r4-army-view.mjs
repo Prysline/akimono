@@ -39,13 +39,20 @@ export function describeR4ArmyView({reviewed,world,armyBytes}){
   return describeArmy({reviewed,world,armyBytes,actor:null});
 }
 // Only the server's authenticated stable owner; never remap to legacy ID1.
+// D's current independent generation has exactly these seven live files.
+// An incomplete or extended envelope is not proof of an absent army file.
+export function hasReviewedIndependentAbsentArmyScope(world){
+  const disk=world?.period?.disk;
+  return disk?.source==='r4-independent-source-disk.v1'&&
+    disk.live!==null&&typeof disk.live==='object'&&!Array.isArray(disk.live)&&
+    Object.keys(disk.live).sort().join(',')==='guild.cgi,guildbal.cgi,lasttime.cgi,log0.cgi,log1.cgi,log2.cgi,play.cgi';
+}
 export function describeR4StableAccountArmyView({reviewed,world,actor}){
   if(!actor||world?.shops?.length!==1||actor.shopId<100||
      actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
      actor.shopId!==world.shops[0].id||actor.ownerName!==world.shops[0].name)
     fail('trusted stable owner context required');
-  if(world.period?.disk?.source!=='r4-independent-source-disk.v1'||
-     !world.period.disk.live||Object.hasOwn(world.period.disk.live,'army.cgi')||
+  if(!hasReviewedIndependentAbsentArmyScope(world)||
      world.shops[0].guild!==''||world.period.town?.leader!==0||
      world.period.town?.army!==0||world.period.town?.robinb!==0||world.period.eventState?.rebel)
     fail('independent absent army scope required');

@@ -78,6 +78,10 @@ test('B24 source-backed mercenary facility on real account HTTP, ACL, no write a
  assert.throws(()=>projectAccountArmy({review,world,actor:{...actor,shopId:101}}),/trusted committed/);
  const unsupported=structuredClone(world);unsupported.period.disk.live['army.cgi']={bytes:'\n\n',mtime:world.nowSeconds};
  assert.deepEqual(projectAccountArmy({review,world:unsupported,actor}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+ const incomplete=structuredClone(world);delete incomplete.period.disk.live['guildbal.cgi'];
+ assert.deepEqual(projectAccountArmy({review,world:incomplete,actor}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+ const inconsistent=structuredClone(world);inconsistent.shops[0].money+=1;
+ assert.throws(()=>projectAccountArmy({review,world:inconsistent,actor}),/trusted committed/);
  assert.equal((await guest.call(route)).status,401);
  for(const cookie of ['akimono_owner=invalid','akimono_owner='+'0'.repeat(64)]){guest.setCookie(cookie);assert.equal((await guest.call(route)).status,401);}
  for(const query of ['actor=100','army=10','guest=1',''])assert.equal((await rawGet(origin,route+'?'+query)).status,404);
