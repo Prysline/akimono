@@ -208,8 +208,16 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
  if(!home){button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
  button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
  if(v.ownerInfo){const o=v.ownerInfo;panel.append(element('p',o.labels.rank+' '+o.rankPosition+' '+o.shopName+' '+o.labels.point+' '+o.point+' '+o.labels.money+' '+o.moneyText+' '+o.labels.time+' '+o.clock.label));}
- if(kind==='dignity'){tableRows(panel,a.headings,a.rows.map(r=>[r.name,r.shopNamesText]));paint();return;}
  const img=(path,alt)=>{const el=element('img');el.src='/assets/image/'+path;el.alt=alt;return el;};
+ if(kind==='dignity'){
+  tableRows(panel,a.headings,a.rows.map(r=>{
+   const cell=element('span');
+   // Frozen inc-html-ranking-2.cgi: DignityDefine(level,2) uses the
+   // corresponding original badge and title, descending level order.
+   const badge=img('dig'+r.level+'.png','');badge.width=16;badge.height=16;
+   cell.append(badge,element('span',r.name));return [cell,r.shopNamesText];
+  }));paint();return;
+ }
  const jobs=['','armor','book','cow','drug','guest','material','peddle','tool','weapon'];
  tableRows(panel,a.headings,a.rows.map(r=>{
   const portrait=img('kao/kao'+r.icon+'.png',r.ownerName);portrait.width=48;portrait.height=48;

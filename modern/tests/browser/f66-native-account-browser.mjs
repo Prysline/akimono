@@ -79,10 +79,10 @@ try{
     assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
     const head=await fetch(origin+'/'+file,{method:'HEAD'});assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),bytes.length);assert.equal((await head.arrayBuffer()).byteLength,0);
   }
-  for(const file of [...['','armor','book','cow','drug','guest','material','peddle','tool','weapon'].map(n=>'assets/image/job/job'+n+'.gif'),...Array.from({length:6},(_,i)=>'assets/image/rank'+(i+1)+'.png'),...Array.from({length:10},(_,i)=>'assets/image/item-typesign'+(i+1)+'.png')]){
+  for(const file of [...['','armor','book','cow','drug','guest','material','peddle','tool','weapon'].map(n=>'assets/image/job/job'+n+'.gif'),...Array.from({length:6},(_,i)=>'assets/image/rank'+(i+1)+'.png'),...Array.from({length:6},(_,i)=>'assets/image/dig'+(i+1)+'.png'),...Array.from({length:10},(_,i)=>'assets/image/item-typesign'+(i+1)+'.png')]){
     const bytes=await readFile(join(sourceRoot,file)),response=await fetch(origin+'/'+file);assert.equal(response.status,200,file);assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,file);assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
   }
-  for(const path of ['/assets/manifest.json','/assets/image/item-no-9.png','/assets/image/map/consul.png']){
+  for(const path of ['/assets/manifest.json','/assets/image/item-no-9.png','/assets/image/map/consul.png','/assets/image/dig0.png','/assets/image/dig7.png']){
     const denied=await fetch(origin+path);assert.equal(denied.status,404,path);
   }
   const clientBytes=await readFile(join(sourceRoot,'account-entry-client.js'));
@@ -96,6 +96,22 @@ try{
   await home.getByRole('heading',{name:top.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),1);
   await home.getByRole('button',{name:'詳細',exact:true}).click();
   const emptyRank=page.locator('#account-guest-news-panel');await emptyRank.locator('table').waitFor();assert.equal(await emptyRank.locator('tr').count(),1);assert.equal(await status(origin),1);
+  stage='F109 empty street original dignity badges';
+  const dignity=await(await fetch(origin+'/api/account/news-dignity/public')).json();
+  assert.equal(dignity.revision,1);assert.equal(dignity.ownerInfo,null);
+  await emptyRank.getByRole('button',{name:'爵位列表',exact:true}).click();
+  await emptyRank.getByRole('heading',{name:dignity.ranking.title,exact:true}).waitFor();
+  assert.equal(await emptyRank.locator('tr').count(),7);
+  const dignityImages=await emptyRank.locator('table img').all();
+  assert.equal(dignityImages.length,6);
+  for(const [i,badge] of dignityImages.entries()){
+    const row=dignity.ranking.rows[i];
+    assert.equal(row.level,6-i);
+    assert.equal(await badge.getAttribute('src'),'/assets/image/dig'+row.level+'.png');
+    assert.equal(await badge.locator('..').textContent(),row.name);
+    await badge.evaluate(x=>x.decode());
+  }
+  assert.equal(await status(origin),1);assert.equal(posts.length,0);
   stage='original library guest navigation';
   const libraryStart=await status(origin);
   const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);

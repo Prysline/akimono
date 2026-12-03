@@ -14,6 +14,8 @@ const entries=[
  ...['','armor','book','cow','drug','guest','material','peddle','tool','weapon'].map(n=>['/assets/image/job/job'+n+'.gif','assets/image/job/job'+n+'.gif','image/gif']),
  ...Array.from({length:6},(_,i)=>['/assets/image/rank'+(i+1)+'.png','assets/image/rank'+(i+1)+'.png','image/png']),
  ...Array.from({length:10},(_,i)=>['/assets/image/item-typesign'+(i+1)+'.png','assets/image/item-typesign'+(i+1)+'.png','image/png']),
+ // F109 original six dignity levels, fixed existing manifest assets only.
+ ...Array.from({length:6},(_,i)=>['/assets/image/dig'+(i+1)+'.png','assets/image/dig'+(i+1)+'.png','image/png']),
  // F71 original library attendant, fixed source asset; no general image path.
  ['/assets/image/kao/kaolib.png','assets/image/kao/kaolib.png','image/png'],
  ['/assets/image/kao/kaobal.png','assets/image/kao/kaobal.png','image/png'],
