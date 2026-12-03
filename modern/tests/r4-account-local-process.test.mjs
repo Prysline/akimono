@@ -440,6 +440,32 @@ test('D103 reserved world parent fsync uncertainty retains lock and authenticate
 });
 
 
+// new.cgi: DTlasttime=NOW_TIME only for the first shop; foundation and
+// lastlogin use NOW_TIME, action time starts 12h earlier. The 300s strict
+// source gate and 36h partition (JST minus 6h) use the reset lasttime.
+// Read the committed signed generation, not an injected server clock.
+async function firstRegistrationSchedule(directory,scheduled,lower,upper){
+ const prior=JSON.parse(await readFile(join(directory,'world-b.json'),'utf8'));
+ const saved=JSON.parse(await readFile(join(directory,'world-a.json'),'utf8'));
+ assert.equal(saved.generation,2);assert.equal(prior.generation,1);
+ const w=JSON.parse(saved.world),old=JSON.parse(prior.world),s=w.shops[0];
+ assert.equal(w.revision,2);assert.equal(w.shops.length,1);
+ assert.ok(w.nowSeconds>old.nowSeconds,'delayed first registration must reset DTlasttime');
+ assert.ok(w.nowSeconds>=lower&&w.nowSeconds<=upper,'server-observed registration timestamp');
+ assert.equal(s.foundation,w.nowSeconds);assert.equal(s.lastlogin,w.nowSeconds);
+ assert.equal(s.time,w.nowSeconds-43200);
+ assert.equal(w.period.disk.live['play.cgi'].mtime,w.nowSeconds);
+ assert.equal(w.period.disk.live['lasttime.cgi'].mtime,w.nowSeconds);
+ assert.equal(Number(w.period.disk.live['play.cgi'].bytes.split('\n')[0].split(',')[0]),w.nowSeconds);
+ assert.equal(w.period.settledCount,old.period.settledCount);
+ assert.equal(w.period.lastSettledBoundarySeconds,old.period.lastSettledBoundarySeconds);
+ assert.deepEqual(w.market,old.market);
+ const nextSourceCheckAtSeconds=w.nowSeconds+301;
+ const nextSettlementAtSeconds=w.nowSeconds+129600-((w.nowSeconds+10800)%129600);
+ assert.ok(nextSourceCheckAtSeconds>scheduled.nextSourceCheckAtSeconds);
+ return {...scheduled,generation:2,worldRevision:2,nextSourceCheckAtSeconds,nextSettlementAtSeconds};
+}
+
 test('D108 reserved serving drains private managed registration and preserves authenticated schedule and receipt',{timeout:120000},async t=>{
  const {realpath}=await import('node:fs/promises');
  const {getAccountWorldRuntimePin,prepareReservedAccountWorld,startReservedAccountServer,readReservedAccountWorldSchedule}=await import('../scripts/dev-local-account.mjs');
@@ -491,6 +517,8 @@ test('D108 reserved serving drains private managed registration and preserves au
  assert.equal((await c.call('/api/account/register-platform-owner',body)).status,404);
  assert.equal((await c.call('/api/account/schedule')).status,404);
  assert.deepEqual(await readFile(join(directory,'world-b.json')),initialBytes);
+ await new Promise(resolve=>setTimeout(resolve,1100));
+ const lower=Math.floor(Date.now()/1000);
  const pending=h.registerPlatformOwner(args);
  const closing=h.close();
  assert.equal(h.close(),closing);
@@ -498,12 +526,14 @@ test('D108 reserved serving drains private managed registration and preserves au
  await assert.rejects(h.registerPlatformOwner(args),{code:'ACCOUNT_SERVER_CLOSING'});
  assert.ok((await readdir(directory)).includes('.account-server-lock'));
  const committed=await pending;
+ const upper=Math.floor(Date.now()/1000);
  const receipt={...intent,shopId:100,generation:2,revision:2,state:'committed',reloadVerified:true};
  assert.deepEqual(committed,{ok:true,code:'COMMITTED',receipt});
  await closing;
  assert.ok(!(await readdir(directory)).includes('.account-server-lock'));
  assert.equal((await prepareReservedAccountWorld({...reservation,initialize:false})).generation,2);
- assert.deepEqual(await readReservedAccountWorldSchedule(reservation),{...scheduled,generation:2,worldRevision:2});
+ const registeredSchedule=await firstRegistrationSchedule(directory,scheduled,lower,upper);
+ assert.deepEqual(await readReservedAccountWorldSchedule(reservation),registeredSchedule);
  await assert.rejects(startReservedAccountServer(reservation),/trusted account authority/);
  const restarted=await start({platformRegistration}),next=client(restarted.origin);
  assert.equal(restarted.receipt.generation,2);
@@ -515,7 +545,7 @@ test('D108 reserved serving drains private managed registration and preserves au
  assert.equal(commerce.status,200);assert.equal(commerce.json.shop.id,100);assert.equal(commerce.json.shop.money,100000);
  assert.equal(commerce.json.revision,3);
  assert.deepEqual(restarted.inspectPlatformRegistration(args),receipt);
- assert.deepEqual(restarted.readCommittedSchedule(scope),{...scheduled,generation:3,worldRevision:3});
+ assert.deepEqual(restarted.readCommittedSchedule(scope),{...registeredSchedule,generation:3,worldRevision:3});
  await restarted.close();
 });
 
@@ -885,14 +915,19 @@ test('D111 versioned managed reserved factory rejects missing admission before t
  assert.equal((await h.registerPlatformOwner({...args,context:{}})).code,'PLATFORM_REGISTRATION_DENIED');
  assert.deepEqual(await readFile(slot),before);
  const receipt={...intent,shopId:100,generation:2,revision:2,state:'committed',reloadVerified:true};
+ await new Promise(resolve=>setTimeout(resolve,1100));
+ const lower=Math.floor(Date.now()/1000);
  assert.deepEqual(await h.registerPlatformOwner(args),{ok:true,code:'COMMITTED',receipt});
+ const upper=Math.floor(Date.now()/1000);
+ const registeredSchedule=await firstRegistrationSchedule(directory,scheduled,lower,upper);
+ assert.deepEqual(h.readCommittedSchedule(scope),registeredSchedule);
  await h.close();
  assert.throws(()=>h.inspectPlatformRegistration(args),{code:'ACCOUNT_SERVER_CLOSING'});
- assert.deepEqual(await readReservedAccountWorldSchedule(reservation),{...scheduled,generation:2,worldRevision:2});
+ assert.deepEqual(await readReservedAccountWorldSchedule(reservation),registeredSchedule);
  const restarted=await start({platformRegistration});
  assert.deepEqual(restarted.inspectPlatformRegistration(args),receipt);
  assert.deepEqual(await restarted.registerPlatformOwner(args),{ok:true,code:'PLATFORM_REGISTRATION_ALREADY_COMMITTED',receipt});
- assert.equal(restarted.readCommittedSchedule(scope).generation,2);
+ assert.deepEqual(restarted.readCommittedSchedule(scope),registeredSchedule);
  await restarted.close();
 });
 

@@ -27,6 +27,9 @@ jobs:
         working-directory: modern
         run: |
           node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[0123456789]|D11[01578]|B integration:|B cumulative:|B controlled palace DTO:|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
+      - name: F86 A52 warehouse native source differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-warehouse-view.test.mjs
       - name: B cumulative external read source differential
         working-directory: modern
         run: node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs
