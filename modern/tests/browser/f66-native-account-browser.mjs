@@ -79,6 +79,9 @@ try{
     assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
     const head=await fetch(origin+'/'+file,{method:'HEAD'});assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),bytes.length);assert.equal((await head.arrayBuffer()).byteLength,0);
   }
+  for(const file of [...['','armor','book','cow','drug','guest','material','peddle','tool','weapon'].map(n=>'assets/image/job/job'+n+'.gif'),...Array.from({length:6},(_,i)=>'assets/image/rank'+(i+1)+'.png'),...Array.from({length:10},(_,i)=>'assets/image/item-typesign'+(i+1)+'.png')]){
+    const bytes=await readFile(join(sourceRoot,file)),response=await fetch(origin+'/'+file);assert.equal(response.status,200,file);assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,file);assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
+  }
   for(const path of ['/assets/manifest.json','/assets/image/item-no-9.png','/assets/image/map/consul.png']){
     const denied=await fetch(origin+path);assert.equal(denied.status,404,path);
   }
@@ -87,6 +90,12 @@ try{
   assert.equal(await status(origin),1);
   browser=await chromium.launch({headless:true});
   let context=await browser.newContext(),page=await pageFor(origin,context);
+  stage='F105 native homepage ranking initial empty street';
+  const home=page.locator('#account-guest-home-top-panel');
+  const top=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(top.revision,1);assert.equal(top.ownerInfo,null);
+  await home.getByRole('heading',{name:top.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),1);
+  await home.getByRole('button',{name:'詳細',exact:true}).click();
+  const emptyRank=page.locator('#account-guest-news-panel');await emptyRank.locator('table').waitFor();assert.equal(await emptyRank.locator('tr').count(),1);assert.equal(await status(origin),1);
   stage='original library guest navigation';
   const libraryStart=await status(origin);
   const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
@@ -121,6 +130,9 @@ try{
   assert.equal((await submit(page,origin,'#account-register','register',200)).revision,2);
   await page.locator('#account-guest').waitFor({state:'visible'});
   await secretFree(page);
+  const registeredTop=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(registeredTop.revision,2);assert.equal(registeredTop.ranking.rows.length,1);
+  await home.getByRole('heading',{name:registeredTop.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),2);
+  assert.ok((await home.innerText()).includes('f56 source shop'));for(const img of await home.locator('img').all())await img.evaluate(x=>x.decode());
   stage='login';
   assert.equal((await login(page,origin,'f56old',200)).revision,3);
   await page.locator('#account-owner').waitFor({state:'visible'});

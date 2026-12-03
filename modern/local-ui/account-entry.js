@@ -21,7 +21,7 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-guest-news','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -83,7 +83,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,newsRequest=0,topicRequest=0,lordRequest=0;
+let streetListsRequest=0,palaceRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
@@ -195,18 +195,18 @@ async function showNewsAwards(){
  });
  tableRows(panel,[],rows);paint();
 }
-async function showNewsRanking(kind='ranking',page=0){
- if(pending||mode==='unknown')return;
- const guest=mode==='guest',panel=$(guest?'account-guest-news-panel':'account-owner-news-panel'),request=++newsRequest;
+async function showNewsRanking(kind='ranking',page=0,home=false){
+ if((pending&&!home)||mode==='unknown'||(home&&(mode!=='guest'||kind!=='top')))return;
+ const guest=mode==='guest',panel=$(home?'account-guest-home-top-panel':guest?'account-guest-news-panel':'account-owner-news-panel'),request=home?++homeRankingRequest:++newsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取榜單…'));
  const v=await api.newsRanking({guest,kind,page});
- if(request!==newsRequest||mode!==(guest?'guest':'owner'))return;
+ if(request!==(home?homeRankingRequest:newsRequest)||mode!==(guest?'guest':'owner'))return;
  if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.ownerInfo.shopId!==ownerId)){panel.replaceChildren(element('p','榜單未能確認，請重新讀取。'));return;}
  const a=v.ranking;
  panel.replaceChildren(element('h3',a.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);};
- button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
- button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));
+ if(!home){button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
+ button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
  if(v.ownerInfo){const o=v.ownerInfo;panel.append(element('p',o.labels.rank+' '+o.rankPosition+' '+o.shopName+' '+o.labels.point+' '+o.point+' '+o.labels.money+' '+o.moneyText+' '+o.labels.time+' '+o.clock.label));}
  if(kind==='dignity'){tableRows(panel,a.headings,a.rows.map(r=>[r.name,r.shopNamesText]));paint();return;}
  const img=(path,alt)=>{const el=element('img');el.src='/assets/image/'+path;el.alt=alt;return el;};
@@ -497,8 +497,8 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- streetListsRequest++;palaceRequest++;newsRequest++;topicRequest++;lordRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -514,7 +514,7 @@ async function refresh(message=''){
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
  if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
- else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){revision=status.revision;mode='guest';}
+ else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){revision=status.revision;mode='guest';await showNewsRanking('top',0,true);}
  notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'));
 }
 async function exclusive(fn){
