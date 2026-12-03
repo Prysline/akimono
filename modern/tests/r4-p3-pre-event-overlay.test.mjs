@@ -932,9 +932,10 @@ test('D98 stable exact-second crossing retains one native hash and draw sequence
 
 // D117: reconstruct the reported financial boundary, NOT the original
 // historical random world identity or a genuine player's save. First
-// prove the native settlement and residual separately, then locate the
-// current rejected branch. Empty EVENT input deliberately isolates cash.
-test('D117 controlled D113-shaped settlement debt native residual diagnostic (known rejection, not a repair)',()=>{
+// prove the native settlement and residual separately. Empty EVENT input
+// isolates cash. D117 historical rejection is preserved in its exact commit;
+// D118 now requires native signed continuation, not expected failure.
+test('D117 D118 controlled D113-shaped settlement debt native residual differential',()=>{
  const {repository}=fresh(true),world=structuredClone(repository.read());
  world.revision=68;world.nowSeconds=1023661;world.period.eventState={};
  const shop=world.shops[0],item=Array(79).fill(0);
@@ -945,8 +946,8 @@ test('D117 controlled D113-shaped settlement debt native residual diagnostic (kn
   blocklogin:'',dignity:0});
  const prior=JSON.stringify(world);
  const draws=Array(125).fill(999999);
- const oracle=(s,csv,span,settlement)=>JSON.parse(execFileSync('perl',['original-r4-p3-pre-event-overlay-probe.pl'],{
-   cwd:perlDir,encoding:'utf8',input:JSON.stringify({shop:s,csv,span,draws,events:{},...(settlement?{settlement}:{})})
+ const oracle=(s,csv,span,settlement,dtPeople)=>JSON.parse(execFileSync('perl',['original-r4-p3-pre-event-overlay-probe.pl'],{
+   cwd:perlDir,encoding:'utf8',input:JSON.stringify({shop:s,csv,span,draws,events:{},...(settlement?{settlement}:{dtPeople})})
  }));
  const first=oracle(shop,world.market.originalWholesaleCsv,2339,{
    town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:1027261});
@@ -957,7 +958,7 @@ test('D117 controlled D113-shaped settlement debt native residual diagnostic (kn
  assert.ok(first.shop.money<0,'original settlement subtracts maintenance even when cash is insufficient');
  assert.deepEqual(got.market.wholesale,first.wholesale);
  assert.equal(got.market.originalWholesaleCsv,first.csv);
- const residual=oracle(first.shop,first.csv,1261,null);
+ const residual=oracle(first.shop,first.csv,1261,null,first.dtPeople);
  assert.equal(residual.shop.money,first.shop.money,'original empty showcase residual keeps debt');
  assert.ok(residual.used>=0);
  const cursor={...world,nowSeconds:got.nowSeconds,shops:got.shops,market:got.market,
@@ -966,13 +967,94 @@ test('D117 controlled D113-shaped settlement debt native residual diagnostic (kn
  const beforeCursor=JSON.stringify(cursor);
  const input={...args(cursor,60,residual.consumed),originWorld:world,reviewedPeriod:reviewedTaxPeriod,
    r4ReviewedSort:reviewedR4.sort,r4DataRead:{reviewed:reviewedDataRead,activeOrder:[]}};
- assert.throws(()=>projectR4ResidualPreEventCandidate(input),/B-41 original sale boundary: only source-reviewed/);
- // Counterfactual changes only cash and confirms the broad guard, not
- // the entire continuation's correctness; never used as a playable world.
+ const actual=projectR4ResidualPreEventCandidate(input);
+ assert.equal(actual.shops[0].money,residual.shop.money);
+ assert.equal(actual.nowSeconds,1027261);
+ assert.equal(actual.receipt.totalDraws,residual.used);
+ assert.deepEqual(actual.market.wholesale,residual.wholesale);
+ assert.equal(actual.market.originalWholesaleCsv,residual.csv);
+ for(const [key,value] of Object.entries(actual.shops[0])){
+   if(key==='costtoday'){assert.ok(Math.abs(value-residual.shop[key])<1e-8);continue;}
+   assert.deepEqual(value,residual.shop[key],key);
+ }
+ assert.throws(()=>projectR4ResidualPreEventCandidate({...input,reviewed:{...street.reviewedB41}}),/B-41 original sale boundary/);
+ assert.throws(()=>projectB41Sale(args(cursor,1,[])),/B-41 original sale boundary/);
+ // Preserve the cash-only counterfactual as a separate pure comparison.
  const nonnegative=structuredClone(cursor);nonnegative.shops[0].money=0;
- assert.doesNotThrow(()=>projectR4ResidualPreEventCandidate({...input,world:nonnegative}));
+ assert.equal(projectR4ResidualPreEventCandidate({...input,world:nonnegative}).shops[0].money,0);
  assert.equal(JSON.stringify(cursor),beforeCursor);
  assert.equal(JSON.stringify(world),prior);
  console.log('D117 debt diagnostic',JSON.stringify({sourceFirstCash:first.shop.money,sourceResidualCash:residual.shop.money,
   actualBoundaryCash:got.shops[0].money,firstSpan:2339,residualSpan:1261}));
+});
+
+test('D118 native full crossing debt, EVENT order, signed play wire and next source Turn',()=>{
+ const {repository}=fresh(true),world=structuredClone(repository.read());
+ world.nowSeconds=1023661;world.period.eventState={};
+ Object.assign(world.shops[0],{money:6754,costtoday:2000000,pass:'',comment:'',remoteaddr:'',
+  dignity:0,rankingcount:0,profitstock:0,taxmode:0,drmoney:0,trush:0,guild:'',
+  blocklogin:'',nocheckip:'',job:'',exp:{},user:{}});
+ const before=JSON.stringify(world);
+ const input={world,minutes:60,street,reviewedR4,reviewedDataRead,reviewedHash:hashReview,
+  reviewedEvents:eventReview,reviewedPeriod:reviewedTaxPeriod};
+ const result=projectR4CrossPeriodCandidate(input),slices=result.evidence.slices;
+ assert.deepEqual(slices.map(s=>[s.dateupdate,s.spanSeconds]),[[1,2339],[0,1261]]);
+ assert.ok(slices[0].preEvent.shops[0].money<0);
+ assert.ok(slices[1].preEvent.shops[0].money<0);
+ assert.ok(result.shops[0].money<0);
+ const codec={reviewed:reviewPeriodPlay({writeSource:source.originalDataWriteSource,
+  incFuncSource:source.originalDataReadSource,detailSource:source.originalDetailSource,
+  configSource:source.originalConfigSource},{crossPeriod:true,signedCash:true}),townReview:diskReviews.town};
+ const play=w=>({lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:100,blockip:'',taxRate:0,
+  state:w.period.town,town:{},events:w.period.eventState,wholesale:w.market.wholesale,
+  wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops});
+ const initialPlay=serializePeriodPlay({...codec,world:play(world)});
+ const actual=JSON.parse(execFileSync('perl',['original-r4-mixed-support-gate-probe.pl','--cross-period-turn'],{
+   cwd:perlDir,encoding:'utf8',maxBuffer:8*1024*1024,
+   env:{...process.env,PERL_HASH_SEED:result.evidence.seed,PERL_PERTURB_KEYS:'0'},
+   input:JSON.stringify({eventWire:'',startSeconds:world.nowSeconds,shop:world.shops[0],
+    csv:world.market.originalWholesaleCsv,settlement:{town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:result.nowSeconds},
+    slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),
+    samples:slices.flatMap(s=>[...s.preEventDraws,...s.eventSamples]),disk:{initialPlay,nextid:100}})
+ }));
+ assert.equal(actual.nowSeconds,result.nowSeconds);
+ for(const [i,s] of slices.entries()){
+   const a=actual.slices[i];
+   assert.equal(a.preEvent.preEventDrawCount,s.preEventDraws.length);
+   assert.equal(a.preEvent.csv,s.preEvent.market.originalWholesaleCsv);
+   assert.equal(a.preEvent.dtPeople,result.period.dtPeople);
+   assert.deepEqual(a.preEvent.town,result.period.town);
+   assert.deepEqual(a.ranges,s.eventDrawRanges);
+   assert.deepEqual(a.logs,s.eventLogs);
+   assert.deepEqual(a.eventState,s.eventState);
+   for(const [key,value] of Object.entries(s.shop)){
+     if(key==='costtoday'){assert.ok(Math.abs(value-a.shop[key])<1e-8);continue;}
+     assert.deepEqual(value,a.shop[key],key);
+   }
+ }
+ const bytes=serializePeriodPlay({...codec,world:play(result)});
+ const js=parsePeriodPlay({...codec,bytes});
+ const perl=parsePeriodPlay({...codec,bytes:actual.disk.live['play.cgi']});
+ assert.equal(js.shops[0].money,result.shops[0].money);
+ assert.ok(Math.abs(js.shops[0].costtoday-perl.shops[0].costtoday)<1e-8);
+ js.shops[0].costtoday=perl.shops[0].costtoday;
+ assert.deepEqual(js,perl);
+ assert.throws(()=>serializePeriodPlay({reviewed:diskReviews.play,townReview:diskReviews.town,world:play(result)}),/money/);
+ assert.throws(()=>parsePeriodPlay({reviewed:diskReviews.play,townReview:diskReviews.town,bytes}),/money/);
+ const next=continueR4CrossPeriodCandidate({previous:result,minutes:1});
+ assert.equal(next.nowSeconds,result.nowSeconds+60);
+ assert.equal(next.period.settledCount,1);
+ assert.ok(next.shops[0].money<0);
+ assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
+ assert.equal(JSON.stringify(world),before);
+});
+
+test('D118 signed natural sale still uses original stock, tax and RNG, not a debt clamp',()=>{
+ const {repository}=fresh(true),world=structuredClone(repository.read());
+ Object.assign(world.shops[0],{money:-34748});
+ const shop=world.shops[0];shop.item[40]=3;shop.showcase=[41];
+ shop.price=[Math.trunc(street.reviewedB41.p3TurnItems.rules[41].unitPrice/2)];
+ const result=compare(world,60,[999999,...Array(120).fill(0)]);
+ assert.equal(result.receipt.naturalSaleCount,1);
+ assert.ok(result.shops[0].money>shop.money&&result.shops[0].money<0);
 });
