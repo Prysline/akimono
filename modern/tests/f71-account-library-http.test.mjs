@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
+import {request} from 'node:http';
 import {mkdtemp,rm,readFile,readdir,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -36,7 +37,18 @@ test('F71 native account guest library all exact chapters, fixed asset and immut
  assert.equal((await call('commerce')).status,401);
  assert.deepEqual(await (await call('library')).json(),describeOriginalLibrary(review));
  for(let id=0;id<8;id++)assert.deepEqual(await (await call('library?t='+id)).json(),describeOriginalLibrary(review,id));
- for(const query of ['?t=8','?t=-1','?t=01','?t=0&t=1','?other=1','?t=%31','?'])assert.equal((await call('library'+query)).status,400,query);
+ // Fetch normalizes an empty query away. Exercise the exact HTTP request-target
+ // with node:http's explicit path option, not a URL object.
+ const rawStatus=path=>new Promise((resolve,reject)=>{
+  const req=request({hostname:'127.0.0.1',port:Number(new URL(origin).port),method:'GET',path},res=>{
+   res.on('error',reject);res.resume();res.on('end',()=>resolve(res.statusCode));
+  });
+  req.on('error',reject);req.end();
+ });
+ assert.equal(await rawStatus('/api/account/library'),200);
+ for(let id=0;id<8;id++)assert.equal(await rawStatus('/api/account/library?t='+id),200);
+ for(const query of ['?t=8','?t=-1','?t=01','?t=0&t=1','?other=1','?t=%31','?'])
+  assert.equal(await rawStatus('/api/account/library'+query),400,'raw request-target '+query);
  assert.equal((await fetch(origin+'/api/account/library',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'})).status,405);
  assert.equal((await fetch(origin+'/api/account/library',{headers:{origin:'http://example.invalid'}})).status,403);
  const portrait=await fetch(origin+'/assets/image/kao/kaolib.png');assert.equal(portrait.status,200);
