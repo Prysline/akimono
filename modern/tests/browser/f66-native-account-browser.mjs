@@ -131,7 +131,17 @@ try{
   await page.locator('#account-guest').waitFor({state:'visible'});
   await secretFree(page);
   const registeredTop=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(registeredTop.revision,2);assert.equal(registeredTop.ranking.rows.length,1);
-  await home.getByRole('heading',{name:registeredTop.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),2);
+  stage='F106 registered public TOP client';
+  const registeredClient=await page.evaluate(async()=>{
+    const {createAccountEntryClient}=await import('/account-entry-client.js');
+    return createAccountEntryClient().newsRanking({guest:true,kind:'top'});
+  });
+  assert.equal(registeredClient.kind,'ok','registered public TOP wire '+JSON.stringify(registeredTop));
+  assert.equal(registeredClient.revision,registeredTop.revision);assert.deepEqual(registeredClient.ranking,registeredTop.ranking);
+  stage='F106 registered TOP render';
+  try{await home.getByRole('heading',{name:registeredTop.ranking.title,exact:true}).waitFor();}
+  catch(error){console.error('F106 public TOP render diagnostics '+JSON.stringify({panelText:await home.textContent(),panelHidden:await home.getAttribute('hidden'),errors}));throw error;}
+  assert.equal(await home.locator('tr').count(),2);
   assert.ok((await home.innerText()).includes('f56 source shop'));for(const img of await home.locator('img').all())await img.evaluate(x=>x.decode());
   stage='login';
   assert.equal((await login(page,origin,'f56old',200)).revision,3);

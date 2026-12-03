@@ -1029,13 +1029,30 @@ test('F101 native ranking dignity and homepage committed reads preserve owner pr
  const directory=await mkdtemp(join(tmpdir(),'akimono-f101-ranking-'));
  const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
  const origin=await proc.ready,c=client(origin),guest=client(origin),a='/api/account';
+ const src=await readFile(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
+ const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+ const decode=(transport)=>createAccountEntryClient(async(path,opts)=>{
+   assert.equal(opts.method,'GET');
+   const res=await transport.call(path);return {status:res.status,json:async()=>res.json};
+ });
+ const guestApi=decode(guest),ownerApi=decode(c);
+ const assertClient=async(api,wire,kind,guest)=>{
+   const actual=await api.newsRanking({kind,guest});
+   assert.equal(actual.kind,'ok','F106 real HTTP client '+kind+' guest='+guest+' revision='+wire.revision+' wire='+JSON.stringify(wire));
+   assert.equal(actual.revision,wire.revision);assert.deepEqual(actual.ranking,wire.ranking);assert.deepEqual(actual.ownerInfo,wire.ownerInfo);
+ };
  for(const kind of ['ranking','dignity','top']){
   const route=a+'/news-'+kind,pub=route+'/public',empty=await guest.call(pub);
   assert.equal(empty.status,200);assert.equal(empty.json.revision,1);assert.equal(empty.json.ownerInfo,null);
   if(kind==='dignity'){assert.equal(empty.json.ranking.rows.length,6);assert.ok(empty.json.ranking.rows.every(r=>r.shops.length===0));}else assert.deepEqual(empty.json.ranking.rows,[]);
+  await assertClient(guestApi,empty.json,kind,true);
   assert.equal((await guest.call(route)).status,401);
  }
  assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'ranking shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
+ for(const kind of ['ranking','dignity','top']){
+   const wire=(await guest.call(a+'/news-'+kind+'/public')).json;
+   assert.equal(wire.revision,2);await assertClient(guestApi,wire,kind,true);
+ }
  assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
  const commerce=(await c.call(a+'/commerce')).json;
  const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
@@ -1044,6 +1061,7 @@ test('F101 native ranking dignity and homepage committed reads preserve owner pr
   const route=a+'/news-'+kind,pub=route+'/public',owner=await c.call(route),visitor=await guest.call(pub);
   assert.equal(owner.status,200);assert.equal(visitor.status,200);assert.equal(owner.json.revision,commerce.revision);assert.equal(visitor.json.revision,commerce.revision);
   assert.equal(owner.json.ownerInfo.shopId,commerce.shop.id);assert.equal(owner.json.ownerInfo.money,commerce.shop.money);assert.equal(visitor.json.ownerInfo,null);
+  await assertClient(guestApi,visitor.json,kind,true);await assertClient(ownerApi,owner.json,kind,false);
   if(kind==='dignity'){assert.equal(visitor.json.ranking.rows.length,6);assert.deepEqual(visitor.json.ranking,owner.json.ranking);}
   else{const rows=visitor.json.ranking.rows;assert.equal(rows.length,1);assert.equal(rows[0].shopId,commerce.shop.id);assert.equal(rows[0].rankPosition,1);assert.equal(rows[0].shopLink,null);assert.equal(Object.hasOwn(rows[0],'money'),false);assert.equal(owner.json.ranking.rows[0].shopLink.kind,kind==='top'?'unavailable-original-handler':'shop-b');}
   for(const q of ['','ownerId=100','page=-1','page=01','page=9007199254740992','mobile=1','page=0&page=0'])assert.equal((await rawGet(origin,pub+'?'+q)).status,404,q);
