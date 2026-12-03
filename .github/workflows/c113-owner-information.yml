@@ -6,6 +6,7 @@ on:
       - 'modern/tests/audit/c113-owner-information.mjs'
       - 'modern/tests/audit/c119-f67-live-owner.mjs'
       - 'modern/tests/audit/c124-f77-live-market.mjs'
+      - 'modern/tests/audit/c126-f86-live-warehouse.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -151,4 +152,43 @@ jobs:
         with:
           name: c124-live-market
           path: ${{ runner.temp }}/c124-market/
+          retention-days: 30
+
+  live-f86-warehouse:
+    if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 135ecb1ec5a60cbebe785202d34a47a5002e031f
+          path: market
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent live A52 owner warehouse differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C market rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C market rev-parse HEAD)" = 135ecb1ec5a60cbebe785202d34a47a5002e031f
+          test "$(git -C market rev-parse 'HEAD^{tree}')" = ba6d1a52cbd715ce9caa47c6be0ddce7ed5e5e62
+          test -z "$(git -C market status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c126-warehouse"
+          node --check audit/modern/tests/audit/c126-f86-live-warehouse.mjs
+          node audit/modern/tests/audit/c126-f86-live-warehouse.mjs market | tee "$RUNNER_TEMP/c126-warehouse/live.log"
+          test -z "$(git -C market status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c126-warehouse/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c126-live-warehouse
+          path: ${{ runner.temp }}/c126-warehouse/
           retention-days: 30
