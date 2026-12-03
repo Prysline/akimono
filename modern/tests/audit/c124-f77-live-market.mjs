@@ -36,7 +36,7 @@ const perl=[
  'use utf8; use JSON::PP; no strict; no warnings; local $/; my $in=decode_json(<STDIN>); sub l { return $_[0]; }',
  whole,money[0],
  '@ITEM=@{$in->{items}}; @DTwholestore=@{$in->{stock}}; $MAX_ITEM=79; @term=(chr(92),"");',
- 'my $s=GetWholeStore(); my @rows; for(my $i=0;$i<$s->{showcasecount};$i++){my $id=$s->{showcase}[$i]; push @rows,{itemId=>$id,shelf=>$i,price=>$s->{price}[$i],priceText=>"@".GetMoneyString($s->{price}[$i]),stock=>$s->{item}[$id-1]};} print encode_json(\@rows);'
+ 'my $s=GetWholeStore(); my @rows; for(my $i=0;$i<$s->{showcasecount};$i++){my $id=$s->{showcase}[$i]; push @rows,{itemId=>$id,shelf=>$i,price=>$s->{price}[$i],priceText=>"@".GetMoneyString($s->{price}[$i]),stock=>$s->{item}[$id-1]};} print encode_json([@rows]);'
 ].join('\n');
 const safeEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
 const slots=directory=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
@@ -118,9 +118,11 @@ test('C124 F77 live public wholesale rows versus pinned Perl GetWholeStore',{tim
  assert.equal((await call('buy',body)).status,409);
  v=await inspect('bought-map9',[14]);
  await stop();origin=await boot();
- const stale=await call('market');assert.equal(stale.status,200);assert.equal(stale.json.market.guest,true);
- assert.deepEqual(stale.json.offers,[]);assert.equal(stale.json.revision,v.revision);
+ const stale=await call('market');assert.equal(stale.status,401);assert.equal(stale.json.code,'OWNER_SESSION_DENIED');
+ const anonymous=await call('market',undefined,false);assert.equal(anonymous.status,200);assert.equal(anonymous.json.market.guest,true);
+ assert.deepEqual(anonymous.json.offers,[]);assert.equal(anonymous.json.revision,v.revision);
  await ok('login',{ownerName:'auditowner',password:'c119SecretPW'});
  await inspect('restart',[14]);
- await ok('logout',{});const after=await call('market');assert.equal(after.status,200);assert.equal(after.json.market.guest,true);
+ await ok('logout',{});assert.equal((await call('market')).status,401);
+ const after=await call('market',undefined,false);assert.equal(after.status,200);assert.equal(after.json.market.guest,true);assert.deepEqual(after.json.offers,[]);
 });
