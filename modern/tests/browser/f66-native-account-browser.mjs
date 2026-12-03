@@ -317,7 +317,33 @@ try{
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    assert.equal(await vp.locator('a,form').count(),0);
    assert.equal((await fetch(origin+'/api/account/palace')).status,401);
+   stage='F89 native guest original market survey and item navigation';
+   const survey=await (await fetch(origin+'/api/account/market-survey/public')).json();
+   assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
+   await vp.getByRole('button',{name:'市場調查',exact:true}).click();
+   await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
+   const sr=vp.locator('tr').filter({has:vp.getByRole('button',{name:listed.name,exact:true})});
+   await sr.waitFor();
+   assert.deepEqual((await sr.locator('td').allTextContents()).slice(1,6),[survey.survey.rows[0].soldToday+'/'+survey.survey.rows[0].soldYesterday,...['lowestPrice','highestPrice','marketPrice','standardPrice'].map(k=>survey.survey.rows[0][k].toLocaleString('zh-TW')+' G')]);
+   for(const img of await sr.locator('img').all())await img.evaluate(x=>x.decode());
+   assert.equal(await vp.locator('a,form').count(),0);
+   await sr.getByRole('button',{name:listed.name,exact:true}).click();
+   await vp.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
+   await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
+   assert.equal(await status(origin),state.revision);
   }finally{await visitorContext.close();}
+  stage='F89 native owner market survey';
+  const ownerSurvey=await page.evaluate(async()=>await(await fetch('/api/account/market-survey')).json());
+  await streetPanel.getByRole('button',{name:'市場調查',exact:true}).click();
+  await streetPanel.getByRole('heading',{name:'●'+ownerSurvey.survey.title}).waitFor();
+  await streetPanel.getByRole('button',{name:listed.name,exact:true}).waitFor();
+  assert.equal(ownerSurvey.revision,state.revision);
+  assert.equal(await streetPanel.locator('a,form').count(),0);
+  for(const n of ['t','r','b']){
+   const file='image/'+n+'.gif',bytes=await readFile(join(sourceRoot,'assets',file));
+   assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);
+   assert.deepEqual(Buffer.from(await (await fetch(origin+'/assets/'+file)).arrayBuffer()),bytes);
+  }
   const palace=await page.evaluate(async()=>await(await fetch('/api/account/palace')).json());
   assert.equal(palace.revision,state.revision);assert.equal(palace.canMeet,false);assert.equal(palace.mission,null);
   await page.locator('#account-palace-open').click();

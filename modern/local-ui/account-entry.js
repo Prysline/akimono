@@ -104,6 +104,7 @@ async function showStreetLists(byShop=false,filters={}){
  button('依商品搜尋',()=>void showStreetLists(false,{...v.filters,itn:Number(item.value),tp:byShop?0:v.filters.tp,productPage:0}));
  const shop=selector('店名搜尋',[{id:0,name:'全部'},...v.shopChoices],v.filters.ds);
  button('依店名搜尋',()=>void showStreetLists(true,{...v.filters,ds:Number(shop.value),senditem:Number(shop.value),shopPage:0}));
+ button('市場調查',()=>void showMarketSurvey());
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
   if(v.shopId!==null)panel.append(element('p','RANK '+v.rank+' '+v.shopname));
@@ -111,6 +112,34 @@ async function showStreetLists(byShop=false,filters={}){
  }else tableRows(panel,[],v.products.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
  // Current D114 single-shop scope has max page zero; no fictitious next page.
  paint();
+}
+async function showMarketSurvey(filters={}){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
+ const request=++streetListsRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取市場相場…'));
+ const v=await api.marketSurvey({guest,filters});
+ if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','相場狀態未能確認，請重新讀取。'));return;}
+ panel.replaceChildren(element('h3','●'+v.title));
+ const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
+ const select=(label,opts)=>{const s=element('select');s.setAttribute('aria-label',label);for(const o of opts){const opt=element('option',o.name);opt.value=String(o.id);opt.selected=o.selected;s.append(opt);}panel.append(s);return s;};
+ const item=select('商品搜尋',v.productSearch.options.map(o=>({id:o.itemId,name:o.name,selected:o.selected})));
+ button(panel,v.productSearch.label,()=>void showStreetLists(false,{tp:v.productSearch.tp,itn:Number(item.value)}));
+ const shop=select('店名搜尋',v.shopSearch.options.map(o=>({id:o.shopId??0,name:o.name,selected:o.selected})));
+ button(panel,v.shopSearch.label,()=>void showStreetLists(true,{ds:Number(shop.value),senditem:Number(shop.value)}));
+ button(panel,v.surveyLabel,()=>void showMarketSurvey());
+ const nav=()=>{const n=element('div');for(const p of v.pageNumbers){if(p===v.page)n.append(element('span','['+(p+1)+']'));else button(n,String(p+1),()=>void showMarketSurvey({...v.filters,page:p}));}return n;};
+ if(v.pageNumbers.length)panel.append(nav());
+ const price=n=>n===null?' ':moneyText(n);
+ const rows=v.rows.map(r=>{
+  const item=element('span'),icon=element('img');icon.src='/assets/image/item-type'+r.typeId+'.png';icon.width=16;icon.height=16;icon.alt='';
+  item.append(icon);button(item,r.name,()=>void showStreetLists(false,{itn:r.itemId}));
+  const graph=element('span');graph.setAttribute('aria-label',r.graphDisplay.text);
+  for(const seg of r.graphDisplay.segments){if(seg.kind==='text')graph.append(element('span',seg.text));else{const img=element('img');img.src='/assets/image/'+seg.asset;img.width=Math.max(0,seg.width);img.height=seg.height;img.alt='';graph.append(img);}}
+  return [item,r.soldToday+'/'+r.soldYesterday,price(r.lowestPrice),price(r.highestPrice),price(r.marketPrice),moneyText(r.standardPrice),graph];
+ });
+ tableRows(panel,v.headings,rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 async function showPalace(){
  if(pending||mode!=='owner')return;

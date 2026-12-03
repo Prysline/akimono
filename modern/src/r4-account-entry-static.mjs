@@ -8,6 +8,8 @@ const entries=[
  ['/account-entry-client.js','account-entry-client.js','text/javascript; charset=utf-8'],
  ['/style.css','style.css','text/css; charset=utf-8'],
  ['/assets/logo.gif','assets/logo.gif','image/gif'],
+ // F89 frozen shop-c supply graph only; no arbitrary image serving.
+ ...['t','r','b'].map(n=>['/assets/image/'+n+'.gif','assets/image/'+n+'.gif','image/gif']),
  // F71 original library attendant, fixed source asset; no general image path.
  ['/assets/image/kao/kaolib.png','assets/image/kao/kaolib.png','image/png'],
  ...Array.from({length:10},(_,i)=>['/assets/image/item-type'+(i+1)+'.png','assets/image/item-type'+(i+1)+'.png','image/png']),

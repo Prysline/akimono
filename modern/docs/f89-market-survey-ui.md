@@ -1,0 +1,2 @@
+# F89 source shop-c actual UI
+Owner/guest market survey from F88 GET, same committed revision, strict DTO and graph assets, original item/shop navigation, page clamp and source labels. Source graph width <0 is bounded only in rendering. Three exact existing manifest assets added to static allowlist. Native Chromium legal listing, owner/guest survey and item navigation, no new POST; client rejects private fields, unknown asset, forged page/filters. F88 native HTTP and A52 exact test added to focused CI. No formal player acceptance. Exact CI pending.
