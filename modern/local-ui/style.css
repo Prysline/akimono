@@ -537,3 +537,6 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 /* F112 frozen ranking/top debt emphasis and original score alignment. */
 .account-ranking-score{display:block;text-align:right}
 .account-ranking-debt{color:#cc2266}
+
+/* Frozen desktop owner information separator; constrain to the available viewport. */
+.account-ranking-owner-rule{width:500px;max-width:100%;margin-inline:auto;border:0;border-top:1px solid currentColor}

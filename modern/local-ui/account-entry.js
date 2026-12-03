@@ -207,7 +207,14 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);};
  if(!home){button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
  button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
- if(v.ownerInfo){const o=v.ownerInfo;panel.append(element('p',o.labels.rank+' '+o.rankPosition+' '+o.shopName+' '+o.labels.point+' '+o.point+' '+o.labels.money+' '+o.moneyText+' '+o.labels.time+' '+o.clock.label));}
+ if(v.ownerInfo){
+  // Frozen core-inc-html-ownerinfo.cgi: five distinct cells, owner only.
+  const o=v.ownerInfo,summary=element('table'),tr=element('tr');summary.className='account-ranking-owner-info';
+  for(const [label,value] of [[o.labels.rank+' ',o.rankPosition],[o.labels.shopName+'：',o.shopName],[o.labels.point+'：',o.point],[o.labels.money+'：',o.moneyText],[o.labels.time+'：',o.clock.label]]){
+   const td=element('td');td.append(element('span',label),document.createTextNode(String(value)));tr.append(td);
+  }
+  summary.append(tr);const rule=element('hr');rule.className='account-ranking-owner-rule';panel.append(summary,rule);
+ }
  const img=(path,alt)=>{const el=element('img');el.src='/assets/image/'+path;el.alt=alt;return el;};
  if(kind==='dignity'){
   tableRows(panel,a.headings,a.rows.map(r=>{

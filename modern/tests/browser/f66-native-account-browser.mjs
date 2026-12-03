@@ -48,7 +48,7 @@ async function pageFor(origin,context){
 const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
 async function assertRankingRows(panel,wire){
   for(const [i,row] of wire.ranking.rows.entries()){
-    const tr=panel.locator('tr').nth(i+1),score=tr.locator('.account-ranking-score'),wealth=tr.locator('.account-ranking-wealth');
+    const tr=panel.locator('table:not(.account-ranking-owner-info) tr').nth(i+1),score=tr.locator('.account-ranking-score'),wealth=tr.locator('.account-ranking-wealth');
     assert.equal(await score.locator('strong').textContent(),'No.'+row.rankPosition);
     assert.equal(await score.locator('br').count(),1);
     assert.equal(await score.locator('span').last().textContent(),String(row.point));
@@ -416,6 +416,7 @@ try{
       const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);
       await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
       assert.equal(v.ownerInfo===null,true);
+      assert.equal(await np.locator('.account-ranking-owner-info,.account-ranking-owner-rule').count(),0);
       assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
        if(kind!=='dignity')await assertRankingRows(np,v);
       for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
@@ -481,7 +482,14 @@ try{
       const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);
       await np.getByRole('heading',{name:v.ranking.title,exact:true}).waitFor();
       assert.equal(v.ownerInfo===null,false);
-      assert.equal(await np.locator('tr').count(),v.ranking.rows.length+1);
+      const o=v.ownerInfo,summary=np.locator('.account-ranking-owner-info');
+      assert.equal(await summary.locator('tr').count(),1);
+      assert.deepEqual(await summary.locator('td').allTextContents(),[o.labels.rank+' '+o.rankPosition,o.labels.shopName+'：'+o.shopName,o.labels.point+'：'+o.point,o.labels.money+'：'+o.moneyText,o.labels.time+'：'+o.clock.label]);
+      assert.equal(await summary.locator('td > span').count(),5);
+      assert.equal(await summary.locator('form,button,a').count(),0);
+      assert.equal(await np.locator('table.account-ranking-owner-info + hr.account-ranking-owner-rule').count(),1);
+      assert.equal(await np.locator('table:not(.account-ranking-owner-info) tr').count(),v.ranking.rows.length+1);
+      assert.equal(await np.locator('tr').count(),v.ranking.rows.length+2);
        if(kind!=='dignity')await assertRankingRows(np,v);
       for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
       assert.equal(await status(origin),state.revision);
