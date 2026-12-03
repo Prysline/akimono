@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: D113
-            sha: 34493a36dcc53089de5551b2a67a8c1947086ac5
-            tree: 35014e629ff5818c1cbee594a1bc902eacc349c5
+          - target: D115.1
+            sha: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+            tree: 58480b65e83926e68fce987688fd334124d0ed40
     steps:
       - uses: actions/checkout@v4
         with:

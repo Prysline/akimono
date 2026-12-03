@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {fork} from 'node:child_process';
+import {fork,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdtemp,rm,readFile,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=resolve('d101/modern/local-ui'),script=resolve('d101/modern/scripts/dev-local-account.mjs');
 const target=process.env.C115_TARGET;
-assert.ok(['D101','D102','D103.1','D106','D110','D113'].includes(target),'explicit exact candidate label required');
+assert.ok(['D101','D102','D103.1','D106','D110','D113','D115.1'].includes(target),'explicit exact candidate label required');
 const directory=await mkdtemp(join(tmpdir(),'c115-account-'));
 assert.equal((await stat(directory)).mode&0o077,0,'private test world');
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
@@ -78,7 +78,16 @@ try{
     const response=await fetch(url,{cache:'no-store'});
     return {status:response.status,json:await response.json()};
   },streetRoute+suffix);
-  const streetReadEnabled=['D110','D113'].includes(target);
+  const streetReadEnabled=['D110','D113','D115.1'].includes(target);
+  const externalReadEnabled=target==='D115.1';
+  const publicRoute=streetRoute+'/public';
+  async function guestRead(suffix=''){
+    const guest=await browser.newContext();
+    try{const r=await guest.request.get(origin+publicRoute+suffix);return {status:r.status(),json:await r.json()};}
+    finally{await guest.close();}
+  }
+  const palaceGet=async(suffix='')=>page.evaluate(async url=>{const r=await fetch(url,{cache:'no-store'});return {status:r.status,json:await r.json()};},'/api/account/palace'+suffix);
+  if(externalReadEnabled){const guest=await guestRead();assert.equal(guest.status,200);assert.equal(guest.json.guest,true);assert.deepEqual(guest.json.products.rows,[]);assert.deepEqual(guest.json.shops.groups,[]);assert.equal((await palaceGet()).status,401);}
   if(streetReadEnabled)assert.equal((await streetGet()).status,401);
   stage='registration';
   await page.locator('#account-register input[name=ownerName]').fill('auditowner');
@@ -137,6 +146,39 @@ try{
     }
     for(const key of ['ownerName','nowSeconds','money','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','lastlogin'])
       assert.ok(!JSON.stringify(dto).includes('"'+key+'"'),key);
+    if(externalReadEnabled){
+      const publicView=await guestRead();
+      assert.equal(publicView.status,200);assert.equal(publicView.json.guest,true);
+      assert.equal(publicView.json.revision,state.revision);
+      assert.equal(publicView.json.peerPurchaseAvailable,false);
+      assert.equal(publicView.json.products.rows.length,listed?1:0);
+      assert.equal(dto.guest,false);
+      assert.equal((await streetGet('/public')).status,401);
+      if(listed){
+        const row=dto.products.rows[0],guestRow=publicView.json.products.rows[0];
+        assert.deepEqual(guestRow,{...row,sourceBuyIntent:null});
+        assert.equal(publicView.json.shops.groups[0].rows[0].sourceBuyIntent,null);
+        const selected=await guestRead('?tp='+row.itemType+'&itn=79&ds='+state.shop.id+'&senditem='+state.shop.id+'&productPage=100&shopPage=5');
+        assert.equal(selected.status,200);assert.equal(selected.json.products.rows.length,1);
+        assert.equal(selected.json.products.pageInfo[0],0);
+        assert.equal(selected.json.products.shopChoices[0].selected,true);
+        const absent=await guestRead('?itn=1');assert.equal(absent.status,200);assert.deepEqual(absent.json.products.rows,[]);
+      }
+      for(const q of ['?tp=01','?tp=1&tp=2','?actor=100','?time=123'])assert.equal((await guestRead(q)).status,404,q);
+      const palace=await palaceGet();assert.equal(palace.status,200);
+      const world=JSON.parse(before.map(b=>JSON.parse(b.toString('utf8'))).sort((a,b)=>b.generation-a.generation)[0].world);
+      assert.equal(world.revision,state.revision);assert.equal(palace.json.revision,state.revision);
+      assert.equal(palace.json.point,world.shops[0].point);assert.ok(palace.json.point<20000);
+      assert.equal(palace.json.requiredPoint,20000);assert.equal(palace.json.audience,'denied');
+      assert.equal(palace.json.canMeet,false);assert.equal(palace.json.mission,null);
+      assert.equal(palace.json.canComplete,false);assert.equal(palace.json.submissionAvailable,false);
+      const oracle=JSON.parse(execFileSync('perl',[resolve('d101/modern/tests/original-perl/original-r4-palace-multishop-probe.pl')],{input:JSON.stringify({shops:world.shops,town:{},actorId:world.shops[0].id,sample:0,cachedPoint:world.shops[0].point}),encoding:'utf8',timeout:30000}));
+      assert.equal(oracle.canMeet,Number(palace.json.canMeet));assert.equal(oracle.canComplete,Number(palace.json.canComplete));assert.equal(oracle.task,0);assert.equal(oracle.drawCount,0);
+      assert.equal((await palaceGet('?point=20000')).status,404);
+      for(const key of ['ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','platformBinding','operationId'])
+        assert.ok(!JSON.stringify(palace.json).includes('"'+key+'"'),key);
+      log('PUBLIC_STREET_PALACE_READ',{stage,revision:state.revision,listed,point:palace.json.point,mission:null,publication:false});
+    }
     assert.equal((await streetGet('?actor=100')).status,404);
     assert.deepEqual(await streetBytes(),before);
     assert.equal(await status(origin),state.revision);
@@ -282,6 +324,7 @@ try{
   page=await pageFor(origin,context);
   assert.equal(await page.locator('#account-owner').isVisible(),false);
   if(streetReadEnabled)assert.equal((await streetGet()).status,401);
+  if(externalReadEnabled){assert.equal((await streetGet('/public')).status,401);assert.equal((await palaceGet()).status,401);assert.equal((await guestRead()).status,200);}
   assert.equal((await login(page,origin,'auditpass',200)).revision,before.revision+1);
   await page.locator('#account-owner').waitFor({state:'visible'});
   state=await readCommerce();
@@ -307,6 +350,7 @@ try{
   assert.equal(await status(origin),state.revision);
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   if(streetReadEnabled)assert.equal((await streetGet()).status,401);
+  if(externalReadEnabled){assert.equal((await palaceGet()).status,401);assert.equal((await guestRead()).status,200);}
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','showcase','use','discard','discard','sweep','login','buy','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
   for(const path of paths.keys())assert.ok(served.includes(path),path);
