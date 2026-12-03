@@ -34,6 +34,10 @@ jobs:
             head: d4929e632f4f2a28643ca12964026ad816582385
             tree: 2b6ee44aabda9d3822da8620c909f724332c86bf
             entry: a68e13261fa81194a67bfc9cf8cea70ee18ac6eb
+          - revision: d119-clock-candidate
+            head: a1c919d3a70615a44b203b8d7084aa03d4cff466
+            tree: e4d8af24bbdcbc2a97f65198f0e5dc8d033a63ba
+            entry: 291ec95aa95a76749d89a6c953565abac0ec8513
     permissions:
       contents: read
     steps:
@@ -75,6 +79,8 @@ jobs:
           node --version
           perl -v
       - name: Exact pinned native port regression
+        env:
+          E_EXPECT_FIRST_REGISTRATION_CLOCK: ${{ matrix.revision == 'd119-clock-candidate' && '1' || '0' }}
         working-directory: d-core
         run: |
           set -euo pipefail

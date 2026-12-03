@@ -10,6 +10,29 @@ import {createManagedRegistrationCoordinator} from '../../src/platform/managed-r
 import {createPlatformOwnerBindingResolver} from '../../src/platform/owner-binding-resolver.mjs';
 
 const version='standard-street-source-v1',rule='standard-street';
+// Explicit exact-candidate CI expectation; never discover a production capability from test output.
+const expectFirstClock=process.env.E_EXPECT_FIRST_REGISTRATION_CLOCK==='1';
+async function assertFirstClock(directory,priorSchedule,currentSchedule,receipt,lower,upper){
+ const prior=JSON.parse(await readFile(join(directory,'world-b.json'),'utf8'));
+ const saved=JSON.parse(await readFile(join(directory,'world-a.json'),'utf8'));
+ assert.equal(prior.generation,1);assert.equal(saved.generation,receipt.generation);
+ const old=JSON.parse(prior.world),w=JSON.parse(saved.world);
+ assert.equal(w.worldId,receipt.worldId);assert.equal(w.revision,receipt.revision);
+ assert.equal(w.shops.length,1);const shop=w.shops[0];
+ assert.ok(w.nowSeconds>old.nowSeconds,'first registration resets source DTlasttime');
+ assert.ok(w.nowSeconds>=lower&&w.nowSeconds<=upper,'server request time is bounded by actual E call');
+ assert.equal(shop.foundation,w.nowSeconds);assert.equal(shop.lastlogin,w.nowSeconds);
+ assert.equal(shop.time,w.nowSeconds-43200);
+ assert.equal(w.period.disk.live['play.cgi'].mtime,w.nowSeconds);
+ assert.equal(w.period.disk.live['lasttime.cgi'].mtime,w.nowSeconds);
+ assert.equal(Number(w.period.disk.live['play.cgi'].bytes.split('\n')[0].split(',')[0]),w.nowSeconds);
+ assert.deepEqual(w.market,old.market);
+ assert.equal(w.period.settledCount,old.period.settledCount);
+ assert.equal(w.period.lastSettledBoundarySeconds,old.period.lastSettledBoundarySeconds);
+ assert.ok(w.nowSeconds+301>priorSchedule.nextSourceCheckAtSeconds);
+ assert.deepEqual(currentSchedule,{...priorSchedule,generation:receipt.generation,worldRevision:receipt.revision,
+  nextSourceCheckAtSeconds:w.nowSeconds+301,nextSettlementAtSeconds:w.nowSeconds+129600-((w.nowSeconds+10800)%129600)});
+}
 async function call(origin,route,body,cookie){
  const response=await fetch(origin+'/api/account/'+route,{method:body===undefined?'GET':'POST',
   headers:{...(body===undefined?{}:{origin,'content-type':'application/json'}),...(cookie?{cookie}:{})},
@@ -86,10 +109,25 @@ test('E2.12 E3.5 E4.4 actual reviewed D managed capability: durable active catal
  assert.equal((await call(ha.origin,'status')).body.revision,1);
  assert.deepEqual(store.listIntents(),[]);
  await assert.rejects(coordinator.register({request:{},selection:a,body}),{code:'PLATFORM_REGISTRATION_SCOPE_DENIED'});
+ const priorSchedules=[a,b].map(selection=>s.readVerifiedLiveSchedule(admin,selection));
+ if(expectFirstClock)await new Promise(resolve=>setTimeout(resolve,1100));
+ const lower=Math.floor(Date.now()/1000);
  const [ra,rb]=await Promise.all([a,b].map(selection=>coordinator.register({request,selection,body})));
+ const upper=Math.floor(Date.now()/1000);
  for(const [r,h] of [[ra,ha],[rb,hb]]){
   assert.equal(r.state,'committed');assert.equal(r.receipt.shopId,100);
   assert.equal(r.worldId,h.receipt.worldId);assert.equal(r.receipt.generation,2);assert.equal(r.receipt.revision,2);
+ }
+ if(expectFirstClock){
+  for(const [i,selection,registration] of [[0,a,ra],[1,b,rb]]){
+   const schedule=s.readVerifiedLiveSchedule(admin,selection);
+   await assertFirstClock(join(worldRoot,selection.operatingStreetId),priorSchedules[i],schedule,registration.receipt,lower,upper);
+  }
+  const committedBytes=await snapshot(worldRoot);
+  const repeats=await Promise.all([a,b,a,b].map(selection=>coordinator.register({request,selection,body})));
+  assert.deepEqual(repeats,[ra,rb,ra,rb]);
+  assert.deepEqual(await snapshot(worldRoot),committedBytes);
+  t.diagnostic('D119 exact candidate: both server-clock first registrations, committed schedules and parallel receipt replays verified');
  }
  assert.notEqual(ra.operationId,rb.operationId);assert.equal(store.listIntents().length,2);
  assert.deepEqual(resolver.readAuthenticatedBinding({request,operatingStreetId:'street-a'}),
