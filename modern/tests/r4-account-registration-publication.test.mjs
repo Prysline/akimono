@@ -188,6 +188,11 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
      const acquired=await dto();assert.equal(acquired.status,200);
      const target=acquired.body.useOffers.find(o=>o.itemId===78&&o.useId===11);assert.ok(target?.canUse);
      const row=useRow(target);if(!target.singleUseOnly)await row.getByRole('textbox',{name:'自訂數量'}).fill('1');
+     // Current CAS revision is required to isolate unauthenticated ACL denial.
+     const beforeDenied=publisher.status();
+     assert.deepEqual(await call('use',{expectedRevision:5,itemId:78,useId:11,requestedCount:1}),{status:401,body:{ok:false,code:'OWNER_SESSION_DENIED'}});
+     assert.deepEqual(publisher.status(),beforeDenied);
+     assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(prior));
      const committed=await submit(row.getByRole('button',{name:'使用',exact:true}),'use');
      assert.deepEqual(committed.request,{expectedRevision:5,itemId:78,useId:11,requestedCount:1});
      assert.equal(committed.json.revision,6);assert.equal(committed.json.details.shopId,100);assert.equal(committed.json.details.timeSpentSeconds,10800);
@@ -197,12 +202,23 @@ for(const mode of ['registration','discard','sweep','buy','shelf','gift','gift-b
      const after=publisher.read();assert.equal(after.shops[0].job,'cow');assert.equal(after.shops[0].item[77],0);
      assert.equal(after.shops[0].money,prior.shops[0].money);assert.equal(after.shops[0].exp['25'],0);
      assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith(after.nowSeconds+'\t0\t100\t米諾陶洛斯♀的熟練度從 0% 變成 0% 了\n'));
-     assert.equal((await call('use',committed.request)).status,401);
+     // D's existing owner USE boundary checks CAS before resolving the actor.
+     // Distinguish stale anonymous CAS, current anonymous ACL and stale authenticated replay.
+     const committedStatus=publisher.status();
+     assert.deepEqual(await call('use',committed.request),{status:409,body:{ok:false,code:'REVISION_CONFLICT'}});
+     assert.deepEqual(await call('use',{...committed.request,expectedRevision:after.revision}),{status:401,body:{ok:false,code:'OWNER_SESSION_DENIED'}});
+     const replay=await page.evaluate(async body=>{
+      const response=await fetch('/api/account/use',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      return {status:response.status,body:await response.json()};
+     },committed.request);
+     assert.deepEqual(replay,{status:409,body:{ok:false,code:'REVISION_CONFLICT'}});
+     assert.deepEqual(publisher.status(),committedStatus);
+     assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(after));
      const loaded=openStore().loadCommittedAccountState();assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(after));
      assert.deepEqual(loaded.careerProof.commands.at(-1),{kind:'use-item',expectedRevision:5,shopId:100,itemId:78,useId:11,requestedCount:1});
      const reopened=createAccountWorldPublisher({saveStore:openStore(),streetModule,historyPolicy,checkpointStore});
      assert.equal(encodeMemorySnapshot(reopened.read()),encodeMemorySnapshot(after));
-     assert.deepEqual(posts,['register','login','buy','use'].map(route=>'/api/account/'+route));assert.deepEqual(errors,[]);
+     assert.deepEqual(posts,['register','login','buy','use','use'].map(route=>'/api/account/'+route));assert.deepEqual(errors,[]);
      console.log('F81 actual Chromium controlled-clock legal guide acquisition, same revision USE and durable reload verified');
     }finally{await browser.close();}
     return;
