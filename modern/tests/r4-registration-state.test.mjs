@@ -5,6 +5,8 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {reviewRegistrationState,projectRegistrationState} from '../src/original-r4-registration-state.mjs';
+import {projectRegistrationClock} from '../src/original-r4-lifecycle-header.mjs';
+import {firstRegistrationClock} from '../src/original-r4-account-registration-command.mjs';
 const read=p=>normalizeLocalSourceText(readFileSync(new URL(p,import.meta.url),'utf8'));
 const sources={read:read('./original-perl/inc-func.cgi'),write:read('./original-perl/write.cgi'),
   register:read('./original-perl/new.cgi'),membership:read('./original-perl/pinned-membership-user.cgi'),
@@ -82,6 +84,12 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
     assert.equal(result.committable,false);assert.equal(result.worldStateWritten,false);
     assert.deepEqual(result.rawWrittenHeader,p.rawHeader);
     assert.equal(result.lasttimeMtime,p.lasttimeMtime);
+    // Exercise the same source clock contract as the formal first-store
+    // command using all three independently observed Perl registrations.
+    const clock=projectRegistrationClock({lasttime:p.before.lasttime,activeShopCount:p.before.shops.length,observedAtSeconds:p.observedAtSeconds});
+    assert.deepEqual(clock,{observedAtSeconds:p.observedAtSeconds,lasttimeSeconds:p.after.lasttime});
+    assert.equal(clock.lasttimeSeconds,p.lasttimeMtime);
+    assert.ok(Object.isFrozen(clock));
     assert.equal(result.allocatedId,100+i);
     assert.deepEqual(result.sourceOrder,p.after.shops.map(s=>s.id));
     assert.deepEqual(parsePeriodPlay({...codec,bytes:result.afterBytes}),p.after);
@@ -98,4 +106,27 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
   const seed=last.after.shops[0];
   const full={...last.after,nextid:150,shops:Array.from({length:50},(_,i)=>({...seed,id:100+i,name:'owner'+i,shopname:'shop '+i}))};
   assert.throws(()=>projectStableRegistrationPlay({reviewed:token,beforeBytes:serializePeriodPlay({...codec,world:full}),observedAtSeconds:last.observedAtSeconds,identity:last.identity}),/capacity/);
+});
+
+
+test('D131 common registration clock separates observation from simulation without widening formal admission',()=>{
+  const clock={lasttime:2000000,activeShopCount:0,observedAtSeconds:2000061};
+  assert.deepEqual(projectRegistrationClock(clock),{observedAtSeconds:2000061,lasttimeSeconds:2000061});
+  for(const activeShopCount of [1,2,49,50]){
+    assert.deepEqual(projectRegistrationClock({...clock,activeShopCount}),{observedAtSeconds:2000061,lasttimeSeconds:2000000});
+  }
+  assert.deepEqual(projectRegistrationClock({...clock,observedAtSeconds:clock.lasttime}),{observedAtSeconds:2000000,lasttimeSeconds:2000000});
+  for(const invalid of [{lasttime:0},{activeShopCount:-1},{activeShopCount:0.5},{observedAtSeconds:1999999},{observedAtSeconds:Infinity}]){
+    assert.throws(()=>projectRegistrationClock({...clock,...invalid}),/reviewed registration clock/);
+  }
+  const world={nowSeconds:clock.lasttime,shops:[],period:{settledCount:0}};
+  const command={kind:'register-owner',expectedRevision:1,shopId:100,ownerName:'owner',shopName:'source shop',icon:3,sourceIpToken:'ip-'+'a'.repeat(64),observedAtSeconds:clock.observedAtSeconds};
+  assert.equal(firstRegistrationClock({world,command}),clock.observedAtSeconds);
+  const {observedAtSeconds,...historical}=command;
+  assert.equal(firstRegistrationClock({world,command:historical}),world.nowSeconds);
+  assert.equal(firstRegistrationClock({world,command:{kind:'other'}}),world.nowSeconds);
+  assert.throws(()=>firstRegistrationClock({world:{...world,shops:[{id:100}]},command}),/reviewed authority/);
+  assert.throws(()=>firstRegistrationClock({world:{...world,period:{settledCount:1}},command}),/reviewed authority/);
+  assert.throws(()=>firstRegistrationClock({world,command:{...command,observedAtSeconds:world.nowSeconds-1}}),/reviewed authority/);
+  assert.throws(()=>firstRegistrationClock({world,command:{...command,untrustedClock:true}}),/reviewed authority/);
 });
