@@ -58,7 +58,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
     assert.equal(await inert.locator('#credentials').getAttribute('method'),'post');
     assert.equal(await inert.locator('#credentials').getAttribute('action'),'/platform/'+route);
     assert.equal(await inert.getByRole('button',{name:label,exact:true}).isDisabled(),true);
-    assert.equal(await inert.locator('[name=loginName]').getAttribute('pattern'),'[a-z][a-z0-9._-]{2,63}');
+    assert.equal(await inert.locator('[name=loginName]').getAttribute('pattern'),'[a-z][a-z0-9._\\x2d]{2,63}');
    }
   }finally{await withoutJs.close()}
   // Controlled self-signed browser TLS; certificate validation independently
