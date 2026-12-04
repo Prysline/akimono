@@ -1,0 +1,69 @@
+/** B26: owner-scoped read adapter for the original common postal box.
+ * Call only from D's authenticated publisher with one authoritative committed
+ * snapshot (including common files). No local disk, session, clock or CAS.
+ * The envelope is a caller contract, NOT authentication or a new authority. */
+import {reviewPostalViews,projectPostalView} from './original-r4-postal-views.mjs';
+import {countOriginalUnreadIncoming} from './original-r4-letter-box.mjs';
+
+const reviews=new WeakMap();
+const fail=()=>{throw new RangeError('Account postal: trusted committed scope required');};
+const deny=()=>({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+const nat=n=>Number.isSafeInteger(n)&&n>=0;
+const exact=(v,...keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&
+  Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+export function reviewAccountPostal(sources){
+  const source=reviewPostalViews(sources);
+  const token=Object.freeze({committable:false});
+  reviews.set(token,source);
+  return token;
+}
+function context({review,world,actor,common}){
+  const source=reviews.get(review);
+  if(!source||!world||!actor||!Array.isArray(world.shops)||!nat(world.revision)||!nat(world.nowSeconds)||
+     typeof world.worldId!=='string'||!world.worldId||typeof world.streetId!=='string'||!world.streetId||
+     actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.revision!==world.revision||
+     !Number.isSafeInteger(actor.shopId)||actor.shopId<100)fail();
+  const owners=world.shops.filter(s=>s.id===actor.shopId);
+  const shop=owners[0];
+  if(owners.length!==1||shop.status!==1||shop.name!==actor.ownerName||
+     typeof shop.shopname!=='string')fail();
+  if(!common)return null;
+  if(common.worldId!==world.worldId||common.streetId!==world.streetId||
+     common.revision!==world.revision||common.nowSeconds!==world.nowSeconds)fail();
+  const file=common.box;
+  if(!file||file.status==='unknown')return null;
+  let letterBytes;
+  if(file.status==='present'&&exact(file,'status','bytes','mtime')&&typeof file.bytes==='string'&&
+     nat(file.mtime)&&file.mtime<=world.nowSeconds)letterBytes=file.bytes;
+  else if(file.status==='absent'&&exact(file,'status'))letterBytes='';
+  else fail();
+  return {source,letterBytes,nowSeconds:world.nowSeconds,street:world.streetId,
+    actor:{id:shop.id,shopname:shop.shopname},world,shop,common};
+}
+export function projectAccountPostalUnread(input){
+  const c=context(input);
+  if(!c)return deny();
+  return {ok:true,code:'POSTAL_UNREAD_COUNT',revision:c.world.revision,shopId:c.shop.id,
+    unread:countOriginalUnreadIncoming({reviewed:c.source.transactionReview,letterBytes:c.letterBytes,
+      nowSeconds:c.nowSeconds,street:c.street,actor:c.actor})};
+}
+export function projectAccountPostalSent(input){
+  const c=context(input);
+  if(!c)return deny();
+  const directory=c.common.directory;
+  if(!directory||directory.status==='unknown')return deny();
+  if(!exact(directory,'status','towns')||directory.status!=='present'||!Array.isArray(directory.towns))fail();
+  // A complete same-snapshot source directory is supplied by D, never by HTTP.
+  // Check the current active street against the actual committed WorldState.
+  const local=directory.towns.filter(t=>t?.code===c.street);
+  const active=c.world.shops.filter(s=>s.status===1);
+  if(local.length!==1||!Array.isArray(local[0].shops)||local[0].shops.length!==active.length||
+     active.some((s,i)=>local[0].shops[i]?.id!==s.id||local[0].shops[i]?.name!==s.shopname))fail();
+  const view=projectPostalView({review:c.source,view:'sent',letterBytes:c.letterBytes,
+    nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,directory:directory.towns});
+  // Do not expose mutation forms or a submission capability until D integrates
+  // shared delete/send/read into the single CAS/history/HMAC/replay publication.
+  const {forms,links,readCommand,...sent}=view;
+  return {ok:true,code:'POSTAL_SENT_VIEW',revision:c.world.revision,shopId:c.shop.id,
+    submissionAvailable:false,sent};
+}
