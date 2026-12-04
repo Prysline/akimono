@@ -4,7 +4,9 @@ import {mkdtemp,mkdir,readFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
-import {startPlatformHttp,startPlatformServer} from '../../src/platform/platform-http.mjs';
+import {startPlatformHttp,startPlatformServer,createPlatformHttpEndpoint,isPlatformHttpRequest} from '../../src/platform/platform-http.mjs';
+import {createServer as createHttpsServer,request as httpsRequest} from 'node:https';
+import {execFileSync} from 'node:child_process';
 import {request as httpRequest} from 'node:http';
 import {createPlatformService} from '../../src/platform/platform-service.mjs';
 test('E3.7 real master credentials and D managed first registrations survive independent street restart', {timeout:240000},async t=>{
@@ -150,5 +152,63 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const server=await startPlatformServer({publicOrigin,serviceOptions:{authorizeAdministrator:x=>x===admin,
   masterDirectory,masterMode:'open',bindingDirectory,bindingMode:'open',metadataDirectory,metadataMode:'open',worldRoot,runtimePin}});
  try{assert.match(server.origin,/^http:\/\/127\.0\.0\.1:\d+$/)}finally{await server.close()}
+ // A real TLS listener with one shared origin and a separate non-platform
+ // route. Certificate material is ephemeral test-only, never a deployment pin.
+ platform=open('open');
+ const keyPath=join(root,'tls-key.pem'),certPath=join(root,'tls-cert.pem');
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+  '-subj','/CN=platform.example.test','-addext','subjectAltName=DNS:platform.example.test',
+  '-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+ const cert=await readFile(certPath),key=await readFile(keyPath);
+ const endpoint=createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator:id=>id===peer.accountId?admin:null});
+ const ingress=createHttpsServer({key,cert,maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},(req,res)=>{
+  if(isPlatformHttpRequest(req)){void endpoint.handle(req,res);return}
+  res.writeHead(req.url==='/health'?200:404,{'Content-Type':'application/json'});
+  res.end(JSON.stringify({nonPlatform:true}));
+ });
+ ingress.setTimeout(15000,socket=>socket.destroy());
+ ingress.keepAliveTimeout=1000;
+ await new Promise((resolve,reject)=>{ingress.once('error',reject);ingress.listen(0,'127.0.0.1',resolve)});
+ try{
+  const tlsCall=(method,path,{data,session,origin=publicOrigin,host='platform.example.test'}={})=>new Promise((resolve,reject)=>{
+   const payload=data===undefined?null:JSON.stringify(data);
+   const req=httpsRequest({hostname:'127.0.0.1',port:ingress.address().port,servername:'platform.example.test',
+    ca:cert,rejectUnauthorized:true,method,path,headers:{Host:host,Origin:origin,'X-Akimono-Csrf':'1',
+     ...(session?{Cookie:session}:{}),...(payload?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}:{})}},res=>{
+    const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks)),headers:res.headers,authorized:res.socket.authorized}));res.on('error',reject);
+   });req.on('error',reject);req.end(payload);
+  });
+  assert.deepEqual((await tlsCall('GET','/health')).body,{nonPlatform:true});
+  assert.equal((await tlsCall('GET','/api/platform?unknown')).status,404);
+  assert.equal((await tlsCall('GET','/api/platform/unknown')).status,404);
+  const login=await tlsCall('POST','/api/platform/master/login',{data:credentials});
+  assert.equal(login.status,200);assert.equal(login.authorized,true);
+  assert.equal(login.body.accountId,account.accountId);
+  assert.deepEqual(Object.keys(login.body).sort(),['accountId','expiresAt']);
+  const session=login.headers['set-cookie'][0].split(';')[0];
+  assert.match(login.headers['set-cookie'][0],/Secure; HttpOnly; SameSite=Strict/);
+  assert.equal((await tlsCall('POST','/api/platform/street/select',{session,data:a,origin:'https://evil.example'})).status,403);
+  assert.equal((await tlsCall('GET','/api/platform/master',{session,host:'evil.example'})).status,403);
+  assert.equal((await tlsCall('GET','/api/platform/admin/streets',{session})).status,403);
+  const administrator=await tlsCall('POST','/api/platform/master/login',{data:other});
+  assert.equal(administrator.status,200);
+  const adminSession=administrator.headers['set-cookie'][0].split(';')[0];
+  const c={operatingStreetId:'street-c'};
+  assert.equal((await tlsCall('POST','/api/platform/admin/street/serve',{session:adminSession,data:c})).status,200);
+  const repeats=await Promise.all([0,1].map(()=>tlsCall('POST','/api/platform/shop/register',{session,data:{...c,registration:body}})));
+  for(const repeat of repeats){assert.equal(repeat.status,200);assert.deepEqual(repeat.body,thirdBinding)}
+  assert.equal((await tlsCall('POST','/api/platform/street/select',{session:adminSession,data:c})).body.binding,null);
+  assert.equal((await tlsCall('POST','/api/platform/master/logout',{session,data:{}})).status,200);
+  assert.equal((await tlsCall('GET','/api/platform/master',{session})).status,401);
+  endpoint.beginClose();
+  assert.equal((await tlsCall('GET','/api/platform/master',{session:adminSession})).status,503);
+  assert.equal((await tlsCall('GET','/health')).status,200);
+ }finally{
+  endpoint.beginClose();
+  await new Promise((resolve,reject)=>ingress.close(error=>error?reject(error):resolve()));
+  await endpoint.close();
+  platform.close();
+ }
+ t.diagnostic('E3.7.3 verified TLS shared-origin endpoint, persisted binding retry and separate non-platform route; no actual F UI or D actor grant');
  t.diagnostic('real E master credential ledger, opaque sessions, two actual D first registrations, durable binding and restart reconciliation; no D game-session grant or time submission');
 });

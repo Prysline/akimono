@@ -54,7 +54,16 @@ function send(res,status,data){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
  res.end(JSON.stringify(data));
 }
-export async function startPlatformHttp({platform,publicOrigin,resolveAdministrator=()=>null}={}){
+/** F ingress must reserve the raw platform namespace before other routers,
+ * with no URL rewriting. Unknown platform paths are rejected by E itself. */
+export function isPlatformHttpRequest(req){
+ const path=req.url;
+ return typeof path==='string'&&(path==='/api/platform'||path.startsWith('/api/platform/')||path.startsWith('/api/platform?'));
+}
+/** One endpoint instance per platform service. The trusted F ingress owns TLS,
+ * listener bounds/timeouts and non-platform routing; E owns all platform
+ * authentication, admission, dispatch and managed-handle lifecycle. */
+export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator=()=>null}={}){
  const origin=new URL(publicOrigin);
  if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
  const handles=new Map(),buckets=new Map();let inflight=0,adminBusy=false,closing=false,stopPromise,drained;
@@ -162,7 +171,8 @@ export async function startPlatformHttp({platform,publicOrigin,resolveAdministra
    return [200,{operatingStreetId:id,serving:false}];
   }finally{adminBusy=false}
  }
- const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
+ async function handle(req,res){
+  if(closing){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_STOPPING'});req.resume();return}
   if(inflight>=16){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_BUSY'});req.resume();return}
   inflight++;
   try{const [status,data]=await dispatch(req,res);send(res,status,data)}
@@ -171,18 +181,42 @@ export async function startPlatformHttp({platform,publicOrigin,resolveAdministra
    if(!req.complete){res.setHeader('Connection','close');req.resume()}
    send(res,status,{code});
   }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
- });
- server.setTimeout(15000,socket=>socket.destroy());
- server.keepAliveTimeout=1000;
- await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve()})});
+ }
+ function beginClose(){closing=true}
  function close(){
-  if(!stopPromise){closing=true;stopPromise=(async()=>{
-   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+  beginClose();
+  if(!stopPromise)stopPromise=(async()=>{
    // Socket closure is not proof that asynchronous publication finished.
    // Drain disconnected requests before releasing any D handle or ledger.
    if(inflight)await new Promise(resolve=>{drained=resolve});
-   for(const [id,handle] of handles){await handle.close();handles.delete(id)}
-  })()}
+   // A failed street close must not prevent other owned streets from closing.
+   // Retain the uncertain handle and reject shutdown; never delete its lock.
+   const failures=[];
+   for(const [id,handle] of handles){
+    try{await handle.close();handles.delete(id)}catch(error){failures.push(error)}
+   }
+   if(failures.length)throw new AggregateError(failures,'PLATFORM_STREET_CLOSE_FAILED');
+  })();
+  return stopPromise;
+ }
+ return Object.freeze({handle,beginClose,close});
+}
+
+export async function startPlatformHttp(options={}){
+ const endpoint=createPlatformHttpEndpoint(options);
+ const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},endpoint.handle);
+ server.setTimeout(15000,socket=>socket.destroy());
+ server.keepAliveTimeout=1000;
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve()})});
+ let stopPromise;
+ function close(){
+  if(!stopPromise){
+   endpoint.beginClose();
+   stopPromise=(async()=>{
+    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    await endpoint.close();
+   })();
+  }
   return stopPromise;
  }
  return Object.freeze({origin:'http://127.0.0.1:'+server.address().port,close});
