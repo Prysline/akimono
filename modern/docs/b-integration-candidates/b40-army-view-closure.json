@@ -1,0 +1,47 @@
+{
+  "sourceHead": "90fe1ba6d0e142e3719d1c56c7a3cafd5be0a47e",
+  "sourceTree": "5f83ac82ea5145c66ed410899f7759d6caa27566",
+  "previousView": "2dfbbe217034be78e351de460b0514897fefddb1",
+  "files": [
+    {
+      "path": "modern/src/original-r4-army-view.mjs",
+      "sha": "f857e072c7a4e63b910eb60319672616a47680b8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b40-account-army-view.test.mjs",
+      "sha": "fc7d23cea03ee992037ae17137cf16e429e98a07",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-files.mjs",
+      "sha": "c04fd7806b44ab8dfb802874558d7715022abe09",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-view.cgi",
+      "sha": "ed89b1213ec236eb224dac048314be4073c30566",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-army-view-probe.pl",
+      "sha": "d43c164f8d9af866cc4775c31cbc365bb73aec8e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-army-view-source.test.mjs",
+      "sha": "5dc329f5d98e83ddfd02ae85c1d01132f3ec8b89",
+      "mode": "100644"
+    }
+  ]
+}
