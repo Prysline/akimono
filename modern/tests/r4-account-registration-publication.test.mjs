@@ -172,7 +172,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const initial=await dto();assert.equal(initial.status,200);assert.equal(initial.body.revision,3);
      assert.deepEqual(initial.body.ownerArtwork,{shopId:100,icon:body.icon,job:''});
      const ownerArt=page.locator('#account-owner-art');await ownerArt.waitFor({state:'visible'});
-     assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao'+body.icon+'.png','/assets/image/job/job.gif']);
+     assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao'+body.icon+'.png']);
+     const headerJob=page.locator('#account-header-job img');assert.equal(await headerJob.getAttribute('src'),'/assets/image/job/job.gif');await headerJob.evaluate(img=>img.decode());
      assert.equal(publisher.read().nowSeconds,1000000);
      const useRow=o=>page.locator('#account-use-rows .postal-field').filter({has:page.getByText(o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+o.moneyPerUse+' G／次　時間 '+o.timePerUseSeconds+' 秒／次',{exact:true})});
      const careers=initial.body.useOffers.filter(o=>o.itemId===78);assert.equal(careers.length,14);
@@ -210,7 +211,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.deepEqual(careerArt.body.ownerArtwork,{shopId:100,icon:body.icon,job:'cow'});
      await page.locator('#account-owner-home').click();
      await ownerArt.waitFor({state:'visible'});
-     assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao'+body.icon+'.png','/assets/image/job/jobcow.gif']);
+     assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao'+body.icon+'.png']);
+     assert.equal(await headerJob.getAttribute('src'),'/assets/image/job/jobcow.gif');await headerJob.evaluate(img=>img.decode());
      for(const img of await ownerArt.locator('img').all())await img.evaluate(img=>img.decode());
      assert.equal(after.shops[0].money,prior.shops[0].money);assert.equal(after.shops[0].exp['25'],0);
      assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith(after.nowSeconds+'\t0\t100\t米諾陶洛斯♀的熟練度從 0% 變成 0% 了\n'));

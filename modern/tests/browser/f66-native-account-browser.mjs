@@ -242,7 +242,11 @@ try{
   await page.locator('#account-owner').waitFor({state:'visible'});
   await page.locator('#account-shop-art').waitFor({state:'visible'});
   const ownerArt=page.locator('#account-owner-art');await ownerArt.waitFor({state:'visible'});
-  assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao3.png','/assets/image/job/job.gif']);
+  assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao3.png']);
+  const headerJob=page.locator('#account-header-job img');assert.equal(await headerJob.getAttribute('src'),'/assets/image/job/job.gif');await headerJob.evaluate(img=>img.decode());
+  assert.equal(await page.locator('#account-shop-help').isVisible(),true);await page.locator('#account-shop-help img').evaluate(img=>img.decode());
+  assert.equal(await page.locator('#account-shop-shelf-host #account-shelves-rows').count(),1);assert.equal(await page.locator('#account-shop-shelf-host').isVisible(),true);
+  assert.equal(await page.locator('#account-shop-title').innerText(),'● f56 source shop店鋪');
   for(const img of await ownerArt.locator('img').all())await img.evaluate(x=>x.decode());
   for(const img of await page.locator('#account-shop-art img[data-account-raster]').all())await img.evaluate(x=>x.decode());
   assert.equal(await page.locator('#account-scene-items img').count(),0);
@@ -516,6 +520,9 @@ try{
   assert.equal(await page.locator('#account-use-rows [data-account-item-id="79"]').first().evaluate(el=>document.activeElement===el),true);
   assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
   await ownerNav(page,'self','account-shop-scene');
+  const shopEvents=page.locator('#account-shop-events');const shopTopic=await page.evaluate(async()=>await(await fetch('/api/account/news/topic')).json());
+  await shopEvents.locator('.account-news-rows').waitFor();assert.equal(await shopEvents.locator('.account-news-row').count(),shopTopic.news.rows.length||1);await assertSafeNewsRows(shopEvents,shopTopic.news);
+  assert.equal(await page.locator('#account-shop-shelf-host #account-shelves-rows').count(),1);
   const visualDir=process.env.F122_VISUAL_DIR;
   if(visualDir){
    await mkdir(visualDir,{recursive:true});
@@ -524,6 +531,10 @@ try{
     await page.setViewportSize({width,height});
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:join(visualDir,label+'-'+name+'-entry.png')});
+    await page.screenshot({path:join(visualDir,label+'-'+name+'-full-shop.png'),fullPage:true});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const geometry=await page.locator('#account-shop-scene').evaluate(el=>{const scene=el.querySelector('.shop-c-frame').getBoundingClientRect(),facts=el.querySelector('.account-shop-facts').getBoundingClientRect();return {width:scene.width,height:scene.height,sideBySide:facts.left>=scene.right,stacked:facts.top>=scene.bottom}});
+    assert.equal(geometry.width,304);assert.equal(geometry.height,192);assert.equal(name==='desktop'?geometry.sideBySide:geometry.stacked,true);
     await page.locator('#account-shop-scene').scrollIntoViewIfNeeded();
     await page.locator('#account-shop-scene').screenshot({path:join(visualDir,label+'-'+name+'-scene.png')});
     assert.equal(await sceneGift.isVisible(),true);
@@ -774,7 +785,8 @@ try{
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   assert.equal(await page.locator('#account-owner-header').isVisible(),false);
   assert.equal(await page.locator('#account-status-shop').textContent(),'');
-  assert.equal(await page.locator('#account-owner-art img,#account-balance-art img').count(),0);
+  assert.equal(await page.locator('#account-owner-art img,#account-balance-art img,#account-header-job img').count(),0);
+  assert.equal(await page.locator('#account-shop-events').textContent(),'');
   assert.equal(await page.locator('#account-scene-bags img').count(),0);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
   assert.equal(await page.locator('#account-army-panel').isVisible(),false);assert.equal(await page.locator('#account-army-panel').innerText(),'');

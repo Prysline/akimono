@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
 </head>
 <body><main class="shell">
-<header class="site-heading"><h1>商人物語 <span class="town-name">標準街</span></h1>
+<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><h1>商人物語 <span class="town-name">標準街</span></h1>
 <nav id="account-menu" class="menu-main" aria-label="原版主選單" hidden>
 <button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【施設】</button><button type="button" data-account-group="social">【交流】</button>
 </nav>
@@ -71,7 +71,8 @@
 <small>請避免容易被視為破壞遊戲秩序的名稱，並使用他人難以猜測的密碼。隨機頭像預選尚待伺服器來源介面。</small>
 </section></div></div>
 <div id="account-owner" hidden>
-<div data-account-page="shop"><h3 class="section-title">● 店內</h3>
+<div data-account-page="shop"><h3 id="account-shop-title" class="section-title">● 店內</h3>
+<div id="account-shop-help" class="account-shop-help" hidden><img width="48" height="48" alt="小幫手" data-account-help-raster><div>小幫手：很高興見到你，我是店裡的小幫手。<br>店長，那麼接下來，看過<button id="account-shop-guide" class="text-link" type="button">［遊戲遊玩］</button>了嗎？</div></div>
 <div id="account-shop-scene" class="shop-c-overview">
 <section id="account-shop-art" class="shop-c-view" aria-label="C 版店內場景" hidden>
 <div class="shop-c-view-header"><span>店內場景</span></div><div class="shop-c-scroll"><div class="shop-c-frame">
@@ -87,8 +88,18 @@
 <div id="account-scene-gold" class="shop-c-gold" aria-hidden="true"></div>
 <button id="account-scene-bags" class="shop-c-bags" type="button" aria-label="打掃" title="打掃" hidden disabled></button>
 </div></div></section>
-<div class="shop-c-overview-info account-shop-info"><h4>店家資訊</h4><div id="account-owner-art" class="account-identity-art" hidden></div><p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p></div>
+<div class="shop-c-overview-info account-shop-info">
+<table class="account-shop-facts" aria-label="店家資訊"><tbody>
+<tr><td class="account-shop-portrait"><div id="account-owner-art" class="account-identity-art" hidden></div></td><td><div id="account-shop-rank" hidden></div><strong id="account-shop-name"></strong><small id="account-owner-name"></small></td></tr>
+<tr><th scope="row">資金</th><td id="account-money"></td></tr>
+<tr><th scope="row">時間</th><td id="account-time"></td></tr>
+<tr id="account-shop-popularity-row" hidden><th scope="row">人氣</th><td id="account-shop-popularity"></td></tr>
+<tr id="account-shop-garbage-row" hidden><th scope="row">垃圾</th><td id="account-shop-garbage"></td></tr>
+<tr><th scope="row">評論</th><td class="muted">修改評論尚未開放</td></tr>
+</tbody></table></div>
 </div>
+<section id="account-shop-shelf-host" class="account-shop-shelf-host" hidden><h3 id="account-shop-shelf-title" class="account-shop-section-title">● 展示架</h3></section>
+<section id="account-shop-events" class="account-shop-events" hidden aria-live="polite"></section>
 </div>
 <div data-account-page="streets"><h3 class="section-title">● 商店街</h3><button id="account-street-lists-open" type="button" disabled>商店街</button>
 <section id="account-street-lists-panel" hidden aria-live="polite"></section></div>
@@ -125,7 +136,7 @@
 <div data-account-page="use"><section id="account-use-result" hidden aria-live="polite"></section>
 <section id="account-use" hidden><h3 class="section-title">● 物品使用</h3><button id="account-use-back" type="button" hidden>返回倉庫</button><div id="account-use-rows"></div></section></div>
 <div data-account-page="item"><section id="account-item-detail" class="account-full-item-detail" hidden></section></div>
-<div data-account-page="shelves"><section id="account-shelves" hidden><h3 class="section-title">● 展示架</h3><div id="account-shelves-rows"></div></section></div>
+<div data-account-page="shelves"><section id="account-shelves" hidden><h3 class="section-title">● 展示架</h3><div id="account-shelves-home"><div id="account-shelves-rows"></div></div></section></div>
 <div data-account-page="balance"><section id="account-balance" hidden><h3 class="section-title">● 收支／店舖情報</h3><div id="account-balance-art" class="account-identity-art" hidden></div><div id="account-balance-rows"></div></section></div>
 <p class="muted">其餘外部設施及完整經營介面尚未開放。</p>
 </div>

@@ -599,3 +599,51 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 
 .account-identity-art{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:4px 0}
 .account-identity-art img{display:block;object-fit:contain;image-rendering:pixelated;flex:none}
+
+/* F144 — exact design archive main.html/main-empty.html/main-full.html and theme.css.
+ * Native view: compact transparent center composition, not the old bordered dashboard.
+ * 304x192 scene + 29px mailbox margin, adjacent original-style facts, then the
+ * same authenticated shelf renderer and topic event read. No preview fixture state. */
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .shell{width:min(100%,800px);min-width:0;max-width:none}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:8px;max-width:640px;margin:0 auto;padding:4px 0 8px;text-align:left}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading h1{grid-column:2;padding:0;font-size:13px;font-weight:400;text-align:left}
+body[data-account-native="1"] #account-header-job:not([hidden]){grid-column:1;grid-row:1/5;float:none;margin:0;align-self:start}
+body[data-account-native="1"] #account-header-job img{display:block;width:32px;height:48px;image-rendering:pixelated;object-fit:contain}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-menu,
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-submenu,
+body[data-account-native="1"] #account-owner-header{grid-column:2;justify-content:flex-start;padding:2px 0}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-menu{grid-row:1}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .subgroup{justify-content:flex-start}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-submenu{font-size:13px}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-submenu button{min-height:22px}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .street-home{border:0;background:transparent;padding:0;text-align:center}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-notice{font-size:12px;margin:4px 0}
+body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-refresh{font-size:12px;margin:0 0 6px}
+body[data-account-native="1"]:has([data-account-page="shop"]:not([hidden])) #account-owner-header .status-scroll{display:none}
+body[data-account-native="1"] [data-account-page="shop"]{text-align:center;padding:4px 0}
+body[data-account-native="1"] #account-shop-title{background:none;border:0;text-align:center;padding:0;margin:0 0 16px;font-size:15px}
+body[data-account-native="1"] #account-shop-title::before{content:none}
+.account-shop-help{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;text-align:left;margin:12px auto 18px;background:#F0E9DB;border:2px solid #b8ad9d;padding:2px 6px;font-size:14px}
+.account-shop-help img{flex:none;object-fit:contain;image-rendering:pixelated}
+body[data-account-native="1"] #account-shop-scene{align-items:center;gap:2px;justify-content:center;margin:0 auto 16px}
+body[data-account-native="1"] #account-shop-art{margin:0;overflow:visible}
+body[data-account-native="1"] #account-shop-art .shop-c-view-header{display:none}
+body[data-account-native="1"] #account-shop-art .shop-c-stock button{background:transparent;border:0;color:transparent}
+body[data-account-native="1"] #account-shop-art .shop-c-empty{font-size:11px;background:#F0E9DBcc;width:fit-content;margin:auto;padding:0 3px}
+body[data-account-native="1"] .account-shop-info{border:0;padding:0;width:278px;max-width:100%}
+.account-shop-facts{width:100%;font-size:14px;border-spacing:2px}
+.account-shop-facts td,.account-shop-facts th{padding:2px 5px;text-align:left}
+.account-shop-facts th{background:#4D5B42;color:#f2eadd;font-weight:400;width:1%;white-space:nowrap}
+.account-shop-portrait{width:48px;padding:0!important}
+.account-shop-portrait .account-identity-art{padding:0}
+.account-shop-facts small{display:block;font-size:11px;color:#665d50}
+.account-shop-facts #account-shop-name{display:block}
+.account-shop-section-title,.account-shop-events h3{font-size:15px;font-weight:400;text-align:center;margin:16px 0}
+.account-shop-shelf-host{overflow-x:auto}
+.account-shop-shelf-host #account-shelves-rows{width:max-content;min-width:min(100%,340px);max-width:none;margin:auto}
+.account-shop-shelf-host #account-shelves-rows table{font-size:14px;white-space:nowrap;border-spacing:2px;max-width:none}
+.account-shop-shelf-host #account-shelves-rows table th{background:#4D5B42;color:#f2eadd;font-weight:400;padding:4px 7px}
+.account-shop-shelf-host #account-shelves-rows table td{padding:3px 6px}
+.account-shop-shelf-host #account-shelves-rows>p{font-size:12px;margin:0 0 8px}
+.account-shop-events .account-news-rows{display:inline-block;max-width:100%;border:2px solid #b8ad9d;background:#F0E9DB;text-align:left;padding:3px 6px}
+@media(max-width:640px){body[data-account-native="1"] #account-shop-scene{flex-direction:column;gap:12px}body[data-account-native="1"] .account-shop-info{width:min(100%,333px)}body[data-account-native="1"] #account-submenu button,body[data-account-native="1"] #account-menu button{min-height:40px}body[data-account-native="1"] .account-shop-help{font-size:13px}.account-shop-shelf-host #account-shelves-rows table button{min-height:44px}.account-shop-shelf-host #account-shelves-rows table{font-size:13px}}

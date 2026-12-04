@@ -30,6 +30,10 @@ function selectOwnerPage(page){
 function paintOwnerPages(){
  const separate=approvedScene&&mode==='owner';
  const brand=$('account-street-brand');if(brand)brand.hidden=separate;
+ const shopHost=$('account-shop-shelf-host'),shelfHome=$('account-shelves-home'),rows=$('account-shelves-rows');
+ if(shopHost&&shelfHome&&rows){const inShop=separate&&accountPage==='shop'&&!$('account-shelves').hidden;shopHost.hidden=!inShop;const host=inShop?shopHost:shelfHome;if(rows.parentNode!==host)host.append(rows);}
+ const helper=$('account-shop-help');if(helper)helper.hidden=!separate;
+ const guide=$('account-shop-guide');if(guide)guide.disabled=pending||mode!=='owner';
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
  for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=separate&&pane.dataset.accountSharedPage!==accountPage;
  const location=$('account-page-location');
@@ -62,6 +66,7 @@ function paintAccountNavigation(){
  for(const button of $('account-scene-items')?.querySelectorAll('button')??[])button.disabled=pending||mode!=='owner';
  for(const link of $('account-warehouse-rows')?.querySelectorAll('.account-full-item-link')??[])link.hidden=!approvedScene;
  paintOwnerPages();mountAccountItemArt();
+ if(approvedScene&&mode==='owner'&&!pending&&accountPage==='shop'&&revision!==null)void showAccountShopEvents();
 }
 function goAccountTarget(id){
  const target=$(id);if(!target||pending||mode==='unknown'||target.hidden||target.disabled===true)return;
@@ -78,6 +83,7 @@ $('account-submenu')?.addEventListener('click',e=>{
  goAccountTarget(accountNavTarget(button));
 });
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
+$('account-shop-guide')?.addEventListener('click',()=>goAccountTarget('account-library-open'));
 $('account-scene-stock')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
 $('account-use-open')?.addEventListener('click',()=>goAccountTarget('account-use'));
 $('account-use-back')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
@@ -89,6 +95,8 @@ let approvedScene=false;
 if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(response=>{
  if(!response.ok||response.headers.get('x-akimono-approved-raster-manifest')!=='1')return;
  approvedScene=true;
+ document.body?.setAttribute('data-account-native','1');
+ const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
  if(mode==='owner'&&sceneCommerce)renderAccountScene(sceneCommerce);
@@ -129,17 +137,24 @@ function renderAccountIdentityArtwork(commerce){
  const art=commerce?.ownerArtwork;
  const known=approvedScene&&mode==='owner'&&art&&Number.isSafeInteger(art.icon)&&art.icon>=1&&art.icon<=25&&
   ['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(art.job);
+ const header=$('account-header-job');if(header){header.replaceChildren();header.hidden=!known;}
  for(const id of ['account-owner-art','account-balance-art']){
   const host=$(id);if(!host)continue;
   host.replaceChildren();host.hidden=!known;
   if(!known)continue;
   const portrait=element('img');portrait.src='/assets/image/kao/kao'+art.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt='店主頭像';
   const job=element('img');job.src='/assets/image/job/job'+art.job+'.gif';job.width=32;job.height=48;job.alt=commerce.balance?.jobName??'職業圖像';
-  host.append(portrait,job);
+  host.append(portrait);if(id==='account-owner-art'&&header)header.append(job);else host.append(job);
  }
 }
 function renderAccountScene(commerce){
  sceneCommerce=commerce;renderAccountIdentityArtwork(commerce);
+ const title=$('account-shop-title');if(title)title.textContent='● '+commerce.shop.shopName+'店鋪';
+ const b=commerce.balance,full=b?.source==='r4-frozen-inc-info-owner.v1';
+ for(const [id,value] of [['account-shop-rank',full?'RANK '+b.rankPosition:null],['account-shop-popularity',full?String(b.rank)+'（來源數值）':null],['account-shop-garbage',full?String(b.garbage)+'（來源數值）':null]]){
+  const el=$(id);if(el){el.textContent=value??'';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=value===null;}
+ }
+ const shelfTitle=$('account-shop-shelf-title');if(shelfTitle)shelfTitle.textContent='● 展示架'+(commerce.showcase?'：現在'+commerce.showcase.rows.length+'個':'')+(commerce.showcase&&b?'：維護費 '+moneyText(b.shelfMaintenance):'');
  if(!approvedScene||!$('account-scene-items'))return;
  const items=$('account-scene-items'),gold=$('account-scene-gold'),garbage=$('account-scene-bags');
  items.replaceChildren();gold.replaceChildren();garbage.replaceChildren();
@@ -339,6 +354,28 @@ function appendSourceNewsText(parent,message){
  if(stack.length!==1||/[<>]/.test(tail)){literal();return;}
  if(tail)root.append(document.createTextNode(tail));
  parent.append(root);
+}
+// Native main page uses the existing authenticated, revision-checked topic read.
+ // Its request state is independent of the newspaper page and never submits a command.
+let shopEventRequest=0,shopEventKey=null;
+async function showAccountShopEvents(){
+ const panel=$('account-shop-events');if(!panel||mode!=='owner'||pending||revision===null)return;
+ const key=ownerId+':'+revision;if(shopEventKey===key)return;
+ shopEventKey=key;const request=++shopEventRequest,expected=revision,actor=ownerId;
+ panel.hidden=false;panel.replaceChildren(element('h3',sceneCommerce?.shop.shopName+'的事件'),element('p','讀取店舖事件…'));
+ const v=await api.news({guest:false,topic:true,filters:{}});
+ if(request!==shopEventRequest||mode!=='owner'||ownerId!==actor||revision!==expected)return;
+ if(v.kind!=='ok'||v.revision!==expected){panel.replaceChildren(element('h3',sceneCommerce?.shop.shopName+'的事件'),element('p','店舖事件狀態未能確認。'));return;}
+ panel.replaceChildren(element('h3',sceneCommerce.shop.shopName+'的事件'));
+ const rows=element('div');rows.className='account-news-rows';
+ for(const r of v.rows.length?v.rows:[v.emptyRow]){
+  const line=element('div');line.className='account-news-row account-news-'+r.kind;
+  const message=element(r.kind==='action'&&!r.private?'strong':'span');message.className='account-news-message';appendSourceNewsText(message,r.message);
+  if(r.private)line.append(message,document.createTextNode('('+r.label+')'));
+  else{line.append(element('small',r.timeLabel+' '));if(r.label)line.append(element('span','['+r.label+']'));line.append(message);}
+  rows.append(line);
+ }
+ panel.append(rows);
 }
 async function showNews(topic=false,filters={}){
  if(pending||mode==='unknown'||(topic&&mode!=='owner'))return;
@@ -814,6 +851,9 @@ function ownerView(shop,offer,clock){
 }
 function hideOwner(){
  clearAccountItemPage();renderAccountIdentityArtwork(null);
+ shopEventRequest++;shopEventKey=null;const shopEvents=$('account-shop-events');if(shopEvents){shopEvents.hidden=true;shopEvents.replaceChildren();}
+ for(const id of ['account-shop-rank','account-shop-popularity','account-shop-garbage']){const el=$(id);if(el){el.textContent='';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=true;}}
+ const title=$('account-shop-title');if(title)title.textContent='● 店內';const shelfTitle=$('account-shop-shelf-title');if(shelfTitle)shelfTitle.textContent='● 展示架';
  sceneCommerce=null;for(const id of ['account-scene-items','account-scene-gold','account-scene-bags'])$(id)?.replaceChildren();
  if($('account-scene-bags'))$('account-scene-bags').hidden=true;
  for(const id of ['account-status-shop','account-status-money','account-status-time'])if($(id))$(id).textContent='';
