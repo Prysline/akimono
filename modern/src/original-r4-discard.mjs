@@ -2,6 +2,7 @@
  * Caller supplies only requested count; all prices/caps/flags are reviewed sources.
  * No external guild money or account authentication is manufactured. */
 import {createHash} from 'node:crypto';
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 import {validateSourceSparseMarket} from './original-admin-world-bootstrap.mjs';
 const pins={formSource:'714e623b9fd1f40ce7c51b89503d2a801330f1bb',submitSource:'ded6d1efc44003b000e4f76562c6eb4ddcda4b29',calcSource:'586354a9a300e26d0e12a4efa512fa25760e3197',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',writeSource:'203f33b37511e838800a45b84183af98fcf46e4c',logSource:'0f9143c49d1552233f27754e3937e1cdc2740f0a'};
@@ -23,9 +24,10 @@ export function reviewOriginalDiscard(sources,{stableSingleSource=false}={}){
   const reviewed=Object.freeze({items:Object.freeze(items),...(stableSingleSource?{stableSingleSource:true}:{})});reviews.add(reviewed);return reviewed;
 }
 const validShopId=(reviewed,id)=>reviewed.stableSingleSource===true?Number.isSafeInteger(id)&&id>=100:id===1;
-export function listOriginalDiscardOffers({reviewed,world}){
+export function listOriginalDiscardOffers({reviewed,world,ownerId=null}){
   if(!reviews.has(reviewed))fail('source review required');
-  const shop=world?.shops?.length===1?world.shops[0]:null;
+  if(ownerId!==null&&reviewed.stableSingleSource!==true)return [];
+  const shop=selectOriginalOwnerReadShop({world,ownerId});
   if(shop?.status!==1||!validShopId(reviewed,shop.id))return [];
   return reviewed.items.filter(item=>safe(shop.item?.[item.id-1])&&shop.item[item.id-1]>0&&!item.flag.includes('t')).map(item=>{
     const owned=shop.item[item.id-1],human=item.flag.includes('h'),options=[];

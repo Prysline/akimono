@@ -802,7 +802,27 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  // Detached read-only fixture makes the per-actor row values distinguishable.
  // The real source authority above is not edited or committed by these reads.
  const detached=structuredClone(world);detached.shops[0].item[0]=2;detached.shops[1].item[0]=3;detached.shops[0].showcase[0]=1;detached.shops[0].price[0]=100;detached.shops[1].showcase[0]=1;detached.shops[1].price[0]=200;
+ // D158: read-only item discard and sweep must select the actor in the
+ // complete street, with request NOW_TIME used only for the latter.
+ const actionReadStreet=createStandardStreetModule({...opts,enableReviewedDiscard:true,enableReviewedSweep:true,
+   originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi'),
+   originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')});
+ detached.shops[0].trush=10000;detached.shops[0].time=observedAtSeconds-3599;
+ detached.shops[1].trush=300000;detached.shops[1].time=observedAtSeconds-7200;
  const detachedBefore=encodeMemorySnapshot(detached);
+ assert.deepEqual(actionReadStreet.listDiscardOffers(detached),[]);
+ assert.deepEqual(actionReadStreet.listDiscardOffers(detached,{ownerId:999}),[]);
+ assert.equal(actionReadStreet.listDiscardOffers(detached,{ownerId:100}).find(o=>o.itemId===1).owned,2);
+ assert.equal(actionReadStreet.listDiscardOffers(detached,{ownerId:101}).find(o=>o.itemId===1).owned,3);
+ assert.equal(actionReadStreet.describeSweep(detached),null);
+ assert.equal(actionReadStreet.describeSweep(detached,{ownerId:999,observedAtSeconds}),null);
+ assert.throws(()=>actionReadStreet.describeSweep(detached,{ownerId:101}),/trusted request clock/);
+ assert.throws(()=>actionReadStreet.describeSweep(detached,{ownerId:101,observedAtSeconds:999999}),/trusted request clock/);
+ assert.deepEqual([actionReadStreet.describeSweep(detached,{ownerId:100,observedAtSeconds}).garbage,actionReadStreet.describeSweep(detached,{ownerId:100,observedAtSeconds}).canSweep],[10000,false]);
+ assert.deepEqual([actionReadStreet.describeSweep(detached,{ownerId:101,observedAtSeconds}).garbage,actionReadStreet.describeSweep(detached,{ownerId:101,observedAtSeconds}).availableHours,actionReadStreet.describeSweep(detached,{ownerId:101,observedAtSeconds}).canSweep],[300000,2,true]);
+ for(const command of [{kind:'discard-item',shopId:101,itemId:1,count:1},{kind:'sweep-shop',shopId:101,requestedHours:1}]){
+   const result=applyGameCommand({world,streetModule:actionReadStreet,command:{...command,expectedRevision:world.revision}});assert.equal(result.ok,false);
+ }
  const rows0=readStreet.describeWarehouse(detached,{ownerId:100}).rows,rows1=readStreet.describeWarehouse(detached,{ownerId:101}).rows;
  assert.equal(rows0.find(r=>r.itemId===1).count,2);assert.equal(rows1.find(r=>r.itemId===1).count,3);
  assert.equal(rows0.find(r=>r.itemId===1).displayedStock,5);assert.equal(rows1.find(r=>r.itemId===1).displayedStock,5);
