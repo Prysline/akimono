@@ -45,7 +45,9 @@ function context({reviewed,world,armyBytes,shopId}){
     riot:army.riotIds.includes(shopId),now:world.nowSeconds};
 }
 export function describeR4ArmyConflict(input){
-  const {shop,town,events,count,riot,now}=context(input);
+  return conflictQuote(context(input));
+}
+function conflictQuote({shop,town,events,count,riot,now}){
   const stockTimeSeconds=Math.min(now-shop.time,259200);
   // Original view: ArmyRebel iff current army, no rebel and not leader.
   // ArmyAction has BOTH side forms if current army, active rebel, not riot.
@@ -61,10 +63,13 @@ export function projectR4ArmyConflictCommand({reviewed,world,armyBytes,command,r
      command.expectedRevision!==world?.revision||typeof requireFacility!=='boolean')
     fail('exact command/revision required');
   const input={reviewed,world,armyBytes,shopId:command.shopId};
-  const {ids,shop,town,events,army,count,riot,now}=context(input);
+  return applyConflict({reviewed,world,command,ctx:context(input),requireFacility});
+}
+function applyConflict({reviewed,world,command,ctx,requireFacility}){
+  const {ids,shop,town,events,army,count,riot,now}=ctx;
   const start=command.kind==='start-rebellion',join=command.kind==='join-rebellion';
   if(requireFacility){
-    const q=describeR4ArmyConflict(input);
+    const q=conflictQuote(ctx);
     if(!(start?q.canStart:join?q.canJoin:q.canDispatch))fail('facility eligibility');
   }
   if((start||join)&&command.confirmation!=='rebel')fail('source confirmation required');
@@ -95,4 +100,59 @@ export function projectR4ArmyConflictCommand({reviewed,world,armyBytes,command,r
     timeSeconds,armyBefore:count,armyAfter:start||join?count:0,logs});
   return Object.freeze({source:reviewed.source,committable:false,shops:world.shops.map(s=>s.id===shop.id?{...structuredClone(s),time}:structuredClone(s)),
     town:nextTown,eventState,armyBytes:bytes,receipt});
+}
+
+// Normal stable-owner boundary. The D publisher must supply the committed
+// world, file provenance, authenticated actor and actual source command clock.
+// Never accept these from the request body or synthesize a second world.
+const exactData=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{
+  const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value');
+});
+export function parseAccountArmyConflictCommand(body){
+  if(!exactData(body,['expectedRevision','command'])||!safe(body.expectedRevision))fail('request envelope');
+  const c=body.command;
+  if(!plain(c)||!kinds.includes(c.kind)||!exactData(c,c.kind==='dispatch-guard'?['kind']:['kind','confirmation'])||
+    (c.kind!=='dispatch-guard'&&c.confirmation!=='rebel'))fail('normal conflict command');
+  return structuredClone(body);
+}
+function accountContext({reviewed,world,actor,armyFile,observedAtSeconds}){
+  if(!reviews.has(reviewed))fail('source review required');
+  if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||
+    !safe(world.revision)||!safe(world.nowSeconds)||!safe(observedAtSeconds)||observedAtSeconds<world.nowSeconds||!safe(observedAtSeconds+259200)||
+    !Array.isArray(world.shops)||!world.shops.length||world.shops.length>100||
+    world.shops.some(s=>!plain(s)||!safe(s.id)||s.id===0||!safe(s.status))||
+    new Set(world.shops.map(s=>s.id)).size!==world.shops.length)fail('full current street and source clock required');
+  if(!actor||actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
+    !safe(actor.shopId)||actor.shopId<100||typeof actor.ownerName!=='string')fail('trusted stable actor required');
+  const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
+  if(!shop||!safe(shop.time)||typeof shop.shopname!=='string'||!shop.shopname||/[\r\n\t]/.test(shop.shopname))fail('active owner row required');
+  const {town,eventState:events}=world.period??{};
+  if(!exact(town,townKeys)||Object.values(town).some(n=>!safe(n)))fail('explicit source town required');
+  if(!plain(events)||Object.values(events).some(n=>!safe(n)))fail('explicit current events required');
+  const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&
+    typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime)&&armyFile.mtime<=observedAtSeconds;
+  const absent=exactData(armyFile,['status'])&&armyFile.status==='absent';
+  if(!present&&!absent)fail('explicit current army file authority required');
+  const ids=active.map(s=>s.id),army=parseArmyFile(present?armyFile.bytes:'\n\n',ids);
+  return {ids,shop,town,events,army,count:army.armyById[shop.id]??0,riot:army.riotIds.includes(shop.id),now:observedAtSeconds};
+}
+export function describeAccountArmyConflict(input){
+  return {...conflictQuote(accountContext(input)),submissionAvailable:false};
+}
+export function materializeAccountArmyConflictEffect(input={}){
+  const {expectedRevision,command}=parseAccountArmyConflictCommand(input.body);
+  if(expectedRevision!==input.world?.revision)fail('exact revision required');
+  const ctx=accountContext(input),{shop,town}=ctx;
+  const r=applyConflict({reviewed:input.reviewed,world:input.world,command,ctx,requireFacility:true});
+  const msg=(key,...args)=>({key,args});
+  // Source l() calls and log levels, including level 3, not a guessed
+  // translation. Leader dispatch has no PushLog in the original handler.
+  let logCalls=[];
+  if(command.kind==='start-rebellion')logCalls=[[2,0,msg('%1の指揮で%2',shop.shopname,msg('ドワーフ兵士が武装蜂起。反乱が始まりました！'))]];
+  else if(command.kind==='join-rebellion')logCalls=[[3,0,msg('%1が%2',shop.shopname,msg('反乱に呼応し，参戦しました！'))]];
+  else if(town.leader!==shop.id)logCalls=[[3,0,msg('%1は領主に味方し，義勇兵を派遣しました。',shop.shopname)]];
+  const receipt={...r.receipt};delete receipt.logs;
+  return {committable:false,expectedRevision,expectedArmyFile:structuredClone(input.armyFile),shops:r.shops,town:r.town,eventState:r.eventState,
+    armyWrite:{bytes:r.armyBytes},dataWrite:true,logCalls,receipt,
+    stages:[...(logCalls.length?['push-log']:[]),'army-stage','renew-log','data-write','commit-request','unlock']};
 }

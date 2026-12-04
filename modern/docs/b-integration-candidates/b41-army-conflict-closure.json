@@ -1,0 +1,67 @@
+{
+  "sourceHead": "088c85592c26eba45fe4575025528cce61984723",
+  "sourceTree": "f8c52f530f999e6d1513622393ef6d480b1f96ea",
+  "previousConflict": "1227a04a33db656a9c5085d9b07b3c16bfcbdb99",
+  "files": [
+    {
+      "path": "modern/src/original-r4-army-conflict.mjs",
+      "sha": "2085683e61c10606120032c86f752fcb9e754b78",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b41-account-army-conflict-effect.test.mjs",
+      "sha": "db798cc0fbae5e261709daf30025331b32672d87",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-files.mjs",
+      "sha": "c04fd7806b44ab8dfb802874558d7715022abe09",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-view.mjs",
+      "sha": "f857e072c7a4e63b910eb60319672616a47680b8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-personnel.mjs",
+      "sha": "bad80ea4b32089e9a60af2622e7b4f5f31132fce",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-view.cgi",
+      "sha": "ed89b1213ec236eb224dac048314be4073c30566",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-s.cgi",
+      "sha": "6f457b78f530e37aa0ff4074358a57797f5087e2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army.cgi",
+      "sha": "cd29bcbfe52bac84794c4c79426bd559d7616d85",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-army-conflict-probe.pl",
+      "sha": "953ae24c12a2bc2fa80a289a2d65159685820c6a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-army-conflict-source.test.mjs",
+      "sha": "73085c2a358272cd61c08fd8871a79cdb060c275",
+      "mode": "100644"
+    }
+  ]
+}
