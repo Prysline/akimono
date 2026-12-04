@@ -50,3 +50,7 @@ F129.1 主帳號表單無 JS 時提交 disabled，預設 POST 而非 GET；登�
 
 ## F132 — native full item detail candidate
 - Source-backed warehouse inline detail and scene hotspot preserved; explicit full detail pane reuses the validated same-revision product rows and frozen ITEM description. Separate native pane, back to warehouse, mobile 44px back button, clear on refresh/exit. Existing approved item raster reused, no new asset entries or fake data. Browser adds #79 source fields, image decode, 390px width, back/clear and revision/POST invariance; requests mobile item detail capture. Pending exact CI and actual screenshot review; original ZIP still unavailable.
+
+
+## F134 — native warehouse / USE page separation (candidate)
+- Preserve five primary categories; add explicit USE under self and warehouse navigation, with independent native pane, back action and mobile touch target. All existing source-backed options, inputs, item art and committed result rendering retained; no new capability, no simulated result, no changed POST. Legacy narrow capability remains flat. True Chromium adds navigation and state invariance assertions and retains all earlier actions; exact CI pending. Minimal layout selection, not original ZIP pixel verification.

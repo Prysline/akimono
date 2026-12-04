@@ -188,7 +188,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const prior=publisher.read();assert.equal(prior.revision,5);assert.equal(prior.shops[0].item[77],1);
      const acquired=await dto();assert.equal(acquired.status,200);
      const target=acquired.body.useOffers.find(o=>o.itemId===78&&o.useId===11);assert.ok(target?.canUse);
-     await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-warehouse"]').click();
+     await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-use"]').click();
+     assert.equal(await page.locator('#account-use').isVisible(),true);
      const row=useRow(target);if(!target.singleUseOnly)await row.getByRole('textbox',{name:'自訂數量'}).fill('1');
      // Current CAS revision is required to isolate unauthenticated ACL denial.
      const beforeDenied=publisher.status();

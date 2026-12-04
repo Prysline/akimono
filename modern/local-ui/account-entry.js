@@ -16,7 +16,7 @@ function clearSecrets(){
 // Presentation only: reuse the authenticated renderer and existing actions.
 let accountGroup='self',accountPage='shop';
 const accountPages=Object.freeze({
- shop:['self','店內'],stock:['self','倉庫'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
+ shop:['self','店內'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
  market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
 });
 function ownerPageFor(target){
@@ -53,6 +53,9 @@ function paintAccountNavigation(){
    button.classList.toggle('selected',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   }
  }
+ for(const [id,target] of [['account-use-open','account-use'],['account-use-back','account-warehouse']]){
+  const button=$(id);if(button){button.hidden=!approvedScene;button.disabled=pending||mode!=='owner'||$(target).hidden;}
+ }
  if($('account-scene-stock'))$('account-scene-stock').disabled=pending||mode!=='owner'||$('account-warehouse').hidden;
  if($('account-scene-news'))$('account-scene-news').disabled=pending||mode!=='owner';
  if($('account-scene-bags'))$('account-scene-bags').disabled=pending||mode!=='owner'||$('account-sweep-section').hidden;
@@ -76,6 +79,8 @@ $('account-submenu')?.addEventListener('click',e=>{
 });
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
 $('account-scene-stock')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
+$('account-use-open')?.addEventListener('click',()=>goAccountTarget('account-use'));
+$('account-use-back')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
 $('account-scene-news')?.addEventListener('click',()=>goAccountTarget('account-owner-news-open'));
 $('account-scene-bags')?.addEventListener('click',()=>goAccountTarget('account-sweep-section'));
 // D98 historical static intake intentionally has the old narrow allowlist.
@@ -795,7 +800,7 @@ async function refresh(message=''){
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
- if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','shelves','sweep','balance','procedures','market'].includes(previousPage)?previousPage:'shop';accountGroup=accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
+ if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market'].includes(previousPage)?previousPage:'shop';accountGroup=accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
  else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){
   // The native main/commerce entry can commit a source Turn before denying
   // a guest. Use a subsequent read-only status, never the pre-Turn revision.
@@ -837,7 +842,7 @@ async function mutate(call,label){
     const parts=result.useResult.itemId===78&&line.kind==='message'?line.text.split('<br>'):[line.text];
     for(const part of parts)panel.append(element('p',part));
    }
-   panel.hidden=false;selectOwnerPage('stock');
+   panel.hidden=false;selectOwnerPage('use');
   }else notice($('account-notice').textContent+' 本次交易已提交；原版結果未能呈現，請勿重送。');
  }
 }

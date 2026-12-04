@@ -313,7 +313,9 @@ try{
     return result;
   }
   const useAt=async(offer,endpoint,revision)=>{
-    await ownerNav(page,'self','account-warehouse');
+    await ownerNav(page,'self','account-use');
+    assert.equal(await page.locator('#account-use').isVisible(),true);
+    assert.equal(await page.locator('#account-warehouse').isVisible(),false);
     assert.ok(offer?.canUse&&offer.maxUseCount>=1,'actual source offer required');
     const row=useRow(offer);
     assert.equal(await row.count(),1);
@@ -328,6 +330,15 @@ try{
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,5);
   assert.equal(state.shop.showcaseCount,1);
   await ownerNav(page,'self','account-warehouse');assert.equal(await page.locator('#account-warehouse').isVisible(),true);
+  assert.equal(await page.locator('#account-use').isVisible(),false);
+  const useNavRevision=state.revision,useNavPosts=posts.length;
+  await page.locator('#account-use-open').click();
+  assert.equal(await page.locator('#account-use').isVisible(),true);
+  assert.equal(await page.locator('#account-warehouse').isVisible(),false);
+  await page.locator('#account-use-back').click();
+  assert.equal(await page.locator('#account-warehouse').isVisible(),true);
+  assert.equal(await page.locator('#account-use').isVisible(),false);
+  assert.equal(await status(origin),useNavRevision);assert.equal(posts.length,useNavPosts);
   assert.equal(await page.locator('#account-shelves').isVisible(),false);assert.equal(await page.locator('#account-balance').isVisible(),false);
   await ownerNav(page,'self','account-shelves');assert.equal(await page.locator('#account-shelves').isVisible(),true);assert.equal(await page.locator('#account-warehouse').isVisible(),false);
   await ownerNav(page,'self','account-balance');assert.equal(await page.locator('#account-balance').isVisible(),true);assert.equal(await page.locator('#account-shelves').isVisible(),false);
@@ -365,6 +376,8 @@ try{
    assert.equal(v.lines.find(l=>l.kind==='consumed').rows.find(r=>r.itemId===79).remaining,3);
    assert.equal(v.lines.find(l=>l.kind==='acquired').rows.find(r=>r.itemId===9).remaining,1);
    assert.equal(await page.locator('#account-use-result').isVisible(),true);
+   assert.equal(await page.locator('#account-use').isVisible(),true);
+   assert.equal(await page.locator('#account-warehouse').isVisible(),false);
    assert.ok((await page.locator('#account-use-result').innerText()).includes(v.lines.find(l=>l.kind==='consumed').text.trim()));
   }
   state=await readCommerce();

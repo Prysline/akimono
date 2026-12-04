@@ -562,8 +562,8 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 [data-account-page]>.section-title,[data-account-page]>section>.section-title{margin:0 0 8px;padding:4px 8px}
 [data-account-page] section{min-width:0;max-width:100%;overflow-x:auto}
 [data-account-page=shop] .shop-c-overview{justify-content:center}
-[data-account-page=stock] #account-use{margin-top:12px}
-[data-account-page=stock] #account-use-result{padding:6px;border:1px solid var(--line);margin-bottom:10px}
+[data-account-page=use] #account-use{margin-top:12px}
+[data-account-page=use] #account-use-result{padding:6px;border:1px solid var(--line);margin-bottom:10px}
 
 /* F124: authenticated status remains above all owner pages, same DTO as scene. */
 #account-owner-header .status-scroll{max-width:100%;overflow-x:auto;margin-top:4px}
@@ -585,3 +585,8 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .account-full-item-detail p{margin:8px 0;white-space:normal}
 .account-full-item-detail button,.account-full-item-link{min-height:32px}
 @media(max-width:640px){.account-full-item-detail{width:100%;box-sizing:border-box}.account-full-item-detail button{min-height:44px}}
+
+/* F134: dedicated owner USE pane, preserve existing form controls and source order. */
+#account-use-open,#account-use-back{margin:4px 0 8px}
+#account-use-rows .postal-field{min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){#account-use-open,#account-use-back{min-height:44px}#account-use-rows form{max-width:100%;flex-wrap:wrap}}
