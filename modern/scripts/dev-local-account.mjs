@@ -25,6 +25,7 @@ import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
 import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
 import {reviewAccountLord} from '../src/b-account-lord-read.mjs';
+import {reviewAccountArmy} from '../src/b-account-army-read.mjs';
 import {reviewOriginalStreetNews} from '../src/original-r4-news-view.mjs';
 import {reviewOriginalNewsAwards} from '../src/original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation} from '../src/original-r4-news-ranking.mjs';
@@ -42,6 +43,7 @@ const sourcePaths={
  originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
  originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
  originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
+ originalArmyFacilitySource:'modern/tests/original-perl/pinned-army-view.cgi',
  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
@@ -96,6 +98,9 @@ const palaceSourceStrings=sources=>({view:sources.originalPalaceViewSource,handl
  palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
  detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
 const lordSourceStrings=s=>({public:s.originalLordPublicSource,army:s.originalArmySource,detail:s.originalDetailSource,custom:s.originalCustomSource,func:s.originalDataReadSource,config:s.originalConfigSource,office:s.originalLordOfficeSource,command:s.originalLordCommandSource,calc:s.originalBuyCalcSource,write:s.originalDataWriteSource});
+const armySourceStrings=s=>({view:s.originalArmyFacilitySource,army:s.originalArmySource,calc:s.originalBuyCalcSource,
+ config:s.originalConfigSource,turn:s.originalTurnSource,write:s.originalDataWriteSource,read:s.originalDataReadSource,
+ detail:s.originalDetailSource,custom:s.originalCustomSource});
 const newsSourceStrings=sources=>({newsViewSource:sources.originalNewsViewSource,newsHtmlSource:sources.originalNewsHtmlSource,newsPageSource:sources.originalWholesalePageSource,newsTimeSource:sources.originalNewsTimeSource,logSource:sources.originalLogSource,configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,ownerMainSource:sources.originalLoginMainSource,readSource:sources.originalDataReadSource,localeSource:sources.originalWholesaleLocaleSource});
 const awardSourceStrings=s=>({newsSource:s.originalNewsViewSource,awardSource:s.originalNewsAwardSource,readSource:s.originalDataReadSource,detailSource:s.originalDetailSource,customSource:s.originalCustomSource,configSource:s.originalConfigSource,localeSource:s.originalWholesaleLocaleSource});
 const rankingSourceStrings=s=>({...awardSourceStrings(s),rankingSource:s.originalNewsRankingSource,topSource:s.originalNewsTopSource,dignitySource:s.originalNewsDignitySource,ownerInfoSource:s.originalNewsOwnerInfoSource,pageSource:s.originalWholesalePageSource,timeSource:s.originalNewsTimeSource,imageSource:s.originalWholesaleImageSource,itemDsl:s.itemDsl,compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,turnSource:s.originalTurnSource});
@@ -112,6 +117,7 @@ if(streetModule.capabilities.includes('open-shop')||
  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
  reviewAccountPalace(palaceSourceStrings(sources));
  reviewAccountLord(lordSourceStrings(sources));
+ reviewAccountArmy(armySourceStrings(sources));
  reviewOriginalStreetNews(newsSourceStrings(sources));
  reviewOriginalNewsAwards(awardSourceStrings(sources));
  reviewOriginalNewsInformation(rankingSourceStrings(sources));
@@ -276,7 +282,7 @@ try{
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
   // Capture the server request clock in the existing reviewed registration command.
   // No client timestamp, scheduler, extra world authority or Turn trigger.
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;
  function requireServing(){

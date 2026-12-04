@@ -42,6 +42,9 @@ jobs:
       - name: B cumulative external read source differential
         working-directory: modern
         run: node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs
+      - name: B24.1 original army facility differential and native owner HTTP
+        working-directory: modern
+        run: node --test tests/r4-army-view-source.test.mjs tests/offline/b24-account-army-http.test.mjs
   source-event-regression:
     runs-on: ubuntu-latest
     steps:
