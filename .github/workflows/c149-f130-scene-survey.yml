@@ -1,0 +1,53 @@
+name: C149 exact F130 scene hotspot and read-only survey
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c149-f130-scene-survey.yml'
+      - 'modern/tests/audit/c149-f130-scene-survey.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: fee029bf3c3a2614eee395ee439882d6e3c5503e
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run independent mobile and desktop scene and survey
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = fee029bf3c3a2614eee395ee439882d6e3c5503e
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = c7389deb7c23f21dc3dbd00a4938fdf962698742
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c149" "$RUNNER_TEMP/c149-pw"
+          npm install --prefix "$RUNNER_TEMP/c149-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c149-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c149-f130-scene-survey.mjs "$RUNNER_TEMP/c149-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c149-pw/player.mjs"
+          C149_TARGET="$PWD/target" C149_VISUAL="$RUNNER_TEMP/c149" node --test "$RUNNER_TEMP/c149-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c149/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c149/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c149-f130-scene-survey
+          path: ${{ runner.temp }}/c149/
+          retention-days: 30
