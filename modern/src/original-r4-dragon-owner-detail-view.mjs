@@ -44,8 +44,11 @@ export function projectDragonOwnerDetailView({review,mode,now,street,actorId,act
   const localSlots=k=>rows(k).map(r=>active(r)?r:null);
   const own=r=>r&&r.town===street&&n(r.owner)===actorId;
   const isParent=mode==='pr',raw=rows(isParent?'pr':'dra');
-  const target=raw.filter(r=>r.no===String(dr)).at(-1);
-  // Unlike Perl's undefined index fallback, an unknown explicit target never aliases slot zero.
+  const matches=raw.filter(r=>r.no===String(dr));
+  // Perl's id2dra/id2pr overwrites duplicate IDs and missing IDs can alias
+  // slot zero. The approved normal owner contract must not expose either.
+  if(matches.length!==1)fail('bad request: missing or ambiguous target');
+  const target=matches[0];
   if(!own(target)||(isParent&&(!active(target)||!n(target.fm))))fail('bad request');
   const p=target,elapsed=now-n(p.birth),common=[p.name,age(elapsed)],tail=[val(L.STRATE,strate(p)),apt(p),n(p.prize)+'万',wins(p)];
   const out={mode,committable:false,titleKey:'牧場',summary:null,abilityTitleKey:'能力の詳細',bars:[],forms:[]};
