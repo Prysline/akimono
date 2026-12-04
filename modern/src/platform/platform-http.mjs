@@ -1,10 +1,9 @@
 /** E browser transport. A trusted HTTPS ingress forwards the configured Host
  * to this loopback-only listener; it must not expose D private origins.
- * No D session issuance, gameplay forwarding or committed time submission.
+ * No D session issuance or gameplay forwarding; source time is delegated to D.
  */
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
-import {createPlatformService} from './platform-service.mjs';
 const cookie='__Host-akimono-master';
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
@@ -241,6 +240,8 @@ export async function startPlatformHttp(options={}){
 /** Trusted process entry for F: explicit namespace modes and reviewed runtime
  * pin are still required. No automatic directory creation or migration. */
 export async function startPlatformServer({serviceOptions,publicOrigin,resolveAdministrator}={}){
+ // Loading the transport alone must not import or launch an old D CLI.
+ const {createPlatformService}=await import('./platform-service.mjs');
  const platform=createPlatformService(serviceOptions);
  let transport;
  try{transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator})}

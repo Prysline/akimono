@@ -323,10 +323,20 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     const result=live.opened.submitPlatformSourceTime({context,lease,...scope});
     if(result?.ok===false&&typeof result.code==='string')return Object.freeze({ok:false,code:result.code});
     const receipt=result?.receipt;
-    if(result?.ok!==true||result.code!=='SOURCE_TURN_COMMITTED'||
+    if(result?.ok!==true||
        !exact(receipt,['operatingStreetId','worldId','ruleModuleId','revision','generation','reloadVerified'])||
        receipt.operatingStreetId!==id||receipt.worldId!==row.worldId||receipt.ruleModuleId!==row.ruleModuleId||
-       receipt.revision!==scope.expectedRevision+1||receipt.generation!==scope.expectedGeneration+1||receipt.reloadVerified!==true)
+       receipt.reloadVerified!==true)
+     fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+    // D138 uses a verified unchanged receipt for a successful observation
+    // with no Turn due. E must not report that observation as a commit.
+    if(result.code==='SOURCE_TURN_NOT_DUE'){
+     if(receipt.revision!==scope.expectedRevision||receipt.generation!==scope.expectedGeneration)
+      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+     return Object.freeze({ok:false,code:result.code});
+    }
+    if(result.code!=='SOURCE_TURN_COMMITTED'||receipt.revision!==scope.expectedRevision+1||
+       receipt.generation!==scope.expectedGeneration+1)
      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
     return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({...receipt})});
    }finally{timeLeases.delete(id)}
