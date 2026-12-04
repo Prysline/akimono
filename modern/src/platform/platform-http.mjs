@@ -4,6 +4,7 @@
  */
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
+import {createPlatformService} from './platform-service.mjs';
 const cookie='__Host-akimono-master';
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
@@ -56,7 +57,7 @@ function send(res,status,data){
 export async function startPlatformHttp({platform,publicOrigin,resolveAdministrator=()=>null}={}){
  const origin=new URL(publicOrigin);
  if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
- const handles=new Map(),buckets=new Map();let inflight=0,adminBusy=false,closing=false,stopPromise;
+ const handles=new Map(),buckets=new Map();let inflight=0,adminBusy=false,closing=false,stopPromise,drained;
  // Bounded fixed-window counters. Never trust forwarded client headers.
  let epoch=0,globalCount=0,last=0;
  function limit(ip){
@@ -68,11 +69,12 @@ export async function startPlatformHttp({platform,publicOrigin,resolveAdministra
   buckets.set(ip,count+1);globalCount++;
  }
  // Separate smaller bound on password KDF admission; shared with all clients.
- let authCount=0,authEpoch=-1;
+ const authTimes=[];
  function authLimit(){
-  if(authEpoch!==epoch){authEpoch=epoch;authCount=0}
-  if(authCount>=20)fail(429,'PLATFORM_AUTH_RATE_LIMIT');
-  authCount++;
+  const now=Math.max(last,Date.now());last=now;
+  while(authTimes.length&&authTimes[0]<=now-60000)authTimes.shift();
+  if(authTimes.length>=20)fail(429,'PLATFORM_AUTH_RATE_LIMIT');
+  authTimes.push(now);
  }
  const routes=new Map([
   ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
@@ -168,7 +170,7 @@ export async function startPlatformHttp({platform,publicOrigin,resolveAdministra
    const [status,code]=safeError(error);
    if(!req.complete){res.setHeader('Connection','close');req.resume()}
    send(res,status,{code});
-  }finally{inflight--}
+  }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
  });
  server.setTimeout(15000,socket=>socket.destroy());
  server.keepAliveTimeout=1000;
@@ -177,11 +179,25 @@ export async function startPlatformHttp({platform,publicOrigin,resolveAdministra
   if(!stopPromise){closing=true;stopPromise=(async()=>{
    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
    // Socket closure is not proof that asynchronous publication finished.
-   // Refuse unsafe shutdown if a disconnected request is still executing.
-   if(inflight)fail(503,'PLATFORM_SERVICE_BUSY');
+   // Drain disconnected requests before releasing any D handle or ledger.
+   if(inflight)await new Promise(resolve=>{drained=resolve});
    for(const [id,handle] of handles){await handle.close();handles.delete(id)}
   })()}
   return stopPromise;
  }
  return Object.freeze({origin:'http://127.0.0.1:'+server.address().port,close});
+}
+
+/** Trusted process entry for F: explicit namespace modes and reviewed runtime
+ * pin are still required. No automatic directory creation or migration. */
+export async function startPlatformServer({serviceOptions,publicOrigin,resolveAdministrator}={}){
+ const platform=createPlatformService(serviceOptions);
+ let transport;
+ try{transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator})}
+ catch(error){platform.close();throw error}
+ let stopping;
+ return Object.freeze({origin:transport.origin,close(){
+  if(!stopping)stopping=(async()=>{await transport.close();platform.close()})();
+  return stopping;
+ }});
 }

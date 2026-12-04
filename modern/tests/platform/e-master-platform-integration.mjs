@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,readFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
-import {startPlatformHttp} from '../../src/platform/platform-http.mjs';
+import {startPlatformHttp,startPlatformServer} from '../../src/platform/platform-http.mjs';
 import {request as httpRequest} from 'node:http';
 import {createPlatformService} from '../../src/platform/platform-service.mjs';
 test('E3.7 real master credentials and D managed first registrations survive independent street restart', {timeout:240000},async t=>{
@@ -73,6 +73,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(platform.selectStreet(freshPeer.token,a).registrationState,'pending');
  // Exercise the real HTTP transport against the same persisted service.
  const publicOrigin='https://platform.example.test';
+ const thirdCredentials={loginName:'masterthree',password:'controlled third password 789'};
+ let thirdAccount,thirdBinding;
  const transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator:id=>id===peer.accountId?admin:null});
  try{
   const call=(method,path,{data,session,origin=publicOrigin,csrf='1',host='platform.example.test',headers={}}={})=>new Promise((resolve,reject)=>{
@@ -88,6 +90,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal((await call('POST',loginRoute,{data:credentials,csrf:'0'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,host:'evil.example'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:{...credentials,role:'admin'}})).status,400);
+  const created=await call('POST','/api/platform/master/register',{data:thirdCredentials});
+  assert.equal(created.status,201);
+  assert.deepEqual(Object.keys(created.body).sort(),['accountId','loginName']);
+  thirdAccount=created.body.accountId;assert.notEqual(thirdAccount,account.accountId);
+  assert.equal((await call('POST','/api/platform/master/register',{data:thirdCredentials})).status,409);
   const loginHttp=await call('POST',loginRoute,{data:credentials});
   assert.equal(loginHttp.status,200);assert.equal(loginHttp.body.accountId,account.accountId);
   assert.deepEqual(Object.keys(loginHttp.body).sort(),['accountId','expiresAt']);
@@ -110,6 +117,7 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(activation.status,200);assert.equal(activation.body.state,'active');
   const reg=await call('POST','/api/platform/shop/register',{session,data:{...c,registration:body}});
   assert.equal(reg.status,200);assert.equal(reg.body.state,'committed');assert.equal(reg.body.receipt.shopId,100);
+  thirdBinding=reg.body;
   assert.deepEqual((await call('POST','/api/platform/shop/reconcile',{session,data:c})).body,reg.body);
   assert.equal((await call('POST',selectRoute,{session:adminSession,data:c})).body.binding,null);
   assert.equal((await call('GET','/api/platform/admin/due',{session:adminSession})).status,200);
@@ -126,5 +134,21 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   }
   assert.equal(limited,true);
  }finally{await transport.close()}
+ for(const h of handles)await h.close();
+ platform.close();platform=open('open');
+ const restartedThird=await platform.loginMaster(thirdCredentials);
+ assert.equal(restartedThird.accountId,thirdAccount);
+ const restartedOwner=await platform.loginMaster(credentials);
+ assert.equal(platform.listStreets(restartedOwner.token).length,3);
+ assert.equal(platform.selectStreet(restartedOwner.token,{operatingStreetId:'street-c'}).binding.shopId,100);
+ const cHandle=await platform.serveStreet(admin,{operatingStreetId:'street-c'});handles.push(cHandle);
+ assert.deepEqual(await platform.reconcileShop(restartedOwner.token,{operatingStreetId:'street-c'}),thirdBinding);
+ assert.equal(platform.selectStreet(restartedThird.token,{operatingStreetId:'street-c'}).binding,null);
+ for(const h of handles)await h.close();
+ platform.close();
+ // Exercise actual trusted startup entry, reopening all persistent namespaces.
+ const server=await startPlatformServer({publicOrigin,serviceOptions:{authorizeAdministrator:x=>x===admin,
+  masterDirectory,masterMode:'open',bindingDirectory,bindingMode:'open',metadataDirectory,metadataMode:'open',worldRoot,runtimePin}});
+ try{assert.match(server.origin,/^http:\/\/127\.0\.0\.1:\d+$/)}finally{await server.close()}
  t.diagnostic('real E master credential ledger, opaque sessions, two actual D first registrations, durable binding and restart reconciliation; no D game-session grant or time submission');
 });
