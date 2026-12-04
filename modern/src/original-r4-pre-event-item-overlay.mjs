@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {isReviewedNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 /** R4 DataRead overlay for the common single-shop pre-EVENT stage.
  * No EVENT transition, acquisition proof or commit authority is granted.
@@ -47,9 +48,18 @@ function applyOrdinaryItemParams(reviewed,activeOrder,items){
 }
 // Read-only full ITEM metadata; never registered in the transactional overlay
 // WeakSet. Current ordinary EVENT fields must be order-independent here.
-export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusReview,candidateSettled=false}){
+export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusReview,candidateSettled=false,ownerId=null}){
+  const multi=world?.shops?.length>1;
+  // The global source ITEM read does not depend on an individual shop.
+  // Only this read projection accepts an explicit stable multi-store owner;
+  // the transactional ordinary EVENT validator below remains single-shop.
+  if(multi){
+    if(world.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||
+       !selectOriginalOwnerReadShop({world,ownerId}))fail('reviewed multi-store read context required');
+    validateR4PreEventPeriod({reviewed,period:world.period,activeOrder:Object.keys(world.period.eventState),candidateSettled});
+  }
   if(!isReviewedNormalCommerceItems(normalCommerce)||plusReview?.plusSeconds?.length!==79||
-     !validateR4OrdinaryEventContext({reviewed,world,candidateSettled}))fail('reviewed read-only ITEM context required');
+     (!multi&&!validateR4OrdinaryEventContext({reviewed,world,candidateSettled})))fail('reviewed read-only ITEM context required');
   const activeOrder=Object.keys(world.period.eventState),seen=new Map();
   for(const code of activeOrder){
     if(code==='happy')continue;

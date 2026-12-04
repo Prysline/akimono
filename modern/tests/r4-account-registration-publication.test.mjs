@@ -23,6 +23,7 @@ import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
 import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from '../src/original-r4-account-registration-command.mjs';
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from '../src/original-r4-owner-login.mjs';
+import {reviewOriginalSettlementMenu,reviewOriginalOwnerClock,describeOriginalOwnerClock} from '../src/original-r4-settlement-menu.mjs';
 
 for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','platform-time'])test(mode==='platform-time'?'D137 managed private source Turn requires exact scope and lease, commits and reloads without HTTP trigger':mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
  const platformTimeMode=mode==='platform-time',platformMode=mode==='platform-binding'||platformTimeMode,sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp||platformTimeMode,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp||platformTimeMode,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
@@ -756,6 +757,30 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.deepEqual(records.map(r=>r.shopId),[100,101,102]);
  assert.equal(await verifyOwnerCredential({record:credentials[0],binding:credentials[1].binding,password:'pw_0'}),false);
  assert.equal(plan(world,3,{body:{...bodyFor(world,3),expectedRevision:world.revision-1}}).code,'BAD_REQUEST');
+ // D153 uses the real three-store WorldState and source-reviewed read
+ // modules, with request NOW_TIME independent from DTlasttime.
+ const infoSource=await read('./original-perl/core-inc-info.cgi');
+ const ownerClock=reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu({menuSource:await read('../../custom/inc-menu.cgi'),configSource:source.configSource,readSource:source.readSource,timeSource:await read('./original-perl/core-time.cgi')}),incMainSource:await read('./original-perl/core-inc-main.cgi'),infoSource},{stableSingleSource:true});
+ const observedAtSeconds=1000200;
+ assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world}),null);
+ assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:999,observedAtSeconds}),null);
+ assert.throws(()=>describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:102}),/trusted request clock/);
+ for(let i=0;i<3;i++)assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:100+i,observedAtSeconds}).remainingSeconds,43400-i*61);
+ const readStreet=createStandardStreetModule({...opts,enableReviewedMarketCommerce:true,originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:infoSource});
+ assert.equal(readStreet.describeBalance(world),null);assert.equal(readStreet.describeWarehouse(world),null);assert.equal(readStreet.describeShowcase(world),null);
+ for(let i=0;i<3;i++)assert.equal(readStreet.describeBalance(world,{ownerId:100+i,observedAtSeconds}).foundedSeconds,200-i*61);
+ assert.equal(readStreet.describeBalance(world,{ownerId:999,observedAtSeconds}),null);
+ // Detached read-only fixture makes the per-actor row values distinguishable.
+ // The real source authority above is not edited or committed by these reads.
+ const detached=structuredClone(world);detached.shops[0].item[0]=2;detached.shops[1].item[0]=3;detached.shops[0].showcase[0]=1;detached.shops[0].price[0]=100;detached.shops[1].showcase[0]=1;detached.shops[1].price[0]=200;
+ const detachedBefore=encodeMemorySnapshot(detached);
+ const rows0=readStreet.describeWarehouse(detached,{ownerId:100}).rows,rows1=readStreet.describeWarehouse(detached,{ownerId:101}).rows;
+ assert.equal(rows0.find(r=>r.itemId===1).count,2);assert.equal(rows1.find(r=>r.itemId===1).count,3);
+ assert.equal(rows0.find(r=>r.itemId===1).displayedStock,5);assert.equal(rows1.find(r=>r.itemId===1).displayedStock,5);
+ assert.equal(readStreet.describeShowcase(detached,{ownerId:102}).rows[0].itemId,0);
+ assert.equal(readStreet.describeShowcase(detached,{ownerId:101}).rows[0].itemId,1);
+ assert.equal(encodeMemorySnapshot(detached),detachedBefore);
+ assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
  // Real save adapter and HMAC are exercised above; this test is controlled
  // core/private-planner publication, not the still-guarded account publisher.
 });

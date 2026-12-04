@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 /** Read-only source inc-info.cgi: no ledger mutation, account or guild authority. */
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
@@ -31,12 +32,14 @@ export function formatOriginalBalanceDuration(seconds){
  if(h<72)return h+'小時'+(m?String(m).padStart(2,'0')+'分':'');
  return Math.trunc(h/24)+'日';
 }
-export function describeOriginalBalance({reviewed,world}){
- if(!reviews.has(reviewed)||world?.shops?.length!==1||!validateSourceSparseMarket(world.market))fail('independent original balance input');
- const s=world.shops[0],dignity=s.dignity??0,rankingCount=s.rankingcount??0,taxMode=s.taxmode??0;
+export function describeOriginalBalance({reviewed,world,ownerId=null,observedAtSeconds=null}){
+ const s=selectOriginalOwnerReadShop({world,ownerId});
+ if(!reviews.has(reviewed)||!s||!validateSourceSparseMarket(world.market))fail('independent original balance input');
+ const now=originalOwnerReadNow({world,shop:s,observedAtSeconds});
+ const dignity=s.dignity??0,rankingCount=s.rankingcount??0,taxMode=s.taxmode??0;
  const accruedMaintenance=Math.trunc(s.costtoday),shelfMaintenance=reviewed.shelfCosts[s.showcasecount-1];
  const previousMaintenance=s.costyesterday??0,previousTax=s.taxyesterday??0,exp=Object.values(s.exp??{});
- if(![world.nowSeconds,s.foundation,dignity,rankingCount,accruedMaintenance,shelfMaintenance,previousMaintenance,previousTax,...exp].every(safe)||world.nowSeconds<s.foundation||!Number.isFinite(s.costtoday)||s.costtoday<0||![0,1,2].includes(taxMode))fail('source balance fields');
+ if(![now,s.foundation,dignity,rankingCount,accruedMaintenance,shelfMaintenance,previousMaintenance,previousTax,...exp].every(safe)||now<s.foundation||!Number.isFinite(s.costtoday)||s.costtoday<0||![0,1,2].includes(taxMode))fail('source balance fields');
  const job=s.job??'';
  if(job&&!Object.hasOwn(reviewed.jobs,job))fail('source job');
  // Independent play.cgi taxRate is sourced from the pinned bootstrap and
@@ -46,7 +49,7 @@ export function describeOriginalBalance({reviewed,world}){
  const baseTaxRate=Object.hasOwn(world.period.eventState,'rebel')||taxMode===1?0:taxMode===2?sourceTax*2:sourceTax;
  let level=0;
  for(let i=1;i<reviewed.points.length;i++){if(dignity<reviewed.points[i])break;level=i;}
- return {source:'r4-frozen-inc-info-independent.v1',foundedSeconds:world.nowSeconds-s.foundation,foundedLabel:formatOriginalBalanceDuration(world.nowSeconds-s.foundation),
+ return {source:'r4-frozen-inc-info-independent.v1',foundedSeconds:now-s.foundation,foundedLabel:formatOriginalBalanceDuration(now-s.foundation),
   accruedMaintenance,shelfMaintenance,previousMaintenance,previousTax,baseTaxRate,taxModeLabel:['','（免稅）','（倍稅）'][taxMode],
   totalExperiencePercent:Math.trunc(exp.reduce((a,b)=>a+b,0)/10),jobName:job?reviewed.jobs[job]:'自由業',dignityName:reviewed.names[level],dignity,rankingCount};
 }

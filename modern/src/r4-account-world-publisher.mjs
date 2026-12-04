@@ -502,14 +502,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world})}:{}),
+      ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
-      warehouse:streetModule.describeWarehouse?.(world)??null,
-      balance:streetModule.describeBalance?.(world)??null,
-      showcase:streetModule.describeShowcase?.(world)??null});
+      warehouse:streetModule.describeWarehouse?.(world,{ownerId:actor.shopId})??null,
+      balance:streetModule.describeBalance?.(world,{ownerId:actor.shopId})??null,
+      showcase:streetModule.describeShowcase?.(world,{ownerId:actor.shopId})??null});
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}

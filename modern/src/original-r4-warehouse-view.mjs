@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 /** Read-only original stock.cgi and plug/market.cgi::GetMarketStatus.
  * Not a new pricing engine, mutation, RNG, or multiplayer claim.
  * Uses the owning controller's compiled ITEMs and DataRead overlay. */
@@ -57,10 +58,11 @@ export function describeOriginalMarketGraph(per,{mobile=false,noimage=false}={})
  }
  return {text,segments};
 }
-export function describeOriginalWarehouse({reviewed,world,normalCommerce,overlay,order,limits}){
- if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||world?.shops?.length!==1||!safe(world.period?.dtPeople)||world.period.dtPeople===0||!Array.isArray(order)||order.length!==79||new Set(order).size!==79||!Array.isArray(limits)||limits.length!==79)fail('source view inputs');
- const shop=world.shops[0],blocked=(shop.trush??0)>5000000;
- const market=aggregateDisplayedMarket([shop],overlay);
+export function describeOriginalWarehouse({reviewed,world,normalCommerce,overlay,order,limits,ownerId=null}){
+ const shop=selectOriginalOwnerReadShop({world,ownerId});
+ if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||!shop||!safe(world.period?.dtPeople)||world.period.dtPeople===0||!Array.isArray(order)||order.length!==79||new Set(order).size!==79||!Array.isArray(limits)||limits.length!==79)fail('source view inputs');
+ const blocked=(shop.trush??0)>5000000;
+ const market=aggregateDisplayedMarket(world.shops,overlay);
  const rows=[],marketItems=[],survey=[];
  for(const id of order){
   const item=normalCommerce.items[id-1],count=shop.item[id-1],experience=shop.exp?.[id]??0,soldToday=shop.itemtoday?.[id]??0,soldYesterday=shop.itemyesterday?.[id]??0;
