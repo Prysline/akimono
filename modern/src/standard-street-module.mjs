@@ -806,13 +806,17 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits,ownerId});
     }}:{}),
     ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
-      if(!world?.period?.eventState||!Array.isArray(world.shops)||world.shops.length>1)return null;
-      // The existing ordinary EVENT validator requires exactly one shop.
-      // Empty committed bootstrap is separate: no stock, no EVENT, no owner.
-      if(!world.shops.length){
+      if(!world?.period?.eventState||!Array.isArray(world.shops))return null;
+      const multi=world.shops.length>1;
+      // A multi-store survey requires a reviewed actor for the effective
+      // ITEM overlay. The public guest multi-store entrance remains closed.
+      // Empty committed bootstrap and the single-shop validator are unchanged.
+      if(multi){
+        if(!registrationReview||viewerId===null||!selectOriginalOwnerReadShop({world,ownerId:viewerId}))return null;
+      }else if(!world.shops.length){
         if(viewerId!==null||Object.keys(world.period.eventState).length!==0||world.period.settledCount!==0||world.events!==null)return null;
       }else if(!knownOrdinaryEvents(world))return null;
-      const items=world.shops.length?commerceReadItems(world):null;
+      const items=world.shops.length?commerceReadItems(world,multi?viewerId:null):null;
       if(world.shops.length&&!items)return null;
       // Empty street has no displayed shelves; no EVENT-derived price can be emitted.
       const overlay={saleRules:items?Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}])):reviewedMarketToolMetadata.saleRules};

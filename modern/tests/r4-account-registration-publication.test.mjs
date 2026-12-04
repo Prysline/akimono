@@ -847,8 +847,41 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(rows0.find(r=>r.itemId===1).displayedStock,5);assert.equal(rows1.find(r=>r.itemId===1).displayedStock,5);
  assert.equal(readStreet.describeShowcase(detached,{ownerId:102}).rows[0].itemId,0);
  assert.equal(readStreet.describeShowcase(detached,{ownerId:101}).rows[0].itemId,1);
+ // D160: same full market, actor-specific exclusion in source shop-c.
+ const survey0=readStreet.describeMarketSurvey(detached,{viewerId:100}),survey1=readStreet.describeMarketSurvey(detached,{viewerId:101});
+ assert.ok(survey0&&survey1);
+ assert.deepEqual(survey0.rows,survey1.rows);
+ assert.deepEqual(survey0.shopSearch.options.map(o=>o.shopId),[null,101,102]);
+ assert.deepEqual(survey1.shopSearch.options.map(o=>o.shopId),[null,100,102]);
+ assert.equal(readStreet.describeMarketSurvey(detached),null);
+ assert.equal(readStreet.describeMarketSurvey(detached,{viewerId:999}),null);
  assert.equal(encodeMemorySnapshot(detached),detachedBefore);
  assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
+ // D160: controlled publisher reads from the actual authenticated saved
+ // three-shop generation. This session authority uses real KDF verification
+ // but deliberately does not publish login; formal multi-login remains gated.
+ let readPublisher,requestNow=observedAtSeconds;
+ const readPolicy={...p,streetModule:readStreet};
+ const readSessions=createStableOwnerSessions({configSource:source.configSource,readSource:source.readSource,loginSource,
+   readWorld:()=>readPublisher.read(),authenticateOwner:createCredentialOwnerAuthenticator({
+     readCredentialRecord:createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>readPublisher.readCommittedSnapshot()}),
+     readCredentials:r=>r.credentials}),readSessionToken:r=>r.token,clock:()=>observedAtSeconds});
+ readPublisher=createAccountWorldPublisher({saveStore:openStore(readPolicy),streetModule:readStreet,historyPolicy:readPolicy,checkpointStore,
+   ownerLogin:{...source,readClientContext:()=>({ip:'192.0.2.10',userAgent:'controlled reader',mobile:false})},registration:source,
+   registrationClock:()=>requestNow,passwordChange:{membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions:readSessions}});
+ const request0=await readSessions.issue({credentials:{ownerName:'owner0',password:'pw_0'}});
+ const request1=await readSessions.issue({credentials:{ownerName:'owner1',password:'changed_pw'}});
+ const readStatus=readPublisher.status();
+ for(const [request,id] of [[request0,100],[request1,101]]){
+   const dto=readPublisher.readOwnerCommerce({request});assert.equal(dto.ok,true);
+   assert.equal(dto.shop.id,id);assert.equal(dto.warehouse.shopId,id);
+   assert.equal(dto.nowSeconds,1000000);assert.equal(dto.observedAtSeconds,observedAtSeconds);
+   assert.equal(dto.mutationsReviewed,false);assert.ok(dto.marketOffers.every(o=>!o.canBuy));assert.ok(dto.useOffers.every(o=>!o.canUse));
+   for(const key of ['ownerCredentials','ownerDirectory','careerProof','disk','password'])assert.equal(Object.hasOwn(dto,key),false);
+ }
+ assert.equal(readPublisher.readOwnerCommerce({request:{token:'0'.repeat(64)}}).code,'OWNER_SESSION_DENIED');
+ requestNow=999999;assert.equal(readPublisher.readOwnerCommerce({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));
  // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
  // with actual source registrations and real credential records, not a fake
  // row-count world. Only the 49th/50th successors are durably published here.
