@@ -66,7 +66,7 @@ export function isPlatformHttpRequest(req){
 export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator=()=>null}={}){
  const origin=new URL(publicOrigin);
  if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
- const handles=new Map(),buckets=new Map();let inflight=0,adminBusy=false,closing=false,stopPromise,drained;
+ const handles=new Map(),buckets=new Map(),adminBusy=new Set();let inflight=0,closing=false,stopPromise,drained;
  // Bounded fixed-window counters. Never trust forwarded client headers.
  let epoch=0,globalCount=0,last=0;
  function limit(ip){
@@ -147,21 +147,27 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(route==='intents')return [200,platform.listOpeningIntents(context)];
   if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
   if(route==='due')return [200,platform.planDueStreets(context)];
-  if(adminBusy)fail(409,'PLATFORM_ADMIN_BUSY');
-  adminBusy=true;
+  // Validate before taking a bounded per-street admission slot. Independent
+  // streets must remain operable while another street is slow or failing.
+  if(route==='open'){
+   if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
+  }else if(route==='source-time'){
+   if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
+      !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
+  }else selection(body);
+  const id=body.operatingStreetId;
+  if(adminBusy.has(id))fail(409,'PLATFORM_ADMIN_BUSY');
+  adminBusy.add(id);
   try{
    if(route==='open'){
-    if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
     const result=await platform.openStreet(context,body);
     return [200,{state:result.state,operatingStreetId:body.operatingStreetId}];
    }
    if(route==='source-time'){
-    if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
-       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
     const result=await platform.submitStreetSourceTime(context,body);
     return [200,result];
    }
-   const selected=selection(body),id=selected.operatingStreetId;
+   const selected=body;
    if(route==='serve'){
     const handle=await platform.serveStreet(context,selected);
     handles.set(id,handle);
@@ -177,7 +183,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    if(!handle)fail(409,'PLATFORM_STREET_NOT_OWNED');
    await handle.close();handles.delete(id);
    return [200,{operatingStreetId:id,serving:false}];
-  }finally{adminBusy=false}
+  }finally{adminBusy.delete(id)}
  }
  async function handle(req,res){
   if(closing){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_STOPPING'});req.resume();return}
