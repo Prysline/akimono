@@ -1,4 +1,4 @@
-name: C144 exact F121 legal livestock precursor and restart
+name: C145 exact F121 legal livestock precursor and restart
 on:
   push:
     branches:
@@ -37,7 +37,7 @@ jobs:
           node -v
           perl -v
           mkdir -p "$RUNNER_TEMP/c144"
-          echo 'C144 real HTTP legal livestock precursor; strict rejected commands and same-version replay'
+          echo 'C145 corrected registration fixture; real HTTP legal livestock precursor; strict rejected commands and same-version replay'
           node --check audit/modern/tests/audit/c144-f121-livestock.mjs
           node audit/modern/tests/audit/c144-f121-livestock.mjs target 2>&1 | tee "$RUNNER_TEMP/c144/live.log"
           test -z "$(git -C target status --porcelain)"

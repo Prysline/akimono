@@ -10,6 +10,7 @@ const root=resolve(process.argv[2]??'target');
 const blob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const pins={
   "custom/inc-item-data.cgi": "7a18185e98b32aee82ca1ce30d6f3c395157dbcb",
+  "modern/src/original-r4-account-registration-command.mjs": "0331d5d19ff70ab704e24fab2e754b0c586773f9",
   "modern/src/original-r4-stable-gift-use.mjs": "af0050c578bdc8c19cf40d38316b2fe6830c0ed9",
   "modern/scripts/dev-local-account.mjs": "666d0b913c3160c02049ed278958e8957e8dde9d",
   "modern/src/r4-account-http.mjs": "3aecd6b8fa677456e33f4050a2fb555c52c37f88",
@@ -55,7 +56,8 @@ test('C144 F121 native legal livestock precursor and exact signed-save restart',
  const records=async()=>{const slots=await Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(dir,n),'utf8')));const top=slots.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0];return {generation:top.generation,world:JSON.parse(top.world)};};
  // Only real registration and authenticated HTTP mutations; no fixture world, RNG, clock or stock.
  origin=await boot();
- await ok('register',{expectedRevision:1,ownerName:'debtaudit',shopName:'source livestock audit',icon:3,password:'auditArmyPW',confirmation:'auditArmyPW'});
+ // C144 initial raw 409: old 22-character shop name exceeded source-reviewed max 20.
+ await ok('register',{expectedRevision:1,ownerName:'debtaudit',shopName:'source army audit',icon:3,password:'auditArmyPW',confirmation:'auditArmyPW'});
  await ok('login',{ownerName:'debtaudit',password:'auditArmyPW'});
  const initial=await records();
  const start=initial.world.shops[0];
