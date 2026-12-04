@@ -3,7 +3,7 @@
  * snapshot (including common files). No local disk, session, clock or CAS.
  * The envelope is a caller contract, NOT authentication or a new authority. */
 import {reviewPostalViews,projectPostalView} from './original-r4-postal-views.mjs';
-import {countOriginalUnreadIncoming,projectLetterBox} from './original-r4-letter-box.mjs';
+import {countOriginalUnreadIncoming,projectLetterBox,parseLetterBox,serializeLetterBox} from './original-r4-letter-box.mjs';
 
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account postal: trusted committed scope required');};
@@ -110,4 +110,55 @@ export function planAccountPostalInbox(input){
     commonWrite:effect.writeRequired?{bytes:effect.letterBytes}:null,
     responseAfterCommit:{ok:true,code:'POSTAL_INBOX_VIEW',shopId:c.shop.id,
       submissionAvailable:false,inbox}};
+}
+
+/** B28: authenticated normal send/delete effect, not an HTTP command handler.
+ * command contains only reviewed form fields; localize is a trusted server
+ * dependency. D must revalidate the global common snapshot and directory
+ * and publish once before releasing the response. No IO or second CAS.
+ */
+export function planAccountPostalMutation(input){
+  const c=context(input);
+  if(!c)return deny();
+  const towns=currentDirectory(c);
+  if(!towns)return deny();
+  const command=input.command;
+  const send=command?.kind==='send',del=command?.kind==='delete';
+  if(send){
+    if(!exact(command,'kind','toTown','toId','title','msg')||
+       typeof input.localize!=='function')fail();
+  }else if(del){
+    if(!exact(command,'kind','mailbox','numbers')||
+       !['inbox','sent'].includes(command.mailbox))fail();
+  }else fail();
+  const viewKind=send?'sent':command.mailbox;
+  const viewInput={review:c.source,view:viewKind,letterBytes:c.letterBytes,
+    nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,directory:towns};
+  // Validate the entire trusted directory, including non-local towns,
+  // before building the recipient lookup (never from a client).
+  projectPostalView(viewInput);
+  const directory=Object.fromEntries(towns.map(t=>[t.code,t.shops.map(s=>s.id)]));
+  const effect=projectLetterBox({reviewed:c.source.transactionReview,
+    letterBytes:c.letterBytes,nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,
+    command,directory,localize:input.localize});
+  if(!effect.writeRequired)fail();
+  // Inbox delete displays remaining pre-mark rows, including notices removed
+  // by the same write. Use the reviewed active-mailbox boundary, not raw
+  // expired mode2 rows that the original edit can momentarily render.
+  const displayBytes=viewKind==='inbox'
+    ?serializeLetterBox(parseLetterBox(c.letterBytes).filter(r=>!command.numbers.includes(r.no)))
+    :effect.letterBytes;
+  const view=projectPostalView({...viewInput,letterBytes:displayBytes});
+  if(viewKind==='inbox'&&(view.rows.length!==effect.visible.length||
+     view.rows.some((r,i)=>r.no!==effect.visible[i].no||r.unread!==(effect.visible[i].mode===1))))fail();
+  const {forms,links,readCommand,...mailbox}=view;
+  mailbox.rows=mailbox.rows.map(({reply,...row})=>row);
+  return {ok:true,code:'POSTAL_MUTATION_PLAN',committable:false,
+    scope:{worldId:c.world.worldId,streetId:c.world.streetId,revision:c.world.revision,
+      nowSeconds:c.nowSeconds,sourceStreetCode:c.street,shopId:c.shop.id},
+    expectedCommonBox:{...c.common.box},
+    expectedDirectory:structuredClone(c.common.directory),
+    commonWrite:{bytes:effect.letterBytes},
+    responseAfterCommit:{ok:true,code:viewKind==='inbox'?'POSTAL_INBOX_VIEW':'POSTAL_SENT_VIEW',
+      shopId:c.shop.id,submissionAvailable:false,[viewKind]:mailbox}};
 }

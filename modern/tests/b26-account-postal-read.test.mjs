@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {reviewAccountPostal,projectAccountPostalUnread,projectAccountPostalSent,planAccountPostalInbox} from '../src/b-account-postal-read.mjs';
+import {reviewAccountPostal,projectAccountPostalUnread,projectAccountPostalSent,planAccountPostalInbox,planAccountPostalMutation} from '../src/b-account-postal-read.mjs';
 const cwd=new URL('./original-perl/',import.meta.url);
 const read=p=>readFileSync(new URL(p,cwd),'utf8');
 const review=reviewAccountPostal({wrapper:read('pinned-letter.cgi'),edit:read('pinned-inc-letter-edit.cgi'),form:read('pinned-inc-letter-form.cgi'),view:read('pinned-inc-letter.cgi'),helper:read('pinned-plug-letter.cgi'),sub:read('pinned-sub.cgi'),query:read('inc-func.cgi'),config:read('../../../_config.cgi'),time:read('pinned-time.cgi')});
@@ -110,4 +110,66 @@ test('B27 unknown common, incomplete directory and invalid actor never produce a
  }
  assert.throws(()=>planAccountPostalInbox({...base,common:{...common,revision:6}}),/trusted committed/);
  assert.throws(()=>planAccountPostalInbox({...base,common:{...common,directory:{status:'present',towns:[]}}}),/trusted committed/);
+});
+
+test('B28 normal send publishes exact common candidate and sent view without reading inbox',()=>{
+ const before=structuredClone({world,actor,common});
+ const command={kind:'send',toTown:'other',toId:101,title:'',msg:'hello'};
+ const p=planAccountPostalMutation({...base,command,localize:k=>k});
+ const expected=[9,now,'street',100,'other',101,'（無題）','hello',1,'甲店'].join(',')+'\n'+
+  bytes.split('\n').filter(l=>l&&!l.startsWith('6,')).join('\n')+'\n';
+ assert.equal(p.committable,false);
+ assert.deepEqual(p.commonWrite,{bytes:expected});
+ assert.deepEqual(p.expectedCommonBox,common.box);
+ assert.deepEqual(p.expectedDirectory,common.directory);
+ assert.notEqual(p.expectedDirectory,common.directory);
+ assert.deepEqual(p.responseAfterCommit.sent.rows.map(r=>[r.no,r.unread]),[[9,true],[5,false]]);
+ assert.equal(p.responseAfterCommit.sent.remaining,3);
+ assert.equal(p.responseAfterCommit.submissionAvailable,false);
+ assert.equal(JSON.stringify(p.responseAfterCommit).includes('private'),false);
+ for(const k of ['expectedCommonBox','expectedDirectory','commonWrite'])assert.equal(Object.hasOwn(p.responseAfterCommit,k),false);
+ assert.deepEqual({world,actor,common},before);
+ assert.equal(projectAccountPostalUnread({...base,common:{...common,box:{status:'present',bytes:expected,mtime:now}}}).unread,2);
+ const empty=planAccountPostalMutation({...base,common:{...common,box:{status:'absent'}},command,localize:k=>k});
+ assert.deepEqual(empty.expectedCommonBox,{status:'absent'});
+ assert.equal(empty.responseAfterCommit.sent.rows[0].no,1);
+});
+test('B28 inbox delete keeps remaining pre-read notice in response and removes it in the same write',()=>{
+ const p=planAccountPostalMutation({...base,command:{kind:'delete',mailbox:'inbox',numbers:[7]}});
+ const expected=bytes.split('\n').filter(l=>l&&!/^[678],/.test(l)).join('\n')+'\n';
+ assert.deepEqual(p.commonWrite,{bytes:expected});
+ assert.deepEqual(p.responseAfterCommit.inbox.rows.map(r=>[r.no,r.unread]),[[8,true]]);
+ assert.equal(p.responseAfterCommit.inbox.unread,1);
+ assert.equal(Object.hasOwn(p.responseAfterCommit.inbox.rows[0],'reply'),false);
+ const zero=planAccountPostalMutation({...base,command:{kind:'delete',mailbox:'inbox',numbers:[]}});
+ assert.deepEqual(zero.commonWrite,planAccountPostalInbox(base).commonWrite);
+ assert.deepEqual(zero.responseAfterCommit.inbox.rows.map(r=>[r.no,r.unread]),[[8,true],[7,true]]);
+});
+test('B28 sent delete shared effect never marks incoming and empty selection still writes',()=>{
+ const p=planAccountPostalMutation({...base,command:{kind:'delete',mailbox:'sent',numbers:[5]}});
+ const expected=bytes.split('\n').filter(l=>l&&!/^[56],/.test(l)).join('\n')+'\n';
+ assert.deepEqual(p.commonWrite,{bytes:expected});
+ assert.equal(p.responseAfterCommit.sent.count,0);
+ const zero=planAccountPostalMutation({...base,command:{kind:'delete',mailbox:'sent',numbers:[]}});
+ assert.deepEqual(zero.commonWrite,{bytes:bytes.split('\n').filter(l=>l&&!l.startsWith('6,')).join('\n')+'\n'});
+ assert.deepEqual(zero.responseAfterCommit.sent.rows.map(r=>r.no),[5]);
+ assert.equal(projectAccountPostalUnread({...base,common:{...common,box:{status:'present',bytes:expected,mtime:now}}}).unread,2);
+});
+test('B28 rejects cross-owner selection, unknown recipient, forged fields, stale and missing authority',()=>{
+ const send={kind:'send',toTown:'other',toId:101,title:'x',msg:'x'};
+ const run=command=>planAccountPostalMutation({...base,command,localize:k=>k});
+ for(const command of [
+  {kind:'delete',mailbox:'sent',numbers:[7]},{kind:'delete',mailbox:'inbox',numbers:[4]},
+  {kind:'delete',mailbox:'sent',numbers:[5,5]},{kind:'delete',numbers:[5]},
+  {...send,toId:999},{...send,msg:''},{...send,actor:102},{...send,title:'x'.repeat(41)},
+  {kind:'read'}
+ ])assert.throws(()=>run(command));
+ const full=Array.from({length:5},(_,i)=>row(20-i,now,'street',100,'other',101,'full','full',1)).join('');
+ assert.throws(()=>planAccountPostalMutation({...base,common:{...common,box:{status:'present',bytes:full,mtime:now}},command:send,localize:k=>k}),/capacity/);
+ assert.throws(()=>planAccountPostalMutation({...base,command:send}),/trusted committed/);
+ assert.throws(()=>planAccountPostalMutation({...base,actor:{...actor,revision:6},command:send,localize:k=>k}),/trusted committed/);
+ for(const c of [undefined,{...common,box:{status:'unknown'}},{...common,directory:{status:'unknown'}}]){
+   assert.deepEqual(planAccountPostalMutation({...base,common:c,command:send,localize:k=>k}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+ }
+ assert.throws(()=>planAccountPostalMutation({...base,common:{...common,box:{status:'absent'}},command:{kind:'delete',mailbox:'inbox',numbers:[]}}),/normal selected mailbox rows/);
 });
