@@ -10,13 +10,21 @@ export function reviewLordTaxPolicy(src){
  if(typeof src!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(src)+'\0').update(src).digest('hex')!=='8754dabf130a521aa243fc0568910d5f52523362')fail('source drift');
  const reviewed=Object.freeze({source,committable:false});reviews.add(reviewed);return reviewed;
 }
-export function projectLordTaxPolicy({reviewed,fixture,command}){
+export function projectLordTaxPolicy(input){
+ return projectTaxPolicy(input,false);
+}
+// Active rows from the publisher's full current street, not a two-row
+// stand-in for reset. The legacy fixture entry keeps its original limits.
+export function projectLordTaxPolicyForActiveStreet(input){
+ return projectTaxPolicy(input,true);
+}
+function projectTaxPolicy({reviewed,fixture,command},fullStreet){
  if(!reviews.has(reviewed))fail('source review required');
  if(!exact(fixture,'revision,leader,actorId,taxRate,shops,eventState')||
   !uint(fixture.revision)||!uint(fixture.leader)||!uint(fixture.actorId)||fixture.actorId===0||
   !uint(fixture.taxRate)||fixture.taxRate>40||
   !(exact(fixture.eventState,'')||exact(fixture.eventState,'rebel')&&uint(fixture.eventState.rebel)&&fixture.eventState.rebel>0)||
-  !Array.isArray(fixture.shops)||fixture.shops.length<1||fixture.shops.length>2||
+  !Array.isArray(fixture.shops)||fixture.shops.length<1||(!fullStreet&&fixture.shops.length>2)||
   new Set(fixture.shops.map(s=>s?.id)).size!==fixture.shops.length||
   fixture.shops.some(s=>!(exact(s,'id,name,shopname')||exact(s,'id,name,shopname,taxmode'))||
     !uint(s.id)||s.id===0||!text(s.name)||!text(s.shopname)||
