@@ -2,18 +2,31 @@
  * No D origin, proxy, session issuance or automatic runtime-pin selection. */
 import {createServer} from 'node:https';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {createPlatformHttpEndpoint,isPlatformHttpRequest} from './platform/platform-http.mjs';
 
+const credentials=(register)=>'<form id="credentials" method="post" action="/platform/'+(register?'register':'login')+'" class="player-form"><label>帳號 <input name="loginName" required autocomplete="username" minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\\x2d]{2,63}"></label><label>密碼 <input name="password" type="password" required autocomplete="'+(register?'new-password':'current-password')+'" minlength="12" maxlength="128"></label><button type="submit" class="primary" disabled>'+(register?'登記':'登入')+'</button></form>';
 const views=new Map([
- ['/', ['商人物語','<p>登入主帳號後選擇商店街。主帳號與店主帳號分開。</p><p><a href="/platform/login">主帳號登入</a>　<a href="/platform/register">主帳號登記</a></p>']],
- ['/platform/login',['主帳號登入','<form id="credentials" method="post" action="/platform/login"><label>帳號 <input name="loginName" required autocomplete="username" minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\\x2d]{2,63}"></label><label>密碼 <input name="password" type="password" required autocomplete="current-password" minlength="12" maxlength="128"></label><button disabled>登入</button></form><a href="/platform/register">登記主帳號</a>']],
- ['/platform/register',['主帳號登記','<form id="credentials" method="post" action="/platform/register"><label>帳號 <input name="loginName" required autocomplete="username" minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\\x2d]{2,63}"></label><label>密碼 <input name="password" type="password" required autocomplete="new-password" minlength="12" maxlength="128"></label><button disabled>登記</button></form><a href="/platform/login">返回登入</a>']],
- ['/platform/streets',['選擇商店街','<p id="identity"></p><div id="streets"></div><section id="selection" hidden><h2>店鋪歸屬</h2><p id="binding"></p><button id="reconcile" hidden>查核待確認的開店紀錄</button><p>正式店主登入及新開店接線尚未開放；主帳號不能代替店主身分。</p></section><button id="logout">登出主帳號</button>']]
+ ['/', ['商人物語','<div class="street-home-brand"><img class="street-home-logo" src="/platform/logo.gif" alt="商人物語" width="543" height="181"><div class="street-home-entry"><h2>【開始遊戲】</h2><p>登入主帳號後選擇商店街。主帳號與店主帳號分開。</p><div class="entry-actions"><a class="primary" href="/platform/login">主帳號登入</a><a class="secondary" href="/platform/register">主帳號登記</a></div></div></div>']],
+ ['/platform/login',['主帳號登入','<section class="entry-panel"><h2 class="sub-title">● 登入主帳號</h2><p>使用已登記的主帳號，登入後選擇商店街。</p>'+credentials(false)+'<p class="entry-return">尚未登記？ <a href="/platform/register">登記主帳號</a></p></section>']],
+ ['/platform/register',['主帳號登記','<section class="entry-panel"><h2 class="sub-title">【開設主帳號】</h2><p>帳號為 3–64 個字元，以英文字母開頭；密碼至少 12 個字元。店舖登記另行辦理。</p>'+credentials(true)+'<p class="entry-return">已有主帳號？ <a href="/platform/login">返回登入</a></p></section>']],
+ ['/platform/streets',['選擇商店街','<div class="player-status"><p id="identity" aria-live="polite"></p><button id="logout" type="button" class="secondary" disabled>登出主帳號</button></div><div class="street-layout"><section class="entry-panel"><h2 class="sub-title">● 商店街</h2><p>請選擇商店街，查閱店鋪歸屬。</p><div id="streets" aria-label="可選擇的商店街"></div></section><section id="selection" class="entry-panel" hidden><h2 class="sub-title">● 店鋪歸屬</h2><p id="binding" aria-live="polite"></p><button id="reconcile" type="button" class="secondary" hidden>查核待確認的開店紀錄</button><p class="unavailable">正式店主登入及新開店接線尚未開放；主帳號不能代替店主身分。</p></section></div>']]
 ]);
-function page(title,body){
- return Buffer.from('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+title+'｜商人物語</title><link rel="stylesheet" href="/platform/player.css"><script type="module" src="/platform/player.js"></script></head><body><header><a href="/">商人物語</a></header><main><h1>'+title+'</h1>'+body+'<p id="notice" role="status" aria-live="polite"></p></main></body></html>');
+function page(route,title,body){
+ const nav=[['/','首頁'],['/platform/login','登入'],['/platform/register','登記']].map(([href,label])=>'<a href="'+href+'"'+(route===href?' aria-current="page"':'')+'>'+label+'</a>').join('');
+ return Buffer.from('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>'+title+'｜商人物語</title><link rel="stylesheet" href="/platform/player.css"><script type="module" src="/platform/player.js"></script></head><body><div class="shell"><header class="site-heading"><a class="site-brand" href="/">商人物語</a><nav class="player-nav" aria-label="主帳號入口">'+nav+'</nav></header><main class="section" data-platform-view="'+route+'"><h1 class="section-title">'+title+'</h1>'+body+'<p id="notice" role="status" aria-live="polite"></p></main><footer>商人物語</footer></div></body></html>');
 }
-const csp="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+// One fixed approved raster, verified against the committed asset manifest.
+// No dynamic file path, manifest exposure, or extension-wide static route.
+function platformLogo(){
+ const meta=JSON.parse(readFileSync(new URL('../local-ui/assets/manifest.json',import.meta.url),'utf8')).assets?.['logo.gif'];
+ const bytes=readFileSync(new URL('../local-ui/assets/logo.gif',import.meta.url));
+ if(meta?.sha256!=='29f48e398c7782f980b290727db7a1b637af55f28e713a4317e71fab834f02e0'||meta.width!==543||meta.height!==181||
+    bytes.length<10||!['GIF87a','GIF89a'].includes(bytes.subarray(0,6).toString())||bytes.readUInt16LE(6)!==543||bytes.readUInt16LE(8)!==181||
+    createHash('sha256').update(bytes).digest('hex')!==meta.sha256)throw Error('F platform approved logo mismatch');
+ return bytes;
+}
+const csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 function send(req,res,status,type,body){
  res.writeHead(status,{'Content-Type':type,'Content-Length':body.length,'Cache-Control':'no-store','Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
  res.end(req.method==='HEAD'?undefined:body);
@@ -23,9 +36,10 @@ function send(req,res,status,type,body){
 export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,host='127.0.0.1',resolveAdministrator}={}){
  const origin=new URL(publicOrigin);
  if(origin.protocol!=='https:'||origin.origin!==publicOrigin||!key||!cert)throw new TypeError('explicit HTTPS origin, key and certificate required');
- const files=new Map([...views].map(([url,[title,body]])=>[url,['text/html; charset=utf-8',page(title,body)]]));
+ const files=new Map([...views].map(([url,[title,body]])=>[url,['text/html; charset=utf-8',page(url,title,body)]]));
  files.set('/platform/player.js',['text/javascript; charset=utf-8',readFileSync(new URL('../local-ui/platform-player.js',import.meta.url))]);
  files.set('/platform/player.css',['text/css; charset=utf-8',readFileSync(new URL('../local-ui/platform-player.css',import.meta.url))]);
+ files.set('/platform/logo.gif',['image/gif',platformLogo()]);
  const server=createServer({key,cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000});
  server.setTimeout(15000,socket=>socket.destroy());
  server.keepAliveTimeout=1000;

@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createServer as reserve} from 'node:net';
 import {request} from 'node:https';
 import {checkServerIdentity} from 'node:tls';
+import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
 import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
@@ -30,7 +31,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
     const bytes=body===undefined?null:JSON.stringify(body);
     const req=request(origin+path,{ca:cert,rejectUnauthorized:true,servername:'',checkServerIdentity:(_host,peer)=>checkServerIdentity(new URL(origin).hostname,peer),method:bytes===null?'GET':'POST',headers:{Host:host,Origin:requestOrigin,...(cookie?{Cookie:cookie}:{}),...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':csrf,'Content-Length':Buffer.byteLength(bytes)})}},res=>{
      const authorized=res.socket?.authorized;const chunks=[];res.on('data',x=>chunks.push(x));res.on('error',reject);res.on('aborted',()=>reject(Error('aborted')));
-     res.on('end',()=>{try{assert.equal(authorized,true);const raw=Buffer.concat(chunks).toString();resolve({status:res.statusCode,headers:res.headers,body:res.headers['content-type']?.startsWith('application/json')?JSON.parse(raw):raw})}catch(error){reject(error)}});
+     res.on('end',()=>{try{assert.equal(authorized,true);const bytes=Buffer.concat(chunks),raw=bytes.toString();resolve({status:res.statusCode,headers:res.headers,bytes,body:res.headers['content-type']?.startsWith('application/json')?JSON.parse(raw):raw})}catch(error){reject(error)}});
     });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('timeout')));req.end(bytes);
    });
   }
@@ -45,6 +46,12 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   assert.equal((await wire('/api/platform/street/select',{cookie,csrf:'0',body:{operatingStreetId:'street-a'}})).status,403);
   assert.equal((await wire('/api/platform/unknown',{cookie})).status,404);
   assert.equal((await wire('/api/account/status',{cookie})).status,404);
+  const logo=await wire('/platform/logo.gif');
+  assert.equal(logo.status,200);assert.equal(logo.headers['content-type'],'image/gif');
+  assert.equal(createHash('sha256').update(logo.bytes).digest('hex'),'29f48e398c7782f980b290727db7a1b637af55f28e713a4317e71fab834f02e0');
+  assert.match(logo.headers['content-security-policy'],/img-src 'self'/);
+  for(const path of ['/platform/logo.gif?x=1','/assets/manifest.json','/platform/manifest.json'])assert.equal((await wire(path)).status,404);
+  assert.equal((await wire('/platform/logo.gif',{host:'wrong.example'})).status,403);
   const street={operatingStreetId:'street-a'};
   assert.equal((await wire('/api/platform/admin/street/open',{cookie,body:{...street,settingsVersionId:'standard-street-source-v1'}})).status,200);
   assert.equal((await wire('/api/platform/admin/street/serve',{cookie,body:street})).status,200);
@@ -66,13 +73,32 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   // required above on every Node HTTPS request. No production TLS claim.
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin);await page.getByRole('link',{name:'主帳號登記'}).click();
+  async function capture(label){
+   assert.equal(await page.locator('main[data-platform-view]').count(),1);
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(227, 219, 205)');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.F129_VISUAL_DIR){
+    await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});
+    await page.screenshot({path:join(process.env.F129_VISUAL_DIR,label+'-mobile.png'),fullPage:true});
+    await page.setViewportSize({width:1280,height:900});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:join(process.env.F129_VISUAL_DIR,label+'-desktop.png'),fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+   }
+  }
+  await page.goto(origin);
+  assert.equal(await page.locator('.street-home-logo').evaluate(async img=>{await img.decode();return img.naturalWidth===543&&img.naturalHeight===181}),true);
+  await capture('home');
+  await page.getByRole('link',{name:'主帳號登記'}).click();
+  await capture('register');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
   await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');
+  await capture('login');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
   await page.getByRole('button',{name:'street-a',exact:true}).click();
   await page.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await capture('streets-unbound');
   const session=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(session?.secure&&session.httpOnly);assert.equal(session.sameSite,'Strict');
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('__Host-akimono-master'));
   assert.equal((await page.request.get(origin+'/api/platform/admin/streets')).status(),403);
