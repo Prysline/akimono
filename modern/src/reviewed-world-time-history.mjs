@@ -89,13 +89,39 @@ export function beginReviewedWorldHistory(world){
   const proof={anchorKind:'fresh',anchor:encodeMemorySnapshot(world),commands:[]};
   withinBounds(proof);return proof;
 }
-export function appendReviewedWorldHistory({proof,before,command,result,isOrdinaryCommand,verifyOrdinaryDraws,continuation=null}){
+// Add-only registration history: a later registration never advances the
+// simulation clock. The source nextid/header, admission and signed publication
+// are still validated by their owning command/disk/publisher, not this check.
+function laterRegistrationClock({clock,activeIds,command,streetModule}){
+  if(!isRegistrationCommand(command)||activeIds.size===0||activeIds.size>=50||
+     [...activeIds].some(id=>!integer(id,100)||id>=command.shopId))fail('invalid registration shop lineage');
+  if(streetModule?.reviewedAccountRegistration!==true||streetModule?.reviewedRegistrationRequestClock!==true||
+     !Object.hasOwn(command,'observedAtSeconds')||command.observedAtSeconds<clock)fail('unreviewed registration clock lineage');
+  return projectRegistrationClock({lasttime:clock,activeShopCount:activeIds.size,observedAtSeconds:command.observedAtSeconds}).lasttimeSeconds;
+}
+function ordinaryHistoryClock({before,command,after,streetModule}){
+  if(command.kind!=='register-owner'||before.shops.length===0)return firstRegistrationClock({world:before,command});
+  const activeIds=new Set(before.shops.map(s=>s.id));
+  if(activeIds.size!==before.shops.length||before.shops.some(s=>s.status!==1))fail('invalid active shop lineage');
+  const clock=laterRegistrationClock({clock:before.nowSeconds,activeIds,command,streetModule});
+  if(!Array.isArray(after.shops)||after.shops.length!==before.shops.length+1||
+     new Set(after.shops.map(s=>s.id)).size!==after.shops.length||
+     before.shops.some(old=>JSON.stringify(after.shops.find(s=>s.id===old.id))!==JSON.stringify(old)))
+    fail('registration successor changed prior shops');
+  const shop=after.shops.find(s=>s.id===command.shopId);
+  if(!shop||shop.status!==1||shop.name!==command.ownerName||shop.shopname!==command.shopName||
+     shop.icon!==command.icon||shop.remoteaddr!==command.sourceIpToken||shop.pass!==''||
+     shop.foundation!==command.observedAtSeconds||shop.lastlogin!==command.observedAtSeconds||
+     shop.time!==command.observedAtSeconds-43200)fail('registration successor identity or request clock');
+  return clock;
+}
+export function appendReviewedWorldHistory({proof,before,command,result,isOrdinaryCommand,verifyOrdinaryDraws,streetModule=null,continuation=null}){
   withinBounds(proof);
   if(!result?.ok||result.world.revision!==before.revision+1||command.expectedRevision!==before.revision||result.world.worldId!==before.worldId)
     fail('successful next source revision required');
   const entry=command.kind===REVIEWED_WORLD_TIME_COMMAND?
     makeReviewedTimeHistoryEntry({before,command,result}):
-    (isOrdinaryCommand(command)&&verifyOrdinaryDraws(before,command)&&result.world.nowSeconds===firstRegistrationClock({world:before,command})?
+    (isOrdinaryCommand(command)&&verifyOrdinaryDraws(before,command)&&result.world.nowSeconds===ordinaryHistoryClock({before,command,after:result.world,streetModule})?
       structuredClone(command):fail('ordinary source command/draw or clock not reviewed'));
   let next={...proof,commands:[...proof.commands,entry]};
   if(continuation&&(next.commands.length>MAX_REVIEWED_HISTORY_COMMANDS||Buffer.byteLength(JSON.stringify(next))>MAX_REVIEWED_HISTORY_WIRE_BYTES)){
@@ -129,9 +155,11 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
       if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
       if(entry.kind==='register-owner'){
         if(!isRegistrationCommand(entry)||activeIds.has(entry.shopId)||activeIds.size>=50)fail('invalid registration shop lineage');
-        if(Object.hasOwn(entry,'observedAtSeconds')){
+        if(activeIds.size>0){
+          clock=laterRegistrationClock({clock,activeIds,command:entry,streetModule});
+        }else if(Object.hasOwn(entry,'observedAtSeconds')){
           if(streetModule.reviewedRegistrationRequestClock!==true||entry.observedAtSeconds<clock)fail('unreviewed registration clock lineage');
-          clock=projectRegistrationClock({lasttime:clock,activeShopCount:activeIds.size,observedAtSeconds:entry.observedAtSeconds}).lasttimeSeconds;
+          clock=projectRegistrationClock({lasttime:clock,activeShopCount:0,observedAtSeconds:entry.observedAtSeconds}).lasttimeSeconds;
         }
         activeIds.add(entry.shopId);
       }else if(entry.kind==='open-shop'){
@@ -170,7 +198,7 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
       const before=repository.read();
       if(!verifyOrdinaryDraws(before,entry))fail('ordinary source RNG mismatch');
       const result=executeMemoryCommand({repository,streetModule,command:entry});
-      if(!result.ok||result.world.nowSeconds!==firstRegistrationClock({world:before,command:entry}))fail('ordinary source replay rejected or changed clock');
+      if(!result.ok||result.world.nowSeconds!==ordinaryHistoryClock({before,command:entry,after:result.world,streetModule}))fail('ordinary source replay rejected or changed clock');
     }
   }
   if(encodeMemorySnapshot(repository.read())!==encodeMemorySnapshot(world))fail('full replayed WorldState differs from saved checkpoint');
