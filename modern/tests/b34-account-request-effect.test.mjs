@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {reviewRequestBoard} from '../src/original-r4-request-board.mjs';
+import {materializeAccountRequestEffect,parseAccountRequestCommand} from '../src/b-account-request-effect.mjs';
+const dir=new URL('./original-perl/',import.meta.url);
+const reviewed=reviewRequestBoard(Object.fromEntries(Object.entries({handler:'pinned-req-s.cgi',reader:'pinned-inc-req.cgi',detail:'pinned-req-l.cgi',list:'pinned-req.cgi',form:'pinned-req-f.cgi',calc:'calc.cgi',config:'../../../_config.cgi',itemDsl:'../../../custom/inc-item-data.cgi',rebelDsl:'../../../custom/inc-rebel-data.cgi',action:'../../../action.cgi'}).map(([k,p])=>[k,readFileSync(new URL(p,dir),'utf8')])));
+const shop=id=>({id,status:1,shopname:'Shop '+id,money:100000,paytoday:0,saletoday:0,taxtoday:0,item:Array.from({length:79},(_,i)=>i===0?100:i===39?5:0),unrelated:{shelf:7}});
+const closed={id:9,status:0,archived:{money:123}};
+const base=()=>({reviewed,world:{revision:5,shops:[shop(1),closed,shop(2)]},actorId:1,requestFile:{status:'absent'},nowSeconds:1000000,townTaxRate:10,body:{expectedRevision:5,command:{kind:'new',itemno:1,num:20,prn:-1,pr:50,unit:true}}});
+const next=(x,e,actorId,command)=>({...x,world:{revision:x.world.revision+1,shops:e.shops},actorId,requestFile:{status:'present',bytes:e.requestWrite.bytes,mtime:x.nowSeconds},body:{expectedRevision:x.world.revision+1,command}});
+test('B34 full-row request sale, fulfillment and collection preserve closed rows, untouched peer and stages',()=>{
+ const x=base(),before=structuredClone(x.world);
+ const a=materializeAccountRequestEffect(x);
+ assert.deepEqual(x.world,before);assert.deepEqual(a.shops.map(s=>s.id),[1,9,2]);
+ assert.deepEqual(a.shops[1],closed);assert.deepEqual(a.shops[2],before.shops[2]);
+ assert.deepEqual(a.shops[0].unrelated,{shelf:7});
+ assert.equal(a.shops[0].item[0],80);assert.equal(a.shops[0].money,99900);
+ assert.equal(a.requestWrite.bytes,'1,1172800,1,1,20,-1,1000,0\n');
+ assert.deepEqual(a.stages,['request-stage','data-write','commit-request','unlock']);
+ assert.equal(a.dataWrite,true);assert.equal(a.committable,false);
+ const y=next(x,a,2,{kind:'plus',no:1}),b=materializeAccountRequestEffect(y);
+ assert.equal(b.shops[2].item[0],120);assert.equal(b.shops[2].money,99000);
+ assert.deepEqual(b.shops[0],a.shops[0]);assert.deepEqual(b.shops[1],closed);
+ const z=next(y,b,1,{kind:'thank',no:1}),c=materializeAccountRequestEffect(z);
+ assert.equal(c.shops[0].money,100900);assert.equal(c.requestWrite.bytes,'');
+ assert.deepEqual(c.shops[2],b.shops[2]);assert.deepEqual(c.shops[1],closed);
+});
+test('B34 withdrawal returns escrow without tax refund, preserves expiry equality and exact prior file',()=>{
+ const x=base(),a=materializeAccountRequestEffect(x);
+ const y=next(x,a,1,{kind:'end',no:1});y.nowSeconds=1172800;
+ const b=materializeAccountRequestEffect(y);
+ assert.deepEqual(b.expectedRequestFile,y.requestFile);assert.equal(b.shops[0].money,99900);
+ assert.equal(b.shops[0].item[0],100);assert.equal(b.requestWrite.bytes,'');
+ assert.throws(()=>materializeAccountRequestEffect({...y,nowSeconds:1172801}),/unavailable/);
+ assert.throws(()=>materializeAccountRequestEffect({...y,actorId:2}),/withdrawal/);
+});
+test('B34 rejects stale scope, unknown file, closed actor, duplicate rows and forged commands',()=>{
+ const x=base();
+ for(const patch of [{requestFile:{status:'unknown'}},{requestFile:{status:'present',bytes:'',mtime:null}},{actorId:9},{world:{...x.world,revision:6}},{world:{...x.world,shops:[...x.world.shops,closed]}}])assert.throws(()=>materializeAccountRequestEffect({...x,...patch}));
+ for(const body of [{...x.body,actorId:2},{...x.body,command:{...x.body.command,nowSeconds:1}},{...x.body,command:{kind:'plus',no:1,id:2}},{...x.body,command:{...x.body.command,unit:'1'}}])assert.throws(()=>parseAccountRequestCommand(body));
+ assert.deepEqual(parseAccountRequestCommand(x.body),x.body);
+});
+test('B34 authoritative empty file is distinct from absence; source refusal does not mutate',()=>{
+ const x=base(),present={...x,requestFile:{status:'present',bytes:'',mtime:999999}};
+ assert.deepEqual(materializeAccountRequestEffect(present).expectedRequestFile,present.requestFile);
+ assert.deepEqual(materializeAccountRequestEffect(x).expectedRequestFile,{status:'absent'});
+ const invalid={...x,body:{...x.body,command:{...x.body.command,num:10000}}},before=structuredClone(invalid.world);
+ assert.throws(()=>materializeAccountRequestEffect(invalid));
+ assert.deepEqual(invalid.world,before);
+});
