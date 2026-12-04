@@ -647,3 +647,44 @@ body[data-account-native="1"] .account-shop-info{border:0;padding:0;width:278px;
 .account-shop-shelf-host #account-shelves-rows>p{font-size:12px;margin:0 0 8px}
 .account-shop-events .account-news-rows{display:inline-block;max-width:100%;border:2px solid #b8ad9d;background:#F0E9DB;text-align:left;padding:3px 6px}
 @media(max-width:640px){body[data-account-native="1"] #account-shop-scene{flex-direction:column;gap:12px}body[data-account-native="1"] .account-shop-info{width:min(100%,333px)}body[data-account-native="1"] #account-submenu button,body[data-account-native="1"] #account-menu button{min-height:40px}body[data-account-native="1"] .account-shop-help{font-size:13px}.account-shop-shelf-host #account-shelves-rows table button{min-height:44px}.account-shop-shelf-host #account-shelves-rows table{font-size:13px}}
+
+/* F146 — street-internal index.html/new.html, original home.png at 1000×850.
+ * Native visitor header/brand/login/TOP hierarchy and separate registration.
+ * Not the E upper platform. No offline role selector or guessed capacity. */
+body[data-account-native="1"]:has(#account-guest:not([hidden])) .shell{width:min(100%,860px);min-width:0;max-width:none}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) .site-heading{width:min(100%,502px);margin:0 auto;padding:4px 0 10px;text-align:left}
+#account-guest-heading{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;line-height:1.35}
+#account-guest-heading img{flex:none;object-fit:contain;image-rendering:pixelated}
+#account-guest-heading nav{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) .street-home{border:0;background:transparent;padding:0;display:flex;flex-direction:column}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) #account-street-brand{order:0}
+body[data-account-native="1"] #account-street-brand h2{display:none}
+body[data-account-native="1"] #account-street-brand .street-home-brand{min-height:0;margin:9px auto 4px;max-width:352px}
+body[data-account-native="1"] #account-street-brand img{width:100%;height:auto;display:block}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) #account-notice{order:1;margin:4px auto;font-size:12px}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) #account-refresh{order:2;align-self:center;font-size:12px;margin:0 auto 6px}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) #account-guest{order:3}
+body[data-account-native="1"]:has(#account-guest:not([hidden])) [data-account-shared-page]{order:4;margin:6px 0;overflow-x:auto}
+body[data-account-native="1"] .account-home-login{border:0;padding:0;margin:0 auto;text-align:center}
+body[data-account-native="1"] .account-home-login .sub-title{display:none}
+body[data-account-native="1"] .account-home-login .inline-form{justify-content:center;align-items:center;gap:5px}
+body[data-account-native="1"] .account-home-login label{display:flex;flex-direction:row;align-items:center}
+body[data-account-native="1"] .account-home-login input{width:126px;min-height:30px}
+body[data-account-native="1"] .account-home-login p{font-size:11px!important;margin:4px 0}
+.account-source-rule{border:0;border-top:1px solid #a99d8e;width:500px;max-width:100%;margin:8px auto}
+body[data-account-native="1"] #account-guest-home-top-panel{overflow-x:auto;margin:8px 0}
+body[data-account-native="1"] #account-guest-home-top-panel h3{font-size:15px;font-weight:400}
+body[data-account-native="1"] #account-guest-home-top-panel table{font-size:14px;border-spacing:2px;max-width:none}
+body[data-account-native="1"] #account-guest-home-top-panel th{background:#4D5B42;color:#f2eadd;font-weight:400;white-space:nowrap}
+body[data-account-native="1"] #account-guest-home-top-panel td,body[data-account-native="1"] #account-guest-home-top-panel th{padding:2px 6px}
+body[data-account-native="1"] #account-guest-home-top-panel td{white-space:nowrap}
+body[data-account-native="1"] #account-guest-home-top-panel td img{vertical-align:middle;image-rendering:pixelated}
+.account-public-links{margin:10px 0;overflow-x:auto}
+.account-new-guide{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:12px auto;background:#F0E9DB;border:2px solid #b8ad9d;padding:3px 6px;text-align:left;font-size:14px}
+.account-new-guide img{flex:none;object-fit:contain;image-rendering:pixelated}
+body[data-account-native="1"] .account-new-form{width:min(100%,420px);margin:12px auto;background:#F0E9DB;text-align:left;padding:12px}
+body[data-account-native="1"] .account-new-form .postal-field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+body[data-account-native="1"] .account-new-form label{display:grid;grid-template-columns:minmax(95px,auto) minmax(0,1fr);align-items:center;gap:6px}
+body[data-account-native="1"] .account-new-form label input,body[data-account-native="1"] .account-new-form label select{width:100%;min-width:0}
+body[data-account-native="1"] .account-new-form button[type="submit"]{justify-self:center;min-width:92px}
+@media(max-width:640px){#account-guest-heading nav button{min-height:40px}body[data-account-native="1"] .account-home-login input{min-height:44px}body[data-account-native="1"] .account-home-login button,body[data-account-native="1"] .account-new-form button,body[data-account-native="1"] .account-new-form input,body[data-account-native="1"] .account-new-form select,#account-register-back{min-height:44px}body[data-account-native="1"] .account-home-login label{width:min(100%,310px);justify-content:space-between}body[data-account-native="1"] .account-home-login input{width:72%}.account-new-guide{font-size:13px}}

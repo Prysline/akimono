@@ -161,6 +161,7 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      };
      const dto=()=>page.evaluate(async()=>{const response=await fetch('/api/account/commerce');return {status:response.status,body:await response.json()};});
      await page.goto(origin);await page.locator('#account-guest').waitFor({state:'visible'});await settled();
+     await page.locator('#account-register-open').click();
      const register=page.locator('#account-register');
      for(const name of ['ownerName','shopName','password','confirmation'])await register.locator('[name='+name+']').fill(body[name]);
      await register.locator('[name=icon]').selectOption(String(body.icon));

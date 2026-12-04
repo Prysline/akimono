@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
 </head>
 <body><main class="shell">
-<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><h1>商人物語 <span class="town-name">標準街</span></h1>
+<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><div id="account-guest-heading" hidden><img width="32" height="48" alt="" data-account-guest-job><div><strong>商人物語・標準街</strong> <button type="button" class="text-link" id="account-guest-top">［首頁］</button><nav aria-label="街道導覽">街道 &gt; <button type="button" disabled class="text-link">［風景］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-news-open">［新聞］</button><button type="button" class="text-link" data-guest-shortcut="account-library-open">［圖書館］</button><button type="button" class="text-link" id="account-register-open">【開設新店舖】</button></nav></div></div><h1 id="account-default-heading">商人物語 <span class="town-name">標準街</span></h1>
 <nav id="account-menu" class="menu-main" aria-label="原版主選單" hidden>
 <button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【施設】</button><button type="button" data-account-group="social">【交流】</button>
 </nav>
@@ -33,7 +33,7 @@
 </header>
 <section class="section street-home">
 <div id="account-street-brand"><h2>商人物語・標準街</h2>
-<div class="street-home-brand"><img src="/assets/logo.gif" alt="商人物語" width="350" height="70"></div></div>
+<div class="street-home-brand"><img src="/assets/logo.gif" alt="標準街店面" width="543" height="181"></div></div>
 <p id="account-notice" class="help-text" role="status" aria-live="polite">正在確認帳號服務。</p>
 <button id="account-refresh" type="button" disabled>重新讀取帳號狀態</button>
 <div data-account-shared-page="library"><button id="account-library-open" type="button">圖書館</button>
@@ -41,7 +41,17 @@
 <div data-account-shared-page="market"><button id="account-public-market-open" type="button" disabled>市場</button>
 <section id="account-public-market-panel" hidden aria-live="polite"></section></div>
 <div id="account-guest" hidden>
+<div id="account-guest-home"><section class="account-guest-auth account-home-login" aria-labelledby="account-login-title"><h3 id="account-login-title" class="sub-title">● 進入店舖</h3>
+<form id="account-login" method="post" class="inline-form">
+<label>名稱 <input name="ownerName" autocomplete="username" required disabled></label>
+<label>密碼 <input name="password" type="password" autocomplete="current-password" required disabled></label>
+<button type="submit" disabled>進入店舖</button>
+</form>
+<p class="muted">不在網頁保存名稱或密碼；登入 Cookie 由伺服器管理。</p>
+</section>
+<hr class="account-source-rule">
 <section id="account-guest-home-top-panel" hidden aria-live="polite"></section>
+<div class="account-public-links">
 <button id="account-guest-street-lists-open" type="button" disabled>商店街</button>
 <button id="account-guest-survey-open" type="button" disabled>行情調查</button>
 <section id="account-guest-street-lists-panel" hidden aria-live="polite"></section>
@@ -49,14 +59,12 @@
 <section id="account-guest-news-panel" hidden aria-live="polite"></section>
 <button id="account-guest-lord-open" type="button" disabled>領主情報</button>
 <section id="account-guest-lord-panel" hidden aria-live="polite"></section>
-<div class="account-guest-entry"><section class="account-guest-auth" aria-labelledby="account-login-title"><h3 id="account-login-title" class="sub-title">● 進入店舖</h3>
-<form id="account-login" method="post" class="inline-form">
-<label>名稱 <input name="ownerName" autocomplete="username" required disabled></label>
-<label>密碼 <input name="password" type="password" autocomplete="current-password" required disabled></label>
-<button type="submit" disabled>進入店舖</button>
-</form>
-<p class="muted">不在網頁保存名稱或密碼；登入 Cookie 由伺服器管理。</p>
-</section><section class="account-guest-auth" aria-labelledby="account-register-title"><h3 id="account-register-title" class="sub-title">【開設新店舖】</h3>
+</div>
+</div>
+<div id="account-guest-register" hidden>
+<h3 class="account-shop-section-title">● 介紹</h3>
+<div class="account-new-guide"><img alt="嚮導" width="48" height="48" data-account-guide-raster><div>本遊戲為使用瀏覽器遊玩的經營模擬RPG。<br>註冊前請先閱讀圖書館裡面的規則以及遊玩方法。<button type="button" class="text-link" id="account-new-library">［圖書館］</button></div></div>
+<hr class="account-source-rule"><section class="account-guest-auth account-new-form" aria-labelledby="account-register-title"><h3 id="account-register-title" class="sub-title">● 開新店舖</h3>
 <p>參加前請閱讀遊戲規則。每人僅限一間店舖。剩餘名額尚無正式顯示契約。</p>
 <form id="account-register" method="post" class="postal-field">
 <label>名稱 <input name="ownerName" required disabled></label>
@@ -69,7 +77,9 @@
 <button type="submit" disabled>登記</button>
 </form>
 <small>請避免容易被視為破壞遊戲秩序的名稱，並使用他人難以猜測的密碼。隨機頭像預選尚待伺服器來源介面。</small>
-</section></div></div>
+</section>
+<button type="button" class="text-link" id="account-register-back">［返回首頁］</button>
+</div></div>
 <div id="account-owner" hidden>
 <div data-account-page="shop"><h3 id="account-shop-title" class="section-title">● 店內</h3>
 <div id="account-shop-help" class="account-shop-help" hidden><img width="48" height="48" alt="小幫手" data-account-help-raster><div>小幫手：很高興見到你，我是店裡的小幫手。<br>店長，那麼接下來，看過<button id="account-shop-guide" class="text-link" type="button">［遊戲遊玩］</button>了嗎？</div></div>
@@ -141,4 +151,5 @@
 <p class="muted">其餘外部設施及完整經營介面尚未開放。</p>
 </div>
 </section>
+<footer id="account-source-footer" hidden>商人物語 based 05-03-30 &amp; edited 05-01-06(SD) with Watlas layout</footer>
 </main></body></html>

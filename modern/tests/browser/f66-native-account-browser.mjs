@@ -161,14 +161,28 @@ try{
   assert.equal(await page.locator('#account-menu button').count(),5);
   assert.equal(await page.locator('#account-street-brand').isVisible(),true);
   assert.equal(await page.locator('.account-guest-auth').count(),2);
-  await page.locator('[data-account-group="facility"]').click();
-  assert.equal(await page.locator('[data-account-subgroup="facility"]').isVisible(),true);
+  assert.equal(await page.locator('#account-menu').isVisible(),false);
+  assert.equal(await page.locator('#account-guest-heading').isVisible(),true);
+  assert.equal(await page.locator('#account-register').isVisible(),false);
   assert.equal(await page.locator('[data-account-owner-target="account-army-open"]').isDisabled(),true);
-  await page.locator('[data-account-group="self"]').click();
+  await page.locator('#account-guest-heading img').evaluate(img=>img.decode());
+  const guestVisualDir=process.env.F122_VISUAL_DIR;
+  async function captureGuest(label){
+   if(!guestVisualDir)return;
+   await mkdir(guestVisualDir,{recursive:true});
+   const original=page.viewportSize(),prefix=ownerInformation?'owner-info':publicMarket?'public-market':'default';
+   for(const [name,width,height] of [['desktop',1280,900],['mobile',390,844]]){
+    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:join(guestVisualDir,prefix+'-'+name+'-'+label+'.png'),fullPage:true});
+   }
+   if(original)await page.setViewportSize(original);
+  }
   stage='F105 native homepage ranking initial empty street';
   const home=page.locator('#account-guest-home-top-panel');
   const top=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(top.revision,1);assert.equal(top.ownerInfo,null);
   await home.getByRole('heading',{name:top.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),1);
+  await captureGuest('street-home');
   await home.getByRole('button',{name:'詳細',exact:true}).click();
   const emptyRank=page.locator('#account-guest-news-panel');await emptyRank.locator('table').waitFor();assert.equal(await emptyRank.locator('tr').count(),1);assert.equal(await status(origin),1);
   stage='F109 empty street original dignity badges';
@@ -213,6 +227,19 @@ try{
    assert.equal(await m.locator('form').count(),0);assert.equal(await status(origin),1);
   }
   stage='registration';
+  const navRevision=await status(origin),navPosts=posts.length;
+  await page.locator('#account-register-open').click();
+  assert.equal(await page.locator('#account-register').isVisible(),true);
+  assert.equal(await page.locator('#account-login').isVisible(),false);
+  assert.equal(await page.locator('#account-street-brand').isVisible(),false);
+  await page.locator('#account-guest-register img[data-account-guide-raster]').evaluate(img=>img.decode());
+  await captureGuest('street-register');
+  await page.locator('#account-register input[name=password]').fill('not-sent');
+  await page.locator('#account-register-back').click();
+  assert.equal(await page.locator('#account-register input[name=password]').inputValue(),'');
+  assert.equal(await page.locator('#account-login').isVisible(),true);
+  await page.locator('#account-register-open').click();
+  assert.equal(await status(origin),navRevision);assert.equal(posts.length,navPosts);
   await page.locator('#account-register input[name=ownerName]').fill('f56owner');
   await page.locator('#account-register input[name=shopName]').fill('f56 source shop');
   await page.locator('#account-register select[name=icon]').selectOption('3');
@@ -240,6 +267,10 @@ try{
   stage='login';
   assert.equal((await login(page,origin,'f56old',200)).revision,3);
   await page.locator('#account-owner').waitFor({state:'visible'});
+  assert.equal(await page.locator('#account-menu').isVisible(),true);
+  assert.equal(await page.locator('#account-guest-heading').isVisible(),false);
+  await page.locator('[data-account-group="facility"]').click();assert.equal(await page.locator('[data-account-subgroup="facility"]').isVisible(),true);
+  await page.locator('[data-account-group="self"]').click();
   await page.locator('#account-shop-art').waitFor({state:'visible'});
   const ownerArt=page.locator('#account-owner-art');await ownerArt.waitFor({state:'visible'});
   assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao3.png']);
@@ -584,8 +615,7 @@ try{
    assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
    await vp.getByRole('button',{name:'市場調查',exact:true}).click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
-   await visitor.locator('[data-account-group="trade"]').click();
-   await visitor.locator('[data-account-guest-target="account-guest-survey-open"]').click();
+   await visitor.locator('#account-guest-survey-open').click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
    const sr=vp.locator('tr').filter({hasText:listed.name});
    await sr.waitFor();
