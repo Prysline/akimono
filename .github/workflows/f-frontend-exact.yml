@@ -335,3 +335,60 @@ jobs:
           name: f126-managed-time-evidence
           path: ${{ runner.temp }}/f126-managed-time.log
           retention-days: 30
+  f128-e376-platform-pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify F tree and original E3.7.6 closure
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/docs/platform/e3-master-platform-service.md)" = b4d1526d920f5917ef9459bef35a9019233ca9aa
+          test "$(git hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
+          test "$(git hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
+          test "$(git hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
+          test "$(git hash-object modern/src/platform/file-street-intent-store.mjs)" = 4e6e2a957eb61c62d34ceb371efbc02f813a4332
+          test "$(git hash-object modern/src/platform/managed-registration-coordinator.mjs)" = edb2b636a00ebbc23791a43df0783e934c337f25
+          test "$(git hash-object modern/src/platform/master-sessions.mjs)" = 9733e4055ae0189269dc3090d47ae435acfb6b73
+          test "$(git hash-object modern/src/platform/owner-binding-resolver.mjs)" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa
+          test "$(git hash-object modern/src/platform/owner-scope.mjs)" = a017a13a5cdd3f28b2b1e8a388a5ec87a3375484
+          test "$(git hash-object modern/src/platform/platform-http.mjs)" = a5121953584148d4fa751ff4772777fe553b5569
+          test "$(git hash-object modern/src/platform/platform-service.mjs)" = c3c3a31c9e0456f4581baab860b785f9926047de
+          test "$(git hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
+          test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 85300700c1a04f05914ee20afa982723749d1886
+          test "$(git hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
+          test "$(git hash-object modern/tests/e-platform-d-world-isolation.test.mjs)" = 1cc833861fa6775183c199a3e0da6a6e8c05c6ae
+          test "$(git hash-object modern/tests/e-platform-due-street-planner.test.mjs)" = a6d584dfdacb8d248d02ef65c9c71068e161d2c6
+          test "$(git hash-object modern/tests/e-platform-file-shop-binding-store.test.mjs)" = fc59555e019333790a5dc4675b15419ef977b011
+          test "$(git hash-object modern/tests/e-platform-file-street-intent-store.test.mjs)" = 09fcd025348142cffea1eb69e89cb38cadf25bf0
+          test "$(git hash-object modern/tests/e-platform-http-close.test.mjs)" = 1ea6d9ee050521dc7be65f518cc92e74256dcb45
+          test "$(git hash-object modern/tests/e-platform-master-accounts.test.mjs)" = 6579e903e8fff775cac113c7905868c0dbe067f8
+          test "$(git hash-object modern/tests/e-platform-owner-scope.test.mjs)" = f8a2f71c432b2581a09771a10caf3cda69f69c4b
+          test "$(git hash-object modern/tests/e-platform-registry.test.mjs)" = 7a3bf92533cd0260bb47e8ac54ea8bb2499cfaa2
+          test "$(git hash-object modern/tests/e-platform-street-initialization.test.mjs)" = 44d4f74b6a64371d3256df470a81545ebff00043
+          test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = abc3ce05e88f6315d34dfadb7fd4b88531905fed
+          node --version
+          perl -v
+      - name: E3.7.6 exact unit and F native managed V2 pairing
+        run: |
+          set -euo pipefail
+          node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"
+          for line in '# tests 73' '# pass 73' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
+          node --test modern/tests/platform/e-managed-v2-time.mjs | tee "$RUNNER_TEMP/f128-platform-native.log"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-native.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f128-platform-pair-evidence
+          path: |
+            ${{ runner.temp }}/f128-platform-unit.log
+            ${{ runner.temp }}/f128-platform-native.log
+          retention-days: 30

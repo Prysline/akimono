@@ -141,3 +141,11 @@ F124 exact Node 原始 job144991773119 1721/1721、native144991773447 HTTP3/3、
 |---|---|---|---|---|---|---|---|---|---|
 | 行情調查獨立導覽 | F88–90/A52 | 既有 committed survey | 不適用 | F127 native owner survey pane、guest direct link | 既有 GET；新差分待 | 新斷言待 | 待 | 待 | 未發布 |
 F126 D138 private V2 後接 F127 可見 UI；不重做來源或圖片服務，不把兩線互為前置。
+
+
+## F128 — E3.7.6 平台正式服務選收（待 F 核證）
+選收 E3.7.6 exact 9f628dae576e3afd1f7b05f44a7b25b8f43ea43f/tree9efed20dcbdee279f3593934e8bf99e86efd3547 的 13 個 platform runtime modules、9 個 unit test files、原 native e-managed-v2-time.mjs、e3-master-platform-service.md，全部原樣 blob，無覆寫 F 既有 paths。E raw unit144991631321 73/73、native144991632738 2/2、Full144991665577 1667/1667 + Perl2829/2829。使用 F126 已選收的 D138 private V2 contract（包括 unchanged not-due receipt），不混用 D140/E3.7.7 successor。F 現有 entry factory 即 E initializer import 的實際 D runtime，E master store/session/registry/intent/binding/lease/HTTP endpoint 可由原 E trusted factory 組合，未另造平台身份、交易或時間權威。新 F exact CI 驗全部24 blobs、73 unit及2 native，包含原 E 真 filesystem faults/隔離/重啟斷言，非歷史 D138 overlay，未宣稱已通過。F 公開 ingress、TLS/瀏覽器 cookie、主帳號 UI、D owner session 綁定、正式第二店/自然 main 仍未接；未改任何部署 pin/遷移/重簽/資料。原 308 素材及 F127 行情 UI 全留。
+
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| 主帳號、街道 registry/租約、私有時間管理 | E3.7.6 | D138 V2候選 | E exact 原始綠 | F128 原E service/HTTP modules 與 F126 factory 組合候選 | F exact 73+2 待 | F ingress/UI未接 | 待 | 待 | 未發布 |
