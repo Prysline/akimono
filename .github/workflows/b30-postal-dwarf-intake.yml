@@ -1,0 +1,49 @@
+name: B30 postal dwarf exact D F intake
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b30-postal-dwarf-intake.yml'
+      - 'modern/docs/b-integration-candidates/b30-postal-dwarf-intake.json'
+      - 'modern/scripts/b30-select-postal-dwarf-intake.mjs'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: D
+            ref: 7cc4cc03806b394adc41ba183b27e9cbad31647a
+          - target: F
+            ref: b69b295ae244c63344484c1bed9e3f06d0516abd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: delivery
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual delivery checkout and selective intake
+        run: |
+          set -euo pipefail
+          git -C delivery rev-parse HEAD
+          git -C delivery rev-parse 'HEAD^{tree}'
+          test "$(git -C delivery rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          git -C target cat-file -e 'fac5ab251f3ae8fcf25482dc9684ed1b6d6ce97a^{commit}'
+          node delivery/modern/scripts/b30-select-postal-dwarf-intake.mjs "${{ matrix.target }}" target --apply
+      - name: All existing postal and parcel adapter and source differential tests
+        working-directory: target/modern
+        run: node --test tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs
