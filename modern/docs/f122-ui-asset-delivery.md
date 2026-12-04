@@ -1,0 +1,19 @@
+# F122 正式 UI／素材交付清冊（起始切片）
+
+基準 F121 30b4abedb615c06cee46fa6a0d77dd646e46c08e / 4a111aaf9fc1a6ed92adfda0d81e4bb9c92e5727。設計紀錄 PR28 comment 7259259868：ZIP 7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0，65 HTML、64 coverage、12 screenshots。原 ZIP 未取得，不能重建 64 筆原始 coverage。下表僅依已入庫 index.html/app.js/style.css、正式 account-entry HTML/JS、manifest 與已知歷史設計紀錄分列；非 coverage 全數、非完成率。保留 f116 九層清冊。
+
+| 原版/已知設計領域 | 早期 UI | 正式入口 F122 候選 | 正式資料/操作 | 素材引用/核證 | 缺口 |
+|---|---|---|---|---|---|
+| 首頁、登入、登記 | street-home | 原正式表單、五分類 | 既有 account client | logo 既有 | 完整首頁構圖與設計截圖待補 |
+| 自店/店內 | C scene | 復用場景 geometry、店家資訊 | 真 shop/showcase；倉庫及新聞熱區既有入口 | C 背景/櫃檯/固定裝飾店員/信箱/報紙、展示商品、金幣；native CI 待 | 動態顧客、垃圾、矮人、未讀、商品熱區細節、完整頁面分離待 |
+| 倉庫/商品/USE/展示架/掃除/收支/手續 | stock/item/use/shop/sweep/balance | 既有正式區塊及導航 | 既有受限 API | 逐項圖片及頁面待 | 完整商品詳細、相場、正常經營其餘功能 |
+| 市場/商店街/宮殿 | market、候選設施 | 已有正式按鈕及導航 | 既有正式唯讀與受限交易 | 分類圖既有；逐商品/宮殿圖待 | 多店交易、相場獨立頁、使命寫入 |
+| 新聞/圖書館/風景 | library/town | 新聞圖書館既有，風景未接 | 既有新聞/圖書館 | 圖書館員既有；地圖未接 | 風景及圖像 |
+| 領主邸/公會/競技場/傭兵所/住宅地/教會 | 早期候選 | 領主、傭兵唯讀及導航 | 現行正式權威，非寫入 | 既有領主/傭兵圖；其餘待 | B/D 正式依賴 |
+| 郵局/宅配/留言板/私訊 | 早期候選 | 未開放，導航禁用 | 未接 | 入庫不等於展示 | B/D/E committed common.box 等 |
+| 主帳號/多街 | 無正式整合 | 未接 | E/D | 待 | E 平台權威 |
+
+## 素材服務
+manifest.assets 308 筆、mapArtDelta.assets 10 筆已在主清冊內，不另加總。改由固定入庫 manifest 精確 allowlist，啟動核對 SHA256、PNG/GIF signature/dimensions；只 GET/HEAD、原有 host/origin/loopback/CSP/精確 URL 不變。不開放 manifest 本身、任意資料或 query。先前 74 張為 P 的靜態白名單盤點，不等於畫面顯示。全部 308 張 native GET/HEAD/bytes/hash/MIME 新斷言待 GitHub Actions；未宣稱實際核證或全部渲染。C scene 僅由 native root capability header 啟用，D98 歷史配對維持舊窄白名單，不試探未提供的圖片。固定裝飾店員非玩家/NPC 權威；金幣只依正式 shop.money 及早期 sourceSceneProps 公式；商品只採正式 stock-positive showcase，無假角色/交易。正式場景可見與 decode、倉庫熱區測試待原始結果。
+
+F122 仍保留原正式區塊的可見性及所有既有操作；五分類導覽先接既有區塊/讀取按鈕，不冒稱完成逐頁分離。完整共用頁面架構、回返/焦點細節、桌面/手機截圖、精確 ZIP 視覺差分待下一切片。沒有變更 GameCore、交易、時間、權限、保存、遷移簽章或 E 平台。未取得原始 ZIP 的頁面未知項目不補造。真玩家驗收與必要整合分列。

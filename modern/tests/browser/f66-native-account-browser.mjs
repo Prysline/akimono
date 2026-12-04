@@ -135,7 +135,17 @@ try{
   for(const file of [...['','armor','book','cow','drug','guest','material','peddle','tool','weapon'].map(n=>'assets/image/job/job'+n+'.gif'),...Array.from({length:6},(_,i)=>'assets/image/rank'+(i+1)+'.png'),...Array.from({length:6},(_,i)=>'assets/image/dig'+(i+1)+'.png'),...Array.from({length:10},(_,i)=>'assets/image/item-typesign'+(i+1)+'.png')]){
     const bytes=await readFile(join(sourceRoot,file)),response=await fetch(origin+'/'+file);assert.equal(response.status,200,file);assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,file);assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
   }
-  for(const path of ['/assets/manifest.json','/assets/image/item-no-9.png','/assets/image/map/consul.png','/assets/image/dig0.png','/assets/image/dig7.png']){
+  // F122 approved manifest is now the exact native raster authority.
+  for(const [file,meta] of Object.entries(manifest.assets)){
+    const path='/assets/'+file,bytes=await readFile(join(sourceRoot,'assets',file));
+    const response=await fetch(origin+path);assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('content-type'),file.endsWith('.png')?'image/png':'image/gif');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes,path);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),meta.sha256,path);
+    const head=await fetch(origin+path,{method:'HEAD'});assert.equal(head.status,200,path);assert.equal(Number(head.headers.get('content-length')),bytes.length);assert.equal((await head.arrayBuffer()).byteLength,0);
+  }
+  log('F122 manifest HTTP raster evidence',{count:Object.keys(manifest.assets).length});
+  for(const path of ['/assets/manifest.json','/assets/image/item-no-80.png','/assets/image/map/not-approved.png','/assets/image/dig0.png','/assets/image/dig7.png','/assets/image/item-no-9.png?x=1','/assets/%2e%2e%2faccount-entry.js']){
     const denied=await fetch(origin+path);assert.equal(denied.status,404,path);
   }
   const clientBytes=await readFile(join(sourceRoot,'account-entry-client.js'));
@@ -143,6 +153,12 @@ try{
   assert.equal(await status(origin),1);
   browser=await chromium.launch({headless:true});
   let context=await browser.newContext(),page=await pageFor(origin,context);
+  stage='F122 native five-category navigation';
+  assert.equal(await page.locator('#account-menu button').count(),5);
+  await page.locator('[data-account-group="facility"]').click();
+  assert.equal(await page.locator('[data-account-subgroup="facility"]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-owner-target="account-army-open"]').isDisabled(),true);
+  await page.locator('[data-account-group="self"]').click();
   stage='F105 native homepage ranking initial empty street';
   const home=page.locator('#account-guest-home-top-panel');
   const top=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(top.revision,1);assert.equal(top.ownerInfo,null);
@@ -218,6 +234,12 @@ try{
   stage='login';
   assert.equal((await login(page,origin,'f56old',200)).revision,3);
   await page.locator('#account-owner').waitFor({state:'visible'});
+  await page.locator('#account-shop-art').waitFor({state:'visible'});
+  for(const img of await page.locator('#account-shop-art img[data-account-raster]').all())await img.evaluate(x=>x.decode());
+  assert.equal(await page.locator('#account-scene-items img').count(),0);
+  assert.equal(await page.locator('#account-scene-stock').isEnabled(),true);
+  await page.locator('#account-scene-stock').click();
+  assert.equal(await page.locator('#account-warehouse').evaluate(x=>document.activeElement===x),true);
   assert.equal(await page.locator('#account-owner-name').innerText(),'店主：f56owner');
   assert.equal(await page.locator('#account-shop-name').innerText(),'店名：f56 source shop');
   const oldCookie=(await context.cookies()).find(c=>c.name==='akimono_owner');

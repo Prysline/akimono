@@ -13,6 +13,67 @@ const notice=message=>$('account-notice').textContent=message;
 function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
+// Presentation only: reuse the authenticated renderer and existing actions.
+let accountGroup='self';
+const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
+function paintAccountNavigation(){
+ const menu=$('account-menu'),sub=$('account-submenu');if(!menu||!sub)return;
+ menu.hidden=sub.hidden=mode==='unknown';
+ for(const button of menu.querySelectorAll('[data-account-group]')){
+  const selected=button.dataset.accountGroup===accountGroup;
+  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+ }
+ for(const group of sub.querySelectorAll('[data-account-subgroup]')){
+  group.hidden=group.dataset.accountSubgroup!==accountGroup;
+  for(const button of group.querySelectorAll('button')){
+   const target=$(accountNavTarget(button));
+   button.disabled=pending||!target||target.hidden||target.disabled===true;
+  }
+ }
+ if($('account-scene-stock'))$('account-scene-stock').disabled=pending||mode!=='owner'||$('account-warehouse').hidden;
+ if($('account-scene-news'))$('account-scene-news').disabled=pending||mode!=='owner';
+}
+function goAccountTarget(id){
+ const target=$(id);if(!target||pending||mode==='unknown'||target.hidden||target.disabled===true)return;
+ if(target.tagName==='BUTTON')target.click();
+ target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});
+}
+$('account-menu')?.addEventListener('click',e=>{
+ const button=e.target.closest('[data-account-group]');if(!button)return;
+ accountGroup=button.dataset.accountGroup;paintAccountNavigation();
+});
+$('account-submenu')?.addEventListener('click',e=>{
+ const button=e.target.closest('button');if(!button||button.disabled)return;
+ goAccountTarget(accountNavTarget(button));
+});
+$('account-scene-stock')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
+$('account-scene-news')?.addEventListener('click',()=>goAccountTarget('account-owner-news-open'));
+// D98 historical static intake intentionally has the old narrow allowlist.
+// Probe the same-origin root capability, without game/API reads or speculative raster 404s.
+let approvedScene=false;
+if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(response=>{
+ if(!response.ok||response.headers.get('x-akimono-approved-raster-manifest')!=='1')return;
+ approvedScene=true;
+ for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
+ $('account-shop-art').hidden=false;
+ if(mode==='owner'&&sceneCommerce)renderAccountScene(sceneCommerce);
+}).catch(()=>{});
+let sceneCommerce=null;
+function renderAccountScene(commerce){
+ sceneCommerce=commerce;
+ if(!approvedScene||!$('account-scene-items'))return;
+ const items=$('account-scene-items'),gold=$('account-scene-gold');
+ items.replaceChildren();gold.replaceChildren();
+ // Same stock-positive source condition as the earlier C scene; no simulated customer.
+ for(const row of commerce.showcase?.rows??[]){
+  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79||!Number.isSafeInteger(row.stock)||row.stock<=0)continue;
+  const img=element('img');img.src='/assets/image/item-no-'+row.itemId+'.png';img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';items.append(img);
+ }
+ $('account-scene-empty').hidden=!commerce.showcase||items.children.length>0;
+ const money=commerce.shop.money;
+ const count=Number.isSafeInteger(money)?Math.max(0,Math.min(6,Math.trunc(money/5000000))):0;
+ for(let i=0;i<count;i++){const img=element('img');img.src='/assets/preview-assets/shop-c/props/gold.png';img.alt='';img.className='shop-c-gold-image';gold.append(img);}
+}
 function paint(){
  $('account-guest').hidden=mode!=='guest';
  $('account-owner').hidden=mode!=='owner';
@@ -29,6 +90,7 @@ function paint(){
  }
  const publicOpen=$('account-public-market-open');if(publicOpen)publicOpen.disabled=pending||mode==='unknown';
  const publicPanel=$('account-public-market-panel');if(publicPanel)for(const input of publicPanel.querySelectorAll('input,select,button'))input.disabled=pending||mode==='unknown';
+ paintAccountNavigation();
 }
 
 function element(tag,text){
@@ -508,6 +570,7 @@ function renderWarehouseCommerce(commerce){
  renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
  if(b)renderAccountBalance(balance,b);
+ renderAccountScene(commerce);
 }
 function renderAccountShelves(parent,commerce){
  const view=commerce.showcase,full=view.source==='r4-frozen-inc-sc-owner.v1',rows=view.rows;
@@ -592,6 +655,8 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
+ sceneCommerce=null;for(const id of ['account-scene-items','account-scene-gold'])$(id)?.replaceChildren();
+ if($('account-scene-empty'))$('account-scene-empty').hidden=true;
  streetListsRequest++;palaceRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
  for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}

@@ -6,7 +6,27 @@
 <link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
 </head>
 <body><main class="shell">
-<header class="site-heading"><h1>商人物語 <span class="town-name">標準街</span></h1></header>
+<header class="site-heading"><h1>商人物語 <span class="town-name">標準街</span></h1>
+<nav id="account-menu" class="menu-main" aria-label="原版主選單" hidden>
+<button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【施設】</button><button type="button" data-account-group="social">【交流】</button>
+</nav>
+<nav id="account-submenu" class="menu-sub" aria-label="原版次選單" hidden>
+<span class="subgroup" data-account-subgroup="self">
+<button type="button" data-account-owner-target="account-shop-scene" data-account-guest-target="account-login">［店內］</button>
+<button type="button" data-account-owner-target="account-warehouse">［倉庫］</button><button type="button" data-account-owner-target="account-sweep-section">［掃除］</button><button type="button" data-account-owner-target="account-balance">［收支］</button><button type="button" data-account-owner-target="account-password">［手續］</button>
+</span>
+<span class="subgroup" data-account-subgroup="trade" hidden>
+<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" disabled>［行情調查］</button><button type="button" disabled>［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［宮殿］</button>
+</span>
+<span class="subgroup" data-account-subgroup="info" hidden>
+<button type="button" disabled>［風景］</button><button type="button" data-account-owner-target="account-owner-news-open" data-account-guest-target="account-guest-news-open">［新聞］</button><button type="button" data-account-owner-target="account-library-open" data-account-guest-target="account-library-open">［圖書館］</button>
+</span>
+<span class="subgroup" data-account-subgroup="facility" hidden>
+<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" disabled>［公會］</button><button type="button" disabled>［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" disabled>［住宅地］</button><button type="button" disabled>［教會］</button>
+</span>
+<span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅配］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［私訊］</button></span>
+</nav>
+</header>
 <section class="section street-home">
 <h2>商人物語・標準街</h2>
 <div class="street-home-brand"><img src="/assets/logo.gif" alt="商人物語" width="350" height="70"></div>
@@ -46,7 +66,21 @@
 </div>
 <div id="account-owner" hidden>
 <h3>● 店舖</h3>
-<p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p>
+<div id="account-shop-scene" class="shop-c-overview">
+<section id="account-shop-art" class="shop-c-view" aria-label="C 版店內場景" hidden>
+<div class="shop-c-view-header"><span>店內場景</span></div><div class="shop-c-scroll"><div class="shop-c-frame">
+<img class="shop-c-background" width="304" height="192" alt="" data-account-raster="preview-assets/shop-c/scene/shop-c-background.png">
+<div class="shop-c-clerk"><img alt="" data-account-raster="preview-assets/shop-c/characters/c-s0.png"></div>
+<img class="shop-c-counter" width="304" height="192" alt="" data-account-raster="preview-assets/shop-c/scene/shop-c-counter-front.png">
+<button type="button" class="shop-c-fixture shop-c-mail" disabled title="信箱尚未接線"><img alt="信箱" data-account-raster="preview-assets/shop-c/props/mailbox.png"></button>
+<button type="button" class="shop-c-fixture shop-c-news" id="account-scene-news" title="新聞"><img alt="新聞" data-account-raster="preview-assets/shop-c/props/newspaper.png"></button>
+<div class="shop-c-stock"><button type="button" id="account-scene-stock">［倉庫］</button></div>
+<div id="account-scene-items" class="shop-c-items" aria-label="場景展示商品"></div>
+<p id="account-scene-empty" class="shop-c-empty">目前沒有展示商品</p>
+<div id="account-scene-gold" class="shop-c-gold" aria-hidden="true"></div>
+</div></div></section>
+<div class="shop-c-overview-info account-shop-info"><h4>店家資訊</h4><p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p></div>
+</div>
 <button id="account-logout" type="button" disabled>LogOut</button>
 <button id="account-street-lists-open" type="button" disabled>商店街</button>
 <section id="account-street-lists-panel" hidden aria-live="polite"></section>

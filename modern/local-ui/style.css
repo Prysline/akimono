@@ -540,3 +540,14 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 
 /* Frozen desktop owner information separator; constrain to the available viewport. */
 .account-ranking-owner-rule{width:500px;max-width:100%;margin-inline:auto;border:0;border-top:1px solid currentColor}
+
+/* F122: authenticated five-category navigation and C-scene, reuse F7/F13 geometry. */
+#account-menu,#account-submenu{padding-block:4px}
+#account-submenu button{min-height:28px}
+.account-shop-info{border:1px solid var(--line);padding:8px;text-align:left}
+.account-shop-info h4{margin:0 0 5px;color:var(--link)}
+#account-shop-scene{scroll-margin-top:8px}
+#account-shop-art .shop-c-fixture img{display:block;max-width:none}
+#account-shop-art .shop-c-stock button{background:#f0eadf;color:#302d28;border:1px solid var(--line);font-size:11px}
+#account-shop-art .shop-c-items img{width:16px;height:16px;object-fit:contain}
+#account-shop-art .shop-c-frame img{image-rendering:pixelated}
