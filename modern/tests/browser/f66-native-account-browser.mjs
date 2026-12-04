@@ -46,6 +46,18 @@ async function pageFor(origin,context){
   return page;
 }
 const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
+// F118 actual HTTP newspaper rows: no injected markup/route interception.
+async function assertSafeNewsRows(panel,news){
+ const rows=news.rows.length?news.rows:[news.emptyRow];
+ const messages=panel.locator('.account-news-message');
+ assert.equal(await messages.count(),rows.length);
+ for(const [i,row] of rows.entries()){
+  const message=messages.nth(i);
+  if(!/[<>]/.test(row.message))assert.equal(await message.textContent(),row.message);
+  assert.equal(await message.locator('a,img,svg,script,iframe,style,object,embed,form,input,button').count(),0);
+  assert.equal(await message.locator('*').evaluateAll(nodes=>nodes.filter(n=>!['STRONG','BIG','SMALL','SPAN','BR'].includes(n.tagName)||n.attributes.length).length),0);
+ }
+}
 async function assertRankingRows(panel,wire){
   for(const [i,row] of wire.ranking.rows.entries()){
     const tr=panel.locator('table:not(.account-ranking-owner-info) tr').nth(i+1),score=tr.locator('.account-ranking-score'),wealth=tr.locator('.account-ranking-wealth');
@@ -404,6 +416,7 @@ try{
    await np.getByRole('heading',{name:publicNews.news.title,exact:true}).waitFor();
    assert.equal(await np.locator('.account-news-private').count(),0);
    assert.equal(await np.locator('.account-news-row').count(),publicNews.news.rows.length||1);
+   await assertSafeNewsRows(np,publicNews.news);
    assert.ok(!(await np.innerText()).includes('陳列在展示架'));
    stage='F98 native guest awards';
    const awardResponse=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-awards/public'&&r.request().method()==='GET');
@@ -456,6 +469,7 @@ try{
   await page.locator('#account-owner-news-open').click();
   const np=page.locator('#account-owner-news-panel');await np.getByRole('heading',{name:ownNews.news.title,exact:true}).waitFor();
   assert.ok((await np.locator('.account-news-private').allTextContents()).some(x=>x.includes('禮物卷')&&x.includes('陳列')));
+  await assertSafeNewsRows(np,ownNews.news);
   await np.getByLabel('新聞關鍵字',{exact:true}).fill('禮物卷');
   const searched=page.waitForResponse(r=>r.url()===origin+'/api/account/news?keyword='+encodeURIComponent('禮物卷')&&r.request().method()==='GET');
   await np.getByRole('button',{name:ownNews.news.search.submitLabel,exact:true}).click();
@@ -465,10 +479,12 @@ try{
   const foundPrivate=await np.locator('.account-news-private').allTextContents();
   assert.ok(foundPrivate.length>0);assert.ok(foundPrivate.every(x=>x.includes('禮物卷')));
   assert.equal(foundPrivate.length,searchedNews.news.rows.filter(r=>r.private).length);
+  await assertSafeNewsRows(np,searchedNews.news);
   const topic=await page.evaluate(async()=>await(await fetch('/api/account/news/topic')).json());
   await page.locator('#account-owner-topic-open').click();
   const tp=page.locator('#account-owner-topic-panel');await tp.getByRole('heading',{name:topic.news.title,exact:true}).waitFor();
   assert.equal(await tp.locator('.account-news-row').count(),topic.news.rows.length||1);
+  await assertSafeNewsRows(tp,topic.news);
   assert.equal(await tp.locator('form').count(),0);assert.equal(await status(origin),state.revision);
   stage='F98 native owner awards';
   const awardResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/news-awards'&&r.request().method()==='GET');
