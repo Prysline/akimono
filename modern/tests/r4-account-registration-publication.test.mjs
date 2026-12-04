@@ -624,6 +624,7 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
    assert.equal(result.ok,true,JSON.stringify(result.details));assert.equal(result.code,'COMMITTED');
    assert.equal(result.world.nowSeconds,1000000);assert.equal(result.world.shops.length,i+1);
    assert.deepEqual(result.world.shops.slice(0,-1),before.shops);
+   assert.deepEqual(streetModule.readReviewedLifecycleHeader(result.world),{lasttime:1000000,nextid:101+i,blockip:command.sourceIpToken});
    assert.equal(result.world.period.disk.live['play.cgi'].mtime,command.observedAtSeconds);
    assert.equal(result.world.period.disk.live['lasttime.cgi'].mtime,1000000);
    assert.equal(result.world.period.disk.live['log0.cgi'].mtime,command.observedAtSeconds);
@@ -636,8 +637,13 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
  const unreviewed=executeMemoryCommand({repository,streetModule,command:{kind:'owner-login',expectedRevision:world.revision,shopId:100}});
  assert.equal(unreviewed.ok,false);assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
  assert.throws(()=>createSourceReviewedMemoryWorldAdapter({initialWorld:world,streetModule:policy().streetModule}),/provenance/);
+ assert.throws(()=>policy().streetModule.readReviewedLifecycleHeader(world),/provenance/);
  assert.equal(encodeMemorySnapshot(verifyReviewedWorldHistory({world,proof,...policy()})),encodeMemorySnapshot(world));
  const forged=structuredClone(world);forged.period.disk.backup['log0.cgi'].mtime++;
+ assert.throws(()=>streetModule.readReviewedLifecycleHeader(forged),/provenance/);
+ const replayPolicy=policy();
+ verifyReviewedWorldHistory({world,proof,...replayPolicy});
+ assert.deepEqual(replayPolicy.streetModule.readReviewedLifecycleHeader(world),{lasttime:1000000,nextid:103,blockip:commands[2].sourceIpToken});
  assert.throws(()=>verifyReviewedWorldHistory({world:forged,proof,...policy()}),/full replayed WorldState/);
  const checkpointStore=createReviewedHistoryCheckpointStore({directory,sourceFingerprint:'d'.repeat(64),interpreter:'controlled-registration-lineage',crossPeriod:true});
  const prefix={...proof,commands:commands.slice(0,2)},second=worlds[1];

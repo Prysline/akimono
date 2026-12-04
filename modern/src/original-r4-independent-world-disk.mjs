@@ -96,7 +96,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations};
 }
 
-export function createIndependentDiskProjection({sources,sort,street}){
+export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
@@ -262,9 +262,14 @@ export function createIndependentDiskProjection({sources,sort,street}){
   // Internal source header read: use the same exact world/disk validation,
   // never trust a header supplied by a player or create another allocator.
   function readLifecycleHeader(world){
-    validate(world);
+    if(world.shops.length>1){
+      // Only the owning reviewed controller can establish the exact
+      // committed digest. Do not infer a file clock from the header.
+      if(!stableAccount||typeof verifyCommittedMultiWorld!=='function')fail('committed multi-shop disk lineage not reviewed');
+      verifyCommittedMultiWorld(world);
+    }else validate(world);
     if(!world.period.disk)fail('initialized source disk required');
-    const {lasttime,nextid,blockip}=parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});
+    const {lasttime,nextid,blockip}=sourceHeader(world);
     return Object.freeze({lasttime,nextid,blockip});
   }
   return Object.freeze({validate,finalize,readLifecycleHeader,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
