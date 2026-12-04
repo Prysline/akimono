@@ -1,4 +1,4 @@
-name: B37 stable army personnel exact
+name: B44 stable army personnel source clock
 on:
   push:
     branches: [work/r4-on-p3-baseline-20261125]
@@ -6,7 +6,8 @@ on:
       - '.github/workflows/b37-army-personnel.yml'
       - 'modern/src/original-r4-army-personnel.mjs'
       - 'modern/tests/b37-account-army-personnel-effect.test.mjs'
-      - 'modern/docs/b-integration-candidates/b37-army-personnel-closure.json'
+      - 'modern/tests/b44-account-army-clock.test.mjs'
+      - 'modern/docs/b-integration-candidates/b44-army-clock-closure.json'
 permissions:
   contents: read
 jobs:
@@ -20,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Actual checkout and source pins
+      - name: Actual checkout and exact pins
         run: |
           set -euo pipefail
           git rev-parse HEAD 'HEAD^{tree}'
@@ -31,19 +32,18 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import {execFileSync} from 'node:child_process';
-          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b37-army-personnel-closure.json','utf8'));
-          if(m.files.length!==10)throw Error('10 source pins required');
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b44-army-clock-closure.json','utf8'));
+          if(m.files.length!==13)throw Error('13 pins required');
           for(const f of m.files){
-            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
-            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
             console.log('PIN',f.path,f.sha,f.mode);
           }
           JS
-      - name: Original personnel fixture guard and stable multi-shop Perl differential
+      - name: Affected personnel regression and dual-clock source differential
         working-directory: modern
         run: |
           set -euo pipefail
-          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs | tee "$RUNNER_TEMP/b37.tap"
-          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
-            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b37.tap")" = 1
+          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs tests/b44-account-army-clock.test.mjs | tee "$RUNNER_TEMP/b44.tap"
+          for summary in '# tests 27' '# pass 27' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b44.tap")" = 1
           done

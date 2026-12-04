@@ -81,7 +81,17 @@ export function parseAccountArmyPersonnelCommand(body){
  if(!exactData(c,['kind','requestedCount'])||!['hire-army','fire-army'].includes(c.kind)||!safe(c.requestedCount,1))fail('normal personnel command');
  return structuredClone(body);
 }
-export function materializeAccountArmyPersonnelEffect({reviewed,world,actor,armyFile,body}={}){
+export function materializeAccountArmyPersonnelEffect(input={}){
+ // B37 historical controlled contract. Formal D intake must use the
+ // explicit source-clock entry below, not reinterpret DTlasttime as NOW_TIME.
+ return materializePersonnel(input,input.world?.nowSeconds,false);
+}
+export function materializeAccountArmyPersonnelAtSourceClock(input={}){
+ const now=input.observedAtSeconds;
+ if(!safe(now)||!safe(input.world?.nowSeconds)||now<input.world.nowSeconds)fail('trusted observed source clock required');
+ return {...materializePersonnel(input,now,true),observedAtSeconds:now};
+}
+function materializePersonnel({reviewed,world,actor,armyFile,body},now,strictClock){
  const {expectedRevision,command}=parseAccountArmyPersonnelCommand(body);
  if(!reviewedSources.has(reviewed))fail('source review required');
  if(world?.schema!==PERIOD_WORLD_SCHEMA||world.events!==null||!safe(world.revision)||world.revision!==expectedRevision||
@@ -91,10 +101,10 @@ export function materializeAccountArmyPersonnelEffect({reviewed,world,actor,army
  if(!actor||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.revision!==world.revision||
     !safe(actor.shopId,100)||typeof actor.ownerName!=='string')fail('trusted stable owner required');
  const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
- const events=world.period?.eventState,now=world.nowSeconds;
+ const events=world.period?.eventState;
  if(!shop||!safe(shop.dignity)||!safe(shop.dignity*1000)||!Number.isSafeInteger(shop.money)||!safe(shop.time))fail('active source shop fields required');
  if(!plain(events)||Object.values(events).some(n=>!safe(n)))fail('trusted event context required');
- const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime);
+ const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime)&&(!strictClock||armyFile.mtime<=now);
  const absent=exactData(armyFile,['status'])&&armyFile.status==='absent';
  if(!present&&!absent)fail('unknown army file authority');
  // Normal army.cgi UI requires the entire time cost, unlike direct CGI.
