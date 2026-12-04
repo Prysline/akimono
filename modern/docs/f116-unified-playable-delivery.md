@@ -222,3 +222,7 @@ Actual platform HTML/CSS replaced as four complete pages based on exact retained
 
 ## F144 — first original-design-based whole-page formal player restoration
 Original ZIP recovered and SHA/CRC verified (see F144 UI inventory). Actual native account entry rebuilt main page hierarchy against main/empty/full originals; one live shelf renderer under the shop scene, same reviewed owner facts/art, true same-revision topic events, no new mutation or authority. Source gap labels retained. Exact full-page captures and adapted original assertions via GitHub Actions pending, not visual acceptance. No deployment or migration pins changed.
+
+
+## F145 management handoff — E owns future upper-platform UI, F retains ingress/game assembly
+Exact candidate, API/security/dependency and evidence handoff: [f145-e-platform-ui-handoff.md](f145-e-platform-ui-handoff.md). F143 unchanged; F144 game-only successor. No new platform visual scope, no deletion, no second authority. Independent platform design confirmation then E implementation, F exact mature intake. Game UI and other mature integration continue independently. Prior nine-layer/visual evidence remains.
