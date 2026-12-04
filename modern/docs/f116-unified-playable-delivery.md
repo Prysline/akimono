@@ -126,3 +126,11 @@ C140 raw144755910422 F116 exact：wall elapsed303>300，HTTP200 OWNER_COMMERCE�
 | 店內商品明細熱區 | frozen DevelopImage / 既有 F9/F23 | 既有正式 owner warehouse projection | 不適用 | F125 導既有正庫存明細 | 新CI待 | 新斷言待 | 待 | 待 | 未發布 |
 | 訪客登入登記區塊及店內配置 | F8/F123及實際截圖 | 既有 account client | 主帳號未接 | F125區塊分離（非完整獨立頁） | 待 | 待 | 待 | 待 | 未發布 |
 F124 exact Node 原始 job144991773119 1721/1721、native144991773447 HTTP3/3、三模式308素材與商品圖、career1/1；E歷史配對144991773372 0/1 AKIMONO_PERL_UNAVAILABLE（JSON::PP/native hash 3秒逾時，未到配對測試實質）；D80/D101 144991773196/144991773222 兩原始0/1 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT。F122.2/F123 Node 原始取消無終TAP。原有有限F122 pin及歷史紅保留，非完整交付。三份視覺artifact已實際檢視，原ZIP仍缺；無本機 checkout/test、無重簽/換pin/部署。
+
+
+## F126 — D137–D138 正式私有時間入口選收（未核證候選）
+依 P F125 補充恢復功能整合。來源 D137 ff20b20cd8b8187e85e0e65a916dedebff6310af、D138 30ae43e79f43165c2b596c07bd184c199cbd8fa7/tree3dc05ee1a84b50b3791c2a5eebd1a631a73efbed。D138 raw144835037448 native 真 wall 1/1、rev/gen3→4 reloadVerified；E3.7.6 exact9f628dae576e3afd1f7b05f44a7b25b8f43ea43f raw144991631321 unit73/73、144991632738 +D138 2/2；B29 raw144989732097 10/10、144989730801 18/18。保留歷史紅。將 D137 lease-gated publisher port 及 D138 V2 factory/source route pins/replay opt-in 逐段選收進 F，保留 F wholesale、owner information/career、USE result、library、static manifest 及原 UI。只 V2 明確 supervisor callback 有私有 submit，ordinary CLI/V1 沒有 live trigger；D138 not-due verified unchanged receipt 契約保留，E3.7.6 可正規化，不混用未核 F 的 D140/E3.7.7 契約。無公開 POST/背景 scheduler/第二權威。原樣收 D138 native test blob 1186f47d477091f43d73cb5c5c8f0cd3b1a1a932 並加入 F exact CI 專項。真 E+F 配對、F 玩家自然時間、第二店及平台 ingress 仍待，不能由私有 port 代證；B common.box/dwarf 真權威缺口保留，未開放端點。新 entry/runtime fingerprint 會變，未換 migration pin、未重簽或部署；F124/F122 舊證與有限可玩 pin 不變。F125.1 UI/素材全數保留。
+
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| V2私有時間 | D137–138 | D138 native 1/1 | E3.7.6+D138 2/2 | F126 publisher/factory | F exact 待；真E+F待 | 不代表玩家main | 待 | 待 | 未發布 |

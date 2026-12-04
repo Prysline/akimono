@@ -29,7 +29,7 @@ import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -63,7 +63,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   if(newsRankingSources!==null&&!streetLists)fail();
   const rankingReview=newsRankingSources===null?null:reviewOriginalNewsInformation(newsRankingSources);
   // This opt-in is server construction only. Review tokens never become
-  // request data or history authority. Production startup does not enable it.
+  // request data or history authority. Only explicit managed V2 startup selects it.
   if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
     typeof sourceTurn.clock!=='function'))fail();
   const sourceTurnReview=sourceTurn===null?null:reviewOriginalR4RequestTurn(sourceTurn.sources);
@@ -75,6 +75,16 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const platform=platformRegistration===null?null:Object.freeze({...platformRegistration});
   if(platform!==null&&(!registrationReview||!isOperatingStreetId(platform.operatingStreetId)||
      platform.settingsVersionId!=='standard-street-source-v1'||typeof platform.authorizeIntent!=='function'))fail();
+  // E may compose this explicit private port only with its own synchronous
+  // lease authority. No browser timestamp, background trigger or second clock.
+  const timePort=platformTime===null?null:platformTime;
+  if(timePort!==null&&(!platform||!sourceTurnReview||!scheduleReview||
+     Object.getPrototypeOf(timePort)!==Object.prototype||
+     Reflect.ownKeys(timePort).length!==1||
+     !Object.getOwnPropertyDescriptor(timePort,'authorizeLease')?.enumerable||
+     typeof Object.getOwnPropertyDescriptor(timePort,'authorizeLease')?.value!=='function'))fail();
+  const authorizeTimeLease=timePort===null?null:timePort.authorizeLease;
+  let checkingTimeLease=false;
   const initial=saveStore.loadCommittedAccountState();
   const startupStatus=saveStore.status();
   if(startupStatus.recoveryWarning||startupStatus.generation!==initial.generation)throw new AccountRecoveryRequiredError();
@@ -207,6 +217,36 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const result=commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds},
       {sourceTurn:sourceTurnReview});
     return result.ok?Object.freeze({ok:true,code:'SOURCE_TURN_COMMITTED',revision:result.world.revision}):deny(result.code);
+  }
+  // A due projection is not authority to publish. The E-owned lease must
+  // cover this exact scope and generation, and the source main trigger
+  // still decides whether a Turn is due using D's own source clock.
+  function submitPlatformSourceTime(input){
+    assertAvailable();
+    if(!authorizeTimeLease||checkingTimeLease)return deny('PLATFORM_TIME_DENIED');
+    const keys=['context','lease','operatingStreetId','worldId','ruleModuleId','expectedRevision','expectedGeneration'];
+    if(!input||Object.getPrototypeOf(input)!==Object.prototype||Reflect.ownKeys(input).length!==keys.length||
+       !keys.every(k=>{const d=Object.getOwnPropertyDescriptor(input,k);return d?.enumerable&&Object.hasOwn(d,'value');}))
+      return deny('PLATFORM_TIME_DENIED');
+    const {context,lease,operatingStreetId,worldId,ruleModuleId,expectedRevision,expectedGeneration}=input;
+    const before=repository.read();
+    if(lease==null||operatingStreetId!==platform.operatingStreetId||worldId!==before.worldId||ruleModuleId!==streetModule.id||
+       !Number.isSafeInteger(expectedRevision)||expectedRevision<1||!Number.isSafeInteger(expectedGeneration)||expectedGeneration<1)
+      return deny('PLATFORM_TIME_DENIED');
+    const scope=Object.freeze({operatingStreetId,worldId,ruleModuleId,expectedRevision,expectedGeneration});
+    let allowed=false;
+    checkingTimeLease=true;
+    try{allowed=authorizeTimeLease({context,lease,scope})===true;}catch{allowed=false;}
+    finally{checkingTimeLease=false;}
+    if(!allowed)return deny('PLATFORM_TIME_DENIED');
+    assertAvailable();
+    if(repository.read().revision!==expectedRevision||generation!==expectedGeneration)
+      return deny('REVISION_CONFLICT');
+    const result=refreshMainSourceTime();
+    if(!result.ok)return deny(result.code);
+    const saved=reloadCommittedAuthority(repository.read());
+    return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({
+      operatingStreetId,worldId,ruleModuleId,revision:saved.world.revision,generation:saved.generation,reloadVerified:true})});
   }
   async function changePassword({request,body}={}){
     assertAvailable();
@@ -607,5 +647,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }
