@@ -328,7 +328,20 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    try{
     // D alone obtains source clock, checks due, executes and reloads signed authority.
     const result=live.opened.submitPlatformSourceTime({context,lease,...scope});
-    if(result?.ok===false&&typeof result.code==='string')return Object.freeze({ok:false,code:result.code});
+    // A managed denial is not a receipt. D140 returns an exact no-op
+    // denial rather than D138's unchanged verified receipt.
+    function verifyUnchangedSchedule(){
+     const current=readVerifiedLiveSchedule(context,{operatingStreetId:id});
+     if(Object.keys(schedule).some(key=>current[key]!==schedule[key]))
+      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+    }
+    if(result?.ok===false){
+     if(!exact(result,['ok','code'])||typeof result.code!=='string'||!result.code||
+        result.code==='SOURCE_TURN_COMMITTED')
+      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+     if(result.code==='SOURCE_TURN_NOT_DUE')verifyUnchangedSchedule();
+     return Object.freeze({ok:false,code:result.code});
+    }
     const receipt=result?.receipt;
     if(result?.ok!==true||
        !exact(receipt,['operatingStreetId','worldId','ruleModuleId','revision','generation','reloadVerified'])||
@@ -340,6 +353,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     if(result.code==='SOURCE_TURN_NOT_DUE'){
      if(receipt.revision!==scope.expectedRevision||receipt.generation!==scope.expectedGeneration)
       fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+     verifyUnchangedSchedule();
      return Object.freeze({ok:false,code:result.code});
     }
     if(result.code!=='SOURCE_TURN_COMMITTED'||receipt.revision!==scope.expectedRevision+1||

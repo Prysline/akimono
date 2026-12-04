@@ -71,8 +71,10 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  await assert.rejects(platform.submitStreetSourceTime(admin,{...args,nowSeconds:123}),{code:'INVALID_STREET_TIME_REQUEST'});
  assert.deepEqual(await platform.submitStreetSourceTime(admin,args),{ok:false,code:'SOURCE_TURN_NOT_DUE'});
  assert.deepEqual(await bytes(),original);
+ assert.deepEqual(platform.readLiveSchedule(admin,a),before);
  assert.deepEqual(await wire('POST',route,{data:argsC}),{status:200,body:{ok:false,code:'SOURCE_TURN_NOT_DUE'}});
  assert.deepEqual(await bytesC(),originalC);
+ assert.deepEqual(platform.readLiveSchedule(admin,c),beforeC);
  await handles[1].close();
  await assert.rejects(platform.submitStreetSourceTime(admin,{...b,expectedRevision:other.worldRevision,expectedGeneration:other.generation}),{code:'D_MANAGED_TIME_UNAVAILABLE'});
  const deadline=Math.max(before.nextSourceCheckAtSeconds,beforeC.nextSourceCheckAtSeconds)+1,remaining=deadline-Math.floor(Date.now()/1000);
