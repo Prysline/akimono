@@ -388,8 +388,21 @@ try{
   const maps=itemRow('到附近礦山的地圖');
   assert.equal(await maps.count(),1);
   assert.equal(await maps.getByRole('button',{name:'陳列',exact:true}).count(),0,'source #9 noshowcase');
-  await maps.locator('input[aria-label="自訂數量"]').fill('1');
-  result=await mutateAt(maps.getByRole('button',{name:'丟棄',exact:true}),'discard',{expectedRevision:state.revision,itemId:9,count:1});
+  assert.equal(await maps.getByRole('button',{name:'丟棄',exact:true}).count(),1);
+  let discardHost=maps;
+  // Preserve actual warehouse submission in default mode; exercise the
+  // identical command through the independent detail in the other modes.
+  if(ownerInformation||publicMarket){
+   await maps.locator('details summary').click();
+   await maps.getByRole('button',{name:'完整商品詳細',exact:true}).click();
+   discardHost=page.locator('#account-item-detail');
+   assert.equal(await discardHost.isVisible(),true);
+   assert.equal(await discardHost.getByRole('button',{name:'陳列',exact:true}).count(),0);
+   assert.equal(await discardHost.getByRole('button',{name:'丟棄',exact:true}).count(),1);
+  }
+  await discardHost.locator('input[aria-label="自訂數量"]').fill('1');
+  result=await mutateAt(discardHost.getByRole('button',{name:'丟棄',exact:true}),'discard',{expectedRevision:state.revision,itemId:9,count:1});
+  assert.equal(await page.locator('#account-item-detail').innerText(),'');
   assert.equal(result.details.discardedCount,1);assert.equal(result.details.stockAfter,0);
   state=await readCommerce();
   stage='live market quote and paid purchase';
@@ -473,6 +486,11 @@ try{
   assert.ok((await itemPage.innerText()).includes('庫存：'+exactGift.count+' 枚／'+exactGift.stockLimit));
   assert.ok((await itemPage.innerText()).includes('標準價格：'+exactGift.standardPrice.toLocaleString('zh-TW')+' G'));
   assert.ok((await itemPage.innerText()).includes('得到你想要的！'));
+  assert.equal(await itemPage.getByRole('button',{name:'陳列',exact:true}).count(),1);
+  const detailShelf=itemPage.locator('select[aria-label="展示架"] option');
+  assert.deepEqual(await detailShelf.allTextContents(),await itemRow('禮物卷').locator('select[aria-label="展示架"] option').allTextContents());
+  assert.deepEqual(await itemPage.locator('select[aria-label="標準價格百分比"] option').allTextContents(),await itemRow('禮物卷').locator('select[aria-label="標準價格百分比"] option').allTextContents());
+  assert.equal(await itemPage.getByRole('button',{name:'查看物品使用',exact:true}).count(),1);
   const itemViewport=page.viewportSize();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await itemPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
@@ -487,6 +505,12 @@ try{
   assert.equal(await itemPage.innerText(),'');
   assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),true);
   assert.equal(await itemRow('禮物卷').locator('details').evaluate(d=>d.open),true);
+  assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
+  await itemRow('禮物卷').getByRole('button',{name:'完整商品詳細',exact:true}).click();
+  await itemPage.getByRole('button',{name:'查看物品使用',exact:true}).click();
+  assert.equal(await page.locator('#account-use').isVisible(),true);
+  assert.equal(await itemPage.isVisible(),false);assert.equal(await itemPage.innerText(),'');
+  assert.equal(await page.locator('#account-use-rows [data-account-item-id="79"]').first().evaluate(el=>document.activeElement===el),true);
   assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
   await ownerNav(page,'self','account-shop-scene');
   const visualDir=process.env.F122_VISUAL_DIR;

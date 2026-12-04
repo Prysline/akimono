@@ -66,6 +66,6 @@ test('F132 native full detail passes exact owner row and preserves category and 
  assert.equal(flat(root).filter(n=>n.tag==='button'&&n.className==='text-link').length,11);
  assert.equal(flat(root).filter(n=>n.tag==='details').length,2);
  const actions=flat(root).filter(n=>n.className==='account-full-item-link');assert.equal(actions.length,2);assert.ok(actions.every(n=>n.hidden===false));
- actions[1].events.click();assert.equal(calls.length,1);assert.equal(calls[0][0],commerce);assert.equal(calls[0][1],row);assert.equal(calls[0][2],detail);assert.equal(calls[0][3].tag,'details');
+ actions[1].events.click();assert.equal(calls.length,1);assert.equal(calls[0][0],commerce);assert.equal(calls[0][1],row);assert.equal(calls[0][2],detail);assert.equal(calls[0][3].tag,'details');assert.equal(typeof calls[0][4],'function');
  flat(root).filter(n=>n.className==='text-link')[1].events.click();assert.equal(flat(root).filter(n=>n.className==='account-full-item-link').length,1);
 });

@@ -590,3 +590,9 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 #account-use-open,#account-use-back{margin:4px 0 8px}
 #account-use-rows .postal-field{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){#account-use-open,#account-use-back{min-height:44px}#account-use-rows form{max-width:100%;flex-wrap:wrap}}
+
+/* F139: existing warehouse controls in the independent item detail pane. */
+.account-item-actions{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:6px 0 12px;border-bottom:1px solid var(--line);margin-bottom:10px;min-width:0}
+.account-item-actions .inline-form{width:100%;align-items:center;justify-content:flex-start}
+.account-item-actions input,.account-item-actions select{max-width:100%;min-width:0}
+@media(max-width:640px){.account-item-actions input,.account-item-actions select{min-height:44px;box-sizing:border-box}}

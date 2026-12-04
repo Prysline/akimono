@@ -163,6 +163,7 @@ function paint(){
  for(const input of sweep.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner'||sweepOffer?.canSweep!==true;
  for(const id of ['account-market-rows','account-use-rows','account-warehouse-rows','account-shelves-rows'])
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
+ for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
  for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
@@ -589,9 +590,9 @@ function shelfForm(row,offer,shelves){
 function clearAccountItemPage(){
  const panel=$('account-item-detail');if(panel){panel.hidden=true;panel.replaceChildren();}
 }
-// Same validated owner commerce projection as the warehouse; this page is
-// presentation only, with no additional API call or locally derived price.
-function openAccountItemPage(commerce,row,detail,sourcePanel){
+// Same validated owner commerce projection as the warehouse. Reuse its exact
+// reviewed forms and navigation, never derive an alternative price or command.
+function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions){
  const panel=$('account-item-detail');
  if(!approvedScene||!panel||mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||commerce.warehouse?.blocked)return;
  if(!commerce.warehouse.rows.includes(row)||!commerce.warehouse.marketItems?.includes(detail)||row.count<=0||row.itemLink===null||
@@ -606,6 +607,21 @@ function openAccountItemPage(commerce,row,detail,sourcePanel){
  const xp=Object.hasOwn(row,'experiencePercent')?row.experiencePercent:(row.experience?Math.trunc(row.experience/10):null);
  if(xp!==null)panel.append(element('p','熟練：'+xp+'%'));
  if(!row.storage)panel.append(element('p','本期／前期銷售數：'+row.soldToday+'／'+row.soldYesterday));
+ const actions=element('div');actions.className='account-item-actions';renderActions(actions);
+ // A link is available only when the same validated commerce render already
+ // contains a matching item in the destination. Do not invent new offers.
+ for(const [id,label] of [['account-use','查看物品使用'],['account-market','查看市場商品']]){
+  const section=$(id),target=section?.querySelector('[data-account-item-id="'+row.itemId+'"]');
+  if(!section||section.hidden||!target)continue;
+  const link=element('button',label);link.type='button';
+  link.addEventListener('click',()=>{
+   if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||section.hidden||!section.contains(target))return;
+   selectOwnerPage(ownerPageFor(section));paint();
+   target.setAttribute('tabindex','-1');target.focus({preventScroll:false});
+  });
+  actions.append(link);
+ }
+ if(actions.childElementCount)panel.append(element('h4','操作'),actions);
  const back=element('button','返回倉庫');back.type='button';
  back.addEventListener('click',()=>{
   if(mode!=='owner'||pending||sceneCommerce!==commerce)return;
@@ -643,9 +659,12 @@ function renderWarehouseRows(commerce,wh,shelfRows){
    headers.push('操作');
    const cells=rows.map(r=>{
     const name=r.name??sourceItemName(r.itemId),actions=element('div');
-    const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
-    if(r.count>0&&discard)commerceForm(actions,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
-    if(!storage&&r.count>0&&shelfRows.length)shelfForm(actions,r,shelfRows);
+    const renderActions=target=>{
+     const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
+     if(r.count>0&&discard)commerceForm(target,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
+     if(!storage&&r.count>0&&shelfRows.length)shelfForm(target,r,shelfRows);
+    };
+    renderActions(actions);
     const detail=warehouse.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.count&&m.storage===r.storage);
     const nameCell=element('span',name);nameCell.setAttribute('data-account-item-id',String(r.itemId));
     if(r.count>0&&detail&&(!Object.hasOwn(r,'itemLink')||r.itemLink!==null)){
@@ -666,7 +685,7 @@ function renderWarehouseRows(commerce,wh,shelfRows){
      if(warning)panel.append(element('p',warning));
      if($('account-item-detail')){
       const full=element('button','完整商品詳細');full.type='button';full.className='account-full-item-link';
-      full.hidden=!approvedScene;full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel));panel.append(full);
+      full.hidden=!approvedScene;full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel,renderActions));panel.append(full);
      }
      nameCell.replaceChildren(panel);
     }
