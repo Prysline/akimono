@@ -366,3 +366,52 @@ jobs:
           for summary in '# tests 15' '# pass 15' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/request-board.tap")" = 1
           done
+
+  army-personnel-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and selected B37 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-files.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c04fd7806b44ab8dfb802874558d7715022abe09' 'modern/src/original-r4-army-files.mjs')"
+          echo 'PIN modern/src/original-r4-army-files.mjs c04fd7806b44ab8dfb802874558d7715022abe09 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' '2dfbbe217034be78e351de460b0514897fefddb1' 'modern/src/original-r4-army-view.mjs')"
+          echo 'PIN modern/src/original-r4-army-view.mjs 2dfbbe217034be78e351de460b0514897fefddb1 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '243b2ab6569fd92ea5241dce9cd07e1a26d441db' 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-army-personnel-probe.pl 243b2ab6569fd92ea5241dce9cd07e1a26d441db 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6f457b78f530e37aa0ff4074358a57797f5087e2' 'modern/tests/original-perl/pinned-army-s.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army-s.cgi 6f457b78f530e37aa0ff4074358a57797f5087e2 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-view.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'ed89b1213ec236eb224dac048314be4073c30566' 'modern/tests/original-perl/pinned-army-view.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army-view.cgi ed89b1213ec236eb224dac048314be4073c30566 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'cd29bcbfe52bac84794c4c79426bd559d7616d85' 'modern/tests/original-perl/pinned-army.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army.cgi cd29bcbfe52bac84794c4c79426bd559d7616d85 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-army-personnel-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '152dd2febe1dddc109babcfca2c6b39dc74c5074' 'modern/tests/r4-army-personnel-source.test.mjs')"
+          echo 'PIN modern/tests/r4-army-personnel-source.test.mjs 152dd2febe1dddc109babcfca2c6b39dc74c5074 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-personnel.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'bad80ea4b32089e9a60af2622e7b4f5f31132fce' 'modern/src/original-r4-army-personnel.mjs')"
+          echo 'PIN modern/src/original-r4-army-personnel.mjs bad80ea4b32089e9a60af2622e7b4f5f31132fce 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b37-account-army-personnel-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '66d959cea163cc36f5b1aec8425fba51edce0a46' 'modern/tests/b37-account-army-personnel-effect.test.mjs')"
+          echo 'PIN modern/tests/b37-account-army-personnel-effect.test.mjs 66d959cea163cc36f5b1aec8425fba51edce0a46 100644'
+      - name: Selected B37 original differential and stable multi-shop personnel effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs | tee "$RUNNER_TEMP/army-personnel.tap"
+          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/army-personnel.tap")" = 1
+          done
