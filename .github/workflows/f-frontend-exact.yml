@@ -543,3 +543,55 @@ jobs:
           name: f138-b35-request-source-evidence
           path: ${{ runner.temp }}/f138-request-source.log
           retention-days: 30
+
+  f141-b37-army-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B37 army personnel source and native import guard (not a committed endpoint)
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '100644 blob 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0\t%s' '_config.cgi')"
+          test "$(git hash-object '_config.cgi')" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-files.mjs')" = "$(printf '100644 blob c04fd7806b44ab8dfb802874558d7715022abe09\t%s' 'modern/src/original-r4-army-files.mjs')"
+          test "$(git hash-object 'modern/src/original-r4-army-files.mjs')" = c04fd7806b44ab8dfb802874558d7715022abe09
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-view.mjs')" = "$(printf '100644 blob 2dfbbe217034be78e351de460b0514897fefddb1\t%s' 'modern/src/original-r4-army-view.mjs')"
+          test "$(git hash-object 'modern/src/original-r4-army-view.mjs')" = 2dfbbe217034be78e351de460b0514897fefddb1
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '100644 blob 586354a9a300e26d0e12a4efa512fa25760e3197\t%s' 'modern/tests/original-perl/calc.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/calc.cgi')" = 586354a9a300e26d0e12a4efa512fa25760e3197
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '100644 blob e7a8add7b0291901e71fe797783b664dff1568a0\t%s' 'modern/tests/original-perl/inc-func.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/inc-func.cgi')" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')" = "$(printf '100644 blob 243b2ab6569fd92ea5241dce9cd07e1a26d441db\t%s' 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')"
+          test "$(git hash-object 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')" = 243b2ab6569fd92ea5241dce9cd07e1a26d441db
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-s.cgi')" = "$(printf '100644 blob 6f457b78f530e37aa0ff4074358a57797f5087e2\t%s' 'modern/tests/original-perl/pinned-army-s.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-army-s.cgi')" = 6f457b78f530e37aa0ff4074358a57797f5087e2
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-view.cgi')" = "$(printf '100644 blob ed89b1213ec236eb224dac048314be4073c30566\t%s' 'modern/tests/original-perl/pinned-army-view.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-army-view.cgi')" = ed89b1213ec236eb224dac048314be4073c30566
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army.cgi')" = "$(printf '100644 blob cd29bcbfe52bac84794c4c79426bd559d7616d85\t%s' 'modern/tests/original-perl/pinned-army.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-army.cgi')" = cd29bcbfe52bac84794c4c79426bd559d7616d85
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-army-personnel-source.test.mjs')" = "$(printf '100644 blob 152dd2febe1dddc109babcfca2c6b39dc74c5074\t%s' 'modern/tests/r4-army-personnel-source.test.mjs')"
+          test "$(git hash-object 'modern/tests/r4-army-personnel-source.test.mjs')" = 152dd2febe1dddc109babcfca2c6b39dc74c5074
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-personnel.mjs')" = "$(printf '100644 blob bad80ea4b32089e9a60af2622e7b4f5f31132fce\t%s' 'modern/src/original-r4-army-personnel.mjs')"
+          test "$(git hash-object 'modern/src/original-r4-army-personnel.mjs')" = bad80ea4b32089e9a60af2622e7b4f5f31132fce
+          test "$(git ls-tree HEAD -- 'modern/tests/b37-account-army-personnel-effect.test.mjs')" = "$(printf '100644 blob 66d959cea163cc36f5b1aec8425fba51edce0a46\t%s' 'modern/tests/b37-account-army-personnel-effect.test.mjs')"
+          test "$(git hash-object 'modern/tests/b37-account-army-personnel-effect.test.mjs')" = 66d959cea163cc36f5b1aec8425fba51edce0a46
+          node --version
+          perl -v
+          cd modern
+          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs | tee "$RUNNER_TEMP/f141-army-source.log"
+          for line in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f141-army-source.log")" = 1; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f141-b37-army-source-evidence
+          path: ${{ runner.temp }}/f141-army-source.log
+          retention-days: 30
