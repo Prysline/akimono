@@ -346,12 +346,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify F tree and original E3.7.6 closure
+      - name: Verify F tree and selected E3.7.7 closure
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD 'HEAD^{tree}'
-          test "$(git hash-object modern/docs/platform/e3-master-platform-service.md)" = b4d1526d920f5917ef9459bef35a9019233ca9aa
+          test "$(git hash-object modern/docs/platform/e3-master-platform-service.md)" = 9f42bf570b859090c1a0857bfc96dc13b4ceabff
           test "$(git hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
           test "$(git hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
           test "$(git hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
@@ -363,7 +363,7 @@ jobs:
           test "$(git hash-object modern/src/platform/platform-http.mjs)" = a5121953584148d4fa751ff4772777fe553b5569
           test "$(git hash-object modern/src/platform/platform-service.mjs)" = c3c3a31c9e0456f4581baab860b785f9926047de
           test "$(git hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
-          test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 85300700c1a04f05914ee20afa982723749d1886
+          test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 88d28376056664032ab16cd7fb86ffdf52211ca4
           test "$(git hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
           test "$(git hash-object modern/tests/e-platform-d-world-isolation.test.mjs)" = 1cc833861fa6775183c199a3e0da6a6e8c05c6ae
           test "$(git hash-object modern/tests/e-platform-due-street-planner.test.mjs)" = a6d584dfdacb8d248d02ef65c9c71068e161d2c6
@@ -374,10 +374,10 @@ jobs:
           test "$(git hash-object modern/tests/e-platform-owner-scope.test.mjs)" = f8a2f71c432b2581a09771a10caf3cda69f69c4b
           test "$(git hash-object modern/tests/e-platform-registry.test.mjs)" = 7a3bf92533cd0260bb47e8ac54ea8bb2499cfaa2
           test "$(git hash-object modern/tests/e-platform-street-initialization.test.mjs)" = 44d4f74b6a64371d3256df470a81545ebff00043
-          test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = abc3ce05e88f6315d34dfadb7fd4b88531905fed
+          test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = a46f7490ccf14543b5ae40cc1cbb6b2c8d63f1f7
           node --version
           perl -v
-      - name: E3.7.6 exact unit and F native managed V2 pairing
+      - name: E3.7.7 exact unit and F native managed V2 pairing
         run: |
           set -euo pipefail
           node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"

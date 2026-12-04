@@ -42,7 +42,8 @@ test('D138 native managed V2 time submission uses real wall time, signed reload 
  const args={context,lease,...scope,expectedRevision:before.worldRevision,expectedGeneration:before.generation};
  const slots=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(slots.map(p=>readFile(p)));
  const original=await bytes();
- assert.equal(h.submitPlatformSourceTime(args).code,'SOURCE_TURN_NOT_DUE');
+ assert.deepEqual(h.submitPlatformSourceTime(args),{ok:false,code:'SOURCE_TURN_NOT_DUE'});
+ assert.deepEqual(schedule(),before);
  assert.deepEqual(await bytes(),original);
  assert.equal(h.submitPlatformSourceTime({...args,nowSeconds:before.nextSourceCheckAtSeconds}).code,'PLATFORM_TIME_DENIED');
  const deadline=before.nextSourceCheckAtSeconds+1,remaining=deadline-Math.floor(Date.now()/1000);
