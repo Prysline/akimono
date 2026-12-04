@@ -43,7 +43,10 @@ export function projectR4ArmyPersonnel({reviewed,world,armyBytes,command}){
   // null means an explicitly absent fixture file, not proof of legitimate
   // creation. Missing or unknown evidence is never substituted for empty.
   if(armyBytes!==null&&(typeof armyBytes!=='string'||Buffer.byteLength(armyBytes)>160000))fail('bounded explicit army bytes or absent fixture required');
-  const army=parseArmyFile(armyBytes===null?'\n\n':armyBytes,[shop.id]);
+  return projectPersonnelCore({reviewed,shop,now,events,armyBytes,command,activeIds:[shop.id]});
+}
+function projectPersonnelCore({reviewed,shop,now,events,armyBytes,command,activeIds}){
+  const army=parseArmyFile(armyBytes===null?'\n\n':armyBytes,activeIds);
   const prior=army.armyById[shop.id]??0;
   const hiring=command.kind==='hire-army';
   const seconds=hiring?2400:600;
@@ -61,9 +64,55 @@ export function projectR4ArmyPersonnel({reviewed,world,armyBytes,command}){
   if(!safe(time)||!Number.isSafeInteger(money)||!safe(nextCount))fail('source arithmetic overflow');
   const nextShop={...structuredClone(shop),money,time};
   const nextArmy={...army.armyById,[shop.id]:nextCount};
-  const bytes=serializeArmyFile({armyById:nextArmy,riotIds:army.riotIds},[shop.id]);
+  const bytes=serializeArmyFile({armyById:nextArmy,riotIds:army.riotIds},activeIds);
   const receipt=Object.freeze({action:command.kind,source:reviewed.source,committable:false,
     count,unitPrice:unit,cost:count*unit,timeSeconds:seconds,armyBefore:prior,armyAfter:nextCount});
   return Object.freeze({source:reviewed.source,committable:false,shops:[nextShop],
     armyBytes:bytes,receipt});
+}
+
+/** Normal owner command on an actual D-provided current snapshot. The legacy
+ * fixture entry above remains strict and uses this same source arithmetic.
+ * Still a private noncommittable proposal: only D owns CAS/save/replay. */
+const exactData=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
+export function parseAccountArmyPersonnelCommand(body){
+ if(!exactData(body,['expectedRevision','command'])||!safe(body.expectedRevision))fail('request envelope');
+ const c=body.command;
+ if(!exactData(c,['kind','requestedCount'])||!['hire-army','fire-army'].includes(c.kind)||!safe(c.requestedCount,1))fail('normal personnel command');
+ return structuredClone(body);
+}
+export function materializeAccountArmyPersonnelEffect({reviewed,world,actor,armyFile,body}={}){
+ const {expectedRevision,command}=parseAccountArmyPersonnelCommand(body);
+ if(!reviewedSources.has(reviewed))fail('source review required');
+ if(world?.schema!==PERIOD_WORLD_SCHEMA||world.events!==null||!safe(world.revision)||world.revision!==expectedRevision||
+    !safe(world.nowSeconds)||!Array.isArray(world.shops)||!world.shops.length||
+    world.shops.some(s=>!plain(s)||!safe(s.id,1)||!safe(s.status))||
+    new Set(world.shops.map(s=>s.id)).size!==world.shops.length)fail('full current v2 scope required');
+ if(!actor||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.revision!==world.revision||
+    !safe(actor.shopId,100)||typeof actor.ownerName!=='string')fail('trusted stable owner required');
+ const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
+ const events=world.period?.eventState,now=world.nowSeconds;
+ if(!shop||!safe(shop.dignity)||!safe(shop.dignity*1000)||!Number.isSafeInteger(shop.money)||!safe(shop.time))fail('active source shop fields required');
+ if(!plain(events)||Object.values(events).some(n=>!safe(n)))fail('trusted event context required');
+ const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime);
+ const absent=exactData(armyFile,['status'])&&armyFile.status==='absent';
+ if(!present&&!absent)fail('unknown army file authority');
+ // Normal army.cgi UI requires the entire time cost, unlike direct CGI.
+ // Do not silently expose raw handler time-debt behavior to owner commands.
+ const hire=command.kind==='hire-army',seconds=hire?2400:600;
+ if(Math.min(now-shop.time,259200)<seconds)fail('normal facility time unavailable');
+ // Frozen DataRead creates id2idx from active play rows. ReadArmy filters
+ // RIOT and WriteArmy prunes stale/zero ARMY against that same mapping.
+ const activeIds=active.map(s=>s.id);
+ const result=projectPersonnelCore({reviewed,shop,now,events,armyBytes:present?armyFile.bytes:null,command,activeIds});
+ const r=result.receipt;
+ const message=hire?{key:'兵士駐屯所にてドワーフ兵士を%1人@%2(計%3)にて雇いました',args:[r.count,{money:r.unitPrice},{money:r.cost}]}:
+   {key:'ドワーフ兵士を%1人解雇しました',args:[r.count]};
+ // Preserve the source formatting calls, not a guessed translation. D must
+ // render the money/time tokens and l() with its trusted source locale.
+ const logCalls=[[0,shop.id,{message,separator:'/',suffix:{key:'%1消費',args:[{seconds:r.timeSeconds}]}}]];
+ return {committable:false,expectedRevision,expectedArmyFile:structuredClone(armyFile),
+   shops:structuredClone(world.shops.map(s=>s.id===shop.id?result.shops[0]:s)),
+   armyWrite:{bytes:result.armyBytes},dataWrite:true,logCalls,receipt:r,
+   stages:['push-log','army-stage','renew-log','data-write','commit-request','unlock']};
 }
