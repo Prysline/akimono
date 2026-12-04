@@ -19,6 +19,7 @@ const entries=[
  // F71 original library attendant, fixed source asset; no general image path.
  ['/assets/image/kao/kaolib.png','assets/image/kao/kaolib.png','image/png'],
  ['/assets/image/kao/kaobal.png','assets/image/kao/kaobal.png','image/png'],
+ ['/assets/image/kao/kaoarmy.png','assets/image/kao/kaoarmy.png','image/png'],
  ...Array.from({length:10},(_,i)=>['/assets/image/item-type'+(i+1)+'.png','assets/image/item-type'+(i+1)+'.png','image/png']),
  ...Array.from({length:25},(_,i)=>['/assets/image/kao/kao'+(i+1)+'.png','assets/image/kao/kao'+(i+1)+'.png','image/png']),
 ];

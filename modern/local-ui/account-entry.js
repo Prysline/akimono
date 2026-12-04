@@ -23,7 +23,7 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -85,7 +85,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
+let streetListsRequest=0,palaceRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
@@ -311,6 +311,30 @@ async function showLord(){
  tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針','無為而治'],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget],['免稅店',f.freeShops.join('， '),'倍稅店',f.doubleShops.join('， ')]]);
  panel.append(element('h3','●軍事狀態'));
  tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],['反叛軍','不明','狀態','平均']]);paint();
+}
+// F120: original mercenary facility, no military forms.
+async function showArmy(){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-army-panel');if(!panel)return;
+ const request=++armyRequest,expectedRevision=revision,expectedOwner=ownerId;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取傭兵所…'));
+ const v=await api.army();
+ if(request!==armyRequest||mode!=='owner'||revision!==expectedRevision||ownerId!==expectedOwner)return;
+ panel.replaceChildren(element('h3','●傭兵所'));
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){
+  panel.append(element('p','傭兵所狀態未能確認，請重新讀取。'));return;
+ }
+ const guide=element('p'),portrait=element('img');
+ portrait.src='/assets/image/kao/kaoarmy.png';portrait.width=48;portrait.height=48;portrait.alt='嚮導';
+ guide.append(portrait,element('strong','嚮導：'),element('span','矮人士兵聚集在這裡尋找雇主。'),element('br'),element('span','由雇主召集他們發動叛亂或保護領主。'));
+ panel.append(guide,element('hr'),element('h3',v.shopName+'的雇用狀態'));
+ // The wire provides experience points, not a dignity title.
+ tableRows(panel,[],[['爵位','經驗值 '+v.dignity+'pt'],['雇用最大值',v.maximum+'人'],['雇用費','@'+v.unitPrice+' G'],['雇用數',v.count+'人'],['狀態','待機']]);
+ const reason={'dignity-capacity':'你需要提高你的爵位才能僱傭士兵','funds':'資金不足','time':'所需時間不足'}[v.hireReason];
+ panel.append(element('hr'),element('h3','●雇用士兵'));
+ if(reason)panel.append(element('p',reason));
+ else panel.append(element('p','雇用最大：'+v.hireMaximum+'人'),element('p','消耗時間：40 分鐘'),element('p','可選雇用數：'+v.hireOptions.join('、')));
+ panel.append(element('p','目前僅供查閱，軍事操作尚未開放。'));
 }
 async function showPalace(){
  if(pending||mode!=='owner')return;
@@ -568,8 +592,8 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- streetListsRequest++;palaceRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -665,6 +689,7 @@ for(const id of ['account-street-lists-open','account-guest-street-lists-open'])
 for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addEventListener('click',()=>void showNews());
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
+const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
 const palaceOpen=$('account-palace-open');if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());

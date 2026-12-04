@@ -45,6 +45,29 @@ async function pageFor(origin,context){
   await page.locator('#account-login input[name=ownerName]').waitFor({state:'visible'});
   return page;
 }
+const armySlots=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n))));
+async function assertArmyOwner(page,origin,revision){
+ const before=await armySlots(),postCount=posts.length;
+ const response=await page.request.get(origin+'/api/account/army');
+ assert.equal(response.status(),200);const wire=await response.json();
+ assert.equal(wire.revision,revision);assert.equal(wire.shopId,100);
+ assert.equal(wire.count,0);assert.equal(wire.armyFilePresent,false);assert.equal(wire.submissionAvailable,false);
+ const panel=page.locator('#account-army-panel');
+ const read=page.waitForResponse(r=>r.url()===origin+'/api/account/army'&&r.request().method()==='GET');
+ await page.locator('#account-army-open').click();assert.equal((await read).status(),200);
+ await panel.getByRole('heading',{name:wire.shopName+'的雇用狀態',exact:true}).waitFor();
+ assert.deepEqual(await panel.locator('tr td').allTextContents(),['爵位','經驗值 '+wire.dignity+'pt','雇用最大值',wire.maximum+'人','雇用費','@'+wire.unitPrice+' G','雇用數',wire.count+'人','狀態','待機']);
+ assert.equal(await panel.locator('a,form,button,input,select').count(),0);
+ assert.ok((await panel.innerText()).includes('軍事操作尚未開放'));
+ if(wire.hireReason)assert.ok((await panel.innerText()).includes({'dignity-capacity':'你需要提高你的爵位才能僱傭士兵','funds':'資金不足','time':'所需時間不足'}[wire.hireReason]));
+ else assert.ok((await panel.innerText()).includes('可選雇用數：'+wire.hireOptions.join('、')));
+ const file='image/kao/kaoarmy.png',bytes=await readFile(join(sourceRoot,'assets',file));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);
+ assert.deepEqual(Buffer.from(await(await fetch(origin+'/assets/'+file)).arrayBuffer()),bytes);
+ await panel.locator('img').evaluate(img=>img.decode());assert.equal(await panel.locator('img').getAttribute('alt'),'嚮導');
+ assert.equal(posts.length,postCount);assert.equal(await status(origin),revision);assert.deepEqual(await armySlots(),before);
+ return wire;
+}
 const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
 // F118 actual HTTP newspaper rows: no injected markup/route interception.
 async function assertSafeNewsRows(panel,news){
@@ -395,6 +418,9 @@ try{
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    assert.equal(await vp.locator('a,form').count(),0);
    assert.equal((await fetch(origin+'/api/account/palace')).status,401);
+    assert.equal((await visitor.request.get(origin+'/api/account/army')).status(),401);
+    assert.equal(await visitor.locator('#account-army-open').isVisible(),false);
+    assert.equal(await visitor.locator('#account-army-panel').isVisible(),false);
    stage='F89 native guest original market survey and item navigation';
    const survey=await (await fetch(origin+'/api/account/market-survey/public')).json();
    assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
@@ -534,6 +560,8 @@ try{
   await palacePanel.getByText(/國王陛下目前無法接見/).waitFor();
   assert.equal(await palacePanel.locator('a,form,button').count(),0);
   assert.equal(await status(origin),state.revision);
+  stage='F120 owner mercenary read';
+  await assertArmyOwner(page,origin,state.revision);
   result=await mutateAt(page.locator('#account-shelves-rows').getByRole('button',{name:'停止陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:0,per:100,priceOverride:0});
   assert.equal(result.details.displayedItemId,0);
   state=await readCommerce();
@@ -552,6 +580,7 @@ try{
   assert.equal(state.shop.showcaseCount,2);
   if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}
   else assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
+  const armyBeforeRestart=await assertArmyOwner(page,origin,state.revision);
   const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
   assert.ok(retained?.httpOnly);
   const before=state;
@@ -562,11 +591,16 @@ try{
   context=await browser.newContext();await context.addCookies([{...retained,domain:'127.0.0.1'}]);
   page=await pageFor(origin,context);
   assert.equal(await page.locator('#account-owner').isVisible(),false);
+  assert.equal(await page.locator('#account-army-panel').isVisible(),false);
+  assert.equal((await page.request.get(origin+'/api/account/army')).status(),401);
   assert.equal((await login(page,origin,'f56old',200)).revision,before.revision+1);
   await page.locator('#account-owner').waitFor({state:'visible'});
   state=await readCommerce();
   assert.deepEqual(state.shop,before.shop);assert.deepEqual(state.warehouse,before.warehouse);
   assert.deepEqual(state.showcase,before.showcase);assert.deepEqual(state.balance,before.balance);
+  stage='F120 restart mercenary read';
+  const armyAfterRestart=await assertArmyOwner(page,origin,state.revision);
+  assert.deepEqual(armyAfterRestart,{...armyBeforeRestart,revision:state.revision});
   await secretFree(page);
   stage='logout';
   const response=page.waitForResponse(r=>r.url()===origin+'/api/account/logout'&&r.request().method()==='POST');
@@ -575,6 +609,8 @@ try{
   assert.equal(await status(origin),state.revision);
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
+  assert.equal(await page.locator('#account-army-panel').isVisible(),false);assert.equal(await page.locator('#account-army-panel').innerText(),'');
+  assert.equal((await page.request.get(origin+'/api/account/army')).status(),401);
   assert.equal(await page.locator('#account-owner-news-panel').isVisible(),false);assert.equal(await page.locator('#account-owner-topic-panel').isVisible(),false);
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','use','login','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);

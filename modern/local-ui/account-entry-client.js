@@ -384,6 +384,24 @@ function palaceView(v){
  }else if(m!==null||v.dignity!==null||v.canComplete!==false)return null;
  return {kind:'ok',revision:v.revision,ownerName:v.ownerName,shopName:v.shopName,canMeet:v.canMeet,dignity:v.dignity,mission:m===null?null:{...m,item:{...m.item}}};
 }
+// F120: only the reviewed stable independent absent-army wire; no submit authority.
+function armyView(v){
+ if(!exact(v,'armyFilePresent,canFire,canHire,code,committable,count,dignity,fireMaximum,fireOptions,fireReason,fireTimeSeconds,hireMaximum,hireOptions,hireReason,hireTimeSeconds,maximum,militaryMutationAvailable,ok,rebellion,revision,riot,scope,shopId,shopName,source,stockTimeSeconds,submissionAvailable,unitPrice')||
+    v.ok!==true||v.code!=='ARMY_FACILITY_VIEW'||v.scope!=='stable-independent-absent-army'||v.source!=='r4-frozen-army-facility-view.v1'||
+    !integer(v.revision)||!integer(v.shopId)||v.shopId<100||!label(v.shopName)||
+    v.armyFilePresent!==false||v.committable!==false||v.submissionAvailable!==false||v.militaryMutationAvailable!==false||
+    v.count!==0||v.riot!==false||v.rebellion!==false||v.unitPrice!==1000||
+    !integer(v.dignity)||!integer(v.maximum)||v.maximum!==v.dignity*1000||
+    !Number.isSafeInteger(v.stockTimeSeconds)||v.stockTimeSeconds>259200||v.hireTimeSeconds!==2400||v.fireTimeSeconds!==600||
+    !integer(v.hireMaximum)||v.hireMaximum>v.maximum||v.fireMaximum!==0||v.canFire!==false||v.fireReason!=='no-army'||
+    !Array.isArray(v.fireOptions)||v.fireOptions.length!==0||!Array.isArray(v.hireOptions)||v.hireOptions.length>6)return null;
+ const reason=v.maximum===0?'dignity-capacity':v.hireMaximum===0?'funds':v.stockTimeSeconds<2400?'time':null;
+ if(v.hireReason!==reason||v.canHire!==(reason===null))return null;
+ if(reason!==null?v.hireOptions.length!==0:
+    v.hireOptions.length===0||v.hireOptions.some((n,i,a)=>!integer(n)||n===0||n>v.hireMaximum||
+      (i>0&&n<=a[i-1])||![1000,5000,10000,20000,v.hireMaximum].includes(n)))return null;
+ return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[]};
+}
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
    try{
@@ -449,6 +467,11 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     if(typeof guest!=='boolean')return uncertain();
     try{const response=await fetcher('/api/account/lord'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?lordView(v,guest)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   army:async()=>{
+    try{const response=await fetcher('/api/account/army',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?armyView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    palace:async()=>{
