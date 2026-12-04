@@ -4,6 +4,8 @@ import {mkdtemp,mkdir,readFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
+import {startPlatformHttp} from '../../src/platform/platform-http.mjs';
+import {request as httpRequest} from 'node:http';
 import {createPlatformService} from '../../src/platform/platform-service.mjs';
 test('E3.7 real master credentials and D managed first registrations survive independent street restart', {timeout:240000},async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-master-platform-')));
@@ -69,5 +71,60 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(platform.logoutMaster(fresh.token),true);
  await assert.rejects(platform.reconcileShop(fresh.token,a),{code:'MASTER_SESSION_REQUIRED'});
  assert.equal(platform.selectStreet(freshPeer.token,a).registrationState,'pending');
+ // Exercise the real HTTP transport against the same persisted service.
+ const publicOrigin='https://platform.example.test';
+ const transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator:id=>id===peer.accountId?admin:null});
+ try{
+  const call=(method,path,{data,session,origin=publicOrigin,csrf='1',host='platform.example.test',headers={}}={})=>new Promise((resolve,reject)=>{
+   const payload=data===undefined?null:JSON.stringify(data);
+   const req=httpRequest(transport.origin+path,{method,headers:{Host:host,Origin:origin,'X-Akimono-Csrf':csrf,
+    ...(session?{Cookie:session}:{}),...(payload?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}:{}),...headers}},res=>{
+     const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:JSON.parse(Buffer.concat(chunks))}));res.on('error',reject);
+   });req.on('error',reject);req.end(payload);
+  });
+  const loginRoute='/api/platform/master/login',selectRoute='/api/platform/street/select';
+  assert.equal((await call('GET','/api/platform/streets')).status,401);
+  assert.equal((await call('POST',loginRoute,{data:credentials,origin:'https://evil.example'})).status,403);
+  assert.equal((await call('POST',loginRoute,{data:credentials,csrf:'0'})).status,403);
+  assert.equal((await call('POST',loginRoute,{data:credentials,host:'evil.example'})).status,403);
+  assert.equal((await call('POST',loginRoute,{data:{...credentials,role:'admin'}})).status,400);
+  const loginHttp=await call('POST',loginRoute,{data:credentials});
+  assert.equal(loginHttp.status,200);assert.equal(loginHttp.body.accountId,account.accountId);
+  assert.deepEqual(Object.keys(loginHttp.body).sort(),['accountId','expiresAt']);
+  const wire=loginHttp.headers['set-cookie'][0];
+  assert.match(wire,/^__Host-akimono-master=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+  const session=wire.split(';')[0];
+  assert.equal(loginHttp.headers['cache-control'],'no-store');
+  assert.deepEqual((await call('POST',selectRoute,{session,data:a})).body.binding,{accountId:account.accountId,operatingStreetId:a.operatingStreetId,worldId:ra.worldId,shopId:100,bindingRevision:1});
+  assert.equal((await call('POST',selectRoute,{session,data:{...a,accountId:peer.accountId}})).status,400);
+  assert.equal((await call('GET','/api/platform/streets',{session:session+'; '+session})).status,401);
+  assert.equal((await call('GET','/api/platform/admin/streets',{session})).status,403);
+  assert.equal((await call('POST','/api/platform/admin/street/open',{session,data:{operatingStreetId:'street-c',settingsVersionId:'standard-street-source-v1'}})).status,403);
+  const peerHttp=await call('POST',loginRoute,{data:other});
+  assert.equal(peerHttp.status,200);
+  const adminSession=peerHttp.headers['set-cookie'][0].split(';')[0],c={operatingStreetId:'street-c'};
+  assert.equal((await call('POST','/api/platform/admin/street/open',{session:adminSession,data:{...c,settingsVersionId:'standard-street-source-v1'}})).status,200);
+  const serving=await call('POST','/api/platform/admin/street/serve',{session:adminSession,data:c});
+  assert.equal(serving.status,200);assert.deepEqual(serving.body,{...c,serving:true});
+  const activation=await call('POST','/api/platform/admin/street/activate',{session:adminSession,data:c});
+  assert.equal(activation.status,200);assert.equal(activation.body.state,'active');
+  const reg=await call('POST','/api/platform/shop/register',{session,data:{...c,registration:body}});
+  assert.equal(reg.status,200);assert.equal(reg.body.state,'committed');assert.equal(reg.body.receipt.shopId,100);
+  assert.deepEqual((await call('POST','/api/platform/shop/reconcile',{session,data:c})).body,reg.body);
+  assert.equal((await call('POST',selectRoute,{session:adminSession,data:c})).body.binding,null);
+  assert.equal((await call('GET','/api/platform/admin/due',{session:adminSession})).status,200);
+  assert.equal((await call('POST','/api/platform/admin/street/stop',{session:adminSession,data:c})).body.serving,false);
+  const logout=await call('POST','/api/platform/master/logout',{session,data:{}});
+  assert.equal(logout.status,200);assert.match(logout.headers['set-cookie'][0],/Max-Age=0$/);
+  assert.equal((await call('GET','/api/platform/master',{session})).status,401);
+  // Global auth admission remains bounded even across changing forwarded IPs.
+  let limited=false;
+  for(let i=0;i<25;i++){
+   const bad=await call('POST',loginRoute,{data:{loginName:'unknown',password:'incorrect password'},headers:{'X-Forwarded-For':'203.0.113.'+(i+1)}});
+   if(bad.status===429){limited=true;break}
+   assert.equal(bad.status,401);
+  }
+  assert.equal(limited,true);
+ }finally{await transport.close()}
  t.diagnostic('real E master credential ledger, opaque sessions, two actual D first registrations, durable binding and restart reconciliation; no D game-session grant or time submission');
 });

@@ -1,0 +1,187 @@
+/** E browser transport. A trusted HTTPS ingress forwards the configured Host
+ * to this loopback-only listener; it must not expose D private origins.
+ * No D session issuance, gameplay forwarding or committed time submission.
+ */
+import {createServer} from 'node:http';
+import {isIP} from 'node:net';
+const cookie='__Host-akimono-master';
+const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
+const selection=o=>{if(!exact(o,['operatingStreetId'])||!street(o.operatingStreetId))fail(400,'INVALID_STREET_SELECTION');return o};
+function readCookie(req){
+ const pairs=(req.headers.cookie??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(cookie+'='));
+ if(pairs.length!==1)return null;
+ const token=pairs[0].slice(cookie.length+1);
+ return /^[a-f0-9]{64}$/.test(token)?token:null;
+}
+const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
+const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST']);
+const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE']);
+const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE']);
+const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
+function safeError(error){
+ if(error?.publicCode)return [error.status,error.publicCode];
+ const c=error?.code;
+ if(c==='MASTER_SESSION_REQUIRED')return [401,c];
+ if(inputError.has(c))return [400,c];
+ if(unavailable.has(c))return [503,c];
+ if(conflict.has(c))return [409,c];
+ if(forbidden.has(c))return [403,c];
+ return [500,'PLATFORM_REQUEST_FAILED'];
+}
+async function readJson(req){
+ if(req.headers['content-type']!=='application/json')fail(415,'JSON_REQUIRED');
+ if(req.headers['content-encoding'])fail(415,'UNSUPPORTED_CONTENT_ENCODING');
+ const len=req.headers['content-length'];
+ if(len!==undefined&&(!/^\d+$/.test(len)||Number(len)>8192))fail(413,'BODY_TOO_LARGE');
+ const chunks=[];let total=0;
+ for await(const chunk of req){
+  total+=chunk.length;
+  if(total>8192){ // Do not retain or parse oversized input.
+   fail(413,'BODY_TOO_LARGE');
+  }
+  chunks.push(chunk);
+ }
+ const bytes=Buffer.concat(chunks),raw=bytes.toString('utf8');
+ if(!Buffer.from(raw,'utf8').equals(bytes))fail(400,'INVALID_JSON');
+ try{return JSON.parse(raw)}catch{fail(400,'INVALID_JSON')}
+}
+function send(res,status,data){
+ if(res.destroyed||res.writableEnded)return;
+ res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+ res.end(JSON.stringify(data));
+}
+export async function startPlatformHttp({platform,publicOrigin,resolveAdministrator=()=>null}={}){
+ const origin=new URL(publicOrigin);
+ if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
+ const handles=new Map(),buckets=new Map();let inflight=0,adminBusy=false,closing=false,stopPromise;
+ // Bounded fixed-window counters. Never trust forwarded client headers.
+ let epoch=0,globalCount=0,last=0;
+ function limit(ip){
+  const now=Math.max(last,Date.now());last=now;
+  const window=Math.floor(now/60000);
+  if(window!==epoch){epoch=window;buckets.clear();globalCount=0}
+  const count=buckets.get(ip)??0;
+  if(globalCount>=240||count>=60||(!buckets.has(ip)&&buckets.size>=256))fail(429,'PLATFORM_RATE_LIMIT');
+  buckets.set(ip,count+1);globalCount++;
+ }
+ // Separate smaller bound on password KDF admission; shared with all clients.
+ let authCount=0,authEpoch=-1;
+ function authLimit(){
+  if(authEpoch!==epoch){authEpoch=epoch;authCount=0}
+  if(authCount>=20)fail(429,'PLATFORM_AUTH_RATE_LIMIT');
+  authCount++;
+ }
+ const routes=new Map([
+  ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
+  ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],
+  ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
+  ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
+  ['GET /api/platform/admin/streets','intents'],['POST /api/platform/admin/street/open','open'],
+  ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
+  ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due']
+ ]);
+ const adminRoutes=new Set(['intents','open','serve','activate','stop','due']);
+ async function dispatch(req,res){
+  if(closing)fail(503,'PLATFORM_STOPPING');
+  const ip=req.socket.remoteAddress;
+  if(!isIP(ip))fail(403,'CLIENT_REQUIRED');
+  limit(ip);
+  if(req.headers.host!==origin.host)fail(403,'HOST_DENIED');
+  if(req.headers.origin!==undefined&&req.headers.origin!==publicOrigin)fail(403,'ORIGIN_DENIED');
+  const route=routes.get(req.method+' '+req.url);
+  if(!route)fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  if(req.method==='POST'&&(req.headers.origin!==publicOrigin||req.headers['x-akimono-csrf']!=='1'))fail(403,'CSRF_REQUIRED');
+  if(req.method==='GET'&&(req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0))fail(400,'UNEXPECTED_BODY');
+  const token=readCookie(req);
+  if(route==='register'||route==='login'){
+   authLimit();
+   const body=await readJson(req);
+   if(!exact(body,['loginName','password']))fail(400,'INVALID_MASTER_CREDENTIALS');
+   if(route==='register')return [201,await platform.registerMaster(body)];
+   const login=await platform.loginMaster(body);
+   if(!login)fail(401,'INVALID_MASTER_LOGIN');
+   if(token)platform.logoutMaster(token);
+   setCookie(res,login.token);
+   return [200,{accountId:login.accountId,expiresAt:login.expiresAt}];
+  }
+  const identity=platform.readMaster(token);
+  if(!identity)fail(401,'MASTER_SESSION_REQUIRED');
+  if(route==='identity')return [200,identity];
+  if(route==='streets')return [200,platform.listStreets(token)];
+  const body=req.method==='POST'?await readJson(req):null;
+  // The body may take time to arrive. Recheck session before acting.
+  if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
+  if(route==='logout'){
+   if(!exact(body,[]))fail(400,'INVALID_BODY');
+   platform.logoutMaster(token);setCookie(res,'');return [200,{loggedOut:true}];
+  }
+  if(route==='select')return [200,platform.selectStreet(token,selection(body))];
+  if(route==='reconcile')return [200,await platform.reconcileShop(token,selection(body))];
+  if(route==='shop'){
+   if(!exact(body,['operatingStreetId','registration']))fail(400,'INVALID_BODY');
+   const userAgent=req.headers['user-agent']??'';
+   if(typeof userAgent!=='string'||userAgent.length>512)fail(400,'INVALID_CLIENT');
+   return [200,await platform.registerShop(token,selection({operatingStreetId:body.operatingStreetId}),body.registration,
+    {ip,userAgent,mobile:/Mobile|Android|iPhone/i.test(userAgent)})];
+  }
+  if(!adminRoutes.has(route))fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  // Only deployment code maps an authenticated opaque accountId to a
+  // trusted administrator context. Request fields cannot select a role.
+  const context=resolveAdministrator(identity.accountId);
+  if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
+  if(route==='intents')return [200,platform.listOpeningIntents(context)];
+  if(route==='due')return [200,platform.planDueStreets(context)];
+  if(adminBusy)fail(409,'PLATFORM_ADMIN_BUSY');
+  adminBusy=true;
+  try{
+   if(route==='open'){
+    if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
+    const result=await platform.openStreet(context,body);
+    return [200,{state:result.state,operatingStreetId:body.operatingStreetId}];
+   }
+   const selected=selection(body),id=selected.operatingStreetId;
+   if(route==='serve'){
+    const handle=await platform.serveStreet(context,selected);
+    handles.set(id,handle);
+    return [200,{operatingStreetId:id,serving:true}];
+   }
+   if(route==='activate'){
+    const result=await platform.activateStreet(context,selected);
+    return [200,{operatingStreetId:id,state:result.state,lifecycleRevision:result.lifecycleRevision}];
+   }
+   // Check trusted E authority again before closing any owned D handle.
+   platform.listOpeningIntents(context);
+   const handle=handles.get(id);
+   if(!handle)fail(409,'PLATFORM_STREET_NOT_OWNED');
+   await handle.close();handles.delete(id);
+   return [200,{operatingStreetId:id,serving:false}];
+  }finally{adminBusy=false}
+ }
+ const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
+  if(inflight>=16){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_BUSY'});req.resume();return}
+  inflight++;
+  try{const [status,data]=await dispatch(req,res);send(res,status,data)}
+  catch(error){
+   const [status,code]=safeError(error);
+   if(!req.complete){res.setHeader('Connection','close');req.resume()}
+   send(res,status,{code});
+  }finally{inflight--}
+ });
+ server.setTimeout(15000,socket=>socket.destroy());
+ server.keepAliveTimeout=1000;
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve()})});
+ function close(){
+  if(!stopPromise){closing=true;stopPromise=(async()=>{
+   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   // Socket closure is not proof that asynchronous publication finished.
+   // Refuse unsafe shutdown if a disconnected request is still executing.
+   if(inflight)fail(503,'PLATFORM_SERVICE_BUSY');
+   for(const [id,handle] of handles){await handle.close();handles.delete(id)}
+  })()}
+  return stopPromise;
+ }
+ return Object.freeze({origin:'http://127.0.0.1:'+server.address().port,close});
+}
