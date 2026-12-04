@@ -720,7 +720,11 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.deepEqual(loaded.ownerCredentials,credentials);assert.deepEqual(loaded.ownerDirectory,records);
  }
  save(initialized.world);
- const bodyFor=(world,i)=>({expectedRevision:world.revision,ownerName:'owner'+i,shopName:'source shop '+i,icon:3,password:'pw_'+i,confirmation:'pw_'+i});
+ // Frozen CheckNGName uses literal substring matching (including 11, 12
+ // and aa). Preserve the first three historical identities, then use
+ // distinct alphabetic suffixes so capacity, not name rejection, is tested.
+ const suffix=i=>i<3?String(i):String.fromCharCode(98+Math.floor(i/26),97+i%26);
+ const bodyFor=(world,i)=>({expectedRevision:world.revision,ownerName:'owner'+suffix(i),shopName:'source shop '+suffix(i),icon:3,password:'pw_'+i,confirmation:'pw_'+i});
  function plan(world,i,extra={}){
    const sourceIp='192.0.2.'+(i+10);
    return planPrivateOwnerRegistration({reviewed:registrationReview,world,ownerCredentials:credentials,ownerDirectory:records,body:bodyFor(world,i),sourceIp,
@@ -942,11 +946,18 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
  // with actual source registrations and real credential records, not a fake
  // row-count world. Only the 49th/50th successors are durably published here.
+ for(const badName of ['11','12','aa']){
+   const before=repository.read(),body=bodyFor(before,3);
+   for(const bad of [{...body,ownerName:'owner'+badName},{...body,shopName:'source shop '+badName}]){
+     assert.equal(plan(before,3,{body:bad}).code,'REGISTRATION_REJECTED');
+     assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(before));
+   }
+ }
  for(let i=3;i<50;i++){
    const before=repository.read();
    const h=streetModule.readReviewedLifecycleHeader(before);
    assert.equal(h.nextid,100+i);assert.equal(h.lasttime,1000000);
-   const planned=plan(before,i);assert.equal(planned.ok,true,JSON.stringify(planned));assert.equal(planned.command.shopId,h.nextid);
+   const planned=plan(before,i);assert.equal(planned.ok,true,`capacity registration ${i+1}: ${JSON.stringify(planned)}`);assert.equal(planned.command.shopId,h.nextid);
    const binding={worldId:before.worldId,streetId:before.streetId,shopId:planned.command.shopId,ownerName:planned.command.ownerName};
    const credential=await createOwnerCredentialRecord({newSource:source.newSource,binding,password:'pw_'+i});
    const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
@@ -961,7 +972,7 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(full.shops.length,50);assert.equal(streetModule.readReviewedLifecycleHeader(full).nextid,150);
  assert.equal(plan(full,50).code,'REGISTRATION_CAPACITY_FULL');
  // The Core refuses a forged 51st registration even if admission is bypassed.
- const overflow={kind:'register-owner',expectedRevision:full.revision,shopId:150,ownerName:'owner50',shopName:'source shop 50',icon:3,sourceIpToken:checkpointStore.accountAddressToken({worldId:full.worldId,streetId:full.streetId,ip:'192.0.2.60'}),observedAtSeconds:1003050};
+ const overflow={kind:'register-owner',expectedRevision:full.revision,shopId:150,ownerName:bodyFor(full,50).ownerName,shopName:bodyFor(full,50).shopName,icon:3,sourceIpToken:checkpointStore.accountAddressToken({worldId:full.worldId,streetId:full.streetId,ip:'192.0.2.60'}),observedAtSeconds:1003050};
  assert.equal(executeMemoryCommand({repository,streetModule,command:overflow}).ok,false);
  assert.equal(encodeMemorySnapshot(repository.read()),fullWire);
  const loadedFull=openStore(policy()).loadCommittedAccountState();
