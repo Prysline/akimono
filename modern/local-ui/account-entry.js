@@ -32,6 +32,7 @@ function paintAccountNavigation(){
  }
  if($('account-scene-stock'))$('account-scene-stock').disabled=pending||mode!=='owner'||$('account-warehouse').hidden;
  if($('account-scene-news'))$('account-scene-news').disabled=pending||mode!=='owner';
+ mountAccountItemArt();
 }
 function goAccountTarget(id){
  const target=$(id);if(!target||pending||mode==='unknown'||target.hidden||target.disabled===true)return;
@@ -56,20 +57,38 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  approvedScene=true;
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce)renderAccountScene(sceneCommerce);
+ if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);mountAccountItemArt();}
 }).catch(()=>{});
 let sceneCommerce=null;
+function mountAccountItemArt(){
+ if(!approvedScene||mode!=='owner')return;
+ for(const parent of $('account-owner').querySelectorAll('[data-account-item-id]')){
+  const id=Number(parent.dataset.accountItemId);
+  if(!Number.isSafeInteger(id)||id<1||id>79||parent.querySelector('.account-item-art'))continue;
+  const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
+  icon.src='/assets/image/item-no-'+id+'.png';parent.prepend(icon);
+ }
+}
 function renderAccountScene(commerce){
  sceneCommerce=commerce;
  if(!approvedScene||!$('account-scene-items'))return;
  const items=$('account-scene-items'),gold=$('account-scene-gold');
  items.replaceChildren();gold.replaceChildren();
  // Same stock-positive source condition as the earlier C scene; no simulated customer.
+ let unknownStock=false;
  for(const row of commerce.showcase?.rows??[]){
-  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79||!Number.isSafeInteger(row.stock)||row.stock<=0)continue;
+  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79)continue;
+  // The older reviewed shelf DTO lacks stock. Use the same-revision
+  // validated owner warehouse row, never a locally inferred inventory.
+  const owned=commerce.warehouse?.rows?.find(r=>r.itemId===row.itemId);
+  const stock=Number.isSafeInteger(row.stock)?row.stock:owned?.count;
+  if(!Number.isSafeInteger(stock)||stock<0){unknownStock=true;continue;}
+  if(stock===0)continue;
   const img=element('img');img.src='/assets/image/item-no-'+row.itemId+'.png';img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';items.append(img);
  }
- $('account-scene-empty').hidden=!commerce.showcase||items.children.length>0;
+ const empty=$('account-scene-empty');
+ empty.textContent=unknownStock?'部分展示商品庫存尚未確認':'目前沒有展示商品';
+ empty.hidden=!commerce.showcase||items.children.length>0;
  const money=commerce.shop.money;
  const count=Number.isSafeInteger(money)?Math.max(0,Math.min(6,Math.trunc(money/5000000))):0;
  for(let i=0;i<count;i++){const img=element('img');img.src='/assets/preview-assets/shop-c/props/gold.png';img.alt='';img.className='shop-c-gold-image';gold.append(img);}
@@ -444,7 +463,8 @@ function renderCommerce(commerce){
  if(!offers.length&&Array.isArray(commerce.marketOffers))market.append(element('p','目前市場沒有商品。'));
  for(const o of offers){
   const row=element('div');row.className='postal-field';
-  row.append(element('p',o.name+'　@'+(o.price===null?'未有正式報價':o.price+' G')+'　剩餘 '+o.marketStock+'　持有 '+o.owned));
+  const label=element('p',o.name+'　@'+(o.price===null?'未有正式報價':o.price+' G')+'　剩餘 '+o.marketStock+'　持有 '+o.owned);
+  label.setAttribute('data-account-item-id',String(o.itemId));row.append(label);
   market.append(row);
   if(o.formInvalid){row.append(element('p','進貨表單來源無法確認，請重新讀取。'));continue;}
   if(!o.canBuy||o.price===null||o.shelf===null||o.form?.available===false){
@@ -456,7 +476,8 @@ function renderCommerce(commerce){
  }
  for(const o of commerce.useOffers??[]){
   const row=element('div');row.className='postal-field';
-  row.append(element('p',o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+o.moneyPerUse+' G／次　時間 '+o.timePerUseSeconds+' 秒／次'));
+  const label=element('p',o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+o.moneyPerUse+' G／次　時間 '+o.timePerUseSeconds+' 秒／次');
+  label.setAttribute('data-account-item-id',String(o.itemId));row.append(label);
   uses.append(row);
   if(Array.isArray(o.materials)&&o.materials.length){
    const materials=element('ul');for(const m of o.materials)materials.append(element('li',m.name+'：需要 '+m.required+'，持有 '+m.owned+(m.missing?'（不足 '+m.missing+'）':'')));
@@ -532,7 +553,7 @@ function renderWarehouseRows(commerce,wh,shelfRows){
     if(r.count>0&&discard)commerceForm(actions,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
     if(!storage&&r.count>0&&shelfRows.length)shelfForm(actions,r,shelfRows);
     const detail=warehouse.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.count&&m.storage===r.storage);
-    const nameCell=element('span',name);
+    const nameCell=element('span',name);nameCell.setAttribute('data-account-item-id',String(r.itemId));
     if(r.count>0&&detail&&(!Object.hasOwn(r,'itemLink')||r.itemLink!==null)){
      const panel=element('details');panel.append(element('summary',name));
      const source=sourceItemDetails[r.itemId];
@@ -588,7 +609,7 @@ function renderAccountShelves(parent,commerce){
   for(const r of rows){
    const row=element('div');row.className='postal-field';
    const listing=r.itemId?'　'+moneyText(r.price)+'　販售稅 '+moneyText(r.tax)+(r.taxRate===null?'':'（'+r.taxRate+'%）'):'';
-   row.append(element('p','架'+(r.shelf+1)+'　'+sourceItemName(r.itemId)+listing));
+   const label=element('p','架'+(r.shelf+1)+'　'+sourceItemName(r.itemId)+listing);if(r.itemId)label.setAttribute('data-account-item-id',String(r.itemId));row.append(label);
    if(r.itemId)row.append(remove(r));parent.append(row);
   }
   return;
@@ -596,6 +617,7 @@ function renderAccountShelves(parent,commerce){
  const cells=rows.map(r=>{
   const name=sourceItemName(r.itemId),nameCell=element('span',name),actions=element('div');
   if(r.itemId===0)return ['架'+(r.shelf+1),nameCell,'','','','','','',actions];
+  nameCell.setAttribute('data-account-item-id',String(r.itemId));
   // A49 permits item navigation only while in stock. A real source detail must also be present.
   const detail=r.itemLink&&commerce.warehouse?.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.stock&&m.standardPrice===r.standardPrice);
   if(detail){

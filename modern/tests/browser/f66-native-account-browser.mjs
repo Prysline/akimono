@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
@@ -30,7 +30,7 @@ async function stop(){if(child?.connected)child.disconnect();if(exited)await exi
 const manifest=JSON.parse(await readFile(join(sourceRoot,'assets/manifest.json'),'utf8'));
 const paths=new Map([['/','account-entry.html'],['/account-entry.js','account-entry.js'],
   ['/account-entry-client.js','account-entry-client.js'],['/style.css','style.css'],['/assets/logo.gif','assets/logo.gif']]);
-const errors=[],posts=[],served=[],guestReadOrder=[];
+const errors=[],posts=[],served=[],guestReadOrder=[],assetFailures=[];
 async function pageFor(origin,context){
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(e.message));
@@ -39,7 +39,7 @@ async function pageFor(origin,context){
     if(r.method()==='POST')posts.push(path);
     if(r.method()==='GET'&&['/api/account/status','/api/account/commerce','/api/account/news-top/public'].includes(path))guestReadOrder.push(path);
   });
-  page.on('response',r=>{if(r.status()===200)served.push(new URL(r.url()).pathname);});
+  page.on('response',r=>{const path=new URL(r.url()).pathname;if(r.status()===200)served.push(path);if(path.startsWith('/assets/')&&r.status()>=400)assetFailures.push({path,status:r.status()});});
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.locator('#account-guest').waitFor({state:'visible'});
   await page.locator('#account-login input[name=ownerName]').waitFor({state:'visible'});
@@ -407,6 +407,28 @@ try{
   assert.equal(result.details.displayedItemId,79);
   state=await readCommerce();
   assert.equal(state.shop.showcase[0],79);assert.equal(state.shop.prices[0],result.details.unitPrice);
+  stage='F122.1 native listed item art and responsive visual evidence';
+  const sceneGift=page.locator('#account-scene-items img[src="/assets/image/item-no-79.png"]');
+  assert.equal(await sceneGift.count(),1);await sceneGift.evaluate(x=>x.decode());
+  const warehouseGift=itemRow('禮物卷').locator('img.account-item-art');assert.equal(await warehouseGift.count(),1);
+  assert.equal(await warehouseGift.getAttribute('src'),'/assets/image/item-no-79.png');await warehouseGift.evaluate(x=>x.decode());
+  const shelfGift=page.locator('#account-shelves-rows img.account-item-art[src="/assets/image/item-no-79.png"]');
+  assert.equal(await shelfGift.count(),1);await shelfGift.evaluate(x=>x.decode());
+  const visualDir=process.env.F122_VISUAL_DIR;
+  if(visualDir){
+   await mkdir(visualDir,{recursive:true});
+   const label=ownerInformation?'owner-info':publicMarket?'public-market':'default',viewport=page.viewportSize();
+   for(const [name,width,height] of [['desktop',1280,900],['mobile',390,844]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:join(visualDir,label+'-'+name+'-entry.png')});
+    await page.locator('#account-shop-scene').scrollIntoViewIfNeeded();
+    await page.locator('#account-shop-scene').screenshot({path:join(visualDir,label+'-'+name+'-scene.png')});
+    assert.equal(await sceneGift.isVisible(),true);
+   }
+   if(viewport)await page.setViewportSize(viewport);
+  }
+  log('F122.1 native art',{itemId:79,scene:true,warehouse:true,shelf:true,visualArtifactRequested:Boolean(visualDir)});
   stage='F80 legal listing visible through both live street views';
   const listing=await streetRead();assert.equal(listing.revision,state.revision);
   assert.equal(listing.peerPurchaseAvailable,false);assert.equal(listing.products.rows.length,1);
@@ -588,6 +610,7 @@ try{
   assert.equal(result.details.displayedItemId,0);
   state=await readCommerce();
   assert.equal(state.shop.showcase[0],0);
+  assert.equal(await page.locator('#account-scene-items img').count(),0,'removed listing must clear scene art');
   assert.equal(await streetPanel.isVisible(),false);
   await streetOpen.click();
   await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
@@ -636,6 +659,7 @@ try{
   assert.equal(await page.locator('#account-owner-news-panel').isVisible(),false);assert.equal(await page.locator('#account-owner-topic-panel').isVisible(),false);
   assert.deepEqual(posts,['register','login','gift','discard','buy','showcase','showcase','use','login','logout'].map(x=>'/api/account/'+x));
   assert.deepEqual(errors,[]);
+  assert.deepEqual(assetFailures,[],'native UI must not request missing approved artwork');
   for(const path of paths.keys())assert.ok(served.includes(path),path);
   log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:ownerInformation,committedStreetLists:true,formalPlayerAcceptance:false});
   await context.close();

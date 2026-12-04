@@ -17,3 +17,9 @@
 manifest.assets 308 筆、mapArtDelta.assets 10 筆已在主清冊內，不另加總。改由固定入庫 manifest 精確 allowlist，啟動核對 SHA256、PNG/GIF signature/dimensions；只 GET/HEAD、原有 host/origin/loopback/CSP/精確 URL 不變。不開放 manifest 本身、任意資料或 query。先前 74 張為 P 的靜態白名單盤點，不等於畫面顯示。全部 308 張 native GET/HEAD/bytes/hash/MIME 新斷言待 GitHub Actions；未宣稱實際核證或全部渲染。C scene 僅由 native root capability header 啟用，D98 歷史配對維持舊窄白名單，不試探未提供的圖片。固定裝飾店員非玩家/NPC 權威；金幣只依正式 shop.money 及早期 sourceSceneProps 公式；商品只採正式 stock-positive showcase，無假角色/交易。正式場景可見與 decode、倉庫熱區測試待原始結果。
 
 F122 仍保留原正式區塊的可見性及所有既有操作；五分類導覽先接既有區塊/讀取按鈕，不冒稱完成逐頁分離。完整共用頁面架構、回返/焦點細節、桌面/手機截圖、精確 ZIP 視覺差分待下一切片。沒有變更 GameCore、交易、時間、權限、保存、遷移簽章或 E 平台。未取得原始 ZIP 的頁面未知項目不補造。真玩家驗收與必要整合分列。
+
+## F122.1 商品正式引用與視覺證據施工
+依實際 DTO itemId（1–79）在進貨、物品使用、倉庫、展示架接商品專屬圖，保留原繁中名稱、表單與提交權威；圖片是裝飾，不由顯示名稱重編 ID。native root capability 啟用時才載圖，歷史 D98 不新增未提供資源請求。倉庫分類重繪與 refresh 重建，既有 F45 受控 renderer 不需要新外部依賴。
+原 native Chromium 合法登記、取得禮物卷、陳列、下架流程新增場景/倉庫/展示架 #79 實際 decode、下架場景清除、正式圖片 4xx/5xx 拒絕斷言，保留原 POST/版本/保存/ACL 斷言。新增 1280×900 與 390×844 正式入口及店內場景 PNG artifacts（原三模式各自分名），只用測試帳號；未取得 CI 截圖或實際解碼結果前均為候選，不宣稱設計符合或手機驗收通過。F122 的逐頁分離仍待施工。
+
+提交前靜態核對 strict client：舊 r4-frozen-inc-sc.v1 列無 stock 欄；場景由同 revision 已驗證 warehouse.rows count 補足，無已知庫存不顯示商品或冒稱空架。full owner shelf DTO 有 stock 則優先使用。未變更 strict DTO client。

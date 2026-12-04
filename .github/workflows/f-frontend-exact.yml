@@ -133,9 +133,9 @@ jobs:
           grep -Fx '# skipped 0' "$RUNNER_TEMP/f66-http.log"
           cp modern/tests/browser/f66-native-account-browser.mjs "$RUNNER_TEMP/f66-pw/account.mjs"
           node --check "$RUNNER_TEMP/f66-pw/account.mjs"
-          node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f66-browser.log"
-          F69_USE_RESULT=1 F67_OWNER_INFORMATION=1 node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f67-owner-browser.log"
-          F77_PUBLIC_MARKET=1 node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f77-public-market-browser.log"
+          F122_VISUAL_DIR="$RUNNER_TEMP/f122-visual" node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f66-browser.log"
+          F122_VISUAL_DIR="$RUNNER_TEMP/f122-visual" F69_USE_RESULT=1 F67_OWNER_INFORMATION=1 node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f67-owner-browser.log"
+          F122_VISUAL_DIR="$RUNNER_TEMP/f122-visual" F77_PUBLIC_MARKET=1 node "$RUNNER_TEMP/f66-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/f77-public-market-browser.log"
           F81_PLAYWRIGHT_MODULE="$RUNNER_TEMP/f66-pw/node_modules/playwright/index.mjs" node --test --test-name-pattern="F81 controlled" modern/tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/f81-career-browser.log"
           grep -Fx '# tests 1' "$RUNNER_TEMP/f81-career-browser.log"
           grep -Fx '# pass 1' "$RUNNER_TEMP/f81-career-browser.log"
@@ -152,6 +152,7 @@ jobs:
             ${{ runner.temp }}/f67-owner-browser.log
             ${{ runner.temp }}/f77-public-market-browser.log
             ${{ runner.temp }}/f81-career-browser.log
+            ${{ runner.temp }}/f122-visual/*.png
           retention-days: 30
 
   f68-reserved-world-e-coordinator:

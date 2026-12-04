@@ -551,3 +551,7 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 #account-shop-art .shop-c-stock button{background:#f0eadf;color:#302d28;border:1px solid var(--line);font-size:11px}
 #account-shop-art .shop-c-items img{width:16px;height:16px;object-fit:contain}
 #account-shop-art .shop-c-frame img{image-rendering:pixelated}
+
+/* F122.1: item art is decorative; exact existing source labels remain text. */
+.account-item-art{display:inline-block;width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-inline-end:4px;image-rendering:pixelated}
+[data-account-item-id]>details{display:inline-block;max-width:100%;vertical-align:middle}
