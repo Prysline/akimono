@@ -20,7 +20,7 @@ test('F95 literal apostrophe survives browser query canonicalization',async()=>{
 test('F118 frozen inline newspaper formatting is rendered only as inert DOM with strict literal fallback',async()=>{
  const source=await readFile(new URL('./original-perl/core-inc-html-log.cgi',import.meta.url));
  const locale=await readFile(new URL('./original-perl/core-news-zh_TW.po',import.meta.url));
- const blob=b=>createHash('sha1').update('blob '+b.length+'\\0').update(b).digest('hex');
+ const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
  assert.equal(blob(source),'830196aa4a1b10f26934ec34675a239b19d822f8');
  assert.equal(blob(locale),'a512f6887cee214e66828769a382ad2b18bcd5b3');
  assert.ok(source.toString().includes('$message'));
