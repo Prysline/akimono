@@ -48,6 +48,11 @@ const sourcePaths={
  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
  originalTurnSource:'modern/tests/original-perl/inc-turn.cgi',
+ originalRequestIndexSource:'index.cgi',
+ originalRequestActionSource:'action.cgi',
+ originalRequestBuyViewSource:'modern/tests/original-perl/core-buy-view.cgi',
+ originalRequestItemFormSource:'modern/tests/original-perl/core-item-form.cgi',
+ originalRequestItemSubmitSource:'modern/tests/original-perl/core-item-submit.cgi',
  originalWholeSource:'modern/tests/original-perl/whole.cgi',
  originalCompilerSource:'modern/tests/original-perl/inc-makeitem.cgi',
  originalBuySource:'modern/tests/original-perl/buy-s.cgi',
@@ -108,7 +113,7 @@ async function loadAccountRuntime(){
 const runtime=checkRuntimeEnvironment();
 const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
- enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
+ enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
 if(streetModule.capabilities.includes('open-shop')||
@@ -258,7 +263,7 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
 // E2.10 candidate lifecycle: share exactly one startup path with CLI.
 // The optional D106 platformRegistration is supplied only by the trusted
 // reserved-world supervisor, never read from env or player HTTP.
-async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null}){
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null}){
 const env=process.env;
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -279,7 +284,17 @@ try{
   writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
- publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
+ // Replay support is shared by all open/inspect paths. Only explicit V2
+ // composition receives this source clock and the private lease-gated port.
+ // In particular neither ordinary HTTP nor due inspection can trigger it.
+ const sourceTurn=platformTime===null?null:{clock:()=>Math.floor(Date.now()/1000),sources:{
+  ...scheduleSources(sources),actionSource:sources.originalRequestActionSource,routeSources:{
+   index:sources.originalRequestIndexSource,main:sources.originalLoginMainSource,item:sources.originalItemDetailViewSource,
+   stock:sources.originalStockViewSource,balance:sources.originalBalanceViewSource,sweep:sources.originalSweepFormSource,
+   'sweep-s':sources.originalSweepSubmitSource,buy:sources.originalRequestBuyViewSource,'buy-s':sources.originalBuySource,
+   'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
+   'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
+ publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,
   // Capture the server request clock in the existing reviewed registration command.
   // No client timestamp, scheduler, extra world authority or Turn trigger.
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
@@ -315,6 +330,9 @@ try{
  function readCommittedSchedule(scope){
   requireServing();return publisher.readCommittedSchedule(scope);
  }
+ function submitPlatformSourceTime(args){
+  requireServing();return publisher.submitPlatformSourceTime(args);
+ }
  function inspectPlatformRegistration(args){
   requireServing();return publisher.inspectPlatformRegistration(args);
  }
@@ -327,7 +345,8 @@ try{
  // Schedule/managed receipt methods exist only on the trusted private handle.
  return Object.freeze({origin,receipt:opened.receipt,close,
   ...(worldId!==null?{readCommittedSchedule}:{}),
-  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner}:{})});
+  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner}:{}),
+  ...(platformTime!==null?{submitPlatformSourceTime}:{})});
 }catch(error){
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
  opened?.release();throw error;
@@ -343,7 +362,7 @@ export async function startReservedAccountServer({directory,worldId,runtimePin,p
 // D111 versioned, server-private managed factory. Presence of this exact
 // export is the capability contract, not a substitute for the independently
 // reviewed runtime pin. No unmanaged fallback and no extra authority.
-export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
+function requireManagedRegistration(platformRegistration){
  const keys=['operatingStreetId','settingsVersionId','authorizeIntent'];
  const denied=()=>Object.assign(Error('Explicit managed registration configuration required'),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
  if(!platformRegistration||Object.getPrototypeOf(platformRegistration)!==Object.prototype||
@@ -355,7 +374,23 @@ export async function startManagedReservedAccountServerV1({directory,worldId,run
  const platform=Object.freeze({...platformRegistration});
  if(typeof platform.operatingStreetId!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(platform.operatingStreetId)||
     platform.settingsVersionId!==SETTINGS_VERSION||typeof platform.authorizeIntent!=='function')throw denied();
+ return platform;
+}
+export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
+ const platform=requireManagedRegistration(platformRegistration);
  return startReservedAccountServer({directory,worldId,runtimePin,port,platformRegistration:platform});
+}
+// Versioned opt-in, server-private only. E still owns actual operating lease
+// and trigger decision. V1 and ordinary CLI do not acquire a time submit port.
+export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+ const platform=requireManagedRegistration(platformRegistration);
+ const d=platformTime&&Object.getOwnPropertyDescriptor(platformTime,'authorizeLease');
+ if(!platformTime||Object.getPrototypeOf(platformTime)!==Object.prototype||
+    Reflect.ownKeys(platformTime).length!==1||!d?.enumerable||typeof d.value!=='function')
+  throw Object.assign(Error('Explicit managed time lease configuration required'),{code:'PLATFORM_MANAGED_TIME_REQUIRED'});
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,
+  platformTime:Object.freeze({authorizeLease:d.value})});
 }
 async function runAccountServer(){
  const env=process.env;

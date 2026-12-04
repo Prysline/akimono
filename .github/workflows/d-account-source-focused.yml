@@ -45,6 +45,9 @@ jobs:
       - name: B24.1 original army facility differential and native owner HTTP
         working-directory: modern
         run: node --test tests/r4-army-view-source.test.mjs tests/offline/b24-account-army-http.test.mjs
+      - name: D138 native managed private time port and real source wall clock
+        working-directory: modern
+        run: node --test tests/offline/d138-managed-source-time.test.mjs
   source-event-regression:
     runs-on: ubuntu-latest
     steps:

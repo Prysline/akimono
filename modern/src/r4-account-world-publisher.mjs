@@ -58,7 +58,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   if(newsRankingSources!==null&&!streetLists)fail();
   const rankingReview=newsRankingSources===null?null:reviewOriginalNewsInformation(newsRankingSources);
   // This opt-in is server construction only. Review tokens never become
-  // request data or history authority. Production startup does not enable it.
+  // request data or history authority. Only explicit managed V2 startup selects it.
   if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
     typeof sourceTurn.clock!=='function'))fail();
   const sourceTurnReview=sourceTurn===null?null:reviewOriginalR4RequestTurn(sourceTurn.sources);

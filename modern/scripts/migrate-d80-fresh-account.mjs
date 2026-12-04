@@ -13,8 +13,8 @@ const OLD_ENTRY='2792d86321d325056ba68c5165b979132ddbb4c2';
 const D101='c0fc6626e92bb6b2c329cd245e5066722bb79b48';
 const D101_TREE='3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8';
 const D101_ENTRY='7d2f0883914418cb0a4894cbdd9c52ab4c3aaa00';
-// D136: exact source-reviewed B24.1 owner-only army read intake entry.
-const NEW_ENTRY='06f96a41b1a2f4ddc3aaa7d2fe950c95dc199f77';
+// D138: exact reviewed V2 private source-time entry. Historical inputs unchanged.
+const NEW_ENTRY='3dfaab8290325918be623bc28daa22f4e20bc324';
 const targetRoot=fileURLToPath(new URL('../../',import.meta.url));
 const fail=code=>{throw new Error('D96 '+code)};
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -88,7 +88,8 @@ async function runtime(root,old,entryPin){
   enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,
   enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
   enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,
-  ...(old?{}:{enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true})});
+  ...(old?{}:{enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true}),
+  ...(entryPin===NEW_ENTRY?{enableReviewedStableSourceTime:true}:{})});
  if(streetModule.capabilities.includes('open-shop')||!['initialize-source-market','market-buy','edit-showcase','use-item'].every(x=>streetModule.capabilities.includes(x)))fail('ACCOUNT_CAPABILITIES');
  const reviewed=seed.reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
   readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});

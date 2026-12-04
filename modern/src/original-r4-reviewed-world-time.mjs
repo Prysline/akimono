@@ -42,8 +42,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
   const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources);
   const stableAccount=street.reviewedAccountRegistration===true;
-  // Internal controlled admission only; production account entrypoint does
-  // not select this mode until the server-observed lock/clock boundary exists.
+  // Stable exact-second replay is shared by account open/inspect paths.
+  // Live admission remains gated by the publisher and its private composition.
   if(typeof enableReviewedStableSourceTime!=='boolean'||
     enableReviewedStableSourceTime&&(!stableAccount||!enableReviewedCrossPeriod))fail('stable source time requires independent account disk');
   const stableTime=enableReviewedStableSourceTime;
