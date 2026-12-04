@@ -64,7 +64,8 @@ test('R4 registration projection first store uses trusted allocator, not local I
 });
 
 test('D109 actual first, second and third registration preserve NOW_TIME, DTlasttime and source order',async()=>{
-  const {reviewStableRegistrationPlay,projectStableRegistrationPlay}=await import('../src/original-r4-stable-registration-play.mjs');
+  const {reviewStableRegistrationPlay,projectStableRegistrationPlay,projectStableRegistrationDisk}=await import('../src/original-r4-stable-registration-play.mjs');
+  const {R4_INDEPENDENT_DISK}=await import('../src/original-r4-independent-world-disk.mjs');
   const {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
   const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
   const config=read('../../_config.cgi'),custom=read('./original-perl/pinned-custom.cgi');
@@ -76,7 +77,7 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
   const prefix='# D109_REGISTRATION_CLOCK ';
   const observations=out.split('\n').filter(l=>l.startsWith(prefix)).map(l=>JSON.parse(l.slice(prefix.length)));
   assert.equal(observations.length,3);
-  let previous;
+  let previous,priorDisk;
   const commands=[];
   const anchor={nowSeconds:observations[0].before.lasttime,shops:observations[0].before.shops};
   for(const [i,p] of observations.entries()){
@@ -87,6 +88,33 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
     assert.equal(result.committable,false);assert.equal(result.worldStateWritten,false);
     assert.deepEqual(result.rawWrittenHeader,p.rawHeader);
     assert.equal(result.lasttimeMtime,p.lasttimeMtime);
+    // D139: compose the real D109 source observations with the shared D112
+    // deterministic file projection. Auxiliary files are a controlled
+    // fixture, not native D109 log/backup observations or signed saves.
+    if(!priorDisk){
+      const stamp=p.before.lasttime;
+      const members=Object.fromEntries(['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi'].map(n=>[n,{bytes:n==='play.cgi'?beforeBytes:'',mtime:stamp}]));
+      priorDisk={source:R4_INDEPENDENT_DISK,live:{...structuredClone(members),'guild.cgi':{bytes:'',mtime:stamp},'lasttime.cgi':{bytes:'',mtime:stamp}},backup:structuredClone(members),generations:[null,null,null]};
+    }
+    assert.equal(priorDisk.live['play.cgi'].bytes,beforeBytes);
+    const untouched=structuredClone(priorDisk);
+    const diskArgs={reviewed:token,disk:priorDisk,observedAtSeconds:p.observedAtSeconds,identity:p.identity};
+    const candidate=projectStableRegistrationDisk(diskArgs);
+    assert.equal(candidate.committable,false);assert.equal(candidate.worldStateWritten,false);
+    assert.deepEqual(candidate.play,result);
+    assert.deepEqual(priorDisk,untouched);
+    const projected=candidate.projectedDisk;
+    assert.equal(projected.live['play.cgi'].bytes,result.afterBytes);
+    assert.equal(projected.live['play.cgi'].mtime,p.observedAtSeconds);
+    assert.equal(projected.live['lasttime.cgi'].mtime,p.lasttimeMtime);
+    assert.equal(projected.live['log0.cgi'].mtime,p.observedAtSeconds);
+    assert.equal(projected.live['log0.cgi'].bytes,[p.observedAtSeconds,1,0,p.identity.shopname+'開設新商店了。'].join('\t')+'\n'+priorDisk.live['log0.cgi'].bytes);
+    assert.deepEqual(projected.backup,priorDisk.backup);
+    assert.deepEqual(projected.generations,priorDisk.generations);
+    const bad=structuredClone(priorDisk);bad.live['lasttime.cgi'].mtime--;
+    assert.throws(()=>projectStableRegistrationDisk({...diskArgs,disk:bad}),/prior lasttime file/);
+    assert.throws(()=>projectStableRegistrationDisk({...diskArgs,reviewed:{}}),/source review/);
+    priorDisk=projected;
     // Exercise the same source clock contract as the formal first-store
     // command using all three independently observed Perl registrations.
     const clock=projectRegistrationClock({lasttime:p.before.lasttime,activeShopCount:p.before.shops.length,observedAtSeconds:p.observedAtSeconds});

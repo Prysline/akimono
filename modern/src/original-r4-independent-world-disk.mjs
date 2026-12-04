@@ -32,6 +32,12 @@ export function independentCandidateWorld(world){
   return {...world,period:{...period,state:period.state===R4_SETTLED_STATE?CANDIDATE:period.state}};
 }
 function sha1(s){return typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null}
+// Same reviewed locale row for the formal first-store path and the isolated
+// later-store candidate. Timestamp is request NOW_TIME, not DTlasttime.
+export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
+  if(!safe(observedAtSeconds)||typeof shopName!=='string'||!shopName||/[\t\r\n\0]/.test(shopName))fail('source registration announcement');
+  return [observedAtSeconds,1,0,shopName+'開設新商店了。'].join('\t')+'\n';
+}
 // D112: the deterministic file-generation projection is shared by the
 // existing publisher and a future distinct request-clock transition.
 // This does not authorize a command, change the persisted schema or do IO.
@@ -177,7 +183,7 @@ export function createIndependentDiskProjection({sources,sort,street}){
     // Local ordinary operation messages are explicit adapter logs, not a
     // claim of historical locale / original login / CGI formatting parity.
     // Source locale is enabled only in the same staged commerce mode.
-    if(command.kind==='register-owner')newRows.unshift([now,1,0,shops[0].shopname+'開設新商店了。'].join('\t')+'\n');
+    if(command.kind==='register-owner')newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds:now,shopName:shops[0].shopname}));
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
       if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
