@@ -18,8 +18,8 @@ function readCookie(req){
  return /^[a-f0-9]{64}$/.test(token)?token:null;
 }
 const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
-const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST']);
-const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE']);
+const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
+const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE']);
 const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE']);
 const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
 function safeError(error){
@@ -92,9 +92,10 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
   ['GET /api/platform/admin/streets','intents'],['POST /api/platform/admin/street/open','open'],
   ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
-  ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due']
+  ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
+  ['POST /api/platform/admin/street/source-time','source-time']
  ]);
- const adminRoutes=new Set(['intents','open','serve','activate','stop','due']);
+ const adminRoutes=new Set(['intents','open','serve','activate','stop','due','source-time']);
  async function dispatch(req,res){
   if(closing)fail(503,'PLATFORM_STOPPING');
   const ip=req.socket.remoteAddress;
@@ -152,6 +153,12 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
     const result=await platform.openStreet(context,body);
     return [200,{state:result.state,operatingStreetId:body.operatingStreetId}];
+   }
+   if(route==='source-time'){
+    if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
+    const result=await platform.submitStreetSourceTime(context,body);
+    return [200,result];
    }
    const selected=selection(body),id=selected.operatingStreetId;
    if(route==='serve'){

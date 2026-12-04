@@ -29,7 +29,7 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
@@ -40,7 +40,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
   initializer=createReservedStreetInitializer({
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
-   metadataDirectory,metadataMode,worldRoot,runtimePin,
+   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,
    managedRegistration:{
     authorizeIntent:args=>coordinator.authorizeIntent(args),
     readClientContext:request=>{
@@ -123,6 +123,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
   listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
+  submitStreetSourceTime:(context,input)=>run(()=>initializer.submitStreetSourceTime(context,input)),
   readLiveSchedule:(context,input)=>{ready();return initializer.readVerifiedLiveSchedule(context,input)},
   readStoppedSchedule:(context,input)=>run(()=>initializer.readVerifiedStoppedSchedule(context,input)),
   close

@@ -1,0 +1,49 @@
+name: E managed V2 source time
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-v2-time.mjs'
+      - '.github/workflows/e-managed-v2-source-time.yml'
+jobs:
+  d138-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 30ae43e79f43165c2b596c07bd184c199cbd8fa7
+          path: d138
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and D138 trees; overlay only E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d138 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d138 rev-parse HEAD)" = 30ae43e79f43165c2b596c07bd184c199cbd8fa7
+          test "$(git -C d138 rev-parse HEAD^{tree})" = 3dc05ee1a84b50b3791c2a5eebd1a631a73efbed
+          test "$(git -C d138 hash-object modern/scripts/dev-local-account.mjs)" = 3dfaab8290325918be623bc28daa22f4e20bc324
+          test ! -e d138/modern/src/platform
+          test ! -e d138/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d138/modern/src/
+          mkdir d138/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v2-time.mjs d138/modern/tests/platform/
+          git -C d138 diff --exit-code HEAD --
+          node --version
+          perl -v
+      - name: Actual D138 source time under E street lease
+        working-directory: d138
+        run: node --test modern/tests/platform/e-managed-v2-time.mjs

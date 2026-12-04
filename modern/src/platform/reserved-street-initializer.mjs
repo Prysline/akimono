@@ -42,7 +42,9 @@ function requireManagedFactory(){
 // All constructor arguments are trusted deployment configuration. In particular,
 // the pin is supplied from a reviewed fixed settings release, not auto-adopted
 // from the running code on every request or selected by the client.
-export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null}={}){
+export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false}={}){
+ if(typeof enableManagedTime!=='boolean'||(enableManagedTime&&managedRegistration===null))fail('PLATFORM_MANAGED_TIME_REQUIRED');
+ if(enableManagedTime&&typeof accountRuntime.startManagedReservedAccountServerV2!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
  if(managedRegistration!==null&&(!exact(managedRegistration,['authorizeIntent','readClientContext'])||
     typeof managedRegistration.authorizeIntent!=='function'||typeof managedRegistration.readClientContext!=='function'))fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
  const managed=managedRegistration===null?null:Object.freeze({...managedRegistration});
@@ -113,13 +115,13 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);
   return intentStore.listIntents();
  }
- const serving=new Map(),livePorts=new Map();
+ const serving=new Map(),livePorts=new Map(),timeLeases=new Map();
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.
  async function serveVerifiedStreet(context,request){
   registry.listStreets(context);
   if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SERVE_REQUEST');
-  const factory=managed===null?accountRuntime.startReservedAccountServer:requireManagedFactory();
+  const factory=enableManagedTime?accountRuntime.startManagedReservedAccountServerV2:managed===null?accountRuntime.startReservedAccountServer:requireManagedFactory();
   if(typeof factory!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
   const id=request.operatingStreetId;
   return intentStore.withStreetLease(id,async()=>{
@@ -129,9 +131,21 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    if(row.state==='active'&&managed===null)fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
    if(serving.has(id))fail('PLATFORM_STREET_ALREADY_SERVING');
    checkRoot();
+   // Each V2 handle receives its own synchronous lease authorizer. It
+   // accepts only the ephemeral ticket installed while E holds the street lease.
+   const authorizeLease=({context:caller,lease,scope}={})=>{
+    const ticket=timeLeases.get(id);
+    if(!ticket||ticket.context!==caller||ticket.lease!==lease||ticket.opened!==serving.get(id)||
+       livePorts.get(id)?.opened!==ticket.opened||!exact(scope,['operatingStreetId','worldId','ruleModuleId','expectedRevision','expectedGeneration'])||
+       Object.keys(ticket.scope).some(k=>ticket.scope[k]!==scope[k]))return false;
+    registry.listStreets(caller);
+    const current=verifiedRow(id);
+    return current.state==='active'&&JSON.stringify(current)===ticket.row;
+   };
    const opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
      ...(managed===null?{}:{platformRegistration:Object.freeze({operatingStreetId:id,
-       settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})})});
+       settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})}),
+     ...(enableManagedTime?{platformTime:{authorizeLease}}:{})});
    serving.set(id,opened);
    let stopping;
    const close=()=>{
@@ -160,6 +174,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
        !/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(opened.origin))fail('WORLD_SERVING_NOT_VERIFIED');
     if(managed!==null&&['readCommittedSchedule','inspectPlatformRegistration','registerPlatformOwner'].some(k=>typeof opened[k]!=='function'))
      fail('D_MANAGED_SERVER_PORTS_UNAVAILABLE');
+    if(enableManagedTime&&typeof opened.submitPlatformSourceTime!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
     function requireLive(){
      if(livePorts.get(id)?.opened!==opened)fail('PLATFORM_LIVE_PORT_REVOKED');
      const current=verifiedRow(id);
@@ -265,6 +280,41 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
      !live?.registration)fail('D_MANAGED_REGISTRATION_UNAVAILABLE');
   return live.registration;
  }
+ // Explicit execution, never called by the read-only due planner. The
+ // caller supplies the observed revision/generation, not a timestamp.
+ async function submitStreetSourceTime(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId','expectedRevision','expectedGeneration'])||
+     !Number.isSafeInteger(request.expectedRevision)||request.expectedRevision<1||
+     !Number.isSafeInteger(request.expectedGeneration)||request.expectedGeneration<1)fail('INVALID_STREET_TIME_REQUEST');
+  if(!enableManagedTime)fail('D_MANAGED_TIME_UNAVAILABLE');
+  const id=request.operatingStreetId;
+  return intentStore.withStreetLease(id,()=>{
+   registry.listStreets(context);
+   const row=verifiedRow(id),live=livePorts.get(id);
+   if(row.state!=='active')fail('STREET_NOT_ACTIVE');
+   if(typeof live?.opened.submitPlatformSourceTime!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
+   const schedule=readVerifiedLiveSchedule(context,{operatingStreetId:id});
+   if(schedule.worldRevision!==request.expectedRevision||schedule.generation!==request.expectedGeneration)
+    return Object.freeze({ok:false,code:'REVISION_CONFLICT'});
+   const scope=Object.freeze({operatingStreetId:id,worldId:row.worldId,ruleModuleId:row.ruleModuleId,
+    expectedRevision:request.expectedRevision,expectedGeneration:request.expectedGeneration});
+   const lease=Object.freeze({});
+   timeLeases.set(id,{context,lease,scope,opened:live.opened,row:JSON.stringify(row)});
+   try{
+    // D alone obtains source clock, checks due, executes and reloads signed authority.
+    const result=live.opened.submitPlatformSourceTime({context,lease,...scope});
+    if(result?.ok===false&&typeof result.code==='string')return Object.freeze({ok:false,code:result.code});
+    const receipt=result?.receipt;
+    if(result?.ok!==true||result.code!=='SOURCE_TURN_COMMITTED'||
+       !exact(receipt,['operatingStreetId','worldId','ruleModuleId','revision','generation','reloadVerified'])||
+       receipt.operatingStreetId!==id||receipt.worldId!==row.worldId||receipt.ruleModuleId!==row.ruleModuleId||
+       receipt.revision!==scope.expectedRevision+1||receipt.generation!==scope.expectedGeneration+1||receipt.reloadVerified!==true)
+     fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
+    return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({...receipt})});
+   }finally{timeLeases.delete(id)}
+  });
+ }
  // Read using the already-held D lock; never reopen a live world separately.
  function readVerifiedLiveSchedule(context,request){
   registry.listStreets(context);
@@ -301,5 +351,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,submitStreetSourceTime,close});
 }
