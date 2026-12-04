@@ -492,3 +492,54 @@ jobs:
           name: f130-b-postal-dwarf-source-evidence
           path: ${{ runner.temp }}/f130-b-source.log
           retention-days: 30
+
+  f138-b35-request-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B34/B35 request source closure (not a committed endpoint)
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object '_config.cgi')" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git hash-object 'action.cgi')" = 4b75cd5dc0eabcd629b186e82c59e9c5e187614d
+          test "$(git hash-object 'custom/inc-item-data.cgi')" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+          test "$(git hash-object 'custom/inc-rebel-data.cgi')" = 923634e58a05beca9ab004515fc7669d53a1ba3a
+          test "$(git hash-object 'modern/src/item-limit-model.mjs')" = 01df503fd093c6bb63e1972675c6012b5aef491f
+          test "$(git hash-object 'modern/src/original-r4-request-board-views.mjs')" = 9a387aded5466cfe16bb3614055ce061ec757f41
+          test "$(git hash-object 'modern/src/original-r4-request-board.mjs')" = 84c3ec56edfc9977324154cc3fc3bbb9eb2ec127
+          test "$(git hash-object 'modern/src/parse-dsl.mjs')" = 1e81a659e8f24ef0e4aa1124adb37e2c47aec234
+          test "$(git hash-object 'modern/src/standard-street-model.mjs')" = c624fbb9f2c141bd539b7dfec86a48d3ba373efc
+          test "$(git hash-object 'modern/tests/original-perl/calc.cgi')" = 586354a9a300e26d0e12a4efa512fa25760e3197
+          test "$(git hash-object 'modern/tests/original-perl/inc-func.cgi')" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git hash-object 'modern/tests/original-perl/original-r4-request-board-views-probe.pl')" = f8eef265347de30e6ec4cd54c103cde36f194d27
+          test "$(git hash-object 'modern/tests/original-perl/pinned-inc-req.cgi')" = 29de51b7b519fcfcfbd0810a3c180e7357374d34
+          test "$(git hash-object 'modern/tests/original-perl/pinned-req-f.cgi')" = a89dddc8cde614bfc08092327f6f251f287b6d8b
+          test "$(git hash-object 'modern/tests/original-perl/pinned-req-l.cgi')" = b4f509eb0066f03b1b3132f802c4a72cd53ec051
+          test "$(git hash-object 'modern/tests/original-perl/pinned-req-s.cgi')" = e2fb94dd67755b274d1706de6e2f28087dc121cb
+          test "$(git hash-object 'modern/tests/original-perl/pinned-req.cgi')" = dc0f5308e49bfab09e2dc70efed26070ded7d390
+          test "$(git hash-object 'modern/tests/r4-request-board-source.test.mjs')" = 6ec166c701ab5b1e168757076dc7989e17f5ec1b
+          test "$(git hash-object 'modern/tests/r4-request-board-views-source.test.mjs')" = 4b39380fe0524e859af928a9ac0d2d4937bf51cb
+          test "$(git hash-object 'modern/src/b-account-request-effect.mjs')" = 342f5b4a767f8729d059ac77311ad27a387bfc91
+          test "$(git hash-object 'modern/tests/b34-account-request-effect.test.mjs')" = a984c97fdc2e0269c4b5c8e09a8b19217bb6bcae
+          test "$(git hash-object 'modern/src/b-account-request-http.mjs')" = 0d15e62dfbc79d4f41bf152dac3b5b14eafcc39d
+          test "$(git hash-object 'modern/tests/b35-account-request-http.test.mjs')" = 418f6199727093c975e32529edbf23f1fe8b5f87
+          node --version
+          perl -v
+          cd modern
+          node --test tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs tests/b35-account-request-http.test.mjs | tee "$RUNNER_TEMP/f138-request-source.log"
+          for line in '# tests 15' '# pass 15' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f138-request-source.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f138-b35-request-source-evidence
+          path: ${{ runner.temp }}/f138-request-source.log
+          retention-days: 30

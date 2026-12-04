@@ -57,3 +57,6 @@ F129.1 主帳號表單無 JS 時提交 disabled，預設 POST 而非 GET；登�
 
 ## F135 — original browser red retained
 F130 native three modes and career original evidence available; F132/F133/F134 native detail stage false !== true (no precise line in old log). Add exception stack output without dropping any existing browser assertions; keep item and warehouse/USE panes. F45 isolated renderer harness supplies the lookup dependency and additionally checks native full-detail action exact row identity, storage/filter/zero/denial. Actual new screenshot and browser success remain pending; no ZIP coverage change.
+
+## F138 — F137 actual visual evidence
+Downloaded artifact15876918796 (15 PNG) and 15875783936 (2 PNG), SHA256 and CRC verified; reviewed decoded contact sheets for all images. F137 exact Chromium three modes and HTTPS suite passed. 354x354 mobile item detail is legible, source gift data/raster and back button visible; platform mobile/desktop shows real selected street and committed binding with explicit game-entry not yet open. Scene still not full C owner/career layering; item action completeness and external pages pending, original design ZIP unavailable. This is controlled browser evidence, not full visual design acceptance or actual ordinary player platform entry.
