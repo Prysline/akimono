@@ -30,6 +30,11 @@ function context({review,world,actor,common}){
   if(!common)return null;
   if(common.worldId!==world.worldId||common.streetId!==world.streetId||
      common.revision!==world.revision||common.nowSeconds!==world.nowSeconds)fail();
+  // D's streetId is a rule-module ID (e.g. standard-street), not MYDIR.
+  // Require the actual source town code from the same authoritative binding.
+  const street=common.sourceStreetCode;
+  if(street===undefined||street===null)return null;
+  if(typeof street!=='string'||! /^[A-Za-z0-9_]+$/.test(street))fail();
   const file=common.box;
   if(!file||file.status==='unknown')return null;
   let letterBytes;
@@ -37,7 +42,7 @@ function context({review,world,actor,common}){
      nat(file.mtime)&&file.mtime<=world.nowSeconds)letterBytes=file.bytes;
   else if(file.status==='absent'&&exact(file,'status'))letterBytes='';
   else fail();
-  return {source,letterBytes,nowSeconds:world.nowSeconds,street:world.streetId,
+  return {source,letterBytes,nowSeconds:world.nowSeconds,street,
     actor:{id:shop.id,shopname:shop.shopname},world,shop,common};
 }
 export function projectAccountPostalUnread(input){
