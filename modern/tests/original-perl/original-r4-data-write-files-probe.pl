@@ -7,10 +7,22 @@ use File::Spec;
 use File::Path qw(make_path);
 use JSON::PP;
 binmode STDOUT, ':raw';
-my $stable_multi=@ARGV==1 && $ARGV[0] eq '--stable-multi';
+my $signed_multi=@ARGV==1 && $ARGV[0] eq '--stable-multi-signed';
+my $stable_multi=$signed_multi || (@ARGV==1 && $ARGV[0] eq '--stable-multi');
 my $two_active=$stable_multi || (@ARGV==1 && $ARGV[0] eq '--two-active');
 my $stable_single=@ARGV==1 && $ARGV[0] eq '--stable-single';
 die 'unknown probe arguments' if @ARGV && !$two_active && !$stable_single;
+# Controlled codec oracle: the caller supplies the debt already produced by
+# the separate native settlement oracle. This does not simulate a debt Turn.
+my $source_debt;
+if($signed_multi){
+  local $/;
+  my $fixture=JSON::PP->new->decode(<STDIN>);
+  die 'native settlement debt fixture required' unless ref($fixture) eq 'HASH' &&
+    keys(%$fixture)==1 && defined($fixture->{sourceDebtCash}) &&
+    $fixture->{sourceDebtCash}=~/^-([1-9][0-9]*)$/ && $fixture->{sourceDebtCash}>=-9007199254740991;
+  $source_debt=0+$fixture->{sourceDebtCash};
+}
 
 # Executes pinned ORIGINAL write.cgi DataWrite + DataCommitOrAbort,
 # original inc-func.cgi AutoVar::Get, DataRead, GetDTPoint, GetPath and
@@ -139,7 +151,7 @@ $initial{id}=($stable_single||$stable_multi)?100:1;
 $initial{status}=1;
 $initial{name}='alice';
 $initial{shopname}='source shop';
-$initial{money}=17200;
+$initial{money}=$signed_multi?$source_debt:17200;
 $initial{foundation}=100;
 $initial{rank}=1;
 $initial{rankingcount}=1;
@@ -219,7 +231,8 @@ for my $round(1..2) {
         unless @DT==2 && $DT[0]{id}==$second_id && $DT[1]{id}==$first_id
           && $id2idx{$first_id}==1 && $id2idx{$second_id}==0
           && $name2idx{alice}==1 && $name2idx{bob}==0 && $DTnextid==($stable_multi?102:3);
-      $DT[$id2idx{$first_id}]{money}=16900;
+      die 'signed debt lost on first DataRead' if $signed_multi && $DT[$id2idx{$first_id}]{money}!=$source_debt;
+      $DT[$id2idx{$first_id}]{money}=16900 unless $signed_multi;
       $DT[$id2idx{$first_id}]{saletoday}=100;
       $DT[$id2idx{$first_id}]{rankingyesterday}=1;
       $DT[$id2idx{$first_id}]{rank}=1500;
@@ -266,7 +279,7 @@ if($two_active){
   die 'second committed reload lost the sorted two shops'
     unless @DT==2 && $DT[0]{id}==$first_id && $DT[1]{id}==$second_id &&
       $id2idx{$first_id}==0 && $id2idx{$second_id}==1 && $name2idx{alice}==0 &&
-      $name2idx{bob}==1 && $DT[0]{money}==16900 &&
+      $name2idx{bob}==1 && $DT[0]{money}==($signed_multi?$source_debt:16900) &&
       $DT[1]{money}==23000 && $DT[1]{item}[78]==2;
 }
 print JSON::PP->new->canonical->utf8->encode({

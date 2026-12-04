@@ -281,3 +281,30 @@ jobs:
           set -euo pipefail
           node --test tests/offline/d102-d101-migration.test.mjs | tee "$RUNNER_TEMP/f-d101-migration.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f-d101-migration.log"; done
+
+  f121-d133-signed-cash-publication:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F tree, unmodified D133 legal debt and authenticated recovery
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/offline/d128-signed-cash-publication.test.mjs)" = d2667bc306c058bd5c125de9e685d238d882800b
+          cd modern
+          node --test tests/offline/d128-signed-cash-publication.test.mjs | tee "$RUNNER_TEMP/f121-debt.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f121-debt.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f121-legal-debt-evidence
+          path: ${{ runner.temp }}/f121-debt.log
+          retention-days: 30

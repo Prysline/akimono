@@ -4,6 +4,7 @@
  * Only the independent zero-to-one shop scope is authorized here. */
 import {createHash} from 'node:crypto';
 import {reviewRegistrationState,projectRegistrationState} from './original-r4-registration-state.mjs';
+import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {reviewOriginalRegistrationLookup,projectOriginalRegistrationLookup,reviewLifecycleDirectorySources,projectLifecycleDirectory} from './original-r4-lifecycle-directory.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -52,7 +53,7 @@ export function isRegistrationCommand(command){
 export function firstRegistrationClock({world,command}){
  if(command?.kind!=='register-owner'||!Object.hasOwn(command,'observedAtSeconds'))return world.nowSeconds;
  if(!isRegistrationCommand(command)||world.shops.length!==0||world.period?.settledCount!==0||command.observedAtSeconds<world.nowSeconds)fail();
- return command.observedAtSeconds;
+ return projectRegistrationClock({lasttime:world.nowSeconds,activeShopCount:world.shops.length,observedAtSeconds:command.observedAtSeconds}).lasttimeSeconds;
 }
 export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds}){
  const r=reviews.get(reviewed);if(!r||!token(sourceIpToken))fail();

@@ -81,3 +81,40 @@ B23 raw 47199979798/job144588612272：B 5f547bb0360d3af6082e477ca22b36dbc6584694
 | 負現金及外部讀 | B/D來源 | D133候選 | 不適用 | F107受控讀 | B23負債前置達、外設方法缺失 | 負債分支待 | 待 | 待 | 未發布 |
 
 開工遠端實查 A 884bf16195586382adfa1dcdf50ca600e8bf1b49/2b0d624c2582d8d64022e07b7386dbd1cf3ac59a；B e1225d8ac95bbebf023b22443918d89715a91cfb/ed35bd25ad977fce03408f6343741753c14255a6；C 73f040f8d2bd33b5be6c77bdae1a2c1f5c92cc75/f63bb31afc9011b606bec6f8721c5c4f57a18bdf；D 5184d9e994b6a9b22ca17a9ba1e062571b0ce442/e74a1507c62f7255fc4cb27cc2261560314c5078；E 7c2c709e1c4793def5ccffea47959549260e3643/6cdb7300987813b464cd7943d0aa9bd72145799e。正式基線不變。B24.1 傭兵所 read adapter、D134 history preflight、E3.7.1 master service 尚非 F 已接線或已正式核證；保留各窗權威。
+
+## F120–F121 接續清冊（2026-12-04 UTC+8；上列保留歷史）
+
+本輪實讀 F117–119、F113–116、F110–112、F106–109 完整保存，及 A57/B26.1/C142/D135–136/E3.7.3 完整交付。下列四版各八個 Actions job 原始日誌已取得；成功 TAP 組 fail/cancel/skip/todo=0，非整體 workflow 綠燈。
+
+| 原始證據 | F117 47248033156 | F118 47248352490 | F118.1 47248434481 | F119 47249166246 |
+|---|---|---|---|---|
+| Node | 144756238860 1700/1700 | 144757302938 1700/1701 fail1 | 144757581962 1701/1701 | 144760122564 cancelled，無最終 TAP |
+| Perl | 144756238717 2829 | 144757302924 2829 | 144757581971 2829 | 144760122366 2829 |
+| focused | 144756238690 74/74 | 144757302556 74/75 fail1 | 144757582044 75/75 | 144760122091 91/91 |
+| native | 144756238635 HTTP3/3、三模式、career1/1 | 144757302796 同 | 144757582118 同 | 144760122418 同 |
+| E2.7 paired | 144756238430 1/1 | 144757302985 1/1 | 144757581758 1/1 | 144760122542 1/1 |
+| D98 paired | 144756238796 HTTP3/3 | 144757302997 同 | 144757582035 同 | 144760122701 同 |
+| D80 migration | 144756238944 0/1 | 144757302889 0/1 | 144757582036 0/1 | 144760122696 0/1 |
+| D101 migration | 144756238865 0/1 | 144757302843 0/1 | 144757581972 0/1 | 144760122798 0/1 |
+
+Exact F117 395ea1a13e9c3327a12cee3087dddae16a98756f/tree9f451cb9452d7906664a06d4ba5a3cdb5efbc3a3；F118 d44048f25092de42d83f113a3c54300fc26d6957/tree54b8f8988386c7fe4bd59daea5ab0b85b0413fa0；F118.1 c54c1ef869d661b44b7191ba8f5a104f4f71f382/tree452a8d0e5b85636a235be137db8129a0cc32c1ca；F119 30cdd69835805a6a2eaef0d0e3d15689deb3507f/tree1c978a4c753b86d486fa03186cbd627f198c2ce6。F118 新聞 hash test 額外逸出 NUL 導致 expected830196aa4a1b10f26934ec34675a239b19d822f8 != actual94843b13c61d090157e70a56471adb7762d7a320；F118.1 原始 focused/全量修復已證，歷史紅保留。F119 Node 20min 取消、P4 bounded cow 未命中保留。八遷移紅皆 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT，加 F110–116 14 組共22組原始0/1；NEW_ENTRY30f11960f4280ff342f1bb9ae69d6cfb93ce6c94 != F119/F120 實際666d0b913c3160c02049ed278958e8957e8dde9d。未重簽、換 pin、解除拒絕或升部署。
+
+最新有完整上述原始非遷移必要整合的有限候選為 F118.1；F115 固定點保留。僅 fresh private save/同版重啟/loopback/已核模式，不含舊版遷移、完整自然時間、多人或正式發布。F120 b9f2ce0093a26eb21da1c3c2cc77b9ca847b0d60/tree70d6c8f63e3987b8300487610a88d83818db11bf，run47271323921：新 owner-only 傭兵所 client、UI、核准 portrait 及原生 Chromium 斷言已提交，原始待核，不等於通過。F119 read-only native HTTP/來源16/16含不存在 army 檔案語義，非軍事交易。
+
+F121：逐函式實讀 D131 clock、D132 signed multi wire、D133 legal gift #79/4 livestock、D134 structural history preflight patch。F120 七既有 blob 與 D130 完全相同，僅選八個已核 D134 blob（含一新 D133 standalone test）；未覆蓋 F 特有入口/publisher/前端。D132 raw144577517726 stable88/88、144577518081 multi11/11；D134 raw144590626666 stable88/88、144590626546 multi12/12。D133 raw144588460814、D134 raw144590625818 各1/1：合法 cash1770→-321、costyesterday2091、next Turn cash-321 gen/rev36。皆 exact D tree/受控時鐘，非 F 或正式多人證據。D132 signed multi wire 仍 noncommittable；D134 preflight 非正式第二店 admission；F 新 dedicated exact debt job 原斷言不變。F121 尚待自身 CI。
+
+### 九層更新
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| 新聞/排行/TOP | A來源、原版 | 局部 | 不適用 | F117–118.1 | F118.1 focused75/75、全量1701/1701 | F118.1三模式 | C139局部 | 待 | 未發布 |
+| 傭兵所 | B24.1 | 局部只讀 | 不適用 | F119 HTTP、F120 owner UI | F119 source/HTTP16/16；F120待 | F120待 | C141待 | 待 | 未發布 |
+| NeverR未讀 | A54、B26.1 | common.box/mtime/目錄權威待 | source street code待 | 不造0 | 待 | 待 | 待 | 待 | 未發布 |
+| 負現金/外設 | B/D來源 | D133/134 1/1 | 不適用 | F121 exact test intake | F121待；B23方法缺失紅 | 待 | C142待 | 待 | 未發布 |
+| 歷史時鐘/多店wire | D131/132/134 | 結構及非committable wire已證 | 待 | F121選收 | F121待 | 待 | 待 | 待 | 未發布 |
+| 自然時間 | D/B來源 | D138私有候選 | E營運綁定待 | F116實測紅；F120未改 | C140原始0/1，303秒未推進 | 待 | 已證缺陷 | 待 | 未發布 |
+| 主帳號/選街/營運 | E來源 | 正式actor/session/time待 | E3.7.3候選 | 未完整實接 | E舊配對不替代 | 待 | 待 | 待 | 未發布 |
+| 遷移 | D96/97/102/123 | F entry/runtime待審 | 待 | 嚴格拒絕 | 22原始0/1 | 不適用 | C112歷史限定 | 待 | 未發布 |
+
+C140 raw144755910422 F116 exact：wall elapsed303>300，HTTP200 OWNER_COMMERCE，mtime/worldNow/revision/generation 仍1796349612/1796349612/3/3、slotsUnchanged=true，真自然時間缺口。B23 已達 -1597，publisher[method] is not a function 保留；C142 靜態診斷 readMarketSurvey 缺 originalWholesalePageSource+originalWholesaleLocaleSource，四變體 CI 待，並非修復。B26.1郵件投影需 D/E 同 revision 權威 common.box bytes/mtime、absent vs unknown、真 sourceStreetCode（不是 rule ID）、完整目錄；不接假未讀值。E3.7.3 createPlatformHttpEndpoint/isPlatformHttpRequest 候選需實際整合及 exact CI，不自行建立第二主帳號/路由權威。
+
+刷新 A884bf16195586382adfa1dcdf50ca600e8bf1b49/tree2b0d624c2582d8d64022e07b7386dbd1cf3ac59a；B2a2d66493e66276f6478cf62ad4f6aedd1ec50f3/tree536a57fc131755c64bde4053ef13264a9a9af895；C84129dee6a0fe425d10312b8f43415a947e9d4e6/tree0e3052ed931d27f3cba4df649c686efdf5185517；D30ae43e79f43165c2b596c07bd184c199cbd8fa7/tree3dc05ee1a84b50b3791c2a5eebd1a631a73efbed；E24b8ddbc6f4273b053a32a1d4243c2ff0ae9d188/tree896369bf8a9849da4ba0f77f95530ffd08c6a464。正式基線不變。D138新commit/tree已取，尚未核原始或收錄。下一步優先F120/121原始、真郵件/商品詳細/倉庫/相場/正常經營、剩餘新聞安全呈現、B外設與D/E正式權威。C受控/HTTP/Chromium/真人各自記錄。無本機checkout/test、merge、force、原版改動或正式發布。

@@ -16,6 +16,15 @@ export function reviewR4LifecycleHeader(sources){
   }
   const token=Object.freeze({committable:false});reviews.add(token);return token;
 }
+// Source clock contract: only the empty street resets DTlasttime.
+ // The request NOW_TIME remains the registration timestamp even for later
+ // stores; it must not advance the simulation by itself. Not admission.
+export function projectRegistrationClock({lasttime,activeShopCount,observedAtSeconds}){
+  if(!positive(lasttime)||!Number.isSafeInteger(activeShopCount)||activeShopCount<0||
+    !positive(observedAtSeconds)||observedAtSeconds<lasttime)
+    fail('reviewed registration clock required');
+  return Object.freeze({observedAtSeconds,lasttimeSeconds:activeShopCount===0?observedAtSeconds:lasttime});
+}
 export function projectR4LifecycleHeader({reviewed,header,shops,nowSeconds,operation,registrationIp,actorId}){
   if(!reviews.has(reviewed)||!plain(header)||!positive(header.nextid)||!positive(header.lasttime)||
     !text(header.blockip)||!positive(nowSeconds)||nowSeconds<header.lasttime||!Array.isArray(shops))
@@ -31,7 +40,7 @@ export function projectR4LifecycleHeader({reviewed,header,shops,nowSeconds,opera
   if(operation==='register'){
     if(actorId!==undefined||!text(registrationIp)||!registrationIp||!positive(header.nextid+1))fail('trusted registration context required');
     allocatedId=header.nextid;effectiveNextId=allocatedId+1;
-    if(shops.length===0)raw.lasttime=nowSeconds;
+    raw.lasttime=projectRegistrationClock({lasttime:header.lasttime,activeShopCount:shops.length,observedAtSeconds:nowSeconds}).lasttimeSeconds;
     raw.blockip=registrationIp;
   }else if(operation==='restart-shop'||operation==='close-shop'){
     if(registrationIp!==undefined||!ids.has(actorId))fail('current actor required');
