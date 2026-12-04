@@ -46,6 +46,10 @@ async function pageFor(origin,context){
   return page;
 }
 const armySlots=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n))));
+async function ownerNav(page,group,target){
+ await page.locator('[data-account-group="'+group+'"]').click();
+ await page.locator('[data-account-owner-target="'+target+'"]').click();
+}
 async function assertArmyOwner(page,origin,revision){
  const before=await armySlots(),postCount=posts.length;
  const response=await page.request.get(origin+'/api/account/army');
@@ -54,7 +58,7 @@ async function assertArmyOwner(page,origin,revision){
  assert.equal(wire.count,0);assert.equal(wire.armyFilePresent,false);assert.equal(wire.submissionAvailable,false);
  const panel=page.locator('#account-army-panel');
  const read=page.waitForResponse(r=>r.url()===origin+'/api/account/army'&&r.request().method()==='GET');
- await page.locator('#account-army-open').click();assert.equal((await read).status(),200);
+ await ownerNav(page,'facility','account-army-open');assert.equal((await read).status(),200);
  await panel.getByRole('heading',{name:wire.shopName+'的雇用狀態',exact:true}).waitFor();
  assert.deepEqual(await panel.locator('tr td').allTextContents(),['爵位','經驗值 '+wire.dignity+'pt','雇用最大值',wire.maximum+'人','雇用費','@'+wire.unitPrice+' G','雇用數',wire.count+'人','狀態','待機']);
  assert.equal(await panel.locator('a,form,button,input,select').count(),0);
@@ -240,6 +244,11 @@ try{
   assert.equal(await page.locator('#account-scene-stock').isEnabled(),true);
   await page.locator('#account-scene-stock').click();
   assert.equal(await page.locator('#account-warehouse').evaluate(x=>document.activeElement===x),true);
+  assert.equal(await page.locator('[data-account-page=stock]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-page=shop]').isVisible(),false);
+  await page.locator('#account-owner-home').click();
+  assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-page=stock]').isVisible(),false);
   assert.equal(await page.locator('#account-owner-name').innerText(),'店主：f56owner');
   assert.equal(await page.locator('#account-shop-name').innerText(),'店名：f56 source shop');
   const oldCookie=(await context.cookies()).find(c=>c.name==='akimono_owner');
@@ -293,6 +302,7 @@ try{
     return result;
   }
   const useAt=async(offer,endpoint,revision)=>{
+    await ownerNav(page,'self','account-warehouse');
     assert.ok(offer?.canUse&&offer.maxUseCount>=1,'actual source offer required');
     const row=useRow(offer);
     assert.equal(await row.count(),1);
@@ -306,11 +316,13 @@ try{
   assert.equal(state.warehouse.blocked,false);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,5);
   assert.equal(state.shop.showcaseCount,1);
-  assert.equal(await page.locator('#account-warehouse').isVisible(),true);
-  assert.equal(await page.locator('#account-shelves').isVisible(),true);
-  assert.equal(await page.locator('#account-balance').isVisible(),true);
+  await ownerNav(page,'self','account-warehouse');assert.equal(await page.locator('#account-warehouse').isVisible(),true);
+  assert.equal(await page.locator('#account-shelves').isVisible(),false);assert.equal(await page.locator('#account-balance').isVisible(),false);
+  await ownerNav(page,'self','account-shelves');assert.equal(await page.locator('#account-shelves').isVisible(),true);assert.equal(await page.locator('#account-warehouse').isVisible(),false);
+  await ownerNav(page,'self','account-balance');assert.equal(await page.locator('#account-balance').isVisible(),true);assert.equal(await page.locator('#account-shelves').isVisible(),false);
   assert.ok((await page.locator('#account-balance-rows').innerText()).includes(state.balance.jobName));
   assert.equal(await itemRow('禮物卷').count(),1);
+  await ownerNav(page,'self','account-warehouse');
   // F45 real category controls on the actually served renderer.
   const categories=page.locator('#account-warehouse-rows nav[aria-label="販售商品分類"] button');
   assert.equal(await categories.count(),11);
@@ -348,6 +360,7 @@ try{
   assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).count,3);
   stage='legal discard to market';
+  await ownerNav(page,'self','account-warehouse');
   const maps=itemRow('到附近礦山的地圖');
   assert.equal(await maps.count(),1);
   assert.equal(await maps.getByRole('button',{name:'陳列',exact:true}).count(),0,'source #9 noshowcase');
@@ -356,6 +369,7 @@ try{
   assert.equal(result.details.discardedCount,1);assert.equal(result.details.stockAfter,0);
   state=await readCommerce();
   stage='live market quote and paid purchase';
+  await ownerNav(page,'trade','account-market');
   const offer=state.marketOffers.find(x=>x.itemId===9);
   assert.ok(offer?.canBuy&&offer.price>0&&offer.marketStock>0);
   const market=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
@@ -392,12 +406,13 @@ try{
   const streetPanel=page.locator('#account-street-lists-panel');
   const streetOpen=page.locator('#account-street-lists-open');
   const streetRead=()=>page.evaluate(async()=>await(await fetch('/api/account/street-lists')).json());
-  await streetOpen.click();
+  await ownerNav(page,'trade','account-street-lists-open');
   await streetPanel.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
   await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
   assert.equal(await streetPanel.locator('tr').count(),0);
   assert.equal(await status(origin),state.revision);
   stage='source legal shelf listing and removal';
+  await ownerNav(page,'self','account-warehouse');
   const gift=itemRow('禮物卷');
   assert.equal(state.warehouse.rows.find(x=>x.itemId===79).storage,false);
   assert.equal(await gift.getByRole('button',{name:'陳列',exact:true}).count(),1);
@@ -408,6 +423,7 @@ try{
   state=await readCommerce();
   assert.equal(state.shop.showcase[0],79);assert.equal(state.shop.prices[0],result.details.unitPrice);
   stage='F122.1 native listed item art and responsive visual evidence';
+  await ownerNav(page,'self','account-shop-scene');
   const sceneGift=page.locator('#account-scene-items img[src="/assets/image/item-no-79.png"]');
   assert.equal(await sceneGift.count(),1);await sceneGift.evaluate(x=>x.decode());
   const warehouseGift=itemRow('禮物卷').locator('img.account-item-art');assert.equal(await warehouseGift.count(),1);
@@ -428,12 +444,13 @@ try{
    }
    if(viewport)await page.setViewportSize(viewport);
   }
+  log('F123 owner page navigation',{onePane:true,warehouse:true,shelves:true,balance:true,market:true,scene:true});
   log('F122.1 native art',{itemId:79,scene:true,warehouse:true,shelf:true,visualArtifactRequested:Boolean(visualDir)});
   stage='F80 legal listing visible through both live street views';
   const listing=await streetRead();assert.equal(listing.revision,state.revision);
   assert.equal(listing.peerPurchaseAvailable,false);assert.equal(listing.products.rows.length,1);
   const listed=listing.products.rows[0];assert.equal(listed.itemId,79);assert.equal(listed.price,state.shop.prices[0]);assert.equal(listed.buy,null);
-  await streetOpen.click();await streetPanel.locator('tr').getByText(listed.name,{exact:true}).waitFor();
+  await ownerNav(page,'trade','account-street-lists-open');await streetPanel.locator('tr').getByText(listed.name,{exact:true}).waitFor();
   assert.equal(await streetPanel.locator('tr').count(),1);
   assert.deepEqual(await streetPanel.locator('tr td').allTextContents(),[listed.name,'@'+listed.price.toLocaleString('zh-TW')+' G',listed.stock?'剩下'+listed.stock+listed.scale:'已售完','RANK '+listed.rank,listed.shopname]);
   assert.equal(await streetPanel.locator('a,form').count(),0);
@@ -536,7 +553,7 @@ try{
   }
   stage='F92 native owner newspaper literal search and topic';
   const ownNews=await page.evaluate(async()=>await(await fetch('/api/account/news')).json());
-  await page.locator('#account-owner-news-open').click();
+  await ownerNav(page,'info','account-owner-news-open');
   const np=page.locator('#account-owner-news-panel');await np.getByRole('heading',{name:ownNews.news.title,exact:true}).waitFor();
   assert.ok((await np.locator('.account-news-private').allTextContents()).some(x=>x.includes('禮物卷')&&x.includes('陳列')));
   await assertSafeNewsRows(np,ownNews.news);
@@ -589,7 +606,7 @@ try{
     }
    stage='F94 native owner lord read';
   const ownLord=await page.evaluate(async()=>await(await fetch('/api/account/lord')).json());
-  await page.locator('#account-owner-lord-open').click();
+  await ownerNav(page,'facility','account-owner-lord-open');
   const lp=page.locator('#account-owner-lord-panel');await lp.getByRole('heading',{name:'●領主情報'}).waitFor();
   assert.equal(ownLord.revision,state.revision);assert.ok((await lp.innerText()).includes(ownLord.fiscal.money));
   assert.equal(await lp.locator('form,button,a').count(),0);
@@ -599,20 +616,21 @@ try{
   assert.equal(await status(origin),state.revision);
   const palace=await page.evaluate(async()=>await(await fetch('/api/account/palace')).json());
   assert.equal(palace.revision,state.revision);assert.equal(palace.canMeet,false);assert.equal(palace.mission,null);
-  await page.locator('#account-palace-open').click();
+  await ownerNav(page,'trade','account-palace-open');
   const palacePanel=page.locator('#account-palace-panel');
   await palacePanel.getByText(/國王陛下目前無法接見/).waitFor();
   assert.equal(await palacePanel.locator('a,form,button').count(),0);
   assert.equal(await status(origin),state.revision);
   stage='F120 owner mercenary read';
   await assertArmyOwner(page,origin,state.revision);
+  await ownerNav(page,'self','account-shelves');
   result=await mutateAt(page.locator('#account-shelves-rows').getByRole('button',{name:'停止陳列',exact:true}),'showcase',{expectedRevision:state.revision,shelf:0,itemId:0,per:100,priceOverride:0});
   assert.equal(result.details.displayedItemId,0);
   state=await readCommerce();
   assert.equal(state.shop.showcase[0],0);
   assert.equal(await page.locator('#account-scene-items img').count(),0,'removed listing must clear scene art');
   assert.equal(await streetPanel.isVisible(),false);
-  await streetOpen.click();
+  await ownerNav(page,'trade','account-street-lists-open');
   await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
   assert.equal(await streetPanel.locator('tr').count(),0);
   assert.equal(await status(origin),state.revision);
@@ -625,6 +643,8 @@ try{
   assert.equal(state.shop.showcaseCount,2);
   if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}
   else assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
+  await ownerNav(page,'self','account-shelves');
+  assert.equal(await page.locator('#account-shelves').isVisible(),true);
   const armyBeforeRestart=await assertArmyOwner(page,origin,state.revision);
   const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
   assert.ok(retained?.httpOnly);

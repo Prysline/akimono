@@ -555,3 +555,12 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 /* F122.1: item art is decorative; exact existing source labels remain text. */
 .account-item-art{display:inline-block;width:32px;height:32px;object-fit:contain;vertical-align:middle;margin-inline-end:4px;image-rendering:pixelated}
 [data-account-item-id]>details{display:inline-block;max-width:100%;vertical-align:middle}
+
+/* F123: one native owner pane at a time; legacy paired static intake remains flat. */
+.account-owner-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px;text-align:left}
+[data-account-page]{min-width:0;text-align:left;padding-top:10px}
+[data-account-page]>.section-title,[data-account-page]>section>.section-title{margin:0 0 8px;padding:4px 8px}
+[data-account-page] section{min-width:0;max-width:100%;overflow-x:auto}
+[data-account-page=shop] .shop-c-overview{justify-content:center}
+[data-account-page=stock] #account-use{margin-top:12px}
+[data-account-page=stock] #account-use-result{padding:6px;border:1px solid var(--line);margin-bottom:10px}

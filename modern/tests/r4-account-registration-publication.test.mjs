@@ -180,6 +180,7 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      await page.locator('#account-owner').waitFor({state:'visible'});
      const supplied=await dto();assert.equal(supplied.status,200);assert.equal(supplied.body.revision,4);
      const offer=supplied.body.marketOffers.find(o=>o.itemId===78);assert.ok(offer?.canBuy&&offer.price>0);
+     await page.locator('[data-account-group="trade"]').click();await page.locator('[data-account-owner-target="account-market"]').click();
      const marketRow=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
      await marketRow.getByRole('textbox',{name:'自訂數量'}).fill('1');
      const bought=await submit(marketRow.getByRole('button',{name:'進貨',exact:true}),'buy');
@@ -187,6 +188,7 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const prior=publisher.read();assert.equal(prior.revision,5);assert.equal(prior.shops[0].item[77],1);
      const acquired=await dto();assert.equal(acquired.status,200);
      const target=acquired.body.useOffers.find(o=>o.itemId===78&&o.useId===11);assert.ok(target?.canUse);
+     await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-warehouse"]').click();
      const row=useRow(target);if(!target.singleUseOnly)await row.getByRole('textbox',{name:'自訂數量'}).fill('1');
      // Current CAS revision is required to isolate unauthenticated ACL denial.
      const beforeDenied=publisher.status();
