@@ -124,8 +124,17 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.equal(publisher.commit({kind:'advance-reviewed-world-time',expectedRevision:4,exactSeconds:301}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
      observedNow=1025699;
      assert.equal(schedule().nextSourceCheckAtSeconds,1025700);
+     const priorSchedule=schedule(),priorWorld=encodeMemorySnapshot(publisher.read()),priorStatus=publisher.status();
+     const slotPaths=['world-a.json','world-b.json'].map(n=>join(directory,n));
+     const slotBytes=()=>Promise.all(slotPaths.map(p=>readFile(p)));
+     const priorSlots=await slotBytes();
      const notDue=submit(args);
-     assert.deepEqual(notDue,{ok:true,code:'SOURCE_TURN_NOT_DUE',receipt:{...scope,revision:4,generation:4,reloadVerified:true}});
+     assert.deepEqual(notDue,{ok:false,code:'SOURCE_TURN_NOT_DUE'});
+     assert.deepEqual(publisher.status(),priorStatus);
+     assert.equal(encodeMemorySnapshot(publisher.read()),priorWorld);
+     assert.deepEqual(openStore().loadCommittedAccountState(),after);
+     assert.deepEqual(schedule(),priorSchedule);
+     assert.deepEqual(await slotBytes(),priorSlots);
      observedNow=1025700;
      for(const bad of [{...args,lease:{}},{...args,context:{}},{...args,operatingStreetId:'street-other'},
        {...args,worldId:'wrong-world'},{...args,ruleModuleId:'other'},{...args,exactSeconds:301},{...args,nowSeconds:observedNow}])

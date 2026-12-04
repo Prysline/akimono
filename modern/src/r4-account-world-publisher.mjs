@@ -239,8 +239,18 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       return deny('REVISION_CONFLICT');
     const result=refreshMainSourceTime();
     if(!result.ok)return deny(result.code);
+    // Legacy main refresh treats a non-due observation as success. The
+    // managed submission port must not issue a receipt for a non-commit.
+    if(result.code==='SOURCE_TURN_NOT_DUE'&&result.revision===expectedRevision&&
+       repository.read().revision===expectedRevision&&generation===expectedGeneration)
+      return deny('SOURCE_TURN_NOT_DUE');
     const saved=reloadCommittedAuthority(repository.read());
-    return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({
+    if(result.code!=='SOURCE_TURN_COMMITTED'||result.revision!==expectedRevision+1||
+       saved.world.revision!==expectedRevision+1||saved.generation!==expectedGeneration+1){
+      fenced={generation:expectedGeneration+1,revision:expectedRevision+1};
+      throw new AccountPublicationUncertainError(fenced.generation,fenced.revision);
+    }
+    return Object.freeze({ok:true,code:'SOURCE_TURN_COMMITTED',receipt:Object.freeze({
       operatingStreetId,worldId,ruleModuleId,revision:saved.world.revision,generation:saved.generation,reloadVerified:true})});
   }
   async function changePassword({request,body}={}){
