@@ -396,8 +396,8 @@ try{
   await voucherLink.click();
   const voucherDetails=page.locator('#account-item-detail');
   assert.equal(await voucherDetails.isVisible(),true);
-  assert.equal(await voucherDetails.locator('.account-item-source-description').textContent(),'說明：得到你想要的！');
-  assert.ok((await voucherDetails.innerText()).includes('庫存：'+detail.count+' 枚／'+detail.stockLimit));
+  assert.equal(await voucherDetails.locator('.account-item-source-description').textContent(),'得到你想要的！');
+  assert.equal(await voucherDetails.locator('.account-item-facts tr').filter({has:page.getByRole('rowheader',{name:'庫存',exact:true})}).locator('td').innerText(),detail.count+' 枚／'+detail.stockLimit);
   await voucherDetails.getByRole('button',{name:'返回倉庫',exact:true}).click();
   assert.equal(await voucherLink.evaluate(el=>el===document.activeElement),true);
   assert.equal(posts.length,beforeDetailPosts);assert.equal(await status(origin),state.revision);
@@ -521,18 +521,21 @@ try{
   assert.equal(await itemPage.isVisible(),true);
   assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),false);
   assert.equal(await itemPage.getByRole('heading',{name:'禮物卷',exact:true}).isVisible(),true);
-  assert.equal(await itemPage.locator('img').getAttribute('src'),'/assets/image/item-no-79.png');
-  await itemPage.locator('img').evaluate(img=>img.decode());
+  assert.equal(await itemPage.locator('.account-item-title .account-item-art').getAttribute('src'),'/assets/image/item-no-79.png');
+  assert.equal(await itemPage.locator('.account-item-category').getAttribute('src'),'/assets/image/item-type'+state.warehouse.rows.find(r=>r.itemId===79).typeId+'.png');
+  for(const img of await itemPage.locator('img').all())await img.evaluate(img=>img.decode());
   const exactGift=state.warehouse.marketItems.find(x=>x.itemId===79);
   assert.ok(exactGift);
-  assert.ok((await itemPage.innerText()).includes('庫存：'+exactGift.count+' 枚／'+exactGift.stockLimit));
-  assert.ok((await itemPage.innerText()).includes('標準價格：'+exactGift.standardPrice.toLocaleString('zh-TW')+' G'));
+  const fact=label=>itemPage.locator('.account-item-facts tr').filter({has:page.getByRole('rowheader',{name:label,exact:true})}).locator('td');
+  assert.equal(await fact('庫存').innerText(),exactGift.count+' 枚／'+exactGift.stockLimit);
+  assert.equal(await fact('標準價格').innerText(),exactGift.standardPrice.toLocaleString('zh-TW')+' G');
   assert.ok((await itemPage.innerText()).includes('得到你想要的！'));
   assert.equal(await itemPage.getByRole('button',{name:'陳列',exact:true}).count(),1);
   const detailShelf=itemPage.locator('select[aria-label="展示架"] option');
   assert.deepEqual(await detailShelf.evaluateAll(opts=>opts.map(o=>o.value)),state.showcase.rows.map(r=>String(r.shelf)));
   assert.deepEqual(await itemPage.locator('select[aria-label="標準價格百分比"] option').evaluateAll(opts=>opts.map(o=>o.value)),['50','60','70','80','90','100','110','120']);
   assert.equal(await itemPage.getByRole('button',{name:'查看物品使用',exact:true}).count(),1);
+  assert.equal(await itemPage.locator('.account-item-use-links button').count(),state.useOffers.filter(o=>o.itemId===79).length);
   const itemViewport=page.viewportSize();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await itemPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
@@ -540,6 +543,8 @@ try{
    await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});
    const label=ownerInformation?'owner-info':publicMarket?'public-market':'default';
    await itemPage.screenshot({path:join(process.env.F122_VISUAL_DIR,label+'-mobile-item-detail.png')});
+   await page.screenshot({path:join(process.env.F122_VISUAL_DIR,label+'-mobile-full-item-detail.png'),fullPage:true});
+   await page.setViewportSize({width:1280,height:900});await page.screenshot({path:join(process.env.F122_VISUAL_DIR,label+'-desktop-full-item-detail.png'),fullPage:true});
   }
   if(itemViewport)await page.setViewportSize(itemViewport);
   await itemPage.getByRole('button',{name:'返回倉庫',exact:true}).click();

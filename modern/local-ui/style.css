@@ -710,3 +710,23 @@ body[data-account-native="1"] #account-owner-header .status-table td{background:
 #account-warehouse-rows .warehouse-categories img{image-rendering:pixelated;object-fit:contain}
 #account-warehouse-rows .warehouse-categories button[aria-pressed="true"]{background:#ECE3D4}
 @media(max-width:640px){.account-stock-table-scroll .account-native-item-link,#account-warehouse-rows .warehouse-categories button{min-height:44px}.account-stock-table-scroll{max-width:100%}.account-stock-table-scroll table{font-size:13px}}
+
+/* F149 — item.html, item-books/herbs/toolkit: source centered facts and
+ * divided real operation rows, not a generic vertical card. */
+body[data-account-native="1"] .account-full-item-detail{max-width:100%!important;border:0;padding:4px 0;text-align:center;overflow:visible}
+.account-full-item-detail>h4{font-size:15px;font-weight:400;margin:14px 0}
+.account-item-title{display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px;font-weight:600;margin:12px 0}
+.account-item-title img{image-rendering:pixelated;object-fit:contain;flex:none}
+.account-item-facts{font-size:14px;max-width:min(100%,500px);border-spacing:2px;margin:14px auto}
+.account-item-facts th{background:#4D5B42;color:#f2eadd;font-weight:400;white-space:nowrap;padding:5px 8px;text-align:left}
+.account-item-facts td{padding:5px 8px;text-align:left;overflow-wrap:anywhere}
+.account-item-facts .account-item-source-description{margin:0;white-space:normal}
+.account-item-operation{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;border-top:1px solid #a99d8e;width:min(100%,500px);margin:12px auto;padding:8px 0}
+.account-item-operation h4{font-size:14px;font-weight:400;margin:0}
+.account-item-operation .inline-form{align-items:center;justify-content:center;gap:5px}
+.account-item-operation input,.account-item-operation select{max-width:100%;min-width:0}
+.account-item-use-links{border-top:1px solid #a99d8e;width:min(100%,500px);margin:10px auto;padding:8px 0;display:grid;justify-items:center;gap:3px}
+.account-item-use-links button{text-align:left;white-space:normal;max-width:100%}
+.account-item-navigation{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(100%,500px);margin:10px auto}
+.account-item-back{display:inline-block;margin:6px auto}
+@media(max-width:640px){.account-item-facts{width:100%;font-size:13px;table-layout:auto}.account-item-operation{flex-direction:column}.account-item-operation input,.account-item-operation select,.account-item-operation button,.account-item-use-links button,.account-item-navigation button,.account-item-back{min-height:44px}}

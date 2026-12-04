@@ -101,9 +101,9 @@ function commerceReceipt(path,v,payload){
 }
 
 const integerFields=(o,keys)=>keys.every(k=>integer(o[k]));
-function warehouseDetail(rows){
+function warehouseDetail(rows,full=false){
  if(!Array.isArray(rows)||rows.length!==79||new Set(rows.map(r=>r?.itemId)).size!==79||
-    rows.some(r=>!plain(r)||!itemId(r.itemId)||typeof r.storage!=='boolean'||
+    rows.some(r=>!plain(r)||!itemId(r.itemId)||typeof r.storage!=='boolean'||(full&&!sourceMarketGraphValid(r))||
       !integerFields(r,['count','standardPrice','compiledCost','stockLimit','displayedStock'])||
       !['marketPrice','lowestPrice','highestPrice'].every(k=>r[k]===null||integer(r[k]))||
       ![null,'not-listable','no-sales','rare-sales'].includes(r.saleWarning)||
@@ -111,7 +111,7 @@ function warehouseDetail(rows){
  return rows.map(r=>({itemId:r.itemId,storage:r.storage,count:r.count,standardPrice:r.standardPrice,
    compiledCost:r.compiledCost,stockLimit:r.stockLimit,displayedStock:r.displayedStock,
    marketPrice:r.marketPrice,lowestPrice:r.lowestPrice,highestPrice:r.highestPrice,saleWarning:r.saleWarning,
-   balance:{label:r.balance.label,percent:r.balance.percent}}));
+   balance:{label:r.balance.label,percent:r.balance.percent},...(full?{graphDisplay:{text:r.graphDisplay.text,segments:r.graphDisplay.segments.map(x=>({...x}))}}:{})}));
 }
 function warehouseView(v,shop){
  if(!plain(v)||typeof v.blocked!=='boolean'||!Array.isArray(v.rows)||!Array.isArray(v.types)||
@@ -134,7 +134,7 @@ function warehouseView(v,shop){
    soldYesterday:r.soldYesterday,compiledCost:r.compiledCost,stockLimit:r.stockLimit,standardPrice:r.standardPrice,
    marketPrice:r.marketPrice,balance:{label:r.balance.label,percent:r.balance.percent},
    ...(full?{graphDisplay:{text:r.graphDisplay.text,segments:r.graphDisplay.segments.map(x=>({...x}))},name:r.name,experiencePercent:r.experiencePercent,shelfListings:r.shelfListings.map(x=>({...x})),itemLink:r.itemLink===null?null:{...r.itemLink}}:{})
- })),...(Object.hasOwn(v,'marketItems')?{marketItems:warehouseDetail(v.marketItems)}:{})};
+ })),...(Object.hasOwn(v,'marketItems')?{marketItems:warehouseDetail(v.marketItems,full)}:{})};
 }
 function discardView(rows){
  if(!Array.isArray(rows)||rows.some(r=>!plain(r)||!itemId(r.itemId)||!integer(r.owned)||r.owned<1||
