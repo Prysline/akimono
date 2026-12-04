@@ -16,9 +16,9 @@ jobs:
       matrix:
         include:
           - target: D
-            ref: 7cc4cc03806b394adc41ba183b27e9cbad31647a
+            ref: eced2b3d0a4de8d6b97de53b090cd11805bed365
           - target: F
-            ref: b69b295ae244c63344484c1bed9e3f06d0516abd
+            ref: 1ec9c6ee0783260396f7259874c5e8311ae675a1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,4 +46,10 @@ jobs:
           node delivery/modern/scripts/b30-select-postal-dwarf-intake.mjs "${{ matrix.target }}" target --apply
       - name: All existing postal and parcel adapter and source differential tests
         working-directory: target/modern
-        run: node --test tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs | tee "$RUNNER_TEMP/b30-intake.tap"
+          for summary in '# tests 31' '# pass 31' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b30-intake.tap")" = 1
+          done
+          echo 'EXACT_TEST_SUMMARY 31 pass, 0 fail/cancelled/skipped/todo'

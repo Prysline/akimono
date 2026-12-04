@@ -4,7 +4,7 @@
  * The target must have the fixed B source commit available as a Git object.
  * Default is preflight only; --apply stages only the absent reviewed files.
  */
-import {readFileSync} from 'node:fs';
+import {readFileSync,lstatSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 const m=JSON.parse(readFileSync(new URL('../docs/b-integration-candidates/b30-postal-dwarf-intake.json',import.meta.url),'utf8'));
@@ -34,6 +34,7 @@ for(const f of m.files){
   check(git('hash-object','--',f.path)===f.sha,'shared worktree pin '+f.path);
  }else{
   check(f[label]==='absent'&&!t,'target collision '+f.path);
+  check(lstatSync(resolve(cwd,f.path),{throwIfNoEntry:false})===undefined,'target worktree collision '+f.path);
   missing.push(f.path);
  }
  console.log('PIN',f.path,f.sha,f[label]);
