@@ -597,7 +597,8 @@ function openAccountItemPage(commerce,row,detail,sourcePanel){
  if(!commerce.warehouse.rows.includes(row)||!commerce.warehouse.marketItems?.includes(detail)||row.count<=0||row.itemLink===null||
     detail.itemId!==row.itemId||detail.count!==row.count||detail.storage!==row.storage)return;
  panel.replaceChildren();
- const heading=element('h3',row.name??sourceItemName(row.itemId));heading.className='section-title';heading.setAttribute('tabindex','-1');
+ const itemName=row.name??sourceItemName(row.itemId);
+ const heading=element('h3',itemName);heading.className='section-title';heading.setAttribute('tabindex','-1');heading.setAttribute('aria-label',itemName);
  const art=element('img');art.src='/assets/image/item-no-'+row.itemId+'.png';art.width=32;art.height=32;art.alt='';art.className='account-item-art';
  heading.prepend(art);panel.append(heading,element('p',row.storage?'保管倉庫':'販賣倉庫'));
  // Copy the reviewed rendered detail fields, not controls or event listeners.
