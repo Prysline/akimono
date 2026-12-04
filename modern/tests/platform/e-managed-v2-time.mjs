@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,realpath,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,realpath,readFile,writeFile,chmod,access,rm} from 'node:fs/promises';
+import {constants} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -83,7 +84,20 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  assert.ok(plan.due.some(s=>s.operatingStreetId===c.operatingStreetId));
  assert.deepEqual(await bytesC(),originalC);
  assert.deepEqual(await bytes(),original);
- const results=await Promise.all([platform.submitStreetSourceTime(admin,args),platform.submitStreetSourceTime(admin,args)]);
+ // Real filesystem denial in the disposable C namespace, not a mocked
+ // handle or replacement publisher. The CI runs as an unprivileged user.
+ const cDir=join(worldRoot,'street-c');
+ assert.ok(typeof process.getuid==='function'&&process.getuid()!==0);
+ let results;
+ await chmod(cDir,0o500);
+ try{
+  await assert.rejects(access(cDir,constants.W_OK),{code:'EACCES'});
+  assert.deepEqual(await wire('POST',route,{data:argsC}),{status:200,body:{ok:false,code:'PERSISTENCE_REJECTED'}});
+  assert.deepEqual(await bytesC(),originalC);
+  assert.deepEqual(platform.readLiveSchedule(admin,c),beforeC);
+  results=await Promise.all([platform.submitStreetSourceTime(admin,args),platform.submitStreetSourceTime(admin,args)]);
+  assert.deepEqual(await bytesC(),originalC);
+ }finally{await chmod(cDir,0o700)}
  assert.deepEqual(results[0],{ok:true,code:'SOURCE_TURN_COMMITTED',receipt:{...a,worldId:before.worldId,ruleModuleId:before.ruleModuleId,revision:before.worldRevision+1,generation:before.generation+1,reloadVerified:true}});
  assert.deepEqual(results[1],{ok:false,code:'REVISION_CONFLICT'});
  assert.deepEqual(await wire('POST',route,{data:args}),{status:200,body:{ok:false,code:'REVISION_CONFLICT'}});
@@ -104,6 +118,25 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  assert.deepEqual(await bytesC(),committedC);assert.deepEqual(await bytes(),committedA);
  assert.deepEqual(platform.readLiveSchedule(admin,a),after);
  assert.deepEqual(await platform.readStoppedSchedule(admin,b),other);
+ // Corrupt actual signed save bytes, not an injected D method. Restore the
+ // original test bytes only after proving fencing; never re-sign a slot.
+ const slot=join(worldRoot,'street-a','world-a.json'),savedSlot=await readFile(slot);
+ try{
+  await writeFile(slot,'{');
+  const damaged=await bytes();
+  const freshA={...a,expectedRevision:after.worldRevision,expectedGeneration:after.generation};
+  const recovery={status:503,body:{ok:false,code:'ACCOUNT_RECOVERY_REQUIRED',retryable:false}};
+  assert.deepEqual(await wire('POST',route,{data:freshA}),recovery);
+  assert.deepEqual(await wire('POST',route,{data:freshA}),recovery);
+  const observed=await wire('GET','/api/platform/admin/runtime');
+  assert.equal(observed.status,200);
+  assert.deepEqual(observed.body.find(row=>row.operatingStreetId==='street-a'),{...a,state:'active',lifecycleRevision:1,runtimeState:'recovery-required',sourceTimeAvailable:false,ownedByEndpoint:false});
+  assert.equal(observed.body.find(row=>row.operatingStreetId==='street-c').runtimeState,'serving');
+  assert.deepEqual(await wire('POST',route,{data:argsC}),{status:200,body:{ok:false,code:'REVISION_CONFLICT'}});
+  assert.deepEqual(await bytes(),damaged);assert.deepEqual(await bytesC(),committedC);
+  assert.deepEqual(platform.readLiveSchedule(admin,c),afterC);
+ }finally{await writeFile(slot,savedSlot)}
+ assert.deepEqual(await bytes(),committedA);
  await transport.close();
  await handles[2].close();
  await handles[0].close();platform.close();platform=open('open');
@@ -120,4 +153,55 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  assert.deepEqual(await platform.reconcileShop(fresh.token,c),rC);
  await handles.at(-1).close();await handles.at(-2).close();
  t.diagnostic(JSON.stringify({before,after,other,results,beforeC,afterC,httpCommit}));
+});
+
+// A genuine D close failure: D's own rmdir of its nonempty lock fails.
+// The disposable marker is never part of production recovery policy.
+test('E native D lock release failure retains uncertain street and isolates healthy street',{timeout:30000},async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-e-native-close-')));
+ const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot]=['masters','bindings','streets','worlds'].map(n=>join(root,n));
+ for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])await mkdir(dir,{mode:0o700});
+ const admin=Object.freeze({}),runtimePin=await getAccountWorldRuntimePin();
+ const platform=createPlatformService({authorizeAdministrator:c=>c===admin,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,runtimePin,enableManagedTime:true,masterMode:'create',bindingMode:'create',metadataMode:'create'});
+ const credentials={loginName:'closeadmin',password:'controlled close password 123'};
+ await platform.registerMaster(credentials);const login=await platform.loginMaster(credentials);
+ const publicOrigin='https://platform.example.test';
+ const transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator:id=>id===login.accountId?admin:null});
+ const a={operatingStreetId:'street-a'},b={operatingStreetId:'street-b'};
+ const lock=join(worldRoot,'street-a','.account-server-lock'),marker=join(lock,'controlled-close-obstruction');
+ function wire(method,route,data){return new Promise((resolve,reject)=>{
+  const payload=data===undefined?null:JSON.stringify(data);
+  const req=httpRequest(transport.origin+'/api/platform/admin/'+route,{method,headers:{Host:'platform.example.test',Origin:publicOrigin,'X-Akimono-Csrf':'1',Cookie:'__Host-akimono-master='+login.token,...(payload?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}:{})}},res=>{
+   const chunks=[];res.on('data',c=>chunks.push(c));res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks))}));
+  });req.on('error',reject);req.end(payload);
+ })}
+ try{
+  for(const s of [a,b]){
+   assert.equal((await wire('POST','street/open',{...s,settingsVersionId:'standard-street-source-v1'})).status,200);
+   assert.deepEqual(await wire('POST','street/serve',s),{status:200,body:{...s,serving:true}});
+   assert.deepEqual(await wire('POST','street/activate',s),{status:200,body:{...s,state:'active',lifecycleRevision:1}});
+  }
+  const beforeB=platform.readLiveSchedule(admin,b);
+  await writeFile(marker,'controlled native lock release obstruction',{mode:0o600});
+  assert.deepEqual(await wire('POST','street/stop',a),{status:500,body:{code:'PLATFORM_REQUEST_FAILED'}});
+  const state=await wire('GET','runtime');assert.equal(state.status,200);
+  assert.deepEqual(state.body.find(row=>row.operatingStreetId==='street-a'),{...a,state:'active',lifecycleRevision:1,runtimeState:'close-uncertain',sourceTimeAvailable:false,ownedByEndpoint:true});
+  assert.equal(state.body.find(row=>row.operatingStreetId==='street-b').runtimeState,'serving');
+  assert.equal(await readFile(marker,'utf8'),'controlled native lock release obstruction');
+  assert.deepEqual(await wire('POST','street/stop',b),{status:200,body:{...b,serving:false}});
+  assert.deepEqual(await platform.readStoppedSchedule(admin,b),beforeB);
+  assert.deepEqual(await wire('POST','street/serve',b),{status:200,body:{...b,serving:true}});
+  assert.deepEqual(platform.readLiveSchedule(admin,b),beforeB);
+  assert.deepEqual(await wire('POST','street/stop',b),{status:200,body:{...b,serving:false}});
+  assert.equal((await wire('POST','street/serve',a)).status,409);
+  const closing=transport.close();await assert.rejects(closing,error=>error instanceof AggregateError&&error.errors.some(e=>e.code==='ENOTEMPTY'));
+  assert.equal(transport.close(),closing);
+  assert.throws(()=>platform.close(),{code:'PLATFORM_STREETS_SERVING'});
+  assert.equal(await readFile(marker,'utf8'),'controlled native lock release obstruction');
+ }finally{
+  await transport.close().catch(()=>{});
+  // This test owns the whole temporary namespace. Deleting it here is test
+  // cleanup after assertions, never a runtime unlock/recovery operation.
+  await rm(root,{recursive:true,force:true});
+ }
 });

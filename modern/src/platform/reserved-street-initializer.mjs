@@ -115,7 +115,14 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);
   return intentStore.listIntents();
  }
- const serving=new Map(),livePorts=new Map(),timeLeases=new Map(),starting=new Set(),closingStates=new Map();
+ const serving=new Map(),livePorts=new Map(),timeLeases=new Map(),starting=new Set(),closingStates=new Map(),observedFaults=new Map();
+ // A typed D fence is an observation of the existing authority, not E's
+ // own persistence or recovery decision. Keep it until this handle closes.
+ function observeDTimeFault(id,live,error){
+  if(livePorts.get(id)!==live)return;
+  if(error?.code==='ACCOUNT_PUBLICATION_UNCERTAIN')observedFaults.set(id,'publication-uncertain');
+  if(error?.code==='ACCOUNT_RECOVERY_REQUIRED'&&!observedFaults.has(id))observedFaults.set(id,'recovery-required');
+ }
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.
  async function serveVerifiedStreet(context,request){
@@ -158,7 +165,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
      closingStates.set(id,'closing');
      try{await opened.close()}catch(error){closingStates.set(id,'close-uncertain');throw error}
      if(serving.get(id)===opened)serving.delete(id);
-     closingStates.delete(id);
+     closingStates.delete(id);observedFaults.delete(id);
     })();
     return stopping;
    };
@@ -236,7 +243,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);checkRoot();
   return Object.freeze(intentStore.listIntents().map(row=>{
    const id=row.operatingStreetId,live=livePorts.get(id);
-   const runtimeState=closingStates.get(id)??(starting.has(id)?'starting':live?'serving':serving.has(id)?'unverified':'not-attached');
+   const runtimeState=closingStates.get(id)??(starting.has(id)?'starting':live?(observedFaults.get(id)??'serving'):serving.has(id)?'unverified':'not-attached');
    return Object.freeze({operatingStreetId:id,state:row.state,
     lifecycleRevision:row.lifecycleRevision??null,runtimeState,
     sourceTimeAvailable:row.state==='active'&&runtimeState==='serving'&&enableManagedTime&&typeof live?.opened.submitPlatformSourceTime==='function'});
@@ -339,7 +346,8 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
        receipt.generation!==scope.expectedGeneration+1)
      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
     return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({...receipt})});
-   }finally{timeLeases.delete(id)}
+   }catch(error){observeDTimeFault(id,live,error);throw error}
+   finally{timeLeases.delete(id)}
   });
  }
  // Read using the already-held D lock; never reopen a live world separately.
@@ -348,7 +356,9 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SCHEDULE_REQUEST');
   const row=verifiedRow(request.operatingStreetId),live=livePorts.get(row.operatingStreetId);
   if(typeof live?.opened.readCommittedSchedule!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
-  const schedule=live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId});
+  let schedule;
+  try{schedule=live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId})}
+  catch(error){observeDTimeFault(row.operatingStreetId,live,error);throw error}
   registry.listStreets(context);
   if(livePorts.get(row.operatingStreetId)!==live||JSON.stringify(verifiedRow(row.operatingStreetId))!==JSON.stringify(row))
    fail('STREET_INTENT_CONFLICT');

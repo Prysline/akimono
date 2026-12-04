@@ -21,10 +21,12 @@ const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION
 const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE']);
 const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE']);
 const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
+const dRecovery=new Set(['ACCOUNT_PUBLICATION_UNCERTAIN','ACCOUNT_RECOVERY_REQUIRED']);
 function safeError(error){
  if(error?.publicCode)return [error.status,error.publicCode];
  const c=error?.code;
  if(c==='MASTER_SESSION_REQUIRED')return [401,c];
+ if(dRecovery.has(c))return [503,c];
  if(inputError.has(c))return [400,c];
  if(unavailable.has(c))return [503,c];
  if(conflict.has(c))return [409,c];
@@ -192,7 +194,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   catch(error){
    const [status,code]=safeError(error);
    if(!req.complete){res.setHeader('Connection','close');req.resume()}
-   send(res,status,{code});
+   send(res,status,dRecovery.has(code)?{ok:false,code,retryable:false}:{code});
   }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
  }
  function beginClose(){closing=true}
