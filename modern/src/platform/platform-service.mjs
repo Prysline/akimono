@@ -6,6 +6,7 @@ import path from 'node:path';
 import {isIP} from 'node:net';
 import {createFileMasterAccountStore} from './file-master-account-store.mjs';
 import {createMasterSessions} from './master-sessions.mjs';
+import {createSourceStreetIdentityReader} from './source-street-identity.mjs';
 import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
@@ -29,11 +30,12 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings=[]}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
  let accounts,bindings,initializer,sessions,coordinator,resolver;
+ const sourceIdentity=createSourceStreetIdentityReader({bindings:sourceStreetBindings,readActiveStreet:id=>initializer.readActiveStreet(id)});
  try{
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});
@@ -122,6 +124,10 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   serveStreet:(context,input)=>run(()=>initializer.serveVerifiedStreet(context,input)),
   activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
   listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
+  readSourceStreetIdentity:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   return sourceIdentity.read(input);
+  },
   listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
   submitStreetSourceTime:(context,input)=>run(()=>initializer.submitStreetSourceTime(context,input)),
