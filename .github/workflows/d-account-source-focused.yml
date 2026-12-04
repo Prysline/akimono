@@ -415,3 +415,78 @@ jobs:
           for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/army-personnel.tap")" = 1
           done
+
+  shared-house-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and selected B36 B38 pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-hometown.cgi')" = "$(printf '%s blob %s\t%s' '100644' '0c05ed554306830c78262e7f7ce71ee49fd6e671' 'custom/inc-hometown.cgi')"
+          echo 'PIN custom/inc-hometown.cgi 0c05ed554306830c78262e7f7ce71ee49fd6e671 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '67dcd801ce5d754c0478d001aea320b8d84a48e3' 'modern/src/original-r4-shared-house-views.mjs')"
+          echo 'PIN modern/src/original-r4-shared-house-views.mjs 67dcd801ce5d754c0478d001aea320b8d84a48e3 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'd03bd470fdb392a20eaca5e25cef4632f12ca148' 'modern/src/original-r4-shared-house.mjs')"
+          echo 'PIN modern/src/original-r4-shared-house.mjs d03bd470fdb392a20eaca5e25cef4632f12ca148 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/core-detail.cgi')" = "$(printf '%s blob %s\t%s' '100644' '9a83d26fb29edee4032958f1e6de837a250f3384' 'modern/tests/original-perl/core-detail.cgi')"
+          echo 'PIN modern/tests/original-perl/core-detail.cgi 9a83d26fb29edee4032958f1e6de837a250f3384 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'db626d98ab9b97c6228b63ddec5034f360318aa8' 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-shared-house-views-probe.pl db626d98ab9b97c6228b63ddec5034f360318aa8 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-bride.cgi')" = "$(printf '%s blob %s\t%s' '100644' '18aa0de78bd75eb3c34c2b83139db457af045624' 'modern/tests/original-perl/pinned-bride.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-bride.cgi 18aa0de78bd75eb3c34c2b83139db457af045624 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-hometown.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'cb1fa718d210d7fae5ef8ee01f9bdc29d276f251' 'modern/tests/original-perl/pinned-hometown.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-hometown.cgi cb1fa718d210d7fae5ef8ee01f9bdc29d276f251 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'faed450880743d798c878377fc99ba8755b93fde' 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride-edit.cgi faed450880743d798c878377fc99ba8755b93fde 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5' 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride-list.cgi 6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'ceafe188e2a833f7285582b5562f3df801fb8217' 'modern/tests/original-perl/pinned-inc-html-bride.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride.cgi ceafe188e2a833f7285582b5562f3df801fb8217 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f' 'modern/tests/original-perl/pinned-time.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '82205778e3bc41824ce5b078c6bdd8aaf8644f9e' 'modern/tests/r4-shared-house-source.test.mjs')"
+          echo 'PIN modern/tests/r4-shared-house-source.test.mjs 82205778e3bc41824ce5b078c6bdd8aaf8644f9e 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b6c3c2cec6248e9dd87881a146496db7e82685c0' 'modern/tests/r4-shared-house-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-shared-house-views-source.test.mjs b6c3c2cec6248e9dd87881a146496db7e82685c0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-effect.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'edb6f569f51db0cb1dcc4649311fd7a492efe905' 'modern/src/b-account-shared-house-effect.mjs')"
+          echo 'PIN modern/src/b-account-shared-house-effect.mjs edb6f569f51db0cb1dcc4649311fd7a492efe905 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b36-account-shared-house-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '2feba6cd157f7b8614bab675f70439230cca9cf3' 'modern/tests/b36-account-shared-house-effect.test.mjs')"
+          echo 'PIN modern/tests/b36-account-shared-house-effect.test.mjs 2feba6cd157f7b8614bab675f70439230cca9cf3 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1cfec1b26e24deca158aeae9b0646c8388e13fea' 'modern/src/b-account-shared-house-http.mjs')"
+          echo 'PIN modern/src/b-account-shared-house-http.mjs 1cfec1b26e24deca158aeae9b0646c8388e13fea 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b38-account-shared-house-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '229bf907187bd40d1c5c29b7c9097f780cfd0abf' 'modern/tests/b38-account-shared-house-http.test.mjs')"
+          echo 'PIN modern/tests/b38-account-shared-house-http.test.mjs 229bf907187bd40d1c5c29b7c9097f780cfd0abf 100644'
+      - name: Selected original shared house differential and account boundary
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs | tee "$RUNNER_TEMP/shared-house.tap"
+          for summary in '# tests 14' '# pass 14' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/shared-house.tap")" = 1
+          done
