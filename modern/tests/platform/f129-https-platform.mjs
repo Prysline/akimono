@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createServer as reserve} from 'node:net';
 import {request} from 'node:https';
+import {checkServerIdentity} from 'node:tls';
 import {pathToFileURL} from 'node:url';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
 import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
@@ -27,7 +28,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   function wire(path,{body,cookie,csrf='1',host=new URL(origin).host,requestOrigin=origin}={}){
    return new Promise((resolve,reject)=>{
     const bytes=body===undefined?null:JSON.stringify(body);
-    const req=request(origin+path,{ca:cert,rejectUnauthorized:true,method:bytes===null?'GET':'POST',headers:{Host:host,Origin:requestOrigin,...(cookie?{Cookie:cookie}:{}),...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':csrf,'Content-Length':Buffer.byteLength(bytes)})}},res=>{
+    const req=request(origin+path,{ca:cert,rejectUnauthorized:true,servername:'',checkServerIdentity:(_host,peer)=>checkServerIdentity(new URL(origin).hostname,peer),method:bytes===null?'GET':'POST',headers:{Host:host,Origin:requestOrigin,...(cookie?{Cookie:cookie}:{}),...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':csrf,'Content-Length':Buffer.byteLength(bytes)})}},res=>{
      const authorized=res.socket?.authorized;const chunks=[];res.on('data',x=>chunks.push(x));res.on('error',reject);res.on('aborted',()=>reject(Error('aborted')));
      res.on('end',()=>{try{assert.equal(authorized,true);const raw=Buffer.concat(chunks).toString();resolve({status:res.statusCode,headers:res.headers,body:res.headers['content-type']?.startsWith('application/json')?JSON.parse(raw):raw})}catch(error){reject(error)}});
     });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('timeout')));req.end(bytes);

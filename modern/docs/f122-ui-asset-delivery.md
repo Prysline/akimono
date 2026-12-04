@@ -54,3 +54,6 @@ F129.1 主帳號表單無 JS 時提交 disabled，預設 POST 而非 GET；登�
 
 ## F134 — native warehouse / USE page separation (candidate)
 - Preserve five primary categories; add explicit USE under self and warehouse navigation, with independent native pane, back action and mobile touch target. All existing source-backed options, inputs, item art and committed result rendering retained; no new capability, no simulated result, no changed POST. Legacy narrow capability remains flat. True Chromium adds navigation and state invariance assertions and retains all earlier actions; exact CI pending. Minimal layout selection, not original ZIP pixel verification.
+
+## F135 — original browser red retained
+F130 native three modes and career original evidence available; F132/F133/F134 native detail stage false !== true (no precise line in old log). Add exception stack output without dropping any existing browser assertions; keep item and warehouse/USE panes. F45 isolated renderer harness supplies the lookup dependency and additionally checks native full-detail action exact row identity, storage/filter/zero/denial. Actual new screenshot and browser success remain pending; no ZIP coverage change.

@@ -325,7 +325,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD 'HEAD^{tree}'
-          test "$(git hash-object modern/tests/offline/d138-managed-source-time.test.mjs)" = 1186f47d477091f43d73cb5c5c8f0cd3b1a1a932
+          test "$(git hash-object modern/tests/offline/d138-managed-source-time.test.mjs)" = 009f9cf59d67d1c0bbb6c990e709f5baf8b01268
           cd modern
           node --test tests/offline/d138-managed-source-time.test.mjs | tee "$RUNNER_TEMP/f126-managed-time.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f126-managed-time.log"; done

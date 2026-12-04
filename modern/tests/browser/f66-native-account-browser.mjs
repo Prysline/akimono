@@ -758,5 +758,5 @@ try{
   for(const path of paths.keys())assert.ok(served.includes(path),path);
   log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:ownerInformation,committedStreetLists:true,formalPlayerAcceptance:false});
   await context.close();
-}catch(e){console.error('F66 stage='+stage+' '+e.message);process.exitCode=1;}
+}catch(e){console.error('F66 stage='+stage+' '+(e.stack??e.message));process.exitCode=1;}
 finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}
