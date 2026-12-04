@@ -357,6 +357,35 @@ try{
     assert.ok(offer?.canUse&&offer.maxUseCount>=1,'actual source offer required');
     const row=useRow(offer);
     assert.equal(await row.count(),1);
+    const beforePosts=posts.length;
+    await row.getByRole('button',{name:'查看用途：'+offer.useName,exact:true}).click();
+    assert.equal(await row.locator('.account-use-detail').isVisible(),true);
+    assert.equal(await page.locator('#account-use-rows .account-use-detail:visible').count(),1);
+    assert.equal(await row.getByRole('heading',{name:offer.useName,exact:true}).isVisible(),true);
+    const facts=row.locator('.account-use-facts');
+    for(const [key,value] of [['用途',offer.useName],['費用',offer.moneyPerUse+' G／次'],['時間',offer.timePerUseSeconds+' 秒／次'],['持有',offer.itemName+' '+offer.owned]]){
+      assert.equal(await facts.getByRole('rowheader',{name:key,exact:true}).locator('..').locator('td').innerText(),value);
+    }
+    if(Array.isArray(offer.materialRoutes)&&offer.materialRoutes.length){
+      const actual=await facts.locator('.account-use-materials tr').allTextContents();
+      assert.deepEqual(actual.slice(1),offer.materialRoutes.map(m=>m.name+String(m.required)+String(m.owned)+String(m.missing)));
+    }
+    assert.equal(await status(origin),revision);assert.equal(posts.length,beforePosts);
+    if(offer.itemId===63&&process.env.F122_VISUAL_DIR){
+      const original=page.viewportSize(),prefix=ownerInformation?'owner-info':publicMarket?'public-market':'default';
+      await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});
+      for(const [name,width,height] of [['desktop',1280,900],['mobile',390,844]]){
+        await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.screenshot({path:join(process.env.F122_VISUAL_DIR,prefix+'-'+name+'-use.png'),fullPage:true});
+      }
+      if(original)await page.setViewportSize(original);
+    }
+    await row.getByRole('button',{name:'返回物品使用清單',exact:true}).click();
+    assert.equal(await row.locator('.account-use-detail').isVisible(),false);
+    assert.equal(await row.getByRole('button',{name:'查看用途：'+offer.useName,exact:true}).evaluate(el=>el===document.activeElement),true);
+    assert.equal(await status(origin),revision);assert.equal(posts.length,beforePosts);
+    await row.getByRole('button',{name:'查看用途：'+offer.useName,exact:true}).click();
     const input=row.locator('input[aria-label="自訂數量"]');
     if(!offer.singleUseOnly)await input.fill('1');
     return mutateAt(row.getByRole('button',{name:'使用',exact:true}),endpoint,{expectedRevision:revision,itemId:offer.itemId,useId:offer.useId,requestedCount:1});
@@ -415,6 +444,7 @@ try{
   assert.equal(state.showcase.source,ownerInformation?'r4-frozen-inc-sc-owner.v1':'r4-frozen-inc-sc.v1');
   for(const o of state.useOffers.filter(x=>x.itemId===13)){
     assert.equal(o.owned,0);assert.equal(o.canUse,false);
+    assert.equal(await useRow(o).count(),1);
     assert.equal(await useRow(o).getByRole('button',{name:'使用',exact:true}).count(),0);
   }
   stage='gift map exchange';
@@ -558,6 +588,7 @@ try{
   assert.equal(await page.locator('#account-use').isVisible(),true);
   assert.equal(await itemPage.isVisible(),false);assert.equal(await itemPage.innerText(),'');
   assert.equal(await page.locator('#account-use-rows [data-account-item-id="79"]').first().evaluate(el=>document.activeElement===el),true);
+  assert.equal(await page.locator('#account-use-rows .account-use-detail:visible').count(),1);
   assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
   await ownerNav(page,'self','account-shop-scene');
   const shopEvents=page.locator('#account-shop-events');const shopTopic=await page.evaluate(async()=>await(await fetch('/api/account/news/topic')).json());

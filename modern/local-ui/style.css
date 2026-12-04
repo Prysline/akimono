@@ -730,3 +730,28 @@ body[data-account-native="1"] .account-full-item-detail{max-width:100%!important
 .account-item-navigation{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(100%,500px);margin:10px auto}
 .account-item-back{display:inline-block;margin:6px auto}
 @media(max-width:640px){.account-item-facts{width:100%;font-size:13px;table-layout:auto}.account-item-operation{flex-direction:column}.account-item-operation input,.account-item-operation select,.account-item-operation button,.account-item-use-links button,.account-item-navigation button,.account-item-back{min-height:44px}}
+
+/* F150 — item-use.html: actual single selected USE page, compact facts, form,
+ * top/bottom return. The list is a necessary navigation adaptation, not a
+ * second mutation or the archive's demo state. */
+body[data-account-native="1"] #account-use{text-align:center;overflow:visible;margin-top:4px}
+body[data-account-native="1"] #account-use.account-use-focused>.section-title,
+body[data-account-native="1"] #account-use.account-use-focused>#account-use-back{display:none}
+body[data-account-native="1"] #account-use-rows .account-use-offer{display:block;width:min(100%,560px);margin:6px auto}
+body[data-account-native="1"] #account-use-rows .account-use-offer[hidden],
+.account-use-summary[hidden],.account-use-detail[hidden]{display:none!important}
+.account-use-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid #a99d8e;text-align:left;padding:4px 0}
+.account-use-summary p{margin:0;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.account-use-summary button{white-space:normal;text-align:left;max-width:100%}
+.account-use-return{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px auto}
+.account-use-detail>h4{font-weight:400;font-size:15px;margin:16px auto}
+.account-use-facts{width:auto;max-width:100%;border-spacing:2px;background:#b8ad9d;margin:14px auto;font-size:14px;text-align:left}
+.account-use-facts>tr>th{background:#4D5B42;color:#f2eadd;border:1px solid #657455;font-weight:400;white-space:nowrap;padding:5px 8px}
+.account-use-facts>tr>td{background:#F0E9DB;padding:5px 8px;overflow-wrap:anywhere}
+.account-use-materials{max-width:100%;overflow-x:auto}
+.account-use-materials table{margin:0;width:auto;font-size:inherit;border-spacing:2px}
+.account-use-materials th{white-space:nowrap;background:#E3DBCD;color:#302D28}
+.account-use-actions{margin:12px auto;text-align:center}
+.account-use-actions .inline-form{justify-content:center;flex-wrap:wrap;max-width:100%}
+.account-use-actions input{max-width:100%;min-width:0}
+@media(max-width:640px){.account-use-facts{width:100%;font-size:13px}.account-use-facts>tr>th,.account-use-facts>tr>td{padding:3px 4px}.account-use-summary button,.account-use-return button,.account-use-actions button,.account-use-actions input{min-height:44px}.account-use-summary{justify-content:flex-start}}

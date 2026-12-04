@@ -14,7 +14,7 @@ function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
 // Presentation only: reuse the authenticated renderer and existing actions.
-let accountGroup='self',accountPage='shop',guestPage='home';
+let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null;
 const accountPages=Object.freeze({
  shop:['self','店內'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
  market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
@@ -25,7 +25,7 @@ function ownerPageFor(target){
 function selectOwnerPage(page){
  if(mode!=='owner'||!Object.hasOwn(accountPages,page))return;
  if(accountPage==='item'&&page!=='item')clearAccountItemPage();
- accountPage=page;accountGroup=accountPages[page][0];paintAccountNavigation();
+ accountUseSelection=null;accountPage=page;accountGroup=accountPages[page][0];paintAccountNavigation();
 }
 function paintOwnerPages(){
  const separate=approvedScene&&mode==='owner';
@@ -79,7 +79,7 @@ function paintAccountNavigation(){
  if($('account-scene-bags'))$('account-scene-bags').disabled=pending||mode!=='owner'||$('account-sweep-section').hidden;
  for(const button of $('account-scene-items')?.querySelectorAll('button')??[])button.disabled=pending||mode!=='owner';
  for(const link of $('account-warehouse-rows')?.querySelectorAll('.account-full-item-link')??[])link.hidden=!approvedScene;
- paintOwnerPages();mountAccountItemArt();
+ paintOwnerPages();paintAccountUseSelection();mountAccountItemArt();
  if(approvedScene&&mode==='owner'&&!pending&&accountPage==='shop'&&revision!==null)void showAccountShopEvents();
 }
 function goAccountTarget(id){
@@ -120,7 +120,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce)renderAccountScene(sceneCommerce);
+ if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);}
  paintAccountNavigation();
 }).catch(()=>{});
 let sceneCommerce=null;
@@ -596,8 +596,8 @@ function commerceForm(row,label,submit,{options=[],single=false,max=null}={}){
  });
 }
 function renderCommerce(commerce){
- const market=$('account-market-rows'),uses=$('account-use-rows');
- market.replaceChildren();uses.replaceChildren();
+ const market=$('account-market-rows');
+ market.replaceChildren();
  $('account-market').hidden=!Array.isArray(commerce.marketOffers);
  $('account-use').hidden=!Array.isArray(commerce.useOffers);
  // Keep source order and current zero-based market shelf; no cached price.
@@ -616,20 +616,86 @@ function renderCommerce(commerce){
   commerceForm(row,'進貨',(expectedRevision,requestedCount)=>api.buy({expectedRevision,itemId:o.itemId,requestedCount,marketShelf:o.shelf,expectedPrice:o.price}),
     {options:o.form?.options??[]});
  }
+ renderUseOffers(commerce);
+}
+
+function paintAccountUseSelection(){
+ if(!approvedScene)return;
+ const host=$('account-use-rows'),section=$('account-use');
+ if(!host||!section)return;
+ const selected=mode==='owner'&&accountPage==='use'&&accountUseSelection&&host.contains(accountUseSelection)?accountUseSelection:null;
+ section.classList.toggle('account-use-focused',Boolean(selected));
+ for(const row of host.querySelectorAll('.account-use-offer')){
+  const focused=Boolean(selected&&row.contains(selected));
+  row.hidden=Boolean(selected&&!focused);
+  row.querySelector('.account-use-summary').hidden=focused;
+  row.querySelector('.account-use-detail').hidden=!focused;
+ }
+}
+function openAccountUseOffer(target){
+ const host=$('account-use-rows');
+ if(!approvedScene||mode!=='owner'||pending||revision===null||!host||!host.contains(target)||!target.closest('.account-use-offer'))return;
+ selectOwnerPage('use');accountUseSelection=target;paint();
+ target.setAttribute('tabindex','-1');target.focus({preventScroll:false});
+}
+function nativeUseDetail(row,label,o){
+ const summary=element('div');summary.className='account-use-summary';
+ const open=element('button','查看用途：'+o.useName);open.type='button';open.className='text-link';
+ const heading=element('h4','● '+o.useName);
+ heading.setAttribute('aria-label',o.useName);
+ heading.setAttribute('data-account-item-id',String(o.itemId));heading.setAttribute('data-account-use-id',String(o.useId));
+ open.addEventListener('click',()=>openAccountUseOffer(heading));summary.append(label,open);
+ const detail=element('div');detail.className='account-use-detail';detail.hidden=true;
+ const shopBack=()=>{
+  const button=element('button','返回店鋪');button.type='button';button.className='text-link';
+  button.addEventListener('click',()=>goAccountTarget('account-shop-scene'));return button;
+ };
+ const listBack=element('button','返回物品使用清單');listBack.type='button';listBack.className='text-link';
+ listBack.addEventListener('click',()=>{
+  if(mode!=='owner'||pending||revision===null||!row.contains(accountUseSelection))return;
+  accountUseSelection=null;paint();open.focus();
+ });
+ const top=element('nav');top.className='account-use-return';top.append(shopBack(),listBack);
+ const rule=element('hr');rule.className='account-source-rule';
+ const facts=element('table');facts.className='account-use-facts';
+ const fact=(key,value)=>{
+  const tr=element('tr'),th=element('th',key),td=element('td');th.setAttribute('scope','row');
+  if(typeof value==='string')td.textContent=value;else td.append(value);tr.append(th,td);facts.append(tr);
+ };
+ fact('用途',o.useName);fact('費用',o.moneyPerUse+' G／次');fact('時間',o.timePerUseSeconds+' 秒／次');
+ fact('持有',o.itemName+' '+o.owned);
+ if(Array.isArray(o.materials)&&o.materials.length){
+  const materials=element('div');materials.className='account-use-materials';
+  tableRows(materials,['材料','需要','持有','不足'],o.materials.map(m=>[m.name,String(m.required),String(m.owned),String(m.missing)]));
+  fact('使用材料',materials);
+ }else if(o.materials===null)fact('使用材料','材料資料未能確認');
+ if(o.proficiency!==undefined)fact('熟練度',Math.trunc(o.proficiency/10)+'%'+(o.requiredProficiency?'／需要 '+Math.trunc(o.requiredProficiency/10)+'%':''));
+ detail.append(top,rule,heading,facts);
+ const actions=element('div');actions.className='account-use-actions';detail.append(actions);
+ const bottom=element('nav');bottom.className='account-use-return';bottom.append(shopBack());detail.append(bottom);
+ row.append(summary,detail);return actions;
+}
+function renderUseOffers(commerce){
+ const uses=$('account-use-rows');accountUseSelection=null;uses.replaceChildren();
+ if(approvedScene&&Array.isArray(commerce.useOffers)&&!commerce.useOffers.length)uses.append(element('p','目前沒有物品使用項目。'));
  for(const o of commerce.useOffers??[]){
-  const row=element('div');row.className='postal-field';
+  const row=element('div');row.className=approvedScene?'postal-field account-use-offer':'postal-field';
   const label=element('p',o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+o.moneyPerUse+' G／次　時間 '+o.timePerUseSeconds+' 秒／次');
-  label.setAttribute('data-account-item-id',String(o.itemId));label.setAttribute('data-account-use-id',String(o.useId));row.append(label);
-  uses.append(row);
-  if(Array.isArray(o.materials)&&o.materials.length){
-   const materials=element('ul');for(const m of o.materials)materials.append(element('li',m.name+'：需要 '+m.required+'，持有 '+m.owned+(m.missing?'（不足 '+m.missing+'）':'')));
-   row.append(materials);
+  let actions=row;
+  if(approvedScene)actions=nativeUseDetail(row,label,o);
+  else{
+   label.setAttribute('data-account-item-id',String(o.itemId));label.setAttribute('data-account-use-id',String(o.useId));row.append(label);
+   if(Array.isArray(o.materials)&&o.materials.length){
+    const materials=element('ul');for(const m of o.materials)materials.append(element('li',m.name+'：需要 '+m.required+'，持有 '+m.owned+(m.missing?'（不足 '+m.missing+'）':'')));
+    row.append(materials);
+   }
+   if(o.proficiency!==undefined)row.append(element('p','熟練度：'+Math.trunc(o.proficiency/10)+'%'+(o.requiredProficiency?'／需要 '+Math.trunc(o.requiredProficiency/10)+'%':'')));
   }
-  if(o.proficiency!==undefined)row.append(element('p','熟練度：'+Math.trunc(o.proficiency/10)+'%'+(o.requiredProficiency?'／需要 '+Math.trunc(o.requiredProficiency/10)+'%':'')));
+  uses.append(row);
   const reviewed=o.itemId===79&&o.useId<=4||o.itemId===63&&o.useId<=7||o.itemId===13&&o.useId<=1||o.itemId===78&&o.useId<=13;
-  if(!reviewed||!o.canUse||o.maxUseCount<1){row.append(element('p',o.reason??'目前無法使用'));continue;}
-  row.append(element('p','最大回數：'+o.maxUseCount+(o.maxUseCountReason?'（'+o.maxUseCountReason+'）':'')));
-  commerceForm(row,'使用',(expectedRevision,requestedCount)=>
+  if(!reviewed||!o.canUse||o.maxUseCount<1){actions.append(element('p',o.reason??'目前無法使用'));continue;}
+  actions.append(element('p','最大回數：'+o.maxUseCount+(o.maxUseCountReason?'（'+o.maxUseCountReason+'）':'')));
+  commerceForm(actions,'使用',(expectedRevision,requestedCount)=>
     (o.itemId===79?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount}),
     {single:o.singleUseOnly,max:o.maxUseCount});
  }
@@ -737,6 +803,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
    const button=element('button','● '+offer.useName+(offer.canUse?'':'（目前不可使用）'));button.type='button';button.className='text-link';
    button.addEventListener('click',()=>{
     if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||useSection.hidden||!useSection.contains(target))return;
+    if(approvedScene){openAccountUseOffer(target);return;}
     selectOwnerPage('use');paint();target.setAttribute('tabindex','-1');target.focus({preventScroll:false});
    });list.append(button);
   }
@@ -748,6 +815,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
   const link=element('button',label);link.type='button';
   link.addEventListener('click',()=>{
    if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||section.hidden||!section.contains(target))return;
+   if(approvedScene&&id==='account-use'){openAccountUseOffer(target);return;}
    selectOwnerPage(ownerPageFor(section));paint();
    target.setAttribute('tabindex','-1');target.focus({preventScroll:false});
   });
@@ -962,7 +1030,7 @@ function hideOwner(){
  for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
- ownerId=null;warehouseType=0;
+ ownerId=null;warehouseType=0;accountUseSelection=null;
  for(const id of ['market','use','warehouse','shelves','balance']){$('account-'+id).hidden=true;$('account-'+id+'-rows').replaceChildren();}
 
  sweepOffer=null;$('account-sweep-section').hidden=true;sweep.hidden=true;$('account-sweep-advice').textContent='';

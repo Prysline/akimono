@@ -195,7 +195,12 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const target=acquired.body.useOffers.find(o=>o.itemId===78&&o.useId===11);assert.ok(target?.canUse);
      await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-use"]').click();
      assert.equal(await page.locator('#account-use').isVisible(),true);
-     const row=useRow(target);if(!target.singleUseOnly)await row.getByRole('textbox',{name:'自訂數量'}).fill('1');
+     const row=useRow(target);assert.equal(await row.count(),1);
+     await row.getByRole('button',{name:'查看用途：'+target.useName,exact:true}).click();
+     assert.equal(await row.getByRole('heading',{name:target.useName,exact:true}).isVisible(),true);
+     assert.equal(await page.locator('#account-use-rows .account-use-detail:visible').count(),1);
+     assert.equal(publisher.read().revision,5);
+     if(!target.singleUseOnly)await row.getByRole('textbox',{name:'自訂數量'}).fill('1');
      // Current CAS revision is required to isolate unauthenticated ACL denial.
      const beforeDenied=publisher.status();
      assert.deepEqual(await call('use',{expectedRevision:5,itemId:78,useId:11,requestedCount:1}),{status:401,body:{ok:false,code:'OWNER_SESSION_DENIED'}});
