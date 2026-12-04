@@ -40,3 +40,7 @@ F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 
 
 ## F127：原有行情調查正式獨立入口（候選）
 復用 F88–F90 已有正式 owner/public GET、strict client、原版 shop-c renderer、分類圖及供需圖，不重建計算。五分類交易直接行情調查按鈕（owner/guest）；native owner 排他 survey pane 與原 shop-a/shop-b 搜尋返回 streets，guest 復用既有公開區塊，歷史窄白名單仍維持 flat renderer。使用同一 revision 和 request sequence，登出/未知清除，不加 POST/假市價。Chromium 原 F89 owner/guest 原斷言保留到對應 pane，新增真商品連結返回、直接導覽、排他 pane、零 POST/revision 不變；CI 待證。F125.1 UI 和308圖片服務不改，不宣稱所有頁面完工。
+
+
+## F129：平台訪客首頁與獨立主帳號登入/登記（候選）
+新增固定 HTTPS 首頁、獨立 /platform/login、/platform/register、/platform/streets，復用真 E master/streets/select/reconcile/logout wire，僅 textContent 顯示真街 ID/registrationState、沒有假店名/店主 session/交易，未接新開店表單（缺可信當前 D revision 契約）。米色及深橄欖綠、手機表單、非既有 ZIP 逐像素對照；原 F 店內 UI、308 張素材服務不改。受控真 Chromium mobile/desktop 平台 screenshot 待 Actions 原始，非正式玩家驗收。原 ZIP 仍缺，不捏造64 coverage。

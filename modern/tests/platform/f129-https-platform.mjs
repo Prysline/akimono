@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,realpath,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createServer as reserve} from 'node:net';
+import {request} from 'node:https';
+import {pathToFileURL} from 'node:url';
+import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
+import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
+test('F129 actual HTTPS ingress, E master browser and active street binding boundary',{timeout:180000},async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'f129-platform-')));
+ let server,browser;
+ try{
+  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot]=['masters','bindings','streets','worlds'].map(n=>join(root,n));
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])await mkdir(dir,{mode:0o700});
+  const keyPath=join(root,'key.pem'),certPath=join(root,'cert.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+  const key=await readFile(keyPath),cert=await readFile(certPath);
+  const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const origin='https://127.0.0.1:'+port,admin=Object.freeze({});let adminId;
+  const runtimePin=await getAccountWorldRuntimePin(); // disposable CI world only
+  const options={authorizeAdministrator:c=>c===admin,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,runtimePin};
+  const open=mode=>startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{...options,masterMode:mode,bindingMode:mode,metadataMode:mode},resolveAdministrator:id=>id===adminId?admin:null});
+  server=await open('create');
+  function wire(path,{body,cookie,csrf='1',host=new URL(origin).host,requestOrigin=origin}={}){
+   return new Promise((resolve,reject)=>{
+    const bytes=body===undefined?null:JSON.stringify(body);
+    const req=request(origin+path,{ca:cert,rejectUnauthorized:true,method:bytes===null?'GET':'POST',headers:{Host:host,Origin:requestOrigin,...(cookie?{Cookie:cookie}:{}),...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':csrf,'Content-Length':Buffer.byteLength(bytes)})}},res=>{
+     const authorized=res.socket?.authorized;const chunks=[];res.on('data',x=>chunks.push(x));res.on('error',reject);res.on('aborted',()=>reject(Error('aborted')));
+     res.on('end',()=>{try{assert.equal(authorized,true);const raw=Buffer.concat(chunks).toString();resolve({status:res.statusCode,headers:res.headers,body:res.headers['content-type']?.startsWith('application/json')?JSON.parse(raw):raw})}catch(error){reject(error)}});
+    });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('timeout')));req.end(bytes);
+   });
+  }
+  const adminCredentials={loginName:'adminone',password:'controlled admin password 123'};
+  const registered=await wire('/api/platform/master/register',{body:adminCredentials});assert.equal(registered.status,201);adminId=registered.body.accountId;
+  const login=await wire('/api/platform/master/login',{body:adminCredentials});assert.equal(login.status,200);
+  assert.deepEqual(Object.keys(login.body).sort(),['accountId','expiresAt']);
+  const setCookie=login.headers['set-cookie'][0];assert.match(setCookie,/; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+  const cookie=setCookie.split(';')[0];
+  assert.equal((await wire('/api/platform/master',{cookie,host:'wrong.example'})).status,403);
+  assert.equal((await wire('/api/platform/master',{cookie,requestOrigin:'https://wrong.example'})).status,403);
+  assert.equal((await wire('/api/platform/street/select',{cookie,csrf:'0',body:{operatingStreetId:'street-a'}})).status,403);
+  assert.equal((await wire('/api/platform/unknown',{cookie})).status,404);
+  assert.equal((await wire('/api/account/status',{cookie})).status,404);
+  const street={operatingStreetId:'street-a'};
+  assert.equal((await wire('/api/platform/admin/street/open',{cookie,body:{...street,settingsVersionId:'standard-street-source-v1'}})).status,200);
+  assert.equal((await wire('/api/platform/admin/street/serve',{cookie,body:street})).status,200);
+  assert.equal((await wire('/api/platform/admin/street/activate',{cookie,body:street})).status,200);
+  const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href);
+  browser=await chromium.launch({headless:true});
+  // Controlled self-signed browser TLS; certificate validation independently
+  // required above on every Node HTTPS request. No production TLS claim.
+  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin);await page.getByRole('link',{name:'主帳號登記'}).click();
+  await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
+  await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');
+  await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
+  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+  await page.getByRole('button',{name:'street-a',exact:true}).click();
+  await page.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  const session=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(session?.secure&&session.httpOnly);assert.equal(session.sameSite,'Strict');
+  assert.ok(!(await page.evaluate(()=>document.cookie)).includes('__Host-akimono-master'));
+  assert.equal((await page.request.get(origin+'/api/platform/admin/streets')).status(),403);
+  // The fresh controlled world starts at revision 1 (E/D native contract).
+  // Exercise the real E registration wire, not a player form or guessed live revision.
+  const response=await page.request.post(origin+'/api/platform/shop/register',{headers:{Origin:origin,'X-Akimono-Csrf':'1','Content-Type':'application/json'},data:{...street,registration:{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}}});
+  assert.equal(response.status(),200);assert.equal((await response.json()).state,'committed');
+  await page.reload();await page.getByRole('button',{name:'street-a',exact:true}).click();await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+  assert.equal((await wire('/api/platform/street/select',{cookie,body:street})).body.registrationState,'unbound');
+  if(process.env.F129_VISUAL_DIR){await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-mobile.png'),fullPage:true});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-desktop.png'),fullPage:true})}
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);assert.deepEqual(errors,[]);
+  await browser.close();browser=null;await server.close();server=await open('open');
+  assert.equal((await wire('/api/platform/master',{cookie})).status,401);
+  const relogin=await wire('/api/platform/master/login',{body:{loginName:'playerone',password:'controlled player password 456'}});assert.equal(relogin.status,200);
+  assert.equal((await wire('/api/platform/street/select',{cookie:relogin.headers['set-cookie'][0].split(';')[0],body:street})).body.registrationState,'committed');
+ }finally{try{await browser?.close();await server?.close()}finally{await rm(root,{recursive:true,force:true})}}
+});

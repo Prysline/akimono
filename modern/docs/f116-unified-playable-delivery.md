@@ -149,3 +149,12 @@ F126 D138 private V2 後接 F127 可見 UI；不重做來源或圖片服務，�
 | 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
 |---|---|---|---|---|---|---|---|---|---|
 | 主帳號、街道 registry/租約、私有時間管理 | E3.7.6 | D138 V2候選 | E exact 原始綠 | F128 原E service/HTTP modules 與 F126 factory 組合候選 | F exact 73+2 待 | F ingress/UI未接 | 待 | 待 | 未發布 |
+
+
+## F129 — F 直接 HTTPS 入口與主帳號玩家頁（候選）
+F 自有 startFPlatformHttps 明確由可信配置供 HTTPS origin、TLS key/cert、E namespace/modes/reviewed runtimePin，原 E3.7.6 createPlatformService/createPlatformHttpEndpoint 原樣組裝；raw /api/platform 優先、無 rewrite、未知拒絕、其餘固定白名單、8KiB header、timeouts、先 drain endpoint 再 close E。沒有 D proxy、actor/session、公開私有 origin、部署 pin 或第二權威。主帳號首頁/獨立登入登記/選街/歸屬及 pending reconcile 真 E API，cookie 不進 JS，明確拒絕不自動重送。E select DTO 不含當前 D world revision，不能以 lifecycleRevision/初始1代正式開店；玩家開店表單與 D owner login bridge 尚待契約，CI fresh world 以原 E/D 測試契約驗證真正 registration wire。新 F exact TLS CA 驗證、Chromium 自簽測試、兩帳隔離、重啟與截圖待原始 CI。保留全部 F128/E/D 原檔與原斷言、歷史紅、有限 F122 pin。
+
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| HTTPS ingress、主帳號、選街/歸屬 | E3.7.6 transport/service | D138 原 factory | F128 exact E | F129 真入口、登入登記/選街/歸屬 | 新 TLS/真E+D wire 待 | 新自簽受控瀏覽器待 | 待 | 待 | 未發布 |
+| 玩家新開店、店主 session | E/D 契約 | 當前 revision/actor bridge 待 | E register/reconcile | 尚未接玩家表單及 D entry | fresh world API test 待，非正式玩家開店 | 待 | 待 | 待 | 未發布 |

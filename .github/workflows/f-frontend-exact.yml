@@ -392,3 +392,32 @@ jobs:
             ${{ runner.temp }}/f128-platform-unit.log
             ${{ runner.temp }}/f128-platform-native.log
           retention-days: 30
+
+  f129-platform-https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F direct TLS and real E platform browser
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          npm install --prefix "$RUNNER_TEMP/f129-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/f129-pw/node_modules/.bin/playwright" install --with-deps chromium
+          F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/f129-pw/node_modules/playwright/index.mjs" F129_VISUAL_DIR="$RUNNER_TEMP/f129-visual" node --test modern/tests/platform/f129-https-platform.mjs | tee "$RUNNER_TEMP/f129-platform.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f129-platform.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f129-platform-https-evidence
+          path: |
+            ${{ runner.temp }}/f129-platform.log
+            ${{ runner.temp }}/f129-visual/*.png
+          retention-days: 30
