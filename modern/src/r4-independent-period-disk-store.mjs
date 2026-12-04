@@ -6,6 +6,7 @@ import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
+import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
 const fail=s=>{throw new RangeError('R4 source file generation: '+s)};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -15,10 +16,14 @@ function syncDir(p){if(process.platform==='win32')return;const fd=fs.openSync(p,
 function layout(world){
   const d=world?.period?.disk;
   if(d?.source!==R4_INDEPENDENT_DISK||Buffer.byteLength(JSON.stringify(d))>100000)fail('bounded source disk required');
+  const multi=world.shops?.length>1;
+  // NOW_TIME can exceed DTlasttime for later registration/repass. Only
+  // complete source replay may establish the exact multi-shop file clocks.
+  if(multi&&!hasReplayVerifiedMultiWorld(world))fail('verified multi-shop history required');
   const out={};
   function collect(prefix,entries,names){
     if(!entries||Object.keys(entries).sort().join(',')!==[...names].sort().join(','))fail('unexpected file layout');
-    for(const n of names){const f=entries[n];if(typeof f?.bytes!=='string'||!Number.isSafeInteger(f.mtime)||f.mtime<0||f.mtime>world.nowSeconds)fail('source file entry');out[prefix+n]=f;}
+    for(const n of names){const f=entries[n];if(typeof f?.bytes!=='string'||!Number.isSafeInteger(f.mtime)||f.mtime<0||(!multi&&f.mtime>world.nowSeconds))fail('source file entry');out[prefix+n]=f;}
   }
   const archive=Object.hasOwn(d.live??{},'log/delete.cgi'),oldArchive=Object.hasOwn(d.live??{},'log/delete-old.cgi');
   if((archive&&world.shops?.length!==0)||(oldArchive&&!archive))fail('closed archive layout');

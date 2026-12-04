@@ -49,7 +49,7 @@ function verifiedCheckpoint(raw,historyReplay,proof,generation){
   const world=validateMemoryWorld(raw);
   const verified=historyReplay.verify({world,proof,generation});
   if(encodeMemorySnapshot(verified)!==encodeMemorySnapshot(world))fail('source history returned a different world');
-  return world;
+  return verified;
 }
 function sourceFile(dir,name){
   return path.join(dir,name);
@@ -249,7 +249,12 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     assertAccountPublicationCertain();
     safeInt(expectedGeneration,'expected save generation');
     prepareRecord(world,{generation:expectedGeneration+1,careerProof,ownerCredentials,ownerDirectory});
-    historyReplay?.periodDiskStore?.stage(world);
+    if(historyReplay?.periodDiskStore){
+      // A multi-shop preflight must not stage clocks before the same exact
+      // source replay used on save/load; legacy single-shop behavior stays.
+      const staged=world.shops.length>1?verifiedCheckpoint(world,historyReplay,careerProof,expectedGeneration+1):world;
+      historyReplay.periodDiskStore.stage(staged);
+    }
     return true;
   }
   function save(raw,{expectedGeneration,careerProof=null,ownerCredentials,ownerDirectory}){

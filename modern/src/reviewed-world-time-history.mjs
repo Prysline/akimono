@@ -191,7 +191,19 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
   }
   return Object.freeze({nowSeconds:clock,activeShopIds:Object.freeze([...activeIds].sort((a,b)=>a-b))});
 }
-export function verifyReviewedWorldHistory(args){return verifyReviewedHistorySegment(args);}
+// Ephemeral evidence for the exact object returned by complete source replay.
+// Not a save authority, a caller-selected clock ceiling, or a persisted flag.
+const replayVerifiedMultiWorlds=new WeakMap();
+export function hasReplayVerifiedMultiWorld(world){
+  const wire=replayVerifiedMultiWorlds.get(world);
+  return wire!==undefined&&wire===digest(encodeMemorySnapshot(world));
+}
+export function verifyReviewedWorldHistory(args){
+  const world=verifyReviewedHistorySegment(args);
+  if(args.streetModule.reviewedAccountRegistration===true&&args.streetModule.reviewedCrossPeriod===true&&world.shops.length>1)
+    replayVerifiedMultiWorlds.set(world,digest(encodeMemorySnapshot(world)));
+  return world;
+}
 // Walk decreasing authenticated revisions before replaying forward. Same
 // shop count is permitted only for the reviewed login and repass commands.
 // The private ready flag is never accepted through the public verifier.

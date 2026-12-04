@@ -744,6 +744,15 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.equal(await verifyOwnerCredential({record,binding,password:'pw_'+i}),true);
    const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
    credentials=[...credentials,record];proof=appendReviewedWorldHistory({proof,before,command:planned.command,result,...p});
+   if(i>0){
+     assert.throws(()=>periodDiskStore.stage(structuredClone(result.world)),/verified multi-shop history required/);
+     assert.throws(()=>periodDiskStore.verify(structuredClone(result.world)),/verified multi-shop history required/);
+     const forged=structuredClone(result.world);forged.period.disk.backup['play.cgi'].mtime++;
+     const options={expectedGeneration:generation,careerProof:proof,ownerCredentials:credentials,ownerDirectory:records};
+     assert.throws(()=>store.preflight(forged,options),/full replayed WorldState/);
+     assert.equal(store.loadCommittedAccountState().generation,generation);
+     assert.equal(store.preflight(result.world,options),true);
+   }
    save(result.world);
    const actor={...binding,revision:result.world.revision};
    const login=planPrivateOwnerLogin({reviewed:loginReview,world:result.world,ownerDirectory:records,actor,client:{ip:'192.0.2.'+(i+10),userAgent:'source owner '+i,mobile:false}});
