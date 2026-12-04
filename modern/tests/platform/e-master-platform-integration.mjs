@@ -19,7 +19,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const other={loginName:'mastertwo',password:'controlled other password 456'};
  const client={ip:'127.0.0.1',userAgent:'E3.7 trusted test transport',mobile:false};
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
- function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin})}
+ let sourceStreetBindings=[];
+ function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,sourceStreetBindings})}
  let platform=open('create');
  t.after(async()=>{try{for(const h of handles)await h.close();platform.close()}finally{await rm(root,{recursive:true,force:true})}});
  const account=await platform.registerMaster(credentials),peer=await platform.registerMaster(other);
@@ -59,7 +60,15 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.ok(!rawMaster.includes(secret));assert.ok(!rawBinding.includes(secret));
  }
  for(const h of handles)await h.close();
- platform.close();platform=open('open');
+ assert.throws(()=>platform.readSourceStreetIdentity(admin,a),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ platform.close();
+ // Explicit reviewed fixture SCRIPT_NAME bindings, not modern IDs or URLs.
+ sourceStreetBindings=[{...a,worldId:ra.worldId,scriptName:'/game/old_a/main.cgi'},{...b,worldId:rb.worldId,scriptName:'/game/old_b/main.cgi'}];
+ platform=open('open');
+ for(const [s,r,code] of [[a,ra,'old_a'],[b,rb,'old_b']]){
+  assert.deepEqual(platform.readSourceStreetIdentity(admin,s),{...s,worldId:r.worldId,ruleModuleId:'standard-street',lifecycleRevision:1,sourceStreetCode:code});
+  assert.throws(()=>platform.readSourceStreetIdentity(login.token,s),{code:'PLATFORM_ADMIN_REQUIRED'});
+ }
  assert.equal(platform.readMaster(login.token),null);assert.equal(platform.readMaster(peerLogin.token),null);
  const fresh=await platform.loginMaster(credentials),freshPeer=await platform.loginMaster(other);
  assert.equal(fresh.accountId,account.accountId);assert.equal(freshPeer.accountId,peer.accountId);

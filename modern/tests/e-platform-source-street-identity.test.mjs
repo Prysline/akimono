@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSourceStreetIdentityReader} from '../src/platform/source-street-identity.mjs';
+const a={operatingStreetId:'street-a',worldId:'11111111-1111-4111-8111-111111111111',scriptName:'/game/old_a/main.cgi'};
+const b={operatingStreetId:'street-b',worldId:'22222222-2222-4222-8222-222222222222',scriptName:'/game/old_b/main.cgi'};
+const active=({operatingStreetId,worldId})=>({operatingStreetId,worldId,ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',state:'active',lifecycleRevision:1});
+const select=({operatingStreetId})=>({operatingStreetId});
+test('E source identity: explicit original SCRIPT_NAME is bound to actual world, not rule or modern street',()=>{
+ const config=[{...a},{...b}],rows=new Map([[a.operatingStreetId,active(a)],[b.operatingStreetId,active(b)]]);
+ const reader=createSourceStreetIdentityReader({bindings:config,readActiveStreet:id=>rows.get(id)});
+ config[0].scriptName='/game/forged/main.cgi';config.length=0;
+ assert.deepEqual(reader.read(select(a)),{...select(a),worldId:a.worldId,ruleModuleId:'standard-street',lifecycleRevision:1,sourceStreetCode:'old_a'});
+ assert.equal(reader.read(select(b)).sourceStreetCode,'old_b');
+ assert.ok(Object.isFrozen(reader.read(select(a))));
+ assert.throws(()=>reader.read({...select(a),sourceStreetCode:'forged'}),{code:'INVALID_STREET_SELECTION'});
+ rows.set(a.operatingStreetId,{...active(a),worldId:b.worldId});
+ assert.throws(()=>reader.read(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+ assert.equal(reader.read(select(b)).sourceStreetCode,'old_b');
+ rows.delete(a.operatingStreetId);
+ assert.throws(()=>reader.read(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+});
+test('E source identity: unknown bindings and duplicate code/world/street fail closed',()=>{
+ const readActiveStreet=()=>active(a);
+ const setup=bindings=>createSourceStreetIdentityReader({bindings,readActiveStreet});
+ assert.throws(()=>setup([]).read(select(a)),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ for(const row of [{...b,scriptName:a.scriptName},{...b,worldId:a.worldId},{...b,operatingStreetId:a.operatingStreetId}])
+  assert.throws(()=>setup([a,row]),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+ for(const scriptName of ['../old_a/main.cgi','/game/../old_a/main.cgi','/game/old-a/main.cgi','/game/old_a/main.cgi?x=1','/game/old_a/main.cgi\n'])
+  assert.throws(()=>setup([{...a,scriptName}]),{code:'INVALID_SOURCE_STREET_BINDINGS'});
+ const asyncReader=createSourceStreetIdentityReader({bindings:[a],readActiveStreet:async()=>active(a)});
+ assert.throws(()=>asyncReader.read(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+});
