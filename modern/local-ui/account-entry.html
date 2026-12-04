@@ -27,7 +27,7 @@
 <span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅配］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［私訊］</button></span>
 </nav>
 <div id="account-owner-header" hidden>
-<div class="status-scroll"><table class="status-table" aria-label="店家簡要資訊"><tbody><tr><th scope="row">店名</th><td id="account-status-shop"></td><th scope="row">資金</th><td id="account-status-money"></td><th scope="row">行動時間</th><td id="account-status-time"></td></tr></tbody></table></div>
+<div class="status-scroll"><table class="status-table" aria-label="店家簡要資訊"><tbody><tr><th id="account-status-rank-label" scope="row" hidden>RANK</th><td id="account-status-rank" hidden></td><th scope="row">店名</th><td id="account-status-shop"></td><th id="account-status-point-label" scope="row" hidden>點數</th><td id="account-status-point" hidden></td><th scope="row">資金</th><td id="account-status-money"></td><th scope="row">行動時間</th><td id="account-status-time"></td></tr></tbody></table></div>
 <div class="account-owner-toolbar"><span id="account-page-location" aria-live="polite">自店 &gt; 店內</span><button id="account-owner-home" type="button" class="text-link">［返回店內］</button><button id="account-logout" type="button" disabled>LogOut</button></div>
 </div>
 </header>
@@ -142,7 +142,7 @@
 </form>
 </section></div>
 <div data-account-page="market"><section id="account-market" hidden><h3 class="section-title">● 市場</h3><div id="account-market-rows"></div></section></div>
-<div data-account-page="stock"><section id="account-warehouse" hidden><h3 class="section-title">● 倉庫</h3><button id="account-use-open" type="button" hidden>物品使用</button><div id="account-warehouse-rows"></div></section></div>
+<div data-account-page="stock"><section id="account-warehouse" hidden><h3 id="account-warehouse-layout" class="section-title">● 倉庫</h3><button id="account-use-open" type="button" hidden>物品使用</button><div id="account-warehouse-rows"></div></section></div>
 <div data-account-page="use"><section id="account-use-result" hidden aria-live="polite"></section>
 <section id="account-use" hidden><h3 class="section-title">● 物品使用</h3><button id="account-use-back" type="button" hidden>返回倉庫</button><div id="account-use-rows"></div></section></div>
 <div data-account-page="item"><section id="account-item-detail" class="account-full-item-detail" hidden></section></div>

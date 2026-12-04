@@ -55,3 +55,14 @@ test('F41 source pin independently hashes normalized source bytes',()=>{
  const dsl=readFileSync(new URL('../../custom/inc-item-data.cgi',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(dsl)+'\0').update(dsl).digest('hex'),'7a18185e98b32aee82ca1ce30d6f3c395157dbcb');
 });
+
+test('F147 full source warehouse retains only exact supply graph segments, rejects tampered assets/width and keeps legacy rows unchanged',async()=>{
+ const graphDisplay={text:'不足  100%',segments:[{kind:'image',asset:'r.gif',width:50,height:12},{kind:'text',text:' 不足 '},{kind:'image',asset:'t.gif',width:50,height:12}]};
+ const fullRow={...row,name:'地圖',experiencePercent:2,shelfListings:[{shelf:0,number:1,price:10000}],itemLink:{kind:'item',no:9,bk:'s'},supplyPoint:10,graph:{type:2,left:0,bar:50,right:50},graphDisplay};
+ let candidate=fullRow;
+ const api=createAccountEntryClient(async()=>response(200,{ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:shop.time+43200,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},warehouse:{source:'r4-frozen-owner-warehouse.v1',shopId:100,mobile:false,tp:0,blocked:false,types,rows:[candidate],storageRows:[],retailRows:[candidate]}}));
+ assert.deepEqual((await api.commerce()).warehouse.rows[0].graphDisplay,graphDisplay);
+ for(const altered of [{...graphDisplay,segments:[{...graphDisplay.segments[0],asset:'../../private'},...graphDisplay.segments.slice(1)]},{...graphDisplay,segments:[{...graphDisplay.segments[0],width:51},...graphDisplay.segments.slice(1)]}]){
+  candidate={...fullRow,graphDisplay:altered};assert.equal((await api.commerce()).warehouse,null);
+ }
+});

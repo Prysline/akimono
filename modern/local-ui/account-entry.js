@@ -130,7 +130,7 @@ function mountAccountItemArt(){
   const id=Number(parent.dataset.accountItemId);
   if(!Number.isSafeInteger(id)||id<1||id>79||parent.querySelector('.account-item-art'))continue;
   const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
-  icon.src='/assets/image/item-no-'+id+'.png';parent.prepend(icon);
+  icon.src='/assets/image/item-no-'+id+'.png';(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
  }
 }
 // Frozen core-inc-main.cgi DevelopImage: visual count only, not a game effect.
@@ -147,6 +147,8 @@ function openAccountSceneDetail(commerce,itemId){
  if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||!accountSceneDetail(commerce,itemId))return;
  const wh=$('account-warehouse-rows');warehouseType=0;
  renderWarehouseRows(commerce,wh,commerce.showcase?.rows??[]);
+ const direct=wh.querySelector('[data-account-item-id="'+itemId+'"] button.account-native-item-link');
+ if(direct){selectOwnerPage('stock');paint();direct.click();return;}
  const detail=wh.querySelector('[data-account-item-id="'+itemId+'"] details');
  if(!detail)return;
  selectOwnerPage('stock');paint();detail.open=true;
@@ -172,6 +174,7 @@ function renderAccountScene(commerce){
  sceneCommerce=commerce;renderAccountIdentityArtwork(commerce);
  const title=$('account-shop-title');if(title)title.textContent='● '+commerce.shop.shopName+'店鋪';
  const b=commerce.balance,full=b?.source==='r4-frozen-inc-info-owner.v1';
+ for(const [id,value] of [['account-status-rank',full?b.rankPosition:null],['account-status-point',full?b.point:null]]){const el=$(id),label=$(id+'-label');if(el){el.hidden=value===null;el.textContent=value===null?'':String(value);}if(label)label.hidden=value===null;}
  for(const [id,value] of [['account-shop-rank',full?'RANK '+b.rankPosition:null],['account-shop-popularity',full?String(b.rank)+'（來源數值）':null],['account-shop-garbage',full?String(b.garbage)+'（來源數值）':null]]){
   const el=$(id);if(el){el.textContent=value??'';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=value===null;}
  }
@@ -665,7 +668,7 @@ function clearAccountItemPage(){
 }
 // Same validated owner commerce projection as the warehouse. Reuse its exact
 // reviewed forms and navigation, never derive an alternative price or command.
-function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions){
+function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focusTarget=null){
  const panel=$('account-item-detail');
  if(!approvedScene||!panel||mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||commerce.warehouse?.blocked)return;
  if(!commerce.warehouse.rows.includes(row)||!commerce.warehouse.marketItems?.includes(detail)||row.count<=0||row.itemLink===null||
@@ -699,25 +702,28 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions){
  back.addEventListener('click',()=>{
   if(mode!=='owner'||pending||sceneCommerce!==commerce)return;
   selectOwnerPage('stock');paint();
-  sourcePanel.querySelector('summary')?.focus({preventScroll:false});
+  (focusTarget??sourcePanel.querySelector('summary'))?.focus({preventScroll:false});
  });
  panel.append(back);panel.hidden=false;
  selectOwnerPage('item');paint();heading.focus({preventScroll:false});
 }
 function renderWarehouseRows(commerce,wh,shelfRows){
+ const native=Boolean($('account-warehouse-layout'))&&approvedScene;
  wh.replaceChildren();
  const warehouse=commerce.warehouse;
  if(warehouse?.blocked){
   wh.append(element('p','商品埋在垃圾裡，找不到了。請先掃除。'));
  }else if(warehouse){
   for(const storage of [true,false]){
-   wh.append(element('h4',storage?'保管倉庫':'販賣倉庫'));
+   if(native&&!storage){const rule=element('hr');rule.className='account-source-rule';wh.append(rule);}
+   const heading=element('h4',(native?'● ':'')+(storage?'保管倉庫':'販賣倉庫'));if(native)heading.className='account-stock-title';wh.append(heading);
    if(!storage){
     if(!warehouse.types.some(t=>t.id===warehouseType))warehouseType=0;
     const nav=element('nav');nav.className='warehouse-categories';nav.setAttribute('aria-label','販售商品分類');
     for(const t of [{id:0,name:'全'},...warehouse.types]){
      const button=element('button',warehouseType===t.id?'［'+t.name+'］':t.name);button.type='button';button.className='text-link';
      button.setAttribute('aria-pressed',String(warehouseType===t.id));
+     if(native&&t.id){const icon=element('img');icon.src='/assets/image/item-type'+t.id+'.png';icon.alt='';icon.width=16;icon.height=16;button.prepend(icon);}
      button.addEventListener('click',()=>{
       if(mode!=='owner'||pending||revision===null)return;
       warehouseType=t.id;renderWarehouseRows(commerce,wh,shelfRows);paint();
@@ -727,9 +733,8 @@ function renderWarehouseRows(commerce,wh,shelfRows){
    }
    const rows=warehouse.rows.filter(r=>r.storage===storage&&(storage||warehouseType===0||r.typeId===warehouseType));
    if(!rows.length){wh.append(element('p','沒有庫存紀錄'));continue;}
-   const headers=['名稱','標準價格','維持費','數量／最大','熟練'];
-   if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');
-   headers.push('操作');
+   const headers=native?(storage?['名稱','標準價格','維護費','數量／最多','熟練']:['名稱','標準價格','維護費','數量／最大','銷售數／前期','熟練','展示','市價','供需平衡']):['名稱','標準價格','維持費','數量／最大','熟練'];
+   if(!native){if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');headers.push('操作');}
    const cells=rows.map(r=>{
     const name=r.name??sourceItemName(r.itemId),actions=element('div');
     const renderActions=target=>{
@@ -737,7 +742,7 @@ function renderWarehouseRows(commerce,wh,shelfRows){
      if(r.count>0&&discard)commerceForm(target,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options});
      if(!storage&&r.count>0&&shelfRows.length)shelfForm(target,r,shelfRows);
     };
-    renderActions(actions);
+    if(!native)renderActions(actions);
     const detail=warehouse.marketItems?.find(m=>m.itemId===r.itemId&&m.count===r.count&&m.storage===r.storage);
     const nameCell=element('span',name);nameCell.setAttribute('data-account-item-id',String(r.itemId));
     if(r.count>0&&detail&&(!Object.hasOwn(r,'itemLink')||r.itemLink!==null)){
@@ -756,18 +761,41 @@ function renderWarehouseRows(commerce,wh,shelfRows){
      }
      const warning={'not-listable':'此商品無法販售。','no-sales':'此商品即使陳列也不會售出。','rare-sales':'此商品即使陳列也幾乎不會售出。'}[detail.saleWarning];
      if(warning)panel.append(element('p',warning));
-     if($('account-item-detail')){
-      const full=element('button','完整商品詳細');full.type='button';full.className='account-full-item-link';
-      full.hidden=!approvedScene;full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel,renderActions));panel.append(full);
+     if(native){
+      const full=element('button',name);full.type='button';full.className='account-full-item-link account-native-item-link text-link';
+      full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel,renderActions,full));
+      nameCell.replaceChildren(full);
+     }else{
+      if($('account-item-detail')){
+       const full=element('button','完整商品詳細');full.type='button';full.className='account-full-item-link';
+       full.hidden=!approvedScene;full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel,renderActions));panel.append(full);
+      }
+      nameCell.replaceChildren(panel);
      }
-     nameCell.replaceChildren(panel);
+    }else if(native){
+     // Unknown detail cannot become an invented detail page; preserve any
+     // separately reviewed discard/showcase action in a compact fallback.
+     renderActions(actions);
+     if(actions.childElementCount){const fallback=element('details');fallback.append(element('summary','操作'),actions);nameCell.append(fallback);}
     }
     const xp=Object.hasOwn(r,'experiencePercent')?r.experiencePercent:(r.experience?Math.trunc(r.experience/10):null);
     const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,xp===null?'':xp+'%'];
-    if(!storage)result.push(r.soldToday+'／'+r.soldYesterday,(r.shelfListings??shelfRows.filter(s=>s.itemId===r.itemId)).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—',moneyText(r.marketPrice),r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%'));
-    return [...result,actions];
+    if(!storage){
+     const listings=(r.shelfListings??shelfRows.filter(s=>s.itemId===r.itemId)).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—';
+     let balance=r.balance.label+(r.balance.percent===null?'':' '+r.balance.percent+'%');
+     if(native&&r.graphDisplay){
+      const graph=element('span');graph.className='source-market-graph';graph.setAttribute('aria-label',r.graphDisplay.text);
+      for(const seg of r.graphDisplay.segments){if(seg.kind==='text')graph.append(element('span',seg.text));else{const img=element('img');img.src='/assets/image/'+seg.asset;img.width=Math.max(0,seg.width);img.height=seg.height;img.alt='';graph.append(img);}}
+      balance=graph;
+     }
+     if(native)result.splice(4,0,r.soldToday+'／'+r.soldYesterday);
+     else result.push(r.soldToday+'／'+r.soldYesterday);
+     result.push(listings,moneyText(r.marketPrice),balance);
+    }
+    return native?result:[...result,actions];
    });
-   tableRows(wh,headers,cells);
+   if(native){const wrap=element('div');wrap.className='account-stock-table-scroll';tableRows(wrap,headers,cells);wh.append(wrap);}
+   else tableRows(wh,headers,cells);
   }
  }
 }
@@ -877,7 +905,8 @@ function hideOwner(){
  const title=$('account-shop-title');if(title)title.textContent='● 店內';const shelfTitle=$('account-shop-shelf-title');if(shelfTitle)shelfTitle.textContent='● 展示架';
  sceneCommerce=null;for(const id of ['account-scene-items','account-scene-gold','account-scene-bags'])$(id)?.replaceChildren();
  if($('account-scene-bags'))$('account-scene-bags').hidden=true;
- for(const id of ['account-status-shop','account-status-money','account-status-time'])if($(id))$(id).textContent='';
+ for(const id of ['account-status-shop','account-status-money','account-status-time','account-status-rank','account-status-point'])if($(id))$(id).textContent='';
+ for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
  streetListsRequest++;palaceRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
  for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}

@@ -688,3 +688,25 @@ body[data-account-native="1"] .account-new-form label{display:grid;grid-template
 body[data-account-native="1"] .account-new-form label input,body[data-account-native="1"] .account-new-form label select{width:100%;min-width:0}
 body[data-account-native="1"] .account-new-form button[type="submit"]{justify-self:center;min-width:92px}
 @media(max-width:640px){#account-guest-heading nav button{min-height:40px}body[data-account-native="1"] .account-home-login input{min-height:44px}body[data-account-native="1"] .account-home-login button,body[data-account-native="1"] .account-new-form button,body[data-account-native="1"] .account-new-form input,body[data-account-native="1"] .account-new-form select,#account-register-back{min-height:44px}body[data-account-native="1"] .account-home-login label{width:min(100%,310px);justify-content:space-between}body[data-account-native="1"] .account-home-login input{width:72%}.account-new-guide{font-size:13px}}
+
+/* F147 — stock.html/stock-empty.html: two source tables, compact status and
+ * item names as direct detail links. Operations live on the real detail page. */
+body[data-account-native="1"]:has([data-account-page="stock"]:not([hidden])) .shell{width:min(100%,860px)}
+body[data-account-native="1"] #account-warehouse-layout{display:none}
+body[data-account-native="1"] #account-warehouse{text-align:center;overflow:visible}
+body[data-account-native="1"] #account-warehouse-rows{min-width:0;max-width:100%;text-align:center}
+body[data-account-native="1"] #account-owner-header .status-table{border-spacing:2px;background:#b8ad9d}
+body[data-account-native="1"] #account-owner-header .status-table th{background:#F0E9DB;color:#302D28}
+body[data-account-native="1"] #account-owner-header .status-table td{background:#F0E9DB;color:#302D28}
+.account-stock-title{font-size:15px;font-weight:400;text-align:center;margin:16px 0}
+.account-stock-table-scroll{max-width:100%;overflow-x:auto;margin:0 auto 8px}
+.account-stock-table-scroll table{max-width:none;font-size:13px;border-spacing:2px;white-space:nowrap}
+.account-stock-table-scroll th{background:#4D5B42;color:#f2eadd;font-weight:400;text-align:left;padding:4px 6px}
+.account-stock-table-scroll td{padding:3px 6px}
+.account-stock-table-scroll .account-native-item-link{display:inline-flex;align-items:center;gap:4px;min-height:32px;text-align:left;white-space:nowrap;color:#4D5B42}
+.account-stock-table-scroll .account-native-item-link .account-item-art{margin:0;flex:none}
+.account-stock-table-scroll .source-market-graph{display:inline-flex;align-items:center;gap:0;white-space:nowrap}
+#account-warehouse-rows .warehouse-categories button{display:inline-flex;align-items:center;gap:3px;color:#4D5B42}
+#account-warehouse-rows .warehouse-categories img{image-rendering:pixelated;object-fit:contain}
+#account-warehouse-rows .warehouse-categories button[aria-pressed="true"]{background:#ECE3D4}
+@media(max-width:640px){.account-stock-table-scroll .account-native-item-link,#account-warehouse-rows .warehouse-categories button{min-height:44px}.account-stock-table-scroll{max-width:100%}.account-stock-table-scroll table{font-size:13px}}
