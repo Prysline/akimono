@@ -14,6 +14,10 @@ import {R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const MAX_REVIEWED_HISTORY_COMMANDS=128;
 export const MAX_REVIEWED_HISTORY_WIRE_BYTES=500000;
+// A separate resource ceiling for exact multi-store retained replay. This
+// is not a source clock rule or permission to trust a signed multi-store
+// anchor alone. Publication remains gated until long-chain review closes.
+export const MAX_MULTI_RETAINED_SEGMENTS=128;
 const fail=s=>{throw new RangeError('R4 B43 time history: '+s)};
 const digest=s=>createHash('sha256').update(s,'utf8').digest('hex');
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
@@ -100,6 +104,11 @@ function laterRegistrationClock({clock,activeIds,command,streetModule}){
   return projectRegistrationClock({lasttime:clock,activeShopCount:activeIds.size,observedAtSeconds:command.observedAtSeconds}).lasttimeSeconds;
 }
 function ordinaryHistoryClock({before,command,after,streetModule}){
+  if(command.kind==='owner-login'&&before.shops.length>1){
+    if(streetModule?.reviewedOwnerLogin!==true||!before.shops.some(s=>s.id===command.shopId&&s.status===1)||
+       encodeMemorySnapshot({...before,revision:after.revision})!==encodeMemorySnapshot(after))fail('multi-shop login must preserve source state');
+    return before.nowSeconds;
+  }
   if(command.kind!=='register-owner'||before.shops.length===0)return firstRegistrationClock({world:before,command});
   const activeIds=new Set(before.shops.map(s=>s.id));
   if(activeIds.size!==before.shops.length||before.shops.some(s=>s.status!==1))fail('invalid active shop lineage');
@@ -148,8 +157,9 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
     activeIds.add(shop.id);
   }
   for(const entry of commands){
-    if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner')
-      fail('multi-shop non-registration history not reviewed');
+    if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner'&&
+       !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId)))
+      fail('multi-shop ordinary history not reviewed');
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
       clock+=entry.exactSeconds??entry.minutes*60;
@@ -173,7 +183,29 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
   }
   return Object.freeze({nowSeconds:clock,activeShopIds:Object.freeze([...activeIds].sort((a,b)=>a-b))});
 }
-export function verifyReviewedWorldHistory({world,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore=null,generation=null}){
+export function verifyReviewedWorldHistory(args){return verifyReviewedHistorySegment(args);}
+// Walk decreasing authenticated revisions before replaying forward. Same
+// shop count is permitted only for the exact read-only login command.
+// The private ready flag is never accepted through the public verifier.
+function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore,generation}){
+  checkpointStore.verifyChain(proof,generation);
+  const segments=[];
+  let cursor=proof,target=anchor,ceiling=generation;
+  while(cursor.anchorKind==='checkpoint'&&target.shops.length>1){
+    if(segments.length>=MAX_MULTI_RETAINED_SEGMENTS)fail('bounded multi-shop retained history exhausted');
+    const prefix=checkpointStore.openPrefix(cursor,ceiling);
+    withinBounds(prefix);
+    const prior=decodeMemorySnapshot(prefix.anchor);
+    if(prior.shops.length>target.shops.length||
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>c.kind!=='owner-login')))fail('unreviewed multi-shop checkpoint lineage');
+    segments.push({world:target,proof:prefix});
+    cursor=prefix;target=prior;ceiling=null;
+  }
+  for(let i=segments.length-1;i>=0;i--){
+    verifyReviewedHistorySegment({...segments[i],streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore},i!==segments.length-1);
+  }
+}
+function verifyReviewedHistorySegment({world,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore=null,generation=null},verifiedMultiAnchor=false){
   withinBounds(proof);
   if(streetModule.reviewedNormalTime!==true)fail('reviewed runtime state required');
   const multi=streetModule.reviewedAccountRegistration===true&&streetModule.reviewedCrossPeriod===true&&world.shops.length>1;
@@ -195,15 +227,11 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
   }else{
     if(!checkpointStore)fail('authenticated checkpoint verifier required');
     if(streetModule.reviewedCrossPeriod===true&&streetModule.reviewedAccountRegistration===true&&anchor.shops.length>1){
-      // Keep the same authenticated checkpoint store and retained prefix.
-      // For the new multi-store scope, prove exact file lineage again,
-      // including pre-registration backups and rotated log mtimes.
-      checkpointStore.verifyChain(proof,generation);
-      const prefix=checkpointStore.openPrefix(proof,generation);
-      const prior=decodeMemorySnapshot(prefix.anchor);
-      if(prior.shops.length>=anchor.shops.length)fail('multi-shop checkpoint must add a registration');
-      verifyReviewedWorldHistory({world:anchor,proof:prefix,streetModule,createInitialWorld,
-        isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore});
+      // No signature-only admission for a multi-store anchor. The inner
+      // verifier may skip duplicate traversal only after exact prior replay
+      // by the enclosing authenticated walk.
+      if(verifiedMultiAnchor)streetModule.validateReviewedWorldTimeState(anchor);
+      else verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore,generation});
     }else if(streetModule.reviewedCrossPeriod===true)streetModule.authorizeVerifiedCheckpoint({world:anchor,proof,checkpointStore,generation});
     else checkpointStore.verifyChain(proof,generation);
   }

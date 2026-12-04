@@ -76,9 +76,11 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   // Multi-store registration is reviewed through exact successor replay,
   // never through a caller-selected upper bound for disk mtimes.
   const multiRegistration=world=>world.shops.length>1;
-  function requireRegistrationOnly(world,command){
-    if(multiRegistration(world)&&command?.kind!=='register-owner')
-      fail('multi-shop non-registration command not reviewed');
+  const reviewedMultiCommand=command=>command?.kind==='register-owner'||
+    (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login');
+  function requireReviewedMultiCommand(world,command){
+    if(multiRegistration(world)&&!reviewedMultiCommand(command))
+      fail('multi-shop ordinary command not reviewed');
   }
   function validateShape(world){
     if(world?.schema!==PERIOD_WORLD_SCHEMA||world.streetId!==street.id||world.events!==null||
@@ -190,7 +192,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){
       validate(before);
-      requireRegistrationOnly(before,command);
+      requireReviewedMultiCommand(before,command);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
       if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)))fail('unreviewed independent ordinary command');
       return disk.finalize({before,command,applied});
@@ -204,14 +206,14 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       if(!isReviewedHistoryCheckpointStore(checkpointStore)||proof.anchor!==encodeMemorySnapshot(world))fail('authenticated checkpoint anchor required');
       checkpointStore.verifyChain(proof,generation);
       // A multi-store anchor is not admitted by a signature alone. The
-      // history verifier must replay the retained registration prefix.
+      // history verifier must replay the retained source command prefix.
       validate(world);remember(world);
     }}:{}),
     apply({world,command}){
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return propose(world,command);
       if(!enabledKinds.includes(command.kind))fail('legacy or internal fixture cannot enter reviewed normal-time runtime');
       validate(world);
-      requireRegistrationOnly(world,command);
+      requireReviewedMultiCommand(world,command);
       if(disk&&command.kind==='reviewed-sparse-all-plus')fail('isolated PLUS fixture cannot enter crossing runtime');
       return street.apply({world,command});
     },
@@ -222,9 +224,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         if(command!==null||!same({...before,revision:after.revision},after))fail('initial validation must not alter source state');
         return true;
       }
-      requireRegistrationOnly(before,command);
+      requireReviewedMultiCommand(before,command);
       if(multiRegistration(after)){
-        if(!disk||!stableAccount||command?.kind!=='register-owner')fail('unreviewed multi-shop successor');
+        if(!disk||!stableAccount||!reviewedMultiCommand(command))fail('unreviewed multi-shop successor');
         // Only structural validation here. The exact disk projection and
         // full successor comparison below are the sole new provenance path.
         validateShape(after);

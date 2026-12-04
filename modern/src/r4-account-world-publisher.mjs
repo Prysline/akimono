@@ -495,6 +495,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    if(world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!s)return deny('OWNER_SESSION_DENIED');
     // Explicit DTO, never return world, private index, credentials, disk or raw shop.
@@ -538,6 +539,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!loginReview||!isVerifiedOwnerLoginTicket(ticket))return deny('OWNER_LOGIN_DENIED');
     const current=read();
     if(encodeMemorySnapshot(current)!==encodeMemorySnapshot(ticket.world))return deny('REVISION_CONFLICT');
+    // The reviewed source-core login is not yet a published multi-owner
+    // session/commerce contract. Keep the product boundary closed.
+    if(current.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const actor=ticket.binding;
     if(!ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_LOGIN_DENIED');
     let planned;

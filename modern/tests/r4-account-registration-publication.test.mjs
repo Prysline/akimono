@@ -634,8 +634,12 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
    worlds.push(result.world);commands.push(command);
  }
  const world=repository.read();
- const unreviewed=executeMemoryCommand({repository,streetModule,command:{kind:'owner-login',expectedRevision:world.revision,shopId:100}});
+ const unreviewed=executeMemoryCommand({repository,streetModule,command:{kind:'change-owner-password',expectedRevision:world.revision,shopId:100}});
  assert.equal(unreviewed.ok,false);assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
+ for(const wrong of [{kind:'owner-login',expectedRevision:world.revision,shopId:999},{kind:'owner-login',expectedRevision:world.revision,shopId:101,actor:100}]){
+   assert.equal(executeMemoryCommand({repository,streetModule,command:wrong}).ok,false);
+   assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
+ }
  assert.throws(()=>createSourceReviewedMemoryWorldAdapter({initialWorld:world,streetModule:policy().streetModule}),/provenance/);
  assert.throws(()=>policy().streetModule.readReviewedLifecycleHeader(world),/provenance/);
  assert.equal(encodeMemorySnapshot(verifyReviewedWorldHistory({world,proof,...policy()})),encodeMemorySnapshot(world));
@@ -658,6 +662,32 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
  assert.throws(()=>verifyReviewedWorldHistory({world,proof:{...wrong,commands:[commands[2]]},...policy(),checkpointStore,generation:4}),/full replayed WorldState/);
  const invalid=structuredClone(continued);invalid.checkpoint.mac='0'.repeat(64);
  assert.throws(()=>verifyReviewedWorldHistory({world,proof:invalid,...policy(),checkpointStore,generation:4}),/authentication failed/);
+ // D151: same-count authenticated history after a real read-only core
+ // login. Every source file, shop, market, and clock remains unchanged.
+ const thirdCompact=checkpointStore.sealVerified({world,anchor:encodeMemorySnapshot(world),proof:continued,generation:4});
+ let loginProof=thirdCompact;
+ for(const shopId of [101,100,102]){
+   const before=repository.read(),command={kind:'owner-login',expectedRevision:before.revision,shopId};
+   const result=executeMemoryCommand({repository,streetModule,command});
+   assert.equal(result.ok,true,JSON.stringify(result.details));assert.equal(result.code,'COMMITTED');
+   assert.deepEqual(result.details,{action:'owner-login',shopId});
+   assert.equal(encodeMemorySnapshot(result.world),encodeMemorySnapshot({...before,revision:before.revision+1}));
+   assert.equal(executeMemoryCommand({repository,streetModule,command}).code,'REVISION_CONFLICT');
+   loginProof=appendReviewedWorldHistory({proof:loginProof,before,command,result,...p});
+ }
+ const logged=repository.read();
+ verifyReviewedWorldHistory({world:logged,proof:loginProof,...policy(),checkpointStore,generation:7});
+ const loginCompact=checkpointStore.sealVerified({world:logged,anchor:encodeMemorySnapshot(logged),proof:loginProof,generation:7});
+ const nextLogin={kind:'owner-login',expectedRevision:logged.revision,shopId:101};
+ const next=executeMemoryCommand({repository,streetModule,command:nextLogin});
+ assert.equal(next.ok,true,JSON.stringify(next.details));
+ const nextProof=appendReviewedWorldHistory({proof:loginCompact,before:logged,command:nextLogin,result:next,...p});
+ verifyReviewedWorldHistory({world:next.world,proof:nextProof,...policy(),checkpointStore,generation:8});
+ const nextCompact=checkpointStore.sealVerified({world:next.world,anchor:encodeMemorySnapshot(next.world),proof:nextProof,generation:8});
+ assert.equal(encodeMemorySnapshot(verifyReviewedWorldHistory({world:next.world,proof:nextCompact,...policy(),checkpointStore,generation:9})),encodeMemorySnapshot(next.world));
+ const fakeLoginAnchor=structuredClone(logged);fakeLoginAnchor.period.disk.backup['play.cgi'].mtime++;
+ const fakeLoginCheckpoint=checkpointStore.sealVerified({world:fakeLoginAnchor,anchor:encodeMemorySnapshot(fakeLoginAnchor),proof:loginProof,generation:7});
+ assert.throws(()=>verifyReviewedWorldHistory({world:fakeLoginAnchor,proof:fakeLoginCheckpoint,...policy(),checkpointStore,generation:8}),/full replayed WorldState/);
  // No account credentials/session or durable account publication is
  // manufactured by this controlled source-core/history test.
 });

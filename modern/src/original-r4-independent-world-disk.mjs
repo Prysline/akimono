@@ -157,14 +157,16 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   }
   function validate(world){return validateDisk(world);}
   function finalize({before,command,applied,logRows=[]}){
-    if(before.shops.length>1&&command.kind!=='register-owner')fail('multi-shop ordinary disk command not reviewed');
+    if(before.shops.length>1&&(command.kind!=='register-owner'&&
+       !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')))fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
       if(street.reviewedOwnerLogin!==true||!same(applied.shops,before.shops)||
          (applied.market!==undefined&&!same(applied.market,before.market))||
          (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
-         applied.receipt.action!=='owner-login')fail('source login is read-only game state');
+         (applied.nowSeconds!==undefined&&applied.nowSeconds!==before.nowSeconds)||
+         applied.receipt.action!=='owner-login'||applied.receipt.shopId!==command.shopId)fail('source login is read-only game state');
       return {...applied,market:before.market,period:before.period};
     }
     const registration=command.kind==='register-owner';
