@@ -175,8 +175,16 @@ test('E3.7 real master credentials and D managed first registrations survive ind
    const req=httpsRequest({hostname:'127.0.0.1',port:ingress.address().port,servername:'platform.example.test',
     ca:cert,rejectUnauthorized:true,method,path,headers:{Host:host,Origin:origin,'X-Akimono-Csrf':'1',
      ...(session?{Cookie:session}:{}),...(payload?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}:{})}},res=>{
-    const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks)),headers:res.headers,authorized:res.socket.authorized}));res.on('error',reject);
-   });req.on('error',reject);req.end(payload);
+    // IncomingMessage.socket can be detached by the agent before 'end'.
+    // Capture the actual verified TLS socket while the response is attached.
+    const authorized=res.socket?.authorized;
+    const chunks=[];res.on('data',c=>chunks.push(c));res.on('error',reject);
+    res.on('aborted',()=>reject(new Error('TLS response aborted')));
+    res.on('end',()=>{try{
+     assert.equal(authorized,true,'TLS peer must be certificate verified');
+     resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks)),headers:res.headers,authorized});
+    }catch(error){reject(error)}});
+   });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(new Error('TLS request timeout')));req.end(payload);
   });
   assert.deepEqual((await tlsCall('GET','/health')).body,{nonPlatform:true});
   assert.equal((await tlsCall('GET','/api/platform?unknown')).status,404);
