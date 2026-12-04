@@ -346,12 +346,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify F tree and selected E3.7.8 closure
+      - name: Verify F tree and selected E3.7.11 closure
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD 'HEAD^{tree}'
-          test "$(git hash-object modern/docs/platform/e3-master-platform-service.md)" = a81f24ac5b8c0d315ec839f50d5f0af21d19320a
+          test "$(git hash-object modern/docs/platform/e3-master-platform-service.md)" = 20c6fc9813b97ca09cb320bedfafc3b5f5cfc6c3
           test "$(git hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
           test "$(git hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
           test "$(git hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
@@ -361,10 +361,10 @@ jobs:
           test "$(git hash-object modern/src/platform/owner-binding-resolver.mjs)" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa
           test "$(git hash-object modern/src/platform/owner-scope.mjs)" = a017a13a5cdd3f28b2b1e8a388a5ec87a3375484
           test "$(git hash-object modern/src/platform/platform-http.mjs)" = a5121953584148d4fa751ff4772777fe553b5569
-          test "$(git hash-object modern/src/platform/platform-service.mjs)" = d7dbd55190794bdc1cd5baa7491f3205c0716978
-          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = c3779795e4bfdae8ce967b0fb45e4362a52f73f3
-          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = 10b3d9816327071871ecf0a4363d3c92cab1b2c4
-          test "$(git hash-object modern/tests/platform/e-master-platform-integration.mjs)" = 9c6ce01ac0add3401a3491c15ca12a3ce4e5aa79
+          test "$(git hash-object modern/src/platform/platform-service.mjs)" = 167f2d666dccb521bbb51a02ca145f815bf1ede1
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = e4679f56c7babc3f9c0221af651f968550975e67
+          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = 1a447fd34cb0be4b4fac3b2dd42a5727f7133077
+          test "$(git hash-object modern/tests/platform/e-master-platform-integration.mjs)" = b1ee83b2f35de9d80ff114e8f2d3605e4f6f2a4e
           test "$(git hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
           test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 88d28376056664032ab16cd7fb86ffdf52211ca4
           test "$(git hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
@@ -380,11 +380,11 @@ jobs:
           test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = a46f7490ccf14543b5ae40cc1cbb6b2c8d63f1f7
           node --version
           perl -v
-      - name: E3.7.8 exact unit, F native managed V2 and master integration
+      - name: E3.7.11 exact unit, F native managed V2 and master integration
         run: |
           set -euo pipefail
           node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"
-          for line in '# tests 75' '# pass 75' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
+          for line in '# tests 79' '# pass 79' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
           node --test modern/tests/platform/e-managed-v2-time.mjs | tee "$RUNNER_TEMP/f128-platform-native.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-native.log"; done
           node --test modern/tests/platform/e-master-platform-integration.mjs | tee "$RUNNER_TEMP/f133-platform-master.log"
@@ -477,11 +477,15 @@ jobs:
           test "$(git hash-object 'modern/tests/r4-dwarf-views-source.test.mjs')" = 97ced3ba5166ceea03a19dd80b98944dd1804768
           test "$(git hash-object 'modern/tests/r4-letter-box-source.test.mjs')" = e015781d59a88787790aa13770111c39487c1a2b
           test "$(git hash-object 'modern/tests/r4-postal-views-source.test.mjs')" = c130078d546b52a22a55261c234984eff931c5da
+          test "$(git hash-object 'modern/src/b-account-dwarf-effect.mjs')" = 1e120bf961f765bd3640a1f941ec6e5933c0ae46
+          test "$(git hash-object 'modern/tests/b32-account-dwarf-effect.test.mjs')" = eb7d7351e462c90f521eb87edb643199afa1e595
+          test "$(git hash-object 'modern/src/b-account-dwarf-http.mjs')" = de40a1e185b1c4d2c665d519dd7921de83b8e2f6
+          test "$(git hash-object 'modern/tests/b33-account-dwarf-http.test.mjs')" = b83a75e2faff6aed194cec6d4fa62b38eb41594c
           node --version
           perl -v
           cd modern
-          node --test tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs | tee "$RUNNER_TEMP/f130-b-source.log"
-          for line in '# tests 31' '# pass 31' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f130-b-source.log"; done
+          node --test tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs tests/b32-account-dwarf-effect.test.mjs tests/b33-account-dwarf-http.test.mjs | tee "$RUNNER_TEMP/f130-b-source.log"
+          for line in '# tests 38' '# pass 38' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f130-b-source.log"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
