@@ -49,7 +49,7 @@ function verifiedCheckpoint(raw,historyReplay,proof,generation){
   const world=validateMemoryWorld(raw);
   const verified=historyReplay.verify({world,proof,generation});
   if(encodeMemorySnapshot(verified)!==encodeMemorySnapshot(world))fail('source history returned a different world');
-  return verified;
+  return world;
 }
 function sourceFile(dir,name){
   return path.join(dir,name);

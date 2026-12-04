@@ -810,6 +810,34 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(readStreet.describeShowcase(detached,{ownerId:101}).rows[0].itemId,1);
  assert.equal(encodeMemorySnapshot(detached),detachedBefore);
  assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
+ // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
+ // with actual source registrations and real credential records, not a fake
+ // row-count world. Only the 49th/50th successors are durably published here.
+ for(let i=3;i<50;i++){
+   const before=repository.read();
+   const h=streetModule.readReviewedLifecycleHeader(before);
+   assert.equal(h.nextid,100+i);assert.equal(h.lasttime,1000000);
+   const planned=plan(before,i);assert.equal(planned.ok,true,JSON.stringify(planned));assert.equal(planned.command.shopId,h.nextid);
+   const binding={worldId:before.worldId,streetId:before.streetId,shopId:planned.command.shopId,ownerName:planned.command.ownerName};
+   const credential=await createOwnerCredentialRecord({newSource:source.newSource,binding,password:'pw_'+i});
+   const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
+   assert.deepEqual(result.world.shops.slice(0,-1),before.shops);assert.equal(result.world.shops.length,i+1);
+   credentials=[...credentials,credential];proof=appendReviewedWorldHistory({proof,before,command:planned.command,result,...p});
+   if(i>=48){
+     assert.equal(streetModule.readReviewedLifecycleHeader(result.world).nextid,101+i);
+     save(result.world);
+   }
+ }
+ const full=repository.read(),fullWire=encodeMemorySnapshot(full),fullGeneration=generation;
+ assert.equal(full.shops.length,50);assert.equal(streetModule.readReviewedLifecycleHeader(full).nextid,150);
+ assert.equal(plan(full,50).code,'REGISTRATION_CAPACITY_FULL');
+ // The Core refuses a forged 51st registration even if admission is bypassed.
+ const overflow={kind:'register-owner',expectedRevision:full.revision,shopId:150,ownerName:'owner50',shopName:'source shop 50',icon:3,sourceIpToken:checkpointStore.accountAddressToken({worldId:full.worldId,streetId:full.streetId,ip:'192.0.2.60'}),observedAtSeconds:1003050};
+ assert.equal(executeMemoryCommand({repository,streetModule,command:overflow}).ok,false);
+ assert.equal(encodeMemorySnapshot(repository.read()),fullWire);
+ const loadedFull=openStore(policy()).loadCommittedAccountState();
+ assert.equal(loadedFull.generation,fullGeneration);assert.equal(encodeMemorySnapshot(loadedFull.world),fullWire);
+ assert.deepEqual(loadedFull.ownerCredentials,credentials);assert.deepEqual(loadedFull.ownerDirectory,records);
  // Real save adapter and HMAC are exercised above; this test is controlled
  // core/private-planner publication, not the still-guarded account publisher.
 });
