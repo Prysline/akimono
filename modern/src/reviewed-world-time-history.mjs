@@ -148,6 +148,8 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
     activeIds.add(shop.id);
   }
   for(const entry of commands){
+    if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner')
+      fail('multi-shop non-registration history not reviewed');
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
       clock+=entry.exactSeconds??entry.minutes*60;
@@ -173,7 +175,11 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
 }
 export function verifyReviewedWorldHistory({world,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore=null,generation=null}){
   withinBounds(proof);
-  if(streetModule.reviewedNormalTime!==true||streetModule.validateReviewedWorldTimeState(world)!==true)fail('reviewed runtime state required');
+  if(streetModule.reviewedNormalTime!==true)fail('reviewed runtime state required');
+  const multi=streetModule.reviewedAccountRegistration===true&&streetModule.reviewedCrossPeriod===true&&world.shops.length>1;
+  // Multi-store disk provenance is established by the exact replay below,
+  // rather than assuming that an untrusted target snapshot is approved.
+  if(!multi&&streetModule.validateReviewedWorldTimeState(world)!==true)fail('reviewed runtime state required');
   const anchor=decodeMemorySnapshot(proof.anchor);
   if(encodeMemorySnapshot(anchor)!==proof.anchor||anchor.worldId!==world.worldId||
      anchor.streetId!==world.streetId||anchor.revision+proof.commands.length!==world.revision)
@@ -188,7 +194,17 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
     if(!initialized.ok||encodeMemorySnapshot(initialized.world)!==proof.anchor)fail('fresh source anchor mismatch');
   }else{
     if(!checkpointStore)fail('authenticated checkpoint verifier required');
-    if(streetModule.reviewedCrossPeriod===true)streetModule.authorizeVerifiedCheckpoint({world:anchor,proof,checkpointStore,generation});
+    if(streetModule.reviewedCrossPeriod===true&&streetModule.reviewedAccountRegistration===true&&anchor.shops.length>1){
+      // Keep the same authenticated checkpoint store and retained prefix.
+      // For the new multi-store scope, prove exact file lineage again,
+      // including pre-registration backups and rotated log mtimes.
+      checkpointStore.verifyChain(proof,generation);
+      const prefix=checkpointStore.openPrefix(proof,generation);
+      const prior=decodeMemorySnapshot(prefix.anchor);
+      if(prior.shops.length>=anchor.shops.length)fail('multi-shop checkpoint must add a registration');
+      verifyReviewedWorldHistory({world:anchor,proof:prefix,streetModule,createInitialWorld,
+        isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore});
+    }else if(streetModule.reviewedCrossPeriod===true)streetModule.authorizeVerifiedCheckpoint({world:anchor,proof,checkpointStore,generation});
     else checkpointStore.verifyChain(proof,generation);
   }
   const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:anchor,streetModule});
@@ -202,6 +218,7 @@ export function verifyReviewedWorldHistory({world,proof,streetModule,createIniti
     }
   }
   if(encodeMemorySnapshot(repository.read())!==encodeMemorySnapshot(world))fail('full replayed WorldState differs from saved checkpoint');
+  if(multi&&streetModule.validateReviewedWorldTimeState(world)!==true)fail('reviewed multi-shop runtime state required');
   return world;
 }
 export function reviewedHistoryLineageCompatible(older,newer,checkpointStore=null){

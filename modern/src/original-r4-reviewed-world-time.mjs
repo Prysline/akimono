@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {firstRegistrationClock} from './original-r4-account-registration-command.mjs';
+import {firstRegistrationClock,registrationCommandClock} from './original-r4-account-registration-command.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 /** Opt-in source-reviewed local normal-time command and exact CAS reviewer.
@@ -72,14 +72,22 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const identity=w=>createHash('sha256').update(encodeMemorySnapshot(w)).digest('hex');
   function remember(w){if(!disk)return;const key=identity(w);approved.delete(key);approved.add(key);if(approved.size>4096)approved.delete(approved.values().next().value);}
   function requireProvenance(w){if(disk&&w.revision!==0&&!approved.has(identity(w)))fail('crossing world has no verified command provenance');}
-  function validate(world){
-    if(world?.schema!==PERIOD_WORLD_SCHEMA||world.streetId!==street.id||world.events!==null||world.shops.length>1)fail('reviewed local one-shop v2 world required');
+  // Multi-store registration is reviewed through exact successor replay,
+  // never through a caller-selected upper bound for disk mtimes.
+  const multiRegistration=world=>world.shops.length>1;
+  function requireRegistrationOnly(world,command){
+    if(multiRegistration(world)&&command?.kind!=='register-owner')
+      fail('multi-shop non-registration command not reviewed');
+  }
+  function validateShape(world){
+    if(world?.schema!==PERIOD_WORLD_SCHEMA||world.streetId!==street.id||world.events!==null||
+       world.shops.length>(stableAccount&&disk?50:1))fail('reviewed local one-shop v2 world required');
     const period=disk?independentCandidateWorld(world).period:world.period;
     if(disk){
       if(world.revision===0&&(world.market!==null||world.shops.length!==0||period.settledCount!==0||world.period.disk!==undefined))fail('revision zero requires fresh source seed');
       if(period.settledCount>0&&world.period.state!==R4_SETTLED_STATE)fail('committed settlement state required');
       if(period.settledCount>0&&(period.lastSettledBoundarySeconds!==Math.floor((world.nowSeconds+10800)/129600)*129600-10800))fail('settled clock lineage');
-      disk.validate(world);
+      if(!multiRegistration(world))disk.validate(world);
     }
     validateR4PreEventPeriod({reviewed:data,period,activeOrder:Object.keys(period.eventState??{}),candidateSettled:Boolean(disk)});
     if(world.market===null){
@@ -103,6 +111,14 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         !Number.isSafeInteger(n)||n<0||n>1000)||Object.values(exp).reduce((a,b)=>a+b,0)>3600)
         fail('ordinary source EXP bounds');
     }
+    return true;
+  }
+  function validate(world){
+    validateShape(world);
+    // The existing canonical digest covers the complete disk envelope,
+    // including every preserved/rotated/copied file and its mtime.
+    // Multi-shop digests are remembered only after exact command replay.
+    if(multiRegistration(world))requireProvenance(world);
     return true;
   }
   function propose(world,command){
@@ -173,6 +189,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){
       validate(before);
+      requireRegistrationOnly(before,command);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
       if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)))fail('unreviewed independent ordinary command');
       return disk.finalize({before,command,applied});
@@ -184,12 +201,16 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }}:{}),
     ...(disk?{authorizeVerifiedCheckpoint({world,proof,checkpointStore,generation}){
       if(!isReviewedHistoryCheckpointStore(checkpointStore)||proof.anchor!==encodeMemorySnapshot(world))fail('authenticated checkpoint anchor required');
-      checkpointStore.verifyChain(proof,generation);validate(world);remember(world);
+      checkpointStore.verifyChain(proof,generation);
+      // A multi-store anchor is not admitted by a signature alone. The
+      // history verifier must replay the retained registration prefix.
+      validate(world);remember(world);
     }}:{}),
     apply({world,command}){
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return propose(world,command);
       if(!enabledKinds.includes(command.kind))fail('legacy or internal fixture cannot enter reviewed normal-time runtime');
       validate(world);
+      requireRegistrationOnly(world,command);
       if(disk&&command.kind==='reviewed-sparse-all-plus')fail('isolated PLUS fixture cannot enter crossing runtime');
       return street.apply({world,command});
     },
@@ -200,7 +221,13 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         if(command!==null||!same({...before,revision:after.revision},after))fail('initial validation must not alter source state');
         return true;
       }
-      validate(after);
+      requireRegistrationOnly(before,command);
+      if(multiRegistration(after)){
+        if(!disk||!stableAccount||command?.kind!=='register-owner')fail('unreviewed multi-shop successor');
+        // Only structural validation here. The exact disk projection and
+        // full successor comparison below are the sole new provenance path.
+        validateShape(after);
+      }else validate(after);
       if(command?.kind===REVIEWED_WORLD_TIME_COMMAND){
         const p=propose(before,command);
         const expected={...before,shops:p.shops,market:p.market,period:p.period,nowSeconds:p.nowSeconds,revision:before.revision+1};
@@ -208,7 +235,10 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         remember(after);return true;
       }
       if(disk){
-        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street))||after.nowSeconds!==firstRegistrationClock({world:before,command}))fail('unreviewed independent ordinary transition');
+        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)))fail('unreviewed independent ordinary transition');
+        const clock=command.kind==='register-owner'&&before.shops.length>0?
+          registrationCommandClock({world:before,command}).lasttimeSeconds:firstRegistrationClock({world:before,command});
+        if(after.nowSeconds!==clock)fail('unreviewed independent ordinary transition');
         const result=applyGameCommand({world:before,command,streetModule:street});
         if(!result.ok)fail('source ordinary replay rejected');
         const p=disk.finalize({before,command,applied:{shops:result.world.shops,market:result.world.market,period:result.world.period,receipt:result.details}});
