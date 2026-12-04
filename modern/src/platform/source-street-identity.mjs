@@ -7,9 +7,9 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
 const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const world=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s);
-export function createSourceStreetIdentityReader({bindings=[],readActiveStreet}={}){
- if(!Array.isArray(bindings)||typeof readActiveStreet!=='function')fail('INVALID_SOURCE_STREET_BINDINGS');
- const byStreet=new Map(),worlds=new Set(),codes=new Set();
+export function createSourceStreetIdentityReader({bindings=[],otherDirs=[],readActiveStreet}={}){
+ if(!Array.isArray(bindings)||!Array.isArray(otherDirs)||typeof readActiveStreet!=='function')fail('INVALID_SOURCE_STREET_BINDINGS');
+ const byStreet=new Map(),worlds=new Set(),codes=new Map(),directories=new Map();
  for(const row of bindings){
   if(!exact(row,['operatingStreetId','worldId','scriptName'])||!street(row.operatingStreetId)||
      !world(row.worldId)||typeof row.scriptName!=='string')fail('INVALID_SOURCE_STREET_BINDINGS');
@@ -22,9 +22,23 @@ export function createSourceStreetIdentityReader({bindings=[],readActiveStreet}=
   if(byStreet.has(row.operatingStreetId)||worlds.has(row.worldId)||codes.has(sourceStreetCode))
    fail('SOURCE_STREET_BINDING_CONFLICT');
   byStreet.set(row.operatingStreetId,Object.freeze({worldId:row.worldId,sourceStreetCode}));
-  worlds.add(row.worldId);codes.add(sourceStreetCode);
+  worlds.add(row.worldId);codes.set(sourceStreetCode,row.operatingStreetId);
  }
- return Object.freeze({read(selection){
+ // OtherDir is an explicit per-source CGI configuration, not a registry sort.
+ // B's reviewed postal domain requires unique town codes including MYDIR.
+ // A configured but unavailable member must never be silently omitted.
+ for(const row of otherDirs){
+  if(!exact(row,['operatingStreetId','otherDir'])||!byStreet.has(row.operatingStreetId)||
+     !Array.isArray(row.otherDir)||directories.has(row.operatingStreetId))fail('INVALID_SOURCE_OTHER_DIR');
+  const ordered=[],seen=new Set();
+  for(const code of row.otherDir){
+   if(typeof code!=='string'||!(/^[A-Za-z0-9_]+$/).test(code)||/[\r\n]/.test(code)||seen.has(code))fail('INVALID_SOURCE_OTHER_DIR');
+   ordered.push(code);seen.add(code);
+  }
+  if(!seen.has(byStreet.get(row.operatingStreetId).sourceStreetCode))fail('INVALID_SOURCE_OTHER_DIR');
+  directories.set(row.operatingStreetId,Object.freeze(ordered));
+ }
+ function read(selection){
   if(!exact(selection,['operatingStreetId'])||!street(selection.operatingStreetId))fail('INVALID_STREET_SELECTION');
   const id=selection.operatingStreetId,configured=byStreet.get(id),active=readActiveStreet(id);
   if(!configured)fail('SOURCE_STREET_BINDING_UNAVAILABLE');
@@ -35,5 +49,18 @@ export function createSourceStreetIdentityReader({bindings=[],readActiveStreet}=
    fail('SOURCE_STREET_BINDING_CONFLICT');
   return Object.freeze({operatingStreetId:id,worldId:active.worldId,ruleModuleId:active.ruleModuleId,
    lifecycleRevision:active.lifecycleRevision,sourceStreetCode:configured.sourceStreetCode});
- }});
+ }
+ function readDirectoryIdentity(selection){
+  const local=read(selection),otherDir=directories.get(local.operatingStreetId);
+  if(!otherDir)fail('SOURCE_OTHER_DIR_UNAVAILABLE');
+  const streets=otherDir.map(code=>{
+   const id=codes.get(code);
+   if(!id)fail('SOURCE_STREET_BINDING_UNAVAILABLE');
+   return read({operatingStreetId:id});
+  });
+  // Identity metadata only: D must authenticate all file bytes/mtime/absence
+  // and revalidate this topology under its global publication authority.
+  return Object.freeze({source:local,otherDir,streets:Object.freeze(streets),committable:false});
+ }
+ return Object.freeze({read,readDirectoryIdentity});
 }

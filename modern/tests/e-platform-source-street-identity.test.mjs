@@ -30,3 +30,31 @@ test('E source identity: unknown bindings and duplicate code/world/street fail c
  const asyncReader=createSourceStreetIdentityReader({bindings:[a],readActiveStreet:async()=>active(a)});
  assert.throws(()=>asyncReader.read(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
 });
+
+test('E source directory identity: explicit per-CGI OtherDir order, detached configuration and active scope fences',()=>{
+ const rows=new Map([[a.operatingStreetId,active(a)],[b.operatingStreetId,active(b)]]);
+ const otherDirs=[{...select(a),otherDir:['old_b','old_a']},{...select(b),otherDir:['old_a','old_b']}];
+ const reader=createSourceStreetIdentityReader({bindings:[a,b],otherDirs,readActiveStreet:id=>rows.get(id)});
+ otherDirs[0].otherDir.reverse();otherDirs.length=0;
+ const directory=reader.readDirectoryIdentity(select(a));
+ assert.deepEqual(directory,{source:reader.read(select(a)),otherDir:['old_b','old_a'],
+  streets:[reader.read(select(b)),reader.read(select(a))],committable:false});
+ assert.deepEqual(reader.readDirectoryIdentity(select(b)).otherDir,['old_a','old_b']);
+ assert.ok(Object.isFrozen(directory)&&Object.isFrozen(directory.otherDir)&&Object.isFrozen(directory.streets));
+ assert.throws(()=>reader.readDirectoryIdentity({...select(a),otherDir:['old_a']}),{code:'INVALID_STREET_SELECTION'});
+ rows.set(b.operatingStreetId,{...active(b),lifecycleRevision:2});
+ assert.equal(reader.readDirectoryIdentity(select(a)).streets[0].lifecycleRevision,2);
+ rows.set(b.operatingStreetId,{...active(b),worldId:a.worldId});
+ assert.throws(()=>reader.readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+ rows.delete(b.operatingStreetId);
+ assert.throws(()=>reader.readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+});
+test('E source directory identity: no inferred directory or partial success for missing members',()=>{
+ const setup=otherDirs=>createSourceStreetIdentityReader({bindings:[a,b],otherDirs,readActiveStreet:id=>id===a.operatingStreetId?active(a):active(b)});
+ assert.throws(()=>setup([]).readDirectoryIdentity(select(a)),{code:'SOURCE_OTHER_DIR_UNAVAILABLE'});
+ const entry=otherDir=>({...select(a),otherDir});
+ assert.throws(()=>setup([entry(['external','old_a'])]).readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ for(const invalid of [[],['old_b'],['old_a','old_a'],['old_a','../old_b'],['old_a','old_b\n']])
+  assert.throws(()=>setup([entry(invalid)]),{code:'INVALID_SOURCE_OTHER_DIR'});
+ assert.throws(()=>setup([entry(['old_a']),entry(['old_a'])]),{code:'INVALID_SOURCE_OTHER_DIR'});
+});

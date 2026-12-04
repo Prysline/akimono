@@ -30,12 +30,12 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings=[]}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings=[],sourceStreetOtherDirs=[]}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
  let accounts,bindings,initializer,sessions,coordinator,resolver;
- const sourceIdentity=createSourceStreetIdentityReader({bindings:sourceStreetBindings,readActiveStreet:id=>initializer.readActiveStreet(id)});
+ const sourceIdentity=createSourceStreetIdentityReader({bindings:sourceStreetBindings,otherDirs:sourceStreetOtherDirs,readActiveStreet:id=>initializer.readActiveStreet(id)});
  try{
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});
@@ -127,6 +127,10 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   readSourceStreetIdentity:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
    return sourceIdentity.read(input);
+  },
+  readSourceStreetDirectoryIdentity:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   return sourceIdentity.readDirectoryIdentity(input);
   },
   listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},

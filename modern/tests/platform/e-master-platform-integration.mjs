@@ -19,8 +19,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const other={loginName:'mastertwo',password:'controlled other password 456'};
  const client={ip:'127.0.0.1',userAgent:'E3.7 trusted test transport',mobile:false};
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
- let sourceStreetBindings=[];
- function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,sourceStreetBindings})}
+ let sourceStreetBindings=[],sourceStreetOtherDirs=[];
+ function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,sourceStreetBindings,sourceStreetOtherDirs})}
  let platform=open('create');
  t.after(async()=>{try{for(const h of handles)await h.close();platform.close()}finally{await rm(root,{recursive:true,force:true})}});
  const account=await platform.registerMaster(credentials),peer=await platform.registerMaster(other);
@@ -64,7 +64,10 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  platform.close();
  // Explicit reviewed fixture SCRIPT_NAME bindings, not modern IDs or URLs.
  sourceStreetBindings=[{...a,worldId:ra.worldId,scriptName:'/game/old_a/main.cgi'},{...b,worldId:rb.worldId,scriptName:'/game/old_b/main.cgi'}];
+ sourceStreetOtherDirs=[{...a,otherDir:['old_b','old_a']},{...b,otherDir:['old_a','old_b']}];
  platform=open('open');
+ assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,a),{source:platform.readSourceStreetIdentity(admin,a),otherDir:['old_b','old_a'],streets:[platform.readSourceStreetIdentity(admin,b),platform.readSourceStreetIdentity(admin,a)],committable:false});
+ assert.throws(()=>platform.readSourceStreetDirectoryIdentity(login.token,a),{code:'PLATFORM_ADMIN_REQUIRED'});
  for(const [s,r,code] of [[a,ra,'old_a'],[b,rb,'old_b']]){
   assert.deepEqual(platform.readSourceStreetIdentity(admin,s),{...s,worldId:r.worldId,ruleModuleId:'standard-street',lifecycleRevision:1,sourceStreetCode:code});
   assert.throws(()=>platform.readSourceStreetIdentity(login.token,s),{code:'PLATFORM_ADMIN_REQUIRED'});
@@ -147,6 +150,9 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }finally{await transport.close()}
  for(const h of handles)await h.close();
  platform.close();platform=open('open');
+ assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,b).otherDir,['old_a','old_b']);
+ assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,a).streets.map(x=>x.worldId),[rb.worldId,ra.worldId]);
+ assert.throws(()=>platform.readSourceStreetDirectoryIdentity(admin,{operatingStreetId:'street-c'}),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
  const restartedThird=await platform.loginMaster(thirdCredentials);
  assert.equal(restartedThird.accountId,thirdAccount);
  const restartedOwner=await platform.loginMaster(credentials);
