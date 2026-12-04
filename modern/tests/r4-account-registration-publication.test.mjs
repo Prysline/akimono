@@ -21,6 +21,8 @@ import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
+import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from '../src/original-r4-account-registration-command.mjs';
+import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from '../src/original-r4-owner-login.mjs';
 
 for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','platform-time'])test(mode==='platform-time'?'D137 managed private source Turn requires exact scope and lease, commits and reloads without HTTP trigger':mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
  const platformTimeMode=mode==='platform-time',platformMode=mode==='platform-binding'||platformTimeMode,sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp||platformTimeMode,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp||platformTimeMode,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
@@ -690,4 +692,70 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
  assert.throws(()=>verifyReviewedWorldHistory({world:fakeLoginAnchor,proof:fakeLoginCheckpoint,...policy(),checkpointStore,generation:8}),/full replayed WorldState/);
  // No account credentials/session or durable account publication is
  // manufactured by this controlled source-core/history test.
+});
+
+test('D152 controlled private multi-store admission and actual v2 save reload preserve source login directory',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'akimono-multi-save-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+ const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
+ const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
+ const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
+ const opts={...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource};
+ const source={mainSource,configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,loginSource,ipSource,membershipSource,nameSource};
+ const registrationReview=reviewOriginalRegistrationCommand(source),loginReview=reviewOriginalOwnerLogin(source);
+ function policy(){
+   const streetModule=createStandardStreetModule(opts);
+   const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+   return {streetModule,createInitialWorld:({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)}),isOrdinaryCommand:c=>isReviewedOrdinaryCommand(c,streetModule),verifyOrdinaryDraws:(_world,c)=>!Object.hasOwn(c,'randomDraws')};
+ }
+ const p=policy(),{streetModule}=p,checkpointStore=createReviewedHistoryCheckpointStore({directory,sourceFingerprint:'e'.repeat(64),interpreter:'controlled-multi-save',crossPeriod:true}),periodDiskStore=createIndependentPeriodDiskStore({directory});
+ const openStore=pol=>createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...pol})}});
+ const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:p.createInitialWorld({worldId:'controlled-multi-save',nowSeconds:1000000}),streetModule});
+ const initialized=executeMemoryCommand({repository,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});assert.equal(initialized.ok,true);
+ let proof=beginReviewedWorldHistory(initialized.world),credentials=[],records=[],generation=0;
+ const store=openStore(p);
+ function save(world){const saved=store.save(world,{expectedGeneration:generation,careerProof:proof,ownerCredentials:credentials,ownerDirectory:records});generation++;assert.equal(saved.generation,generation);assert.equal(saved.revision,world.revision);
+   const loaded=openStore(policy()).loadCommittedAccountState();
+   assert.equal(loaded.generation,generation);assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(world));
+   assert.deepEqual(loaded.ownerCredentials,credentials);assert.deepEqual(loaded.ownerDirectory,records);
+ }
+ save(initialized.world);
+ const bodyFor=(world,i)=>({expectedRevision:world.revision,ownerName:'owner'+i,shopName:'source shop '+i,icon:3,password:'pw_'+i,confirmation:'pw_'+i});
+ function plan(world,i,extra={}){
+   const sourceIp='192.0.2.'+(i+10);
+   return planPrivateOwnerRegistration({reviewed:registrationReview,world,ownerCredentials:credentials,ownerDirectory:records,body:bodyFor(world,i),sourceIp,
+     sourceIpToken:checkpointStore.accountAddressToken({worldId:world.worldId,streetId:world.streetId,ip:sourceIp}),observedAtSeconds:1000000+i*61,readReviewedLifecycleHeader:w=>streetModule.readReviewedLifecycleHeader(w),...extra});
+ }
+ for(let i=0;i<3;i++){
+   const before=repository.read();
+   if(i>0){
+     assert.equal(plan(before,i,{readReviewedLifecycleHeader:null}).code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
+     assert.throws(()=>plan(before,i,{readReviewedLifecycleHeader:w=>({...streetModule.readReviewedLifecycleHeader(w),nextid:999})}),/reviewed authority/);
+     assert.equal(plan(before,i,{observedAtSeconds:undefined}).code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
+     assert.throws(()=>plan(before,i,{observedAtSeconds:999999}),/reviewed authority/);
+     assert.equal(plan(before,i,{body:{...bodyFor(before,i),ownerName:'owner0'}}).code,'OWNER_NAME_EXISTS');
+     assert.equal(plan(before,i,{body:{...bodyFor(before,i),shopName:'source shop 0'}}).code,'SHOP_NAME_EXISTS');
+     assert.equal(plan(before,i,{sourceIp:'192.0.2.10'}).code,'REGISTRATION_IP_DENIED');
+     assert.equal(plan(before,i,{sourceIpToken:before.shops.at(-1).remoteaddr}).code,'REGISTRATION_IP_DENIED');
+   }
+   const planned=plan(before,i);assert.equal(planned.ok,true,JSON.stringify(planned));assert.equal(planned.command.shopId,100+i);
+   const binding={worldId:before.worldId,streetId:before.streetId,shopId:planned.command.shopId,ownerName:planned.command.ownerName};
+   const record=await createOwnerCredentialRecord({newSource:source.newSource,binding,password:'pw_'+i});
+   assert.equal(await verifyOwnerCredential({record,binding,password:'pw_'+i}),true);
+   const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
+   credentials=[...credentials,record];proof=appendReviewedWorldHistory({proof,before,command:planned.command,result,...p});
+   save(result.world);
+   const actor={...binding,revision:result.world.revision};
+   const login=planPrivateOwnerLogin({reviewed:loginReview,world:result.world,ownerDirectory:records,actor,client:{ip:'192.0.2.'+(i+10),userAgent:'source owner '+i,mobile:false}});
+   assert.equal(login.ok,true);const loginCommand={kind:'owner-login',expectedRevision:result.world.revision,shopId:binding.shopId};
+   const logged=executeMemoryCommand({repository,streetModule,command:loginCommand});assert.equal(logged.ok,true,JSON.stringify(logged.details));
+   assert.equal(encodeMemorySnapshot(logged.world),encodeMemorySnapshot({...result.world,revision:result.world.revision+1}));
+   records=login.ownerDirectory;proof=appendReviewedWorldHistory({proof,before:result.world,command:loginCommand,result:logged,...p});
+   save(logged.world);
+ }
+ const world=repository.read();assert.equal(world.shops.length,3);assert.equal(world.nowSeconds,1000000);
+ assert.deepEqual(records.map(r=>r.shopId),[100,101,102]);
+ assert.equal(await verifyOwnerCredential({record:credentials[0],binding:credentials[1].binding,password:'pw_0'}),false);
+ assert.equal(plan(world,3,{body:{...bodyFor(world,3),expectedRevision:world.revision-1}}).code,'BAD_REQUEST');
+ // Real save adapter and HMAC are exercised above; this test is controlled
+ // core/private-planner publication, not the still-guarded account publisher.
 });

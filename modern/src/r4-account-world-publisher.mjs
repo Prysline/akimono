@@ -613,9 +613,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       sourceIpToken=checkpointStore.accountAddressToken({worldId:before.world.worldId,streetId:before.world.streetId,ip:sourceIp});
       const observedAtSeconds=registrationClock===null?undefined:registrationClock();
       if(registrationClock!==null&&(!Number.isSafeInteger(observedAtSeconds)||observedAtSeconds<before.world.nowSeconds))return deny('REGISTRATION_REJECTED');
-      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds});
+      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds,
+        readReviewedLifecycleHeader:world=>streetModule.readReviewedLifecycleHeader(world)});
     }catch{return deny('REGISTRATION_REJECTED');}
     if(!planned.ok)return deny(planned.code);
+    // Later source admission is reviewed independently; do not publish a
+    // second owner until the durable login/repass/actor-view closure is ready.
+    if(before.world.shops.length>0)return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
     const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
     let record;
     try{
