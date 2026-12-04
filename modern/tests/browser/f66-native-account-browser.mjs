@@ -443,7 +443,7 @@ try{
   assert.equal(await shelfGift.count(),1);await shelfGift.evaluate(x=>x.decode());
   assert.equal(await page.locator('#account-street-brand').isVisible(),false);
   const sceneReadStart=posts.length,sceneRevision=state.revision;
-  const sceneDetail=page.locator('#account-scene-items button').filter({has:sceneGift});
+  const sceneDetail=page.locator('#account-scene-items button').filter({has:page.locator('img[src="/assets/image/item-no-79.png"]')});
   assert.equal(await sceneDetail.count(),1);await sceneDetail.click();
   assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),true);
   assert.equal(await page.locator('[data-account-page="shop"]').isVisible(),false);
