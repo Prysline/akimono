@@ -160,3 +160,12 @@ F 自有 startFPlatformHttps 明確由可信配置供 HTTPS origin、TLS key/cer
 | 玩家新開店、店主 session | E/D 契約 | 當前 revision/actor bridge 待 | E register/reconcile | 尚未接玩家表單及 D entry | fresh world API test 待，非正式玩家開店 | 待 | 待 | 待 | 未發布 |
 
 F129.1 靜態安全補核：登入/登記預設 POST 到拒絕非 API mutation 的固定頁，JS 事件掛載前提交 disabled；E 帳號 pattern exact，防 JS 缺失時密碼落入 GET URL。新 Chromium 無 JS 斷言，不改原 wire/TLS/ACL/receipt 斷言。待原始 CI。
+
+
+## F130 — B30 郵件／宅配來源閉包選收（非正式交易接線）
+B31 完整保存 7414826345、B31 manifest at 23112e7ea06e1dc4d3bf7a142520e6d66f451ede/tree4647e62ed81d568c3891dc8029f3df50ec4cea45；source B30 fac5ab251f3ae8fcf25482dc9684ed1b6d6ce97a/tree5e93b2b94b8e48291ddd1c2c342ac4f1ebef917b。原始 B30.1 F overlay 47353043237/job145110220417 實讀45110 chars、actual F125.1 b69b295ae244c63344484c1bed9e3f06d0516abd/treec207339c32171c64be21684ab2b4b07f7132f979 overlayfc5d37321f3705431a1ac6e485b87762b45ec571、31/31（16受控+15原版差分）全零。最新 F129.2 tree 完整比對33/33 source pins，10 same/23 absent/0 different，僅 exact 23 缺檔入庫，不覆寫 F 現有或原版。六 suite及原始probe/pinned fixture 不變；新增 F exact CI 33 pins/31 tests。F130 尚未取原始 CI，舊 overlay 不代證。
+D/E 真共同權威、committed common.box bytes/mtime/absence、完整原序 OtherDir、真 sourceStreetCode、global CAS/history/replay/recovery、真 dwarf snapshot/catalog/terms/tax 仍未接；E3.7.8 SCRIPT_NAME/MYDIR 候選並非已部署或全局目錄。NoticeDwarf 共同先提交後街道稅拒絕原序保留。不開新 HTTP/玩家交易，不把 private plan 當 commit，不造 NeverR 0，不改 D publisher/entry/時間/遷移。F129.2 表單 HTML v pattern literal hyphen 以 hex escape 保留 E 語意。F128/129 exact CI 未核證，F122 有限 pin 不擅升。
+
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| 郵件/宅配/NeverR | B26–30 31/31 overlay | 真共同/街道 publisher 待 | E3.7.8 mapping 候選 | F130 原樣六 runtime+測試閉包，未開路由 | F exact source 待，HTTP/CAS未接 | 未接 | 待 | 待 | 未發布 |
