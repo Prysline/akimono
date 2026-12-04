@@ -107,6 +107,7 @@ export function planAccountPostalInbox(input){
     scope:{worldId:c.world.worldId,streetId:c.world.streetId,revision:c.world.revision,
       nowSeconds:c.nowSeconds,sourceStreetCode:c.street,shopId:c.shop.id},
     expectedCommonBox:{...c.common.box},
+    expectedDirectory:structuredClone(c.common.directory),
     commonWrite:effect.writeRequired?{bytes:effect.letterBytes}:null,
     responseAfterCommit:{ok:true,code:'POSTAL_INBOX_VIEW',shopId:c.shop.id,
       submissionAvailable:false,inbox}};

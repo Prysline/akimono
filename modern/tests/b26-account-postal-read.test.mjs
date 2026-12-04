@@ -67,6 +67,9 @@ test('B27 normal inbox returns pre-write rows and a private exact common write c
  assert.deepEqual(p.scope,{worldId:'w',streetId:'standard-street',revision:7,nowSeconds:now,sourceStreetCode:'street',shopId:100});
  assert.deepEqual(p.expectedCommonBox,common.box);
  assert.notEqual(p.expectedCommonBox,common.box);
+ assert.deepEqual(p.expectedDirectory,common.directory);
+ assert.notEqual(p.expectedDirectory,common.directory);
+ assert.equal(Object.hasOwn(p.responseAfterCommit,'expectedDirectory'),false);
  assert.deepEqual(p.responseAfterCommit.inbox.rows.map(r=>[r.no,r.unread]),[[8,true],[7,true]]);
  assert.equal(p.responseAfterCommit.inbox.unread,2);
  assert.equal(p.responseAfterCommit.submissionAvailable,false);
