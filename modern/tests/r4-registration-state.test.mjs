@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {reviewRegistrationState,projectRegistrationState} from '../src/original-r4-registration-state.mjs';
 import {projectRegistrationClock} from '../src/original-r4-lifecycle-header.mjs';
-import {firstRegistrationClock,isRegistrationCommand} from '../src/original-r4-account-registration-command.mjs';
+import {firstRegistrationClock,isRegistrationCommand,registrationCommandClock,reviewOriginalRegistrationCommand,projectOriginalRegistrationCommand} from '../src/original-r4-account-registration-command.mjs';
 import {appendReviewedWorldHistory,preflightReviewedHistoryLineage} from '../src/reviewed-world-time-history.mjs';
 const read=p=>normalizeLocalSourceText(readFileSync(new URL(p,import.meta.url),'utf8'));
 const sources={read:read('./original-perl/inc-func.cgi'),write:read('./original-perl/write.cgi'),
@@ -70,6 +70,10 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
   const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
   const config=read('../../_config.cgi'),custom=read('./original-perl/pinned-custom.cgi');
   const token=reviewStableRegistrationPlay({...sources,config,custom});
+  const registrationReview=reviewOriginalRegistrationCommand({configSource:config,customSource:custom,
+    readSource:sources.read,writeSource:sources.write,newSource:sources.register,membershipSource:sources.membership,
+    compilerSource:sources.compiler,detailSource:sources.detail,itemDsl:sources.dsl,rebelDsl:sources.rebel,
+    nameSource:read('./original-perl/core-name.cgi'),loginSource:read('./original-perl/pinned-login.cgi'),ipSource:read('./original-perl/pinned-ip.cgi')});
   const codec={reviewed:reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,detailSource:sources.detail,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true}),
     townReview:reviewTownFiles({custom,read:sources.read,write:sources.write})};
   const runner=fileURLToPath(new URL('./original-perl/original-r4-shop-lifecycle-wrapper.t',import.meta.url));
@@ -149,6 +153,29 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
       assert.throws(()=>appendReviewedWorldHistory({...appendArgs,streetModule:null}),/clock lineage/);
       const {observedAtSeconds,...unclocked}=command;
       assert.throws(()=>appendReviewedWorldHistory({...appendArgs,command:unclocked}),/clock lineage/);
+    }
+    // Exercise the actual ordinary registration command, not the detached
+    // stable registration play projector. Use distinct private address tokens
+    // for the original observations; no credentials or admission are minted.
+    const ipToken=ip=>'ip-'+Number(ip.split('.').at(-1)).toString(16).padStart(64,'0');
+    const commandWire={...command,sourceIpToken:ipToken(p.identity.sourceIp)};
+    const tokenized=rows=>rows.map(row=>({...row,remoteaddr:ipToken(row.remoteaddr)}));
+    const nativeBefore={...p.before,shops:tokenized(p.before.shops),blockip:p.before.blockip?ipToken(p.before.blockip):''};
+    const commandWorld={...before,shops:nativeBefore.shops,period:{...before.period,disk:{live:{'play.cgi':{bytes:serializePeriodPlay({...codec,world:nativeBefore})}}}}};
+    const oldWorld=structuredClone(commandWorld);
+    assert.deepEqual(registrationCommandClock({world:commandWorld,command:commandWire}),clock);
+    const applied=projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:commandWire});
+    assert.deepEqual(applied.receipt,{action:'register-owner',shopId:commandWire.shopId});
+    assert.deepEqual(applied.shops.slice(0,-1),commandWorld.shops);
+    const {point,...persisted}=applied.shops.at(-1);
+    assert.ok(Number.isSafeInteger(point));
+    assert.deepEqual(persisted,tokenized(p.after.shops).find(s=>s.id===commandWire.shopId));
+    assert.deepEqual(commandWorld,oldWorld);
+    assert.throws(()=>projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:{...commandWire,shopId:commandWire.shopId+1}}),/reviewed authority/);
+    if(i>0){
+      const {observedAtSeconds,...legacy}=commandWire;
+      assert.throws(()=>projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:legacy}),/reviewed authority/);
+      assert.throws(()=>projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:{...commandWire,observedAtSeconds:commandWorld.nowSeconds-1}}),/reviewed authority/);
     }
     const oldProof=structuredClone(appendProof);
     appendProof=appendReviewedWorldHistory(appendArgs);

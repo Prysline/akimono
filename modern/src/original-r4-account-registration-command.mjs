@@ -1,7 +1,8 @@
 /** Source registration admission and deterministic public command.
  * Actual password/KDF and private login index are owned by the durable
  * publisher. The wire uses a keyed address equality token, not raw IP.
- * Only the independent zero-to-one shop scope is authorized here. */
+ * Private admission remains zero-to-one until disk, CAS and login close.
+ * The deterministic command also reviews later source registrations. */
 import {createHash} from 'node:crypto';
 import {reviewRegistrationState,projectRegistrationState} from './original-r4-registration-state.mjs';
 import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
@@ -26,7 +27,7 @@ export function reviewOriginalRegistrationCommand(sources){
  const lookup=reviewOriginalRegistrationLookup({newShop:sources.newSource,name:sources.nameSource});
  const directory=reviewLifecycleDirectorySources({newShop:sources.newSource,login:sources.loginSource,ip:sources.ipSource,membership:sources.membershipSource});
  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
- const review=Object.freeze({});reviews.set(review,{state,lookup,directory,codec,forbidden});return review;
+ const review=Object.freeze({});reviews.set(review,{state,lookup,directory,codec,multiCodec:{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})},forbidden});return review;
 }
 function names(r,ownerName,shopName){
  return typeof ownerName==='string'&&typeof shopName==='string'&&ownerName!==''&&ownerName!=='0'&&ownerName!=='soldoutadmin'&&
@@ -35,7 +36,7 @@ function names(r,ownerName,shopName){
   !r.forbidden.some(x=>ownerName.includes(x)||shopName.includes(x));
 }
 function header(r,world){
- const parsed=parsePeriodPlay({...r.codec,bytes:world.period?.disk?.live?.['play.cgi']?.bytes});
+ const parsed=parsePeriodPlay({...(world.shops.length?r.multiCodec:r.codec),bytes:world.period?.disk?.live?.['play.cgi']?.bytes});
  if(parsed.lasttime!==world.nowSeconds||parsed.nextid<100||parsed.blockip!==''&&!token(parsed.blockip))fail();
  return {lasttime:parsed.lasttime,nextid:parsed.nextid,blockip:parsed.blockip};
 }
@@ -54,6 +55,19 @@ export function firstRegistrationClock({world,command}){
  if(command?.kind!=='register-owner'||!Object.hasOwn(command,'observedAtSeconds'))return world.nowSeconds;
  if(!isRegistrationCommand(command)||world.shops.length!==0||world.period?.settledCount!==0||command.observedAtSeconds<world.nowSeconds)fail();
  return projectRegistrationClock({lasttime:world.nowSeconds,activeShopCount:world.shops.length,observedAtSeconds:command.observedAtSeconds}).lasttimeSeconds;
+}
+// Only an internally reviewed command may supply request NOW_TIME. Later
+// registrations do not reset DTlasttime; the legacy clockless form is first-only.
+export function registrationCommandClock({world,command}){
+ if(!isRegistrationCommand(command))fail();
+ if(world.shops.length===0){
+   const lasttimeSeconds=firstRegistrationClock({world,command});
+   return {observedAtSeconds:command.observedAtSeconds??lasttimeSeconds,lasttimeSeconds};
+ }
+ if(world.shops.length>=50||!Object.hasOwn(command,'observedAtSeconds')||
+    command.observedAtSeconds<world.nowSeconds||
+    world.shops.some(s=>s.status!==1||!Number.isSafeInteger(s.id)||s.id<100||s.id>=command.shopId||s.pass!==''))fail();
+ return projectRegistrationClock({lasttime:world.nowSeconds,activeShopCount:world.shops.length,observedAtSeconds:command.observedAtSeconds});
 }
 export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds}){
  const r=reviews.get(reviewed);if(!r||!token(sourceIpToken))fail();
@@ -78,10 +92,11 @@ export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ow
 }
 export function projectOriginalRegistrationCommand({reviewed,world,command}){
  const r=reviews.get(reviewed);
- if(!r||!isRegistrationCommand(command)||command.expectedRevision!==world.revision||world.shops.length!==0||!names(r,command.ownerName,command.shopName))fail();
+ if(!r||!isRegistrationCommand(command)||command.expectedRevision!==world.revision||!names(r,command.ownerName,command.shopName))fail();
  const h=header(r,world);
  if(command.shopId!==h.nextid||h.blockip===command.sourceIpToken)fail();
- const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:firstRegistrationClock({world,command}),identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
+ const clock=registrationCommandClock({world,command});
+ const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:clock.observedAtSeconds,identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
  const {moneystock,...shop}=projected.shop; // runtime-only original scalar
- return {shops:[shop],receipt:{action:'register-owner',shopId:shop.id}};
+ return {shops:[...world.shops,shop],receipt:{action:'register-owner',shopId:shop.id}};
 }
