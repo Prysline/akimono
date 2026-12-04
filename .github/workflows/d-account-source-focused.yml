@@ -257,6 +257,12 @@ jobs:
           echo 'PIN modern/tests/r4-postal-views-source.test.mjs c130078d546b52a22a55261c234984eff931c5da 100644'
           test "$(git hash-object modern/src/b-account-dwarf-effect.mjs)" = "1e120bf961f765bd3640a1f941ec6e5933c0ae46"
           test "$(git hash-object modern/tests/b32-account-dwarf-effect.test.mjs)" = "eb7d7351e462c90f521eb87edb643199afa1e595"
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-dwarf-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'de40a1e185b1c4d2c665d519dd7921de83b8e2f6' 'modern/src/b-account-dwarf-http.mjs')"
+          echo 'PIN modern/src/b-account-dwarf-http.mjs de40a1e185b1c4d2c665d519dd7921de83b8e2f6 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b33-account-dwarf-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b83a75e2faff6aed194cec6d4fa62b38eb41594c' 'modern/tests/b33-account-dwarf-http.test.mjs')"
+          echo 'PIN modern/tests/b33-account-dwarf-http.test.mjs b83a75e2faff6aed194cec6d4fa62b38eb41594c 100644'
+          test "$(git ls-tree HEAD -- 'modern/docs/b-integration-candidates/integration-33.md')" = "$(printf '%s blob %s\t%s' '100644' 'a105aad3ff13e63e77cd17bfd07d9ef84b54b4f2' 'modern/docs/b-integration-candidates/integration-33.md')"
+          echo 'PIN modern/docs/b-integration-candidates/integration-33.md a105aad3ff13e63e77cd17bfd07d9ef84b54b4f2 100644'
       - name: Exact registration-only CAS and retained checkpoint lineage
         working-directory: modern
         run: |
@@ -272,4 +278,12 @@ jobs:
           node --test --test-reporter=tap tests/b32-account-dwarf-effect.test.mjs | tee "$RUNNER_TEMP/b32-effect.tap"
           for summary in '# tests 3' '# pass 3' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b32-effect.tap")" = 1
+          done
+      - name: Selected B33 exact local parcel HTTP DTO
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b33-account-dwarf-http.test.mjs | tee "$RUNNER_TEMP/b33-http.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b33-http.tap")" = 1
           done
