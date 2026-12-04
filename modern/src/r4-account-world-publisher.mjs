@@ -24,11 +24,12 @@ import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettle
 import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-street-lists.mjs';
 import {reviewAccountPalace,projectAccountPalace} from './b-account-palace-read.mjs';
 import {reviewAccountLord,projectAccountLord} from './b-account-lord-read.mjs';
+import {reviewAccountArmy,projectAccountArmy} from './b-account-army-read.mjs';
 import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4-news-view.mjs';
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,newsAwardSources=null,newsRankingSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -53,6 +54,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const palaceReview=palaceSources===null?null:reviewAccountPalace(palaceSources);
   if(lordSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
   const lordReview=lordSources===null?null:reviewAccountLord(lordSources);
+  if(armySources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
+  const armyReview=armySources===null?null:reviewAccountArmy(armySources);
   if(newsSources!==null&&!streetLists)fail();
   const newsReview=newsSources===null?null:reviewOriginalStreetNews(newsSources);
   if(newsAwardSources!==null&&!streetLists)fail();
@@ -324,6 +327,17 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       streetModule.listMarketOffers(world).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
     return Object.freeze({ok:true,code:'WHOLESALE_MARKET',revision:world.revision,market,offers});
   }
+  function readArmy({request}={}){
+    assertAvailable();
+    if(!armyReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const world=read();let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
+    if(!shop)return deny('OWNER_SESSION_DENIED');
+    return projectAccountArmy({review:armyReview,world,actor});
+  }
   function readLord({request,guest=false}={}){
     assertAvailable();
     if(!lordReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -593,5 +607,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

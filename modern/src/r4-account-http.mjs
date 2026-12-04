@@ -165,6 +165,11 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readStreetLists(guest||streetPath[2]!==undefined?{request,guest,filters}:{request});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
+     if(path==='/army'){
+       if(typeof publisher.readArmy!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readArmy({request});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(path==='/palace'){
        if(typeof publisher.readPalace!=='function')return deny(res,404,'NOT_FOUND');
        const result=publisher.readPalace({request});

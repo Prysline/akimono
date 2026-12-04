@@ -210,6 +210,8 @@ jobs:
           node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs tests/r4-registration-file-order.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-street-shop-list-source.test.mjs tests/r4-lord-views-source.test.mjs
           node --test --test-name-pattern='D108 reserved|D110 B integration|D111 versioned|B integration: guest|B integration: original palace|B integration: lord|B cumulative:|B controlled palace DTO|B13 controlled signed cash:|F88 native source market survey|F91 native newspaper|F97 native|F101 native' tests/r4-account-local-process.test.mjs
           node --test tests/r4-normal-commerce-wholesale-market.test.mjs tests/f76-account-wholesale-http.test.mjs tests/f80-account-street-lists-client.test.mjs tests/f89-account-market-survey-client.test.mjs tests/f92-account-news-client.test.mjs tests/f94-account-lord-client.test.mjs tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-news-query.test.mjs tests/r4-normal-commerce-news-awards.test.mjs tests/f98-account-news-awards-client.test.mjs tests/r4-normal-commerce-news-ranking.test.mjs tests/f103-account-news-ranking-client.test.mjs tests/f45-account-warehouse-detail.test.mjs
+          node --test tests/r4-army-view-source.test.mjs tests/offline/b24-account-army-http.test.mjs | tee "$RUNNER_TEMP/f119-army.log"
+          for line in '# tests 16' '# pass 16' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f119-army.log"; done
 
   offline-d80-migration:
     runs-on: ubuntu-latest
