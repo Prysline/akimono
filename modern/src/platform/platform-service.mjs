@@ -6,7 +6,7 @@ import path from 'node:path';
 import {isIP} from 'node:net';
 import {createFileMasterAccountStore} from './file-master-account-store.mjs';
 import {createMasterSessions} from './master-sessions.mjs';
-import {createSourceStreetIdentityReader} from './source-street-identity.mjs';
+import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
 import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
@@ -30,12 +30,21 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings=[],sourceStreetOtherDirs=[]}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
  let accounts,bindings,initializer,sessions,coordinator,resolver;
- const sourceIdentity=createSourceStreetIdentityReader({bindings:sourceStreetBindings,otherDirs:sourceStreetOtherDirs,readActiveStreet:id=>initializer.readActiveStreet(id)});
+ let sourceConfiguration={bindings:sourceStreetBindings===undefined?[]:sourceStreetBindings,otherDirs:sourceStreetOtherDirs===undefined?[]:sourceStreetOtherDirs};
+ if(sourceStreetConfigurationFile!==undefined){
+  if(sourceStreetBindings!==undefined||sourceStreetOtherDirs!==undefined)fail('SOURCE_STREET_CONFIGURATION_CONFLICT');
+  if(typeof sourceStreetConfigurationFile!=='string'||!path.isAbsolute(sourceStreetConfigurationFile)||path.resolve(sourceStreetConfigurationFile)!==sourceStreetConfigurationFile)fail('INVALID_SOURCE_STREET_CONFIGURATION');
+  const configDir=path.dirname(sourceStreetConfigurationFile);
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])
+   if(within(configDir,dir)||within(dir,configDir))fail('PLATFORM_NAMESPACES_OVERLAP');
+  sourceConfiguration=readSourceStreetConfiguration(sourceStreetConfigurationFile);
+ }
+ const sourceIdentity=createSourceStreetIdentityReader({...sourceConfiguration,readActiveStreet:id=>initializer.readActiveStreet(id)});
  try{
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});

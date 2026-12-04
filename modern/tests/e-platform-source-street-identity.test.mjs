@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSourceStreetIdentityReader} from '../src/platform/source-street-identity.mjs';
+import {mkdtempSync,writeFileSync,chmodSync,symlinkSync,rmSync,realpathSync,mkdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from '../src/platform/source-street-identity.mjs';
 const a={operatingStreetId:'street-a',worldId:'11111111-1111-4111-8111-111111111111',scriptName:'/game/old_a/main.cgi'};
 const b={operatingStreetId:'street-b',worldId:'22222222-2222-4222-8222-222222222222',scriptName:'/game/old_b/main.cgi'};
 const active=({operatingStreetId,worldId})=>({operatingStreetId,worldId,ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',state:'active',lifecycleRevision:1});
@@ -57,4 +60,32 @@ test('E source directory identity: no inferred directory or partial success for 
  for(const invalid of [[],['old_b'],['old_a','old_a'],['old_a','../old_b'],['old_a','old_b\n']])
   assert.throws(()=>setup([entry(invalid)]),{code:'INVALID_SOURCE_OTHER_DIR'});
  assert.throws(()=>setup([entry(['old_a']),entry(['old_a'])]),{code:'INVALID_SOURCE_OTHER_DIR'});
+});
+
+test('E source configuration: private durable deployment file is read on each open and detached by reader',t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'akimono-source-config-')));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const dir=join(root,'config');mkdirSync(dir,{mode:0o700});
+ const file=join(dir,'source.json');
+ const configuration={version:1,bindings:[a,b],otherDirs:[{...select(a),otherDir:['old_b','old_a']}]};
+ writeFileSync(file,JSON.stringify(configuration),{mode:0o600});
+ const open=()=>createSourceStreetIdentityReader({...readSourceStreetConfiguration(file),readActiveStreet:id=>id===a.operatingStreetId?active(a):active(b)});
+ const first=open();
+ assert.deepEqual(first.readDirectoryIdentity(select(a)).otherDir,['old_b','old_a']);
+ assert.deepEqual(open().readDirectoryIdentity(select(a)),first.readDirectoryIdentity(select(a)));
+ writeFileSync(file,JSON.stringify({...configuration,otherDirs:[{...select(a),otherDir:['old_a','old_b']}]}));
+ assert.deepEqual(first.readDirectoryIdentity(select(a)).otherDir,['old_b','old_a']);
+ assert.deepEqual(open().readDirectoryIdentity(select(a)).otherDir,['old_a','old_b']);
+ const rejected={code:'INVALID_SOURCE_STREET_CONFIGURATION'};
+ if(process.platform!=='win32'){
+  const link=join(dir,'link.json');symlinkSync(file,link);
+  assert.throws(()=>readSourceStreetConfiguration(link),rejected);
+  chmodSync(file,0o644);assert.throws(()=>readSourceStreetConfiguration(file),rejected);chmodSync(file,0o600);
+  chmodSync(dir,0o755);assert.throws(()=>readSourceStreetConfiguration(file),rejected);chmodSync(dir,0o700);
+ }
+ assert.throws(()=>readSourceStreetConfiguration(join(dir,'missing.json')),rejected);
+ assert.throws(()=>readSourceStreetConfiguration(dir),rejected);
+ for(const invalid of ['{',JSON.stringify({...configuration,version:2}),JSON.stringify({...configuration,extra:true}),' '.repeat(1024*1024+1)]){
+  writeFileSync(file,invalid);assert.throws(()=>readSourceStreetConfiguration(file),rejected);
+ }
 });

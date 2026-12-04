@@ -2,11 +2,38 @@
  * original SCRIPT_NAME values bound to E's actual durable world identities.
  * Never infer MYDIR from a modern URL, rule ID, or client input. No global
  * common snapshot, filesystem, or transaction authority is created here. */
+import fs from 'node:fs';
+import path from 'node:path';
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
 const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const world=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s);
+// Read-only deployment configuration, outside the platform's writable stores.
+ // The operator retains the canonical file across restarts; E never writes it.
+export function readSourceStreetConfiguration(file){
+ const code='INVALID_SOURCE_STREET_CONFIGURATION',limit=1024*1024;
+ let fd;
+ try{
+  if(typeof file!=='string'||!path.isAbsolute(file)||path.resolve(file)!==file||fs.realpathSync(file)!==file)fail(code);
+  const parent=fs.lstatSync(path.dirname(file)),entry=fs.lstatSync(file);
+  const privateMode=s=>process.platform==='win32'||(s.mode&0o077)===0;
+  if(!parent.isDirectory()||!privateMode(parent)||!entry.isFile()||!privateMode(entry)||entry.nlink!==1)fail(code);
+  fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0)|(fs.constants.O_NONBLOCK??0));
+  const before=fs.fstatSync(fd);
+  const same=(a,b)=>a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mode===b.mode&&a.nlink===b.nlink&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
+  if(!before.isFile()||!same(entry,before)||before.size<1||before.size>limit)fail(code);
+  const buf=Buffer.alloc(before.size+1);
+  let size=0,n;
+  while(size<buf.length&&(n=fs.readSync(fd,buf,size,buf.length-size,null))>0)size+=n;
+  if(size!==before.size||!same(before,fs.fstatSync(fd))||!same(before,fs.lstatSync(file))||fs.realpathSync(file)!==file)fail(code);
+  const parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,size)));
+  if(!exact(parsed,['version','bindings','otherDirs'])||parsed.version!==1||
+     !Array.isArray(parsed.bindings)||!Array.isArray(parsed.otherDirs))fail(code);
+  return {bindings:parsed.bindings,otherDirs:parsed.otherDirs};
+ }catch{fail(code)}
+ finally{if(fd!==undefined)fs.closeSync(fd)}
+}
 export function createSourceStreetIdentityReader({bindings=[],otherDirs=[],readActiveStreet}={}){
  if(!Array.isArray(bindings)||!Array.isArray(otherDirs)||typeof readActiveStreet!=='function')fail('INVALID_SOURCE_STREET_BINDINGS');
  const byStreet=new Map(),worlds=new Set(),codes=new Map(),directories=new Map();
