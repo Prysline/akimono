@@ -448,6 +448,32 @@ try{
   assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),true);
   assert.equal(await page.locator('[data-account-page="shop"]').isVisible(),false);
   assert.equal(await itemRow('禮物卷').locator('details').evaluate(d=>d.open),true);
+  await itemRow('禮物卷').getByRole('button',{name:'完整商品詳細',exact:true}).click();
+  const itemPage=page.locator('#account-item-detail');
+  assert.equal(await itemPage.isVisible(),true);
+  assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),false);
+  assert.equal(await itemPage.getByRole('heading',{name:'禮物卷',exact:true}).isVisible(),true);
+  assert.equal(await itemPage.locator('img').getAttribute('src'),'/assets/image/item-no-79.png');
+  await itemPage.locator('img').evaluate(img=>img.decode());
+  const exactGift=state.warehouse.marketItems.find(x=>x.itemId===79);
+  assert.ok(exactGift);
+  assert.ok((await itemPage.innerText()).includes('庫存：'+exactGift.count+' 枚／'+exactGift.stockLimit));
+  assert.ok((await itemPage.innerText()).includes('標準價格：'+exactGift.standardPrice.toLocaleString('zh-TW')+' G'));
+  assert.ok((await itemPage.innerText()).includes('得到你想要的！'));
+  const itemViewport=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await itemPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  if(process.env.F122_VISUAL_DIR){
+   await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});
+   const label=ownerInformation?'owner-info':publicMarket?'public-market':'default';
+   await itemPage.screenshot({path:join(process.env.F122_VISUAL_DIR,label+'-mobile-item-detail.png')});
+  }
+  if(itemViewport)await page.setViewportSize(itemViewport);
+  await itemPage.getByRole('button',{name:'返回倉庫',exact:true}).click();
+  assert.equal(await itemPage.isVisible(),false);
+  assert.equal(await itemPage.innerText(),'');
+  assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),true);
+  assert.equal(await itemRow('禮物卷').locator('details').evaluate(d=>d.open),true);
   assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
   await ownerNav(page,'self','account-shop-scene');
   const visualDir=process.env.F122_VISUAL_DIR;

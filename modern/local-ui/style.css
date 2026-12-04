@@ -579,3 +579,9 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .account-guest-auth input,.account-guest-auth select{max-width:100%}
 #account-shop-art .account-scene-item-link{padding:0;border:0;background:transparent;line-height:0;min-height:0;cursor:pointer}
 #account-shop-art .account-scene-item-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* F132: source-backed item detail outside the warehouse table. */
+.account-full-item-detail{max-width:36rem!important;margin-inline:auto;padding:8px;border:1px solid var(--line);overflow-wrap:anywhere}
+.account-full-item-detail p{margin:8px 0;white-space:normal}
+.account-full-item-detail button,.account-full-item-link{min-height:32px}
+@media(max-width:640px){.account-full-item-detail{width:100%;box-sizing:border-box}.account-full-item-detail button{min-height:44px}}

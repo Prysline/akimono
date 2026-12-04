@@ -16,7 +16,7 @@ function clearSecrets(){
 // Presentation only: reuse the authenticated renderer and existing actions.
 let accountGroup='self',accountPage='shop';
 const accountPages=Object.freeze({
- shop:['self','店內'],stock:['self','倉庫'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
+ shop:['self','店內'],stock:['self','倉庫'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
  market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
 });
 function ownerPageFor(target){
@@ -24,6 +24,7 @@ function ownerPageFor(target){
 }
 function selectOwnerPage(page){
  if(mode!=='owner'||!Object.hasOwn(accountPages,page))return;
+ if(accountPage==='item'&&page!=='item')clearAccountItemPage();
  accountPage=page;accountGroup=accountPages[page][0];paintAccountNavigation();
 }
 function paintOwnerPages(){
@@ -56,6 +57,7 @@ function paintAccountNavigation(){
  if($('account-scene-news'))$('account-scene-news').disabled=pending||mode!=='owner';
  if($('account-scene-bags'))$('account-scene-bags').disabled=pending||mode!=='owner'||$('account-sweep-section').hidden;
  for(const button of $('account-scene-items')?.querySelectorAll('button')??[])button.disabled=pending||mode!=='owner';
+ for(const link of $('account-warehouse-rows')?.querySelectorAll('.account-full-item-link')??[])link.hidden=!approvedScene;
  paintOwnerPages();mountAccountItemArt();
 }
 function goAccountTarget(id){
@@ -579,6 +581,34 @@ function shelfForm(row,offer,shelves){
   void exclusive(()=>mutate(()=>api.showcase({expectedRevision,shelf:shelfId,itemId:offer.itemId,per:percent,priceOverride}),'陳列'));
  });
 }
+function clearAccountItemPage(){
+ const panel=$('account-item-detail');if(panel){panel.hidden=true;panel.replaceChildren();}
+}
+// Same validated owner commerce projection as the warehouse; this page is
+// presentation only, with no additional API call or locally derived price.
+function openAccountItemPage(commerce,row,detail,sourcePanel){
+ const panel=$('account-item-detail');
+ if(!approvedScene||!panel||mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||commerce.warehouse?.blocked)return;
+ if(!commerce.warehouse.rows.includes(row)||!commerce.warehouse.marketItems?.includes(detail)||row.count<=0||row.itemLink===null||
+    detail.itemId!==row.itemId||detail.count!==row.count||detail.storage!==row.storage)return;
+ panel.replaceChildren();
+ const heading=element('h3',row.name??sourceItemName(row.itemId));heading.className='section-title';heading.setAttribute('tabindex','-1');
+ const art=element('img');art.src='/assets/image/item-no-'+row.itemId+'.png';art.width=32;art.height=32;art.alt='';art.className='account-item-art';
+ heading.prepend(art);panel.append(heading,element('p',row.storage?'保管倉庫':'販賣倉庫'));
+ // Copy the reviewed rendered detail fields, not controls or event listeners.
+ for(const node of sourcePanel.querySelectorAll('p'))panel.append(node.cloneNode(true));
+ const xp=Object.hasOwn(row,'experiencePercent')?row.experiencePercent:(row.experience?Math.trunc(row.experience/10):null);
+ if(xp!==null)panel.append(element('p','熟練：'+xp+'%'));
+ if(!row.storage)panel.append(element('p','本期／前期銷售數：'+row.soldToday+'／'+row.soldYesterday));
+ const back=element('button','返回倉庫');back.type='button';
+ back.addEventListener('click',()=>{
+  if(mode!=='owner'||pending||sceneCommerce!==commerce)return;
+  selectOwnerPage('stock');paint();
+  sourcePanel.querySelector('summary')?.focus({preventScroll:false});
+ });
+ panel.append(back);panel.hidden=false;
+ selectOwnerPage('item');paint();heading.focus({preventScroll:false});
+}
 function renderWarehouseRows(commerce,wh,shelfRows){
  wh.replaceChildren();
  const warehouse=commerce.warehouse;
@@ -627,7 +657,12 @@ function renderWarehouseRows(commerce,wh,shelfRows){
       panel.append(element('p',detail.balance.label+(detail.balance.percent===null?'':' '+detail.balance.percent+'%')));
      }
      const warning={'not-listable':'此商品無法販售。','no-sales':'此商品即使陳列也不會售出。','rare-sales':'此商品即使陳列也幾乎不會售出。'}[detail.saleWarning];
-     if(warning)panel.append(element('p',warning));nameCell.replaceChildren(panel);
+     if(warning)panel.append(element('p',warning));
+     if($('account-item-detail')){
+      const full=element('button','完整商品詳細');full.type='button';full.className='account-full-item-link';
+      full.hidden=!approvedScene;full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel));panel.append(full);
+     }
+     nameCell.replaceChildren(panel);
     }
     const xp=Object.hasOwn(r,'experiencePercent')?r.experiencePercent:(r.experience?Math.trunc(r.experience/10):null);
     const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,xp===null?'':xp+'%'];
@@ -738,6 +773,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
+ clearAccountItemPage();
  sceneCommerce=null;for(const id of ['account-scene-items','account-scene-gold','account-scene-bags'])$(id)?.replaceChildren();
  if($('account-scene-bags'))$('account-scene-bags').hidden=true;
  for(const id of ['account-status-shop','account-status-money','account-status-time'])if($(id))$(id).textContent='';

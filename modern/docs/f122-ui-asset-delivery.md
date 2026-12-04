@@ -46,3 +46,7 @@ F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 
 新增固定 HTTPS 首頁、獨立 /platform/login、/platform/register、/platform/streets，復用真 E master/streets/select/reconcile/logout wire，僅 textContent 顯示真街 ID/registrationState、沒有假店名/店主 session/交易，未接新開店表單（缺可信當前 D revision 契約）。米色及深橄欖綠、手機表單、非既有 ZIP 逐像素對照；原 F 店內 UI、308 張素材服務不改。受控真 Chromium mobile/desktop 平台 screenshot 待 Actions 原始，非正式玩家驗收。原 ZIP 仍缺，不捏造64 coverage。
 
 F129.1 主帳號表單無 JS 時提交 disabled，預設 POST 而非 GET；登入/登記 pattern 與 E 原始契約一致。新無 JS Chromium 斷言待核。
+
+
+## F132 — native full item detail candidate
+- Source-backed warehouse inline detail and scene hotspot preserved; explicit full detail pane reuses the validated same-revision product rows and frozen ITEM description. Separate native pane, back to warehouse, mobile 44px back button, clear on refresh/exit. Existing approved item raster reused, no new asset entries or fake data. Browser adds #79 source fields, image decode, 390px width, back/clear and revision/POST invariance; requests mobile item detail capture. Pending exact CI and actual screenshot review; original ZIP still unavailable.
