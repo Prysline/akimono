@@ -595,3 +595,81 @@ jobs:
           name: f141-b37-army-source-evidence
           path: ${{ runner.temp }}/f141-army-source.log
           retention-days: 30
+
+  f142-b38-house-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B36/B38 house source, effects and DTO (no committed endpoint)
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '100644 blob 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0\t%s' '_config.cgi')"
+          test "$(git hash-object '_config.cgi')" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git ls-tree HEAD -- 'custom/inc-hometown.cgi')" = "$(printf '100644 blob 0c05ed554306830c78262e7f7ce71ee49fd6e671\t%s' 'custom/inc-hometown.cgi')"
+          test "$(git hash-object 'custom/inc-hometown.cgi')" = 0c05ed554306830c78262e7f7ce71ee49fd6e671
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '100644 blob 7a18185e98b32aee82ca1ce30d6f3c395157dbcb\t%s' 'custom/inc-item-data.cgi')"
+          test "$(git hash-object 'custom/inc-item-data.cgi')" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '100644 blob 923634e58a05beca9ab004515fc7669d53a1ba3a\t%s' 'custom/inc-rebel-data.cgi')"
+          test "$(git hash-object 'custom/inc-rebel-data.cgi')" = 923634e58a05beca9ab004515fc7669d53a1ba3a
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '100644 blob 01df503fd093c6bb63e1972675c6012b5aef491f\t%s' 'modern/src/item-limit-model.mjs')"
+          test "$(git hash-object 'modern/src/item-limit-model.mjs')" = 01df503fd093c6bb63e1972675c6012b5aef491f
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house-views.mjs')" = "$(printf '100644 blob 67dcd801ce5d754c0478d001aea320b8d84a48e3\t%s' 'modern/src/original-r4-shared-house-views.mjs')"
+          test "$(git hash-object 'modern/src/original-r4-shared-house-views.mjs')" = 67dcd801ce5d754c0478d001aea320b8d84a48e3
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house.mjs')" = "$(printf '100644 blob d03bd470fdb392a20eaca5e25cef4632f12ca148\t%s' 'modern/src/original-r4-shared-house.mjs')"
+          test "$(git hash-object 'modern/src/original-r4-shared-house.mjs')" = d03bd470fdb392a20eaca5e25cef4632f12ca148
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '100644 blob 1e81a659e8f24ef0e4aa1124adb37e2c47aec234\t%s' 'modern/src/parse-dsl.mjs')"
+          test "$(git hash-object 'modern/src/parse-dsl.mjs')" = 1e81a659e8f24ef0e4aa1124adb37e2c47aec234
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '100644 blob c624fbb9f2c141bd539b7dfec86a48d3ba373efc\t%s' 'modern/src/standard-street-model.mjs')"
+          test "$(git hash-object 'modern/src/standard-street-model.mjs')" = c624fbb9f2c141bd539b7dfec86a48d3ba373efc
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '100644 blob 586354a9a300e26d0e12a4efa512fa25760e3197\t%s' 'modern/tests/original-perl/calc.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/calc.cgi')" = 586354a9a300e26d0e12a4efa512fa25760e3197
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/core-detail.cgi')" = "$(printf '100644 blob 9a83d26fb29edee4032958f1e6de837a250f3384\t%s' 'modern/tests/original-perl/core-detail.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/core-detail.cgi')" = 9a83d26fb29edee4032958f1e6de837a250f3384
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '100644 blob e7a8add7b0291901e71fe797783b664dff1568a0\t%s' 'modern/tests/original-perl/inc-func.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/inc-func.cgi')" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')" = "$(printf '100644 blob db626d98ab9b97c6228b63ddec5034f360318aa8\t%s' 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')"
+          test "$(git hash-object 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')" = db626d98ab9b97c6228b63ddec5034f360318aa8
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-bride.cgi')" = "$(printf '100644 blob 18aa0de78bd75eb3c34c2b83139db457af045624\t%s' 'modern/tests/original-perl/pinned-bride.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-bride.cgi')" = 18aa0de78bd75eb3c34c2b83139db457af045624
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-hometown.cgi')" = "$(printf '100644 blob cb1fa718d210d7fae5ef8ee01f9bdc29d276f251\t%s' 'modern/tests/original-perl/pinned-hometown.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-hometown.cgi')" = cb1fa718d210d7fae5ef8ee01f9bdc29d276f251
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')" = "$(printf '100644 blob faed450880743d798c878377fc99ba8755b93fde\t%s' 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')" = faed450880743d798c878377fc99ba8755b93fde
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')" = "$(printf '100644 blob 6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5\t%s' 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')" = 6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride.cgi')" = "$(printf '100644 blob ceafe188e2a833f7285582b5562f3df801fb8217\t%s' 'modern/tests/original-perl/pinned-inc-html-bride.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-inc-html-bride.cgi')" = ceafe188e2a833f7285582b5562f3df801fb8217
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '100644 blob e164091d4dc6de084bb4770e0b9b4bf6005d9f3f\t%s' 'modern/tests/original-perl/pinned-time.cgi')"
+          test "$(git hash-object 'modern/tests/original-perl/pinned-time.cgi')" = e164091d4dc6de084bb4770e0b9b4bf6005d9f3f
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-source.test.mjs')" = "$(printf '100644 blob 82205778e3bc41824ce5b078c6bdd8aaf8644f9e\t%s' 'modern/tests/r4-shared-house-source.test.mjs')"
+          test "$(git hash-object 'modern/tests/r4-shared-house-source.test.mjs')" = 82205778e3bc41824ce5b078c6bdd8aaf8644f9e
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-views-source.test.mjs')" = "$(printf '100644 blob b6c3c2cec6248e9dd87881a146496db7e82685c0\t%s' 'modern/tests/r4-shared-house-views-source.test.mjs')"
+          test "$(git hash-object 'modern/tests/r4-shared-house-views-source.test.mjs')" = b6c3c2cec6248e9dd87881a146496db7e82685c0
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-effect.mjs')" = "$(printf '100644 blob edb6f569f51db0cb1dcc4649311fd7a492efe905\t%s' 'modern/src/b-account-shared-house-effect.mjs')"
+          test "$(git hash-object 'modern/src/b-account-shared-house-effect.mjs')" = edb6f569f51db0cb1dcc4649311fd7a492efe905
+          test "$(git ls-tree HEAD -- 'modern/tests/b36-account-shared-house-effect.test.mjs')" = "$(printf '100644 blob 2feba6cd157f7b8614bab675f70439230cca9cf3\t%s' 'modern/tests/b36-account-shared-house-effect.test.mjs')"
+          test "$(git hash-object 'modern/tests/b36-account-shared-house-effect.test.mjs')" = 2feba6cd157f7b8614bab675f70439230cca9cf3
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-http.mjs')" = "$(printf '100644 blob 1cfec1b26e24deca158aeae9b0646c8388e13fea\t%s' 'modern/src/b-account-shared-house-http.mjs')"
+          test "$(git hash-object 'modern/src/b-account-shared-house-http.mjs')" = 1cfec1b26e24deca158aeae9b0646c8388e13fea
+          test "$(git ls-tree HEAD -- 'modern/tests/b38-account-shared-house-http.test.mjs')" = "$(printf '100644 blob 229bf907187bd40d1c5c29b7c9097f780cfd0abf\t%s' 'modern/tests/b38-account-shared-house-http.test.mjs')"
+          test "$(git hash-object 'modern/tests/b38-account-shared-house-http.test.mjs')" = 229bf907187bd40d1c5c29b7c9097f780cfd0abf
+          node --version
+          perl -v
+          cd modern
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs | tee "$RUNNER_TEMP/f142-house-source.log"
+          for line in '# tests 14' '# pass 14' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f142-house-source.log")" = 1; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f142-b38-house-source-evidence
+          path: ${{ runner.temp }}/f142-house-source.log
+          retention-days: 30
