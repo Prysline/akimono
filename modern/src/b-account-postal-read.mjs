@@ -3,7 +3,7 @@
  * snapshot (including common files). No local disk, session, clock or CAS.
  * The envelope is a caller contract, NOT authentication or a new authority. */
 import {reviewPostalViews,projectPostalView} from './original-r4-postal-views.mjs';
-import {countOriginalUnreadIncoming} from './original-r4-letter-box.mjs';
+import {countOriginalUnreadIncoming,projectLetterBox} from './original-r4-letter-box.mjs';
 
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account postal: trusted committed scope required');};
@@ -52,11 +52,9 @@ export function projectAccountPostalUnread(input){
     unread:countOriginalUnreadIncoming({reviewed:c.source.transactionReview,letterBytes:c.letterBytes,
       nowSeconds:c.nowSeconds,street:c.street,actor:c.actor})};
 }
-export function projectAccountPostalSent(input){
-  const c=context(input);
-  if(!c)return deny();
+function currentDirectory(c){
   const directory=c.common.directory;
-  if(!directory||directory.status==='unknown')return deny();
+  if(!directory||directory.status==='unknown')return null;
   if(!exact(directory,'status','towns')||directory.status!=='present'||!Array.isArray(directory.towns))fail();
   // A complete same-snapshot source directory is supplied by D, never by HTTP.
   // Check the current active street against the actual committed WorldState.
@@ -64,11 +62,52 @@ export function projectAccountPostalSent(input){
   const active=c.world.shops.filter(s=>s.status===1);
   if(local.length!==1||!Array.isArray(local[0].shops)||local[0].shops.length!==active.length||
      active.some((s,i)=>local[0].shops[i]?.id!==s.id||local[0].shops[i]?.name!==s.shopname))fail();
+  return directory.towns;
+}
+export function projectAccountPostalSent(input){
+  const c=context(input);
+  if(!c)return deny();
+  const towns=currentDirectory(c);
+  if(!towns)return deny();
   const view=projectPostalView({review:c.source,view:'sent',letterBytes:c.letterBytes,
-    nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,directory:directory.towns});
+    nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,directory:towns});
   // Do not expose mutation forms or a submission capability until D integrates
   // shared delete/send/read into the single CAS/history/HMAC/replay publication.
   const {forms,links,readCommand,...sent}=view;
   return {ok:true,code:'POSTAL_SENT_VIEW',revision:c.world.revision,shopId:c.shop.id,
     submissionAvailable:false,sent};
+}
+
+/** B27: server-private normal inbox operation candidate. The response shows
+ * PRE-write rows (including the unread notice being removed), exactly as the
+ * original wrapper does. D must publish any common write atomically through
+ * its single authority before releasing the response; no GET/read publisher
+ * may call this and discard the effect. A world-local revision alone cannot
+ * protect a common box shared by multiple streets. No CAS, IO or HTTP here.
+ */
+export function planAccountPostalInbox(input){
+  const c=context(input);
+  if(!c)return deny();
+  const towns=currentDirectory(c);
+  if(!towns)return deny();
+  const view=projectPostalView({review:c.source,view:'inbox',letterBytes:c.letterBytes,
+    nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,directory:towns});
+  const effect=projectLetterBox({reviewed:c.source.transactionReview,
+    letterBytes:c.letterBytes,nowSeconds:c.nowSeconds,street:c.street,actor:c.actor,
+    command:{kind:'read'}});
+  // The same original read must produce the same visible rows and order.
+  if(view.rows.length!==effect.visible.length||
+     view.rows.some((r,i)=>r.no!==effect.visible[i].no||r.unread!==(effect.visible[i].mode===1)))fail();
+  const {forms,links,readCommand,...inbox}=view;
+  inbox.rows=inbox.rows.map(({reply,...row})=>row);
+  // This is private precondition/effect data, not a response DTO. D must
+  // revalidate the authoritative common snapshot, including across streets,
+  // along with the actor/world/time and directory, at publication.
+  return {ok:true,code:'POSTAL_INBOX_PLAN',committable:false,
+    scope:{worldId:c.world.worldId,streetId:c.world.streetId,revision:c.world.revision,
+      nowSeconds:c.nowSeconds,sourceStreetCode:c.street,shopId:c.shop.id},
+    expectedCommonBox:{...c.common.box},
+    commonWrite:effect.writeRequired?{bytes:effect.letterBytes}:null,
+    responseAfterCommit:{ok:true,code:'POSTAL_INBOX_VIEW',shopId:c.shop.id,
+      submissionAvailable:false,inbox}};
 }
