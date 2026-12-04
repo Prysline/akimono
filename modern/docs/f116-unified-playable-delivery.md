@@ -47,3 +47,37 @@ F migration NEW_ENTRY 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94 != entry blob edd
 ## 收束優先
 
 先核F106–115/116原始CI及F115實際修復，固定新候選後更新本矩陣；逐函式選收 D/E/B 可證契約，保留 F 獨有功能、核准素材與實際前端；依正式權威實作 NeverR、完整商品詳細、相場、正常經營、外部交易/設施、主帳號/選街/歸屬、自然時間、多店與多街。來源/收錄/接線/驗證/發布分開，C真人長程不阻擋無關施工。F唯一分支 expected-SHA non-force FF；不改其他分支、不自行merge、不改凍結原版與平衡。
+
+## F117 後續核證（2026-12-04 UTC+8；保留上述 F116 歷史快照）
+
+**最新已核證有限可玩候選為 F115** `3a77e785f6e50faef2faf08b66bef7ca1404a658` / tree `1d036a39d50789bd0f6d72310593519e2ae1263f`。沿用本文件的 fresh private save directory、同版 checkout/重啟、loopback 及已核 review flags 契約。不是跨版本存檔相容、完整多街或正式發布。F97 歷史固定點保留。F116 `4ecf79352ddeaf3de4a474f3da45125f852e27b9` / tree `e3c67db0cbed7de2c0a6c4b7383cf9689abbd026` 的原生與 focused 已證，但全量 Node cancelled，不能以 F115 全量結果代替 F116。
+
+| 原始 exact CI | F115 run 47200598554 | F116 run 47201016348 |
+|---|---|---|
+| Node 全量 | 144590831626：1700/1700，fail/cancel/skip/todo 0 | 144592349072：operation canceled，無最終 TAP，非綠 |
+| Perl | 144590831461：88 files、2829/2829 PASS | 144592348595：88 files、2829/2829 PASS |
+| focused | 144590831792：10+2+3+18+13+28 = 74/74 | 144592349138：同六組 74/74 |
+| native | 144590831447：HTTP 3/3、Chromium 三模式、career 1/1 | 144592349436：同三模式、HTTP 3/3、career 1/1 |
+| E2.7 paired | 144590831489：1/1 | 144592349355：1/1 |
+| D98 paired | 144590830985：HTTP 3/3 + Chromium | 144592349520：HTTP 3/3 + Chromium |
+| historical D80 offline | 144590831674：0/1 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT | 144592349238：0/1 同拒絕 |
+| historical D101 offline | 144590831426：0/1 同拒絕 | 144592349414：0/1 同拒絕 |
+
+直接讀取上述 16 份 GitHub Actions raw，成功 TAP 組 fail/cancel/skip/todo 0；四遷移組 fail1、skip/cancel/todo0。Native raw 實際 exact SHA/tree、Chromium 141.0.7390.37，三模式均 revision10/posts10/positivePrice14851/shelves2，formalStaticServing=true/exactFRenderer=true/exactFClient=true/temporaryD98StaticIntake=false/formalPlayerAcceptance=false；F81 legal guide purchase/career change/same revision USE/durable reload（controlled clock）。F115 修復 F106 真非空榜單 row.mobile gate 已通過原生既有登記後 TOP、guest/owner ranking/dignity/TOP、F113 owner 五欄、F114 禮物卷詳細及保存重啟的整段未弱化瀏覽器腳本；不代表已命中所有條件式負債/排名變動分支，不抹除 F103–106 紅。E paired 固定 E2.7 ae3429c2bed67647852ab1468a2a670dfa021f46/tree cdd191ae79a87b05768cf8494a366a32329dd719；D98 adf5f439721d207ae7e48415521120ac7de3fadd/tree 1a80df56fbf75ff0d1566ec37e5db229e3b34cfa，temporaryD98StaticIntake=true，非最新 D/E。
+
+C139 independent exact 47201273722/job144593267675：C 73f040f8d2bd33b5be6c77bdae1a2c1f5c92cc75/tree f63bb31afc9011b606bec6f8721c5c4f57a18bdf + F116 exact tree，raw TAP 1/1 全零；實際 served client/HTTP 與來源榜單驗證，不是獨立 Chromium 或真人長程。
+
+遷移原始紅已由預測升為實證：D80 歷史 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08/tree 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2、D101 c0fc6626e92bb6b2c329cd245e5066722bb79b48/tree 3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8；四原始同 D96 entrypoint 拒絕。F NEW_ENTRY 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94 != edd3ee2b36a8ad2005fe126c6e8802fcbff1c7e5。依 D/E 審查，不擅換 pin、重簽、解除拒絕、接舊存檔或升部署。
+
+B23 raw 47199979798/job144588612272：B 5f547bb0360d3af6082e477ca22b36dbc6584694/tree 2e2b661ffd9b775077c124e450abe21f0582245b + D132 9cc4deb35918faaaff29ba5837799e08f67983f2/tree 3b2724d3fe3e8904d3109b550261c1866358adda，overlay 432e6f64d655561b35516606b5573b13f38bb3bf。合法 #32 買8、paid1768、cash1770→2→-1597（costyesterday1599），新負現金前置確實達成；checkExternal line194 / caller221 TypeError publisher[method] is not a function，0/1 fail1、skip/cancel/todo0。不是完整19 readers/HMAC/recovery/next Turn 通過；不能單憑此將某外設 runtime 定性損壞。D128/B19 正174歷史仍保留。
+
+### 九層清冊的本輪更新（其餘列與歷史限制不變）
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| 新聞/榜單/爵位/TOP | A44–46/53 | D130候選 | 不適用 | F115 strict row 修正 | F115/116 focused及native HTTP綠 | F115/116三模式綠 | C139 F116 HTTP 1/1 | 待 | 未發布 |
+| 店主/倉庫詳細 | A49/52及原版item | 局部候選 | 不適用 | F113/114 | F115/116 focused綠 | F115/116五欄及禮物卷詳細 | 局部 | 待 | 未發布 |
+| 同版保存與重啟 | D契約 | 0/1店候選 | paired舊E | F115/116同版 | native綠 | native綠 | C139局部 | 待 | 未發布 |
+| 舊版遷移 | D96/97/102/123 | F entry pin未審 | 待審 | 離線工具、嚴格拒絕 | F115/116四專項紅 | 不適用 | C112歷史有限 | 待 | 未發布 |
+| 負現金及外部讀 | B/D來源 | D133候選 | 不適用 | F107受控讀 | B23負債前置達、外設方法缺失 | 負債分支待 | 待 | 待 | 未發布 |
+
+開工遠端實查 A 884bf16195586382adfa1dcdf50ca600e8bf1b49/2b0d624c2582d8d64022e07b7386dbd1cf3ac59a；B e1225d8ac95bbebf023b22443918d89715a91cfb/ed35bd25ad977fce03408f6343741753c14255a6；C 73f040f8d2bd33b5be6c77bdae1a2c1f5c92cc75/f63bb31afc9011b606bec6f8721c5c4f57a18bdf；D 5184d9e994b6a9b22ca17a9ba1e062571b0ce442/e74a1507c62f7255fc4cb27cc2261560314c5078；E 7c2c709e1c4793def5ccffea47959549260e3643/6cdb7300987813b464cd7943d0aa9bd72145799e。正式基線不變。B24.1 傭兵所 read adapter、D134 history preflight、E3.7.1 master service 尚非 F 已接線或已正式核證；保留各窗權威。
