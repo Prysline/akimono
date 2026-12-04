@@ -1,4 +1,4 @@
-import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
@@ -693,7 +693,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     return projectR4CommerceReadItems({reviewed:ordinaryEventReview,world:input,normalCommerce:reviewedMarketToolMetadata,
       plusReview:reviewedAllPlus,candidateSettled:enableReviewedCrossPeriod,ownerId});
   }
-  function buyDetailItems(world){return reviewedBuyDetail?commerceReadItems(world):null;}
+  function buyDetailItems(world,ownerId=null){return reviewedBuyDetail?commerceReadItems(world,ownerId):null;}
   function addBuyDetail(offer,items){
     if(!items)return offer;
     const item=items[offer.itemId-1];
@@ -840,8 +840,12 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     useItem,
     // R2-E: read-only view of the SAME source-reviewed USE registry that
     // GameCore executes. This is UI affordance, never a second USE preflight.
-    listUseOffers(world){
-      const shop=world?.shops?.length===1?world.shops[0]:null;
+    listUseOffers(world,{ownerId=null,observedAtSeconds=null}={}){
+      const multi=world?.shops?.length>1;
+      if((multi||ownerId!==null)&&(!registrationReview||ownerId===null))return Object.freeze([]);
+      const shop=selectOriginalOwnerReadShop({world,ownerId});
+      if(ownerId!==null&&!shop)return Object.freeze([]);
+      const now=multi?originalOwnerReadNow({world,shop,observedAtSeconds}):world?.nowSeconds;
       const eventState=world?.period?.eventState;
       const safeEvents=world?.events===null&&
         (world?.period===undefined||
@@ -922,7 +926,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           // Display-only original CheckUseItem count ceiling. Actual server
           // request still runs the shared preflight and may be clipped.
           const timeMaximum=shop&&actualTime>0?
-            Math.max(0,Math.floor((world.nowSeconds-shop.time)/actualTime)):0;
+            Math.max(0,Math.floor((now-shop.time)/actualTime)):0;
           const moneyMaximum=shop&&rule.money>0?
             Math.floor(shop.money/rule.money):Number.MAX_SAFE_INTEGER;
           const materialsMaximum=shop?rule.uses.reduce((maximum,input)=>{
@@ -963,8 +967,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
               (model.items.find(item=>item.id===missing.itemId)?.name??
                 '未知材料')+'需要 '+missing.count+' 件':
             shop.money<rule.money?'資金不足':
-            shop.time+actualTime>world.nowSeconds?'可用行動時間不足':
-            null;
+            shop.time+actualTime>now?'可用行動時間不足':
+            multi?'尚未審閱的多店交易':null;
           return Object.freeze({
             itemId:rule.itemId,useId:rule.useId,
             itemName:sourceName,useName:rule.name,
@@ -986,7 +990,12 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     },
     // R2-C read-only common wholesale offer projection: identical Registry,
     // source sorting and live pricing as the GameCore transaction.
-    quoteMarketOffer(world,itemId){
+    quoteMarketOffer(world,itemId,{ownerId=null,observedAtSeconds=null}={}){
+      const multi=world?.shops?.length>1;
+      if((multi||ownerId!==null)&&(!registrationReview||ownerId===null))bad('explicit stable owner market scope required');
+      const shop=selectOriginalOwnerReadShop({world,ownerId});
+      if(ownerId!==null&&!shop)bad('unknown stable owner market scope');
+      const now=multi?originalOwnerReadNow({world,shop,observedAtSeconds}):world?.nowSeconds;
       const entry=buyRegistry?.describe(itemId);
       if(!entry||!validateSourceSparseMarket(world?.market))
         bad('source-backed wholesale offer unavailable');
@@ -996,7 +1005,6 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const rule=buyRegistry.getRule(itemId);
       const shelf=marketStock>0?buyRegistry.order.slice(0,entry.sort)
         .filter(row=>world.market.wholesale[row.wholesaleIndex]>0).length:null;
-      const shop=world.shops?.[0]??null;
       const quote=rule&&marketStock>0?
         buyRegistry.quote({rule,marketStock,shop}):null;
       const canBuy=Boolean(quote&&marketBuy.validateWorld(world)&&
@@ -1012,10 +1020,12 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         canBuy,
       };
       return Object.freeze(reviewedBuyForm?{...offer,form:describeOriginalBuyForm({
-        reviewed:reviewedBuyForm,offer,shop,nowSeconds:world.nowSeconds,
+        reviewed:reviewedBuyForm,offer,shop,nowSeconds:now,
       })}:offer);
     },
-    listMarketOffers(world){
+    listMarketOffers(world,scope={}){
+      const {ownerId=null}=scope;
+      if((world?.shops?.length>1||ownerId!==null)&&(!registrationReview||ownerId===null||!selectOriginalOwnerReadShop({world,ownerId})))return Object.freeze([]);
       if(!buyRegistry||!validateSourceSparseMarket(world?.market))
         return Object.freeze([]);
       // Frozen whole.cgi::GetWholeStore first greps nonzero wholesale stock,
@@ -1023,7 +1033,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       // is a product catalog, never the original market's visible shelves.
       return Object.freeze(buyRegistry.entries
         .filter(e=>world.market.wholesale[e.wholesaleIndex]>0)
-        .map(e=>this.quoteMarketOffer(world,e.itemId)));
+        .map(e=>this.quoteMarketOffer(world,e.itemId,scope)));
     },
     apply({world,command}){
       if(world.streetId!==STANDARD_STREET_ID)bad('street mismatch');
@@ -1214,11 +1224,11 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   });
   // Read projections share the authoritative Registry; no change to command application.
   const withDetails=reviewedBuyDetail?Object.freeze({...base,
-    quoteMarketOffer(world,itemId){return addBuyDetail(base.quoteMarketOffer(world,itemId),buyDetailItems(world));},
-    listMarketOffers(world){
-      const offers=base.listMarketOffers(world);
+    quoteMarketOffer(world,itemId,scope={}){return addBuyDetail(base.quoteMarketOffer(world,itemId,scope),buyDetailItems(world,scope.ownerId??null));},
+    listMarketOffers(world,scope={}){
+      const offers=base.listMarketOffers(world,scope);
       if(!offers.length)return offers;
-      const items=buyDetailItems(world);
+      const items=buyDetailItems(world,scope.ownerId??null);
       return items?Object.freeze(offers.map(offer=>addBuyDetail(offer,items))):offers;
     },
   }):base;

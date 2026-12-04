@@ -795,7 +795,7 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:999,observedAtSeconds}),null);
  assert.throws(()=>describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:102}),/trusted request clock/);
  for(let i=0;i<3;i++)assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:100+i,observedAtSeconds}).remainingSeconds,43400-i*61);
- const readStreet=createStandardStreetModule({...opts,enableReviewedMarketCommerce:true,originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:infoSource});
+ const readStreet=createStandardStreetModule({...opts,enableReviewedMarketCommerce:true,originalBuyFormSource:await read('./original-perl/core-buy-view.cgi'),originalUseSubmitSource:await read('./original-perl/core-item-submit.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:infoSource});
  assert.equal(readStreet.describeBalance(world),null);assert.equal(readStreet.describeWarehouse(world),null);assert.equal(readStreet.describeShowcase(world),null);
  for(let i=0;i<3;i++)assert.equal(readStreet.describeBalance(world,{ownerId:100+i,observedAtSeconds}).foundedSeconds,200-i*61);
  assert.equal(readStreet.describeBalance(world,{ownerId:999,observedAtSeconds}),null);
@@ -809,7 +809,26 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')});
  detached.shops[0].trush=10000;detached.shops[0].time=observedAtSeconds-3599;
  detached.shops[1].trush=300000;detached.shops[1].time=observedAtSeconds-7200;
+ detached.shops[0].item[78]=2;detached.shops[1].item[78]=5;
  const detachedBefore=encodeMemorySnapshot(detached);
+ // D159: shared wholesale stock/order stays global; private count, USE
+ // materials and clock belong only to the selected stable actor. The
+ // transaction gates are intentionally not widened by these read views.
+ const scope0={ownerId:100,observedAtSeconds},scope1={ownerId:101,observedAtSeconds};
+ assert.deepEqual(readStreet.listMarketOffers(detached),[]);
+ assert.deepEqual(readStreet.listMarketOffers(detached,{ownerId:999,observedAtSeconds}),[]);
+ assert.throws(()=>readStreet.quoteMarketOffer(detached,1),/explicit stable owner market scope/);
+ assert.throws(()=>readStreet.quoteMarketOffer(detached,1,{ownerId:101}),/trusted request clock/);
+ const quote0=readStreet.quoteMarketOffer(detached,1,scope0),quote1=readStreet.quoteMarketOffer(detached,1,scope1);
+ assert.deepEqual([quote0.owned,quote1.owned],[2,3]);assert.equal(quote0.marketStock,quote1.marketStock);assert.equal(quote0.price,quote1.price);
+ const publicMarket=offers=>offers.map(o=>[o.itemId,o.marketStock,o.shelf,o.price]);
+ const market0=readStreet.listMarketOffers(detached,scope0),market1=readStreet.listMarketOffers(detached,scope1);
+ assert.deepEqual(publicMarket(market0),publicMarket(market1));assert.ok([...market0,...market1].every(o=>!o.canBuy));
+ assert.deepEqual(readStreet.listUseOffers(detached),[]);assert.deepEqual(readStreet.listUseOffers(detached,{ownerId:999,observedAtSeconds}),[]);
+ assert.throws(()=>readStreet.listUseOffers(detached,{ownerId:101}),/trusted request clock/);
+ const use0=readStreet.listUseOffers(detached,scope0).find(o=>o.itemId===79&&o.useId===0),use1=readStreet.listUseOffers(detached,scope1).find(o=>o.itemId===79&&o.useId===0);
+ assert.deepEqual([use0.owned,use1.owned],[2,5]);assert.deepEqual([use0.materialRoutes[0].owned,use1.materialRoutes[0].owned],[2,5]);
+ assert.deepEqual([use0.maxUseCount,use1.maxUseCount],[1,2]);assert.equal(use0.canUse,false);assert.equal(use1.canUse,false);
  assert.deepEqual(actionReadStreet.listDiscardOffers(detached),[]);
  assert.deepEqual(actionReadStreet.listDiscardOffers(detached,{ownerId:999}),[]);
  assert.equal(actionReadStreet.listDiscardOffers(detached,{ownerId:100}).find(o=>o.itemId===1).owned,2);
