@@ -295,3 +295,74 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b33-http.tap")" = 1
           done
+
+  request-board-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and B34/B35 selected pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'action.cgi')" = "$(printf '%s blob %s\t%s' '100755' '4b75cd5dc0eabcd629b186e82c59e9c5e187614d' 'action.cgi')"
+          echo 'PIN action.cgi 4b75cd5dc0eabcd629b186e82c59e9c5e187614d 100755'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-request-board-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '9a387aded5466cfe16bb3614055ce061ec757f41' 'modern/src/original-r4-request-board-views.mjs')"
+          echo 'PIN modern/src/original-r4-request-board-views.mjs 9a387aded5466cfe16bb3614055ce061ec757f41 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-request-board.mjs')" = "$(printf '%s blob %s\t%s' '100644' '84c3ec56edfc9977324154cc3fc3bbb9eb2ec127' 'modern/src/original-r4-request-board.mjs')"
+          echo 'PIN modern/src/original-r4-request-board.mjs 84c3ec56edfc9977324154cc3fc3bbb9eb2ec127 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-request-board-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'f8eef265347de30e6ec4cd54c103cde36f194d27' 'modern/tests/original-perl/original-r4-request-board-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-request-board-views-probe.pl f8eef265347de30e6ec4cd54c103cde36f194d27 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-req.cgi')" = "$(printf '%s blob %s\t%s' '100644' '29de51b7b519fcfcfbd0810a3c180e7357374d34' 'modern/tests/original-perl/pinned-inc-req.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-req.cgi 29de51b7b519fcfcfbd0810a3c180e7357374d34 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-f.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'a89dddc8cde614bfc08092327f6f251f287b6d8b' 'modern/tests/original-perl/pinned-req-f.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-f.cgi a89dddc8cde614bfc08092327f6f251f287b6d8b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-l.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'b4f509eb0066f03b1b3132f802c4a72cd53ec051' 'modern/tests/original-perl/pinned-req-l.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-l.cgi b4f509eb0066f03b1b3132f802c4a72cd53ec051 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e2fb94dd67755b274d1706de6e2f28087dc121cb' 'modern/tests/original-perl/pinned-req-s.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-s.cgi e2fb94dd67755b274d1706de6e2f28087dc121cb 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'dc0f5308e49bfab09e2dc70efed26070ded7d390' 'modern/tests/original-perl/pinned-req.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req.cgi dc0f5308e49bfab09e2dc70efed26070ded7d390 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-request-board-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '6ec166c701ab5b1e168757076dc7989e17f5ec1b' 'modern/tests/r4-request-board-source.test.mjs')"
+          echo 'PIN modern/tests/r4-request-board-source.test.mjs 6ec166c701ab5b1e168757076dc7989e17f5ec1b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-request-board-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '4b39380fe0524e859af928a9ac0d2d4937bf51cb' 'modern/tests/r4-request-board-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-request-board-views-source.test.mjs 4b39380fe0524e859af928a9ac0d2d4937bf51cb 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-request-effect.mjs')" = "$(printf '%s blob %s\t%s' '100644' '342f5b4a767f8729d059ac77311ad27a387bfc91' 'modern/src/b-account-request-effect.mjs')"
+          echo 'PIN modern/src/b-account-request-effect.mjs 342f5b4a767f8729d059ac77311ad27a387bfc91 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b34-account-request-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'a984c97fdc2e0269c4b5c8e09a8b19217bb6bcae' 'modern/tests/b34-account-request-effect.test.mjs')"
+          echo 'PIN modern/tests/b34-account-request-effect.test.mjs a984c97fdc2e0269c4b5c8e09a8b19217bb6bcae 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-request-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' '0d15e62dfbc79d4f41bf152dac3b5b14eafcc39d' 'modern/src/b-account-request-http.mjs')"
+          echo 'PIN modern/src/b-account-request-http.mjs 0d15e62dfbc79d4f41bf152dac3b5b14eafcc39d 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b35-account-request-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '418f6199727093c975e32529edbf23f1fe8b5f87' 'modern/tests/b35-account-request-http.test.mjs')"
+          echo 'PIN modern/tests/b35-account-request-http.test.mjs 418f6199727093c975e32529edbf23f1fe8b5f87 100644'
+      - name: Selected request board original differential, full-row effect and HTTP DTO
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs tests/b35-account-request-http.test.mjs | tee "$RUNNER_TEMP/request-board.tap"
+          for summary in '# tests 15' '# pass 15' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/request-board.tap")" = 1
+          done
