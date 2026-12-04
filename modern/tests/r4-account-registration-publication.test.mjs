@@ -868,7 +868,9 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
      readCredentials:r=>r.credentials}),readSessionToken:r=>r.token,clock:()=>observedAtSeconds});
  readPublisher=createAccountWorldPublisher({saveStore:openStore(readPolicy),streetModule:readStreet,historyPolicy:readPolicy,checkpointStore,
    ownerLogin:{...source,readClientContext:()=>({ip:'192.0.2.10',userAgent:'controlled reader',mobile:false})},registration:source,
-   registrationClock:()=>requestNow,passwordChange:{membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions:readSessions}});
+   registrationClock:()=>requestNow,passwordChange:{membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions:readSessions},
+   streetListSources:{product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
+     page:await read('./original-perl/pinned-street-shop-page.cgi'),config:source.configSource,read:source.readSource}});
  const request0=await readSessions.issue({credentials:{ownerName:'owner0',password:'pw_0'}});
  const request1=await readSessions.issue({credentials:{ownerName:'owner1',password:'changed_pw'}});
  const readStatus=readPublisher.status();
@@ -879,6 +881,28 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.equal(dto.mutationsReviewed,false);assert.ok(dto.marketOffers.every(o=>!o.canBuy));assert.ok(dto.useOffers.every(o=>!o.canUse));
    for(const key of ['ownerCredentials','ownerDirectory','careerProof','disk','password'])assert.equal(Object.hasOwn(dto,key),false);
  }
+ // D162: real committed full-street list and market survey use session actor,
+ // never client-selected identity, and keep every peer buy route disabled.
+ const listFilters={productPage:0,shopPage:0,tp:0,itn:0,ds:0,senditem:0};
+ const surveyFilters={itn:0,page:0,senditem:0,tp:0};
+ const allIds=world.shops.map(s=>s.id);
+ for(const [request,id] of [[request0,100],[request1,101]]){
+   const view=readPublisher.readStreetLists({request,filters:listFilters});
+   assert.equal(view.ok,true);assert.equal(view.revision,world.revision);
+   assert.equal(view.peerPurchaseAvailable,false);
+   assert.deepEqual(view.products.shopOptions.map(o=>o.id),allIds.filter(x=>x!==id));
+   assert.deepEqual(view.shops.groups.map(g=>g.shopId),allIds);
+   assert.ok(view.products.rows.every(row=>row.buy===null));
+   assert.ok(view.shops.groups.every(g=>g.rows.every(row=>row.buy===null)));
+   const survey=readPublisher.readMarketSurvey({request,filters:surveyFilters});
+   assert.equal(survey.ok,true);
+   assert.deepEqual(survey.survey.shopSearch.options.map(o=>o.shopId),[null,...allIds.filter(x=>x!==id)]);
+ }
+ const forgedRequest={token:'0'.repeat(64)};
+ assert.equal(readPublisher.readStreetLists({request:forgedRequest,filters:listFilters}).code,'OWNER_SESSION_DENIED');
+ assert.equal(readPublisher.readMarketSurvey({request:forgedRequest,filters:surveyFilters}).code,'OWNER_SESSION_DENIED');
+ assert.equal(readPublisher.readStreetLists({request:{token:null},guest:true,filters:listFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.equal(readPublisher.readMarketSurvey({request:{token:null},guest:true,filters:surveyFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readOwnerCommerce({request:{token:'0'.repeat(64)}}).code,'OWNER_SESSION_DENIED');
  requestNow=999999;assert.equal(readPublisher.readOwnerCommerce({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));

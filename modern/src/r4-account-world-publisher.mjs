@@ -386,7 +386,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!streetLists)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){
       if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
       return projectAccountStreetLists({review:streetLists,world,guest:true,filters});

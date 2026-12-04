@@ -2,6 +2,7 @@
  * No new transaction, storage, account, clock, or peer-purchase authority. */
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {reviewStreetShopLists,projectStreetShopList} from './original-r4-street-shop-list.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Street lists: trusted source catalog and committed shop required');};
@@ -52,13 +53,13 @@ export function parseAccountStreetListFilters(query){
 }
 export function projectAccountStreetLists({review,world,actor=null,guest=false,filters=parseAccountStreetListFilters()}){
  const r=reviews.get(review);
- if(!r||!Array.isArray(world?.shops)||world.shops.length>1||
+ if(!r||!Array.isArray(world?.shops)||(guest&&world.shops.length>1)||
     typeof guest!=='boolean'||!filters||Object.keys(filters).sort().join(',')!==[...filterKeys].sort().join(',')||
     filterKeys.some(k=>!Number.isSafeInteger(filters[k])||filters[k]<0||filters[k]>(limits[k]??Number.MAX_SAFE_INTEGER)))fail();
- const s=world.shops[0];
- // D106 still supports zero/one stable active independent shop, not a
- // native multi-shop publisher, guild state, or peer-purchase authority.
- if(s&&(s.status!==1||s.guild!==''||s.id<100))fail();
+ // Authenticated reads retain all active independent rows in source order.
+ // A selected actor is not a new session authority or purchase permission.
+ const s=guest?world.shops[0]:selectOriginalOwnerReadShop({world,ownerId:actor?.shopId});
+ if(world.shops.some(row=>row.status!==1||row.guild!==''||row.id<100))fail();
  if(guest?actor!==null:(!s||actor?.revision!==world.revision||
     actor.worldId!==world.worldId||actor.streetId!==world.streetId||
     s.id!==actor.shopId||s.name!==actor.ownerName))fail();
