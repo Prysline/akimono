@@ -1,0 +1,76 @@
+{
+  "sourceHead": "1fb8c88c6ea3c67588629443ac2cffded3aa3531",
+  "sourceTree": "0f23231b067ff0e77ea8132cd02a4098c2e411fe",
+  "files": [
+    {
+      "path": "modern/src/b-account-external-office-http.mjs",
+      "sha": "9302a3ffa6c5de9233dfc344a2264daf1097b2c6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b45-account-external-office-http.test.mjs",
+      "sha": "bc7da84077aea5c154b917348829746544099528",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-personnel.mjs",
+      "sha": "86f63d96112d65e3de859d1acfbf22347cc6a705",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-conflict.mjs",
+      "sha": "2085683e61c10606120032c86f752fcb9e754b78",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-view.mjs",
+      "sha": "f857e072c7a4e63b910eb60319672616a47680b8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-files.mjs",
+      "sha": "c04fd7806b44ab8dfb802874558d7715022abe09",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-palace-mission.mjs",
+      "sha": "f9b8ea3be5fee0eb4ed18c950320bedafbb3e2f0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-lord-office-effect.mjs",
+      "sha": "0ac681e64aa15cece52b47c5b94841456bb6db49",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-lord-inside.mjs",
+      "sha": "f4c362787da8fa3a92e5d5884950a25d6ddd5598",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-lord-guard.mjs",
+      "sha": "f9ef01b5231acc437bf6e18122f64bccb1af5f41",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-lord-tax-policy.mjs",
+      "sha": "ae51d88c60dba5f75edd6f7efd47c64e69132037",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-source-command-draws.mjs",
+      "sha": "6a16fa802ef4c29a3b9a712db8bf56917f93be07",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-town-files.mjs",
+      "sha": "b1b902e6e0bc94a278a92dfcd546f215ec4e19d6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-period-solo-sort.mjs",
+      "sha": "979e39482d6e058f333c18a72febe36fe466c0b0",
+      "mode": "100644"
+    }
+  ]
+}
