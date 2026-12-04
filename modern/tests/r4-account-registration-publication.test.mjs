@@ -22,8 +22,8 @@ import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {projectSharedUseItem} from '../src/shared-use-item-core.mjs';
 import {projectStableBookWorkLogRows} from '../src/original-r4-stable-book-work-use.mjs';
 
-for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding'])test(mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const platformMode=mode==='platform-binding',sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
+for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','platform-time'])test(mode==='platform-time'?'D137 managed private source Turn requires exact scope and lease, commits and reloads without HTTP trigger':mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const platformTimeMode=mode==='platform-time',platformMode=mode==='platform-binding'||platformTimeMode,sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp||platformTimeMode,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp||platformTimeMode,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -54,12 +54,16 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    stock:'original-perl/core-stock.cgi',balance:'original-perl/core-balance.cgi',sweep:'original-perl/core-sweep.cgi',
    'sweep-s':'original-perl/core-sweep-s.cgi',buy:'original-perl/core-buy-view.cgi','buy-s':'original-perl/buy-s.cgi',
    'item-m':'original-perl/core-item-form.cgi','item-s':'original-perl/core-item-submit.cgi','sc-s':'original-perl/sc-s.cgi',new:'original-perl/new.cgi'};
- const sourceTurn=sourceTimeHttp?{clock:()=>observedNow,sources:{readSource:sources.originalDataReadSource,
+ const sourceTurn=(sourceTimeHttp||platformTimeMode)?{clock:()=>observedNow,sources:{readSource:sources.originalDataReadSource,
    writeSource:sources.originalDataWriteSource,configSource:sources.originalConfigSource,turnSource:sources.originalTurnSource,
    actionSource:await read('../../action.cgi'),routeSources:Object.fromEntries(await Promise.all(Object.entries(routePaths).map(async ([k,v])=>[k,await read(v)])))}}:null;
  const admin={},platformRegistration=platformMode?{operatingStreetId:'street-alpha',settingsVersionId:'standard-street-source-v1',
    authorizeIntent:({context})=>context===admin}:null;
- const publisherOptions={streetModule,historyPolicy,checkpointStore,sourceTurn,sourceSchedule:sourceTimeHttp?sourceTurn.sources:null,
+ const lease={},timeContext={};let leaseActive=true;
+ const platformTime=platformTimeMode?{authorizeLease:({context,lease:given,scope})=>
+   leaseActive&&context===timeContext&&given===lease&&scope.operatingStreetId==='street-alpha'&&
+   scope.worldId==='11111111-1111-4111-8111-111111111111'&&scope.ruleModuleId==='standard-street'}:null;
+ const publisherOptions={streetModule,historyPolicy,checkpointStore,sourceTurn,sourceSchedule:sourceTurn?.sources??null,platformTime,
    ownerLogin:{...source,readClientContext:request=>(stableHttp||sourceTimeHttp)?request.client:client},registration:source,registrationClock:mode==='registration-clock'?()=>observedNow:null,
    passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions},platformRegistration};
  publisher=createAccountWorldPublisher({saveStore:store,...publisherOptions});
@@ -111,6 +115,47 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    assert.deepEqual(after.ownerCredentials[0].platformBinding,committed.ownerCredentials[0].platformBinding);
    assert.notEqual(after.ownerCredentials[0].hash,committed.ownerCredentials[0].hash);
    assert.equal(after.generation,4);assert.equal(after.world.revision,4);
+   if(platformTimeMode){
+     const scope={operatingStreetId:intent.operatingStreetId,worldId:intent.worldId,ruleModuleId:intent.ruleModuleId};
+     const args={context:timeContext,lease,...scope,expectedRevision:4,expectedGeneration:4};
+     const submit=input=>publisher.submitPlatformSourceTime(input);
+     const schedule=()=>publisher.readCommittedSchedule({worldId:scope.worldId,ruleModuleId:scope.ruleModuleId});
+     assert.equal(publisher.refreshMainSourceTime,undefined,'managed lease cannot be bypassed by legacy HTTP trigger');
+     assert.equal(publisher.commit({kind:'advance-reviewed-world-time',expectedRevision:4,exactSeconds:301}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+     observedNow=1025699;
+     assert.equal(schedule().nextSourceCheckAtSeconds,1025700);
+     const notDue=submit(args);
+     assert.deepEqual(notDue,{ok:true,code:'SOURCE_TURN_NOT_DUE',receipt:{...scope,revision:4,generation:4,reloadVerified:true}});
+     observedNow=1025700;
+     for(const bad of [{...args,lease:{}},{...args,context:{}},{...args,operatingStreetId:'street-other'},
+       {...args,worldId:'wrong-world'},{...args,ruleModuleId:'other'},{...args,exactSeconds:301},{...args,nowSeconds:observedNow}])
+       assert.equal(submit(bad).code,'PLATFORM_TIME_DENIED');
+     leaseActive=false;assert.equal(submit(args).code,'PLATFORM_TIME_DENIED');leaseActive=true;
+     assert.equal(submit({...args,expectedRevision:3}).code,'REVISION_CONFLICT');
+     assert.equal(submit({...args,expectedGeneration:3}).code,'REVISION_CONFLICT');
+     assert.deepEqual(publisher.status(),{revision:4,generation:4});
+     assert.equal(schedule().worldRevision,4,'due read did not publish');
+     assert.deepEqual(submit(args),{ok:true,code:'SOURCE_TURN_COMMITTED',receipt:{...scope,revision:5,generation:5,reloadVerified:true}});
+     assert.equal(publisher.read().nowSeconds,1025700);
+     assert.equal(submit(args).code,'REVISION_CONFLICT');
+     observedNow=1026001;
+     assert.deepEqual(submit({...args,expectedRevision:5,expectedGeneration:5}),{ok:true,code:'SOURCE_TURN_COMMITTED',receipt:{...scope,revision:6,generation:6,reloadVerified:true}});
+     const loaded=openStore().loadCommittedAccountState();
+     assert.equal(loaded.world.period.settledCount,1);
+     assert.deepEqual(loaded.careerProof.commands.slice(-2).map(c=>c.exactSeconds),[301,301]);
+     assert.deepEqual(loaded.careerProof.commands.at(-1).trace.slices.map(x=>[x.dateupdate,x.spanSeconds]),[[1,300],[0,1]]);
+     assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(publisher.read()));
+     publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+     assert.equal(schedule().generation,6);
+     assert.deepEqual(publisher.inspectPlatformRegistration({context:admin,intent}),receipt);
+     observedNow=1029602;
+     assert.equal(submit({...args,expectedRevision:6,expectedGeneration:6}).code,'SOURCE_TIME_SCOPE_UNREVIEWED');
+     assert.deepEqual(publisher.status(),{revision:6,generation:6});
+     const mtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
+     await utimes(mtime,loaded.world.nowSeconds-1,loaded.world.nowSeconds-1);
+     assert.throws(()=>submit({...args,expectedRevision:6,expectedGeneration:6}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+     assert.throws(schedule,{code:'ACCOUNT_RECOVERY_REQUIRED'});
+   }
    return;
  }
  if(sourceTimeHttp){
