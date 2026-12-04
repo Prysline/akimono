@@ -198,10 +198,12 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    if(inflight)await new Promise(resolve=>{drained=resolve});
    // A failed street close must not prevent other owned streets from closing.
    // Retain the uncertain handle and reject shutdown; never delete its lock.
-   const failures=[];
-   for(const [id,handle] of handles){
-    try{await handle.close();handles.delete(id)}catch(error){failures.push(error)}
-   }
+   // Start all independent closes before awaiting any one street. A slow
+   // street must not prevent healthy streets from beginning shutdown.
+   const results=await Promise.allSettled([...handles].map(async ([id,handle])=>{
+    await handle.close();handles.delete(id);
+   }));
+   const failures=results.filter(result=>result.status==='rejected').map(result=>result.reason);
    if(failures.length)throw new AggregateError(failures,'PLATFORM_STREET_CLOSE_FAILED');
   })();
   return stopPromise;

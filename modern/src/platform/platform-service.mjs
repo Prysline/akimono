@@ -61,7 +61,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   for(const part of [initializer,bindings,sessions,accounts])try{part?.close()}catch{}
   throw error;
  }
- let closed=false,inflight=0;
+ let closed=false,inflight=0,closeError;
  function ready(){if(closed)fail('PLATFORM_SERVICE_CLOSED')}
  async function run(action){ready();inflight++;try{return await action()}finally{inflight--}}
  function request(token,client=null){
@@ -87,7 +87,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    registrationState:row?.state??'unbound',binding});
  }
  function close(){
-  if(closed)return;
+  if(closed){if(closeError)throw closeError;return}
   if(inflight)fail('PLATFORM_SERVICE_BUSY');
   // Existing initializer refuses while any D handle is live.
   initializer.close();
@@ -95,7 +95,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   // Attempt both releases even if one ledger requires operator recovery.
   let error;
   for(const part of [bindings,accounts])try{part.close()}catch(e){error??=e}
-  if(error)throw error;
+  if(error){closeError=error;throw error}
  }
  // Trusted deployment code alone receives this service. A future HTTP adapter
  // must derive client context from transport and never dispatch arbitrary
