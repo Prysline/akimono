@@ -531,6 +531,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
       ...(ownerClock?{ownerClock:clock}:{}),
+      // F's authenticated presentation projection: original GetTagImgKao/
+      // GetTagImgJob keys from this same committed actor, never guessed.
+      ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(s.job)?
+        {ownerArtwork:Object.freeze({shopId:s.id,icon:s.icon,job:s.job})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],

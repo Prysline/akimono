@@ -141,6 +141,11 @@ function discardView(rows){
     typeof r.human!=='boolean'||!Array.isArray(r.options)||r.options.some(o=>!plain(o)||!integer(o.count)||o.count<1||o.count>r.owned||!label(o.label))))return null;
  return rows.map(r=>({itemId:r.itemId,owned:r.owned,human:r.human,options:r.options.map(o=>({count:o.count,label:o.label}))}));
 }
+function ownerArtworkView(v,shop){
+ if(!exact(v,'icon,job,shopId')||v.shopId!==shop.id||!integer(v.icon)||v.icon<1||v.icon>25||
+    !['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(v.job))return null;
+ return {icon:v.icon,job:v.job};
+}
 function balanceView(v,shop,now,clock){
  const keys=['accruedMaintenance','shelfMaintenance','previousMaintenance','previousTax','baseTaxRate','totalExperiencePercent','dignity','rankingCount'];
  const labels=['foundedLabel','taxModeLabel','jobName','dignityName'];
@@ -218,7 +223,7 @@ const success=(path,v,payload)=>{
    const s=v.shop,clock=ownerClockView(v.ownerClock,v.nowSeconds,s?.time);
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)&&clock?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,v.nowSeconds,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(Object.hasOwn(v,'ownerArtwork')?{ownerArtwork:ownerArtworkView(v.ownerArtwork,s)}:{}),...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,v.nowSeconds,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?

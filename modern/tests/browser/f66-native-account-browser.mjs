@@ -241,6 +241,9 @@ try{
   assert.equal((await login(page,origin,'f56old',200)).revision,3);
   await page.locator('#account-owner').waitFor({state:'visible'});
   await page.locator('#account-shop-art').waitFor({state:'visible'});
+  const ownerArt=page.locator('#account-owner-art');await ownerArt.waitFor({state:'visible'});
+  assert.deepEqual(await ownerArt.locator('img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src'))),['/assets/image/kao/kao3.png','/assets/image/job/job.gif']);
+  for(const img of await ownerArt.locator('img').all())await img.evaluate(x=>x.decode());
   for(const img of await page.locator('#account-shop-art img[data-account-raster]').all())await img.evaluate(x=>x.decode());
   assert.equal(await page.locator('#account-scene-items img').count(),0);
   assert.equal(await page.locator('#account-scene-dwarf').isDisabled(),true);
@@ -771,6 +774,7 @@ try{
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   assert.equal(await page.locator('#account-owner-header').isVisible(),false);
   assert.equal(await page.locator('#account-status-shop').textContent(),'');
+  assert.equal(await page.locator('#account-owner-art img,#account-balance-art img').count(),0);
   assert.equal(await page.locator('#account-scene-bags img').count(),0);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
   assert.equal(await page.locator('#account-army-panel').isVisible(),false);assert.equal(await page.locator('#account-army-panel').innerText(),'');

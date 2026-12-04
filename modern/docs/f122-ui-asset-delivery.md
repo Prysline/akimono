@@ -63,3 +63,6 @@ Downloaded artifact15876918796 (15 PNG) and 15875783936 (2 PNG), SHA256 and CRC 
 
 ## F139 — native full item operation continuity (candidate)
 Add existing warehouse actions to the independent detail pane using the same factory, and direct links to the matching rendered USE/market row when present. Preserve prior return, exact accessible heading, source data/art, pending/unknown cleanup. Mobile 44px controls and wrapping, no new behavior or fake offers. Native browser asserts same shelf options, real detail #9 discard in two modes and #79 navigation without POST or revision change; default retains warehouse submission. New screenshot and exact CI pending. Placement is a minimal independent UI decision, not recovered original ZIP coverage.
+
+## F140 — true committed owner portrait / original job art candidate
+Reuse original 48x48 kao and 32x48 job GIF assets in shop information and balance pages from authenticated committed actor's reviewed identity keys. No guessed job/portrait, no static demo identity, no extra request or asset manifest change. Clear on logout/unknown; unknown/legacy data hide art. F81 controlled actual cow career and native register icon verify wire/art; no new claim of production ordinary clock or complete C-sprite mapping. New screenshot/CI pending.

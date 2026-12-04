@@ -123,8 +123,23 @@ function openAccountSceneDetail(commerce,itemId){
  selectOwnerPage('stock');paint();detail.open=true;
  detail.scrollIntoView({block:'center'});detail.querySelector('summary')?.focus({preventScroll:true});
 }
+// Frozen inc-func.cgi GetTagImgKao / GetTagImgJob and inc-info.cgi:
+// these are the original portrait and job assets, not a guessed C-sprite ID.
+function renderAccountIdentityArtwork(commerce){
+ const art=commerce?.ownerArtwork;
+ const known=approvedScene&&mode==='owner'&&art&&Number.isSafeInteger(art.icon)&&art.icon>=1&&art.icon<=25&&
+  ['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(art.job);
+ for(const id of ['account-owner-art','account-balance-art']){
+  const host=$(id);if(!host)continue;
+  host.replaceChildren();host.hidden=!known;
+  if(!known)continue;
+  const portrait=element('img');portrait.src='/assets/image/kao/kao'+art.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt='店主頭像';
+  const job=element('img');job.src='/assets/image/job/job'+art.job+'.gif';job.width=32;job.height=48;job.alt=commerce.balance?.jobName??'職業圖像';
+  host.append(portrait,job);
+ }
+}
 function renderAccountScene(commerce){
- sceneCommerce=commerce;
+ sceneCommerce=commerce;renderAccountIdentityArtwork(commerce);
  if(!approvedScene||!$('account-scene-items'))return;
  const items=$('account-scene-items'),gold=$('account-scene-gold'),garbage=$('account-scene-bags');
  items.replaceChildren();gold.replaceChildren();garbage.replaceChildren();
@@ -798,7 +813,7 @@ function ownerView(shop,offer,clock){
  }
 }
 function hideOwner(){
- clearAccountItemPage();
+ clearAccountItemPage();renderAccountIdentityArtwork(null);
  sceneCommerce=null;for(const id of ['account-scene-items','account-scene-gold','account-scene-bags'])$(id)?.replaceChildren();
  if($('account-scene-bags'))$('account-scene-bags').hidden=true;
  for(const id of ['account-status-shop','account-status-money','account-status-time'])if($(id))$(id).textContent='';

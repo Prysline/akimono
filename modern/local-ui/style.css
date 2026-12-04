@@ -596,3 +596,6 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .account-item-actions .inline-form{width:100%;align-items:center;justify-content:flex-start}
 .account-item-actions input,.account-item-actions select{max-width:100%;min-width:0}
 @media(max-width:640px){.account-item-actions input,.account-item-actions select{min-height:44px;box-sizing:border-box}}
+
+.account-identity-art{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:4px 0}
+.account-identity-art img{display:block;object-fit:contain;image-rendering:pixelated;flex:none}

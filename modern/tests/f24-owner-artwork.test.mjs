@@ -19,3 +19,16 @@ test('F24 missing or invalid identities never create arbitrary URLs or random po
  assert.match(app,/renderIdentityArtwork\(s\);/);
  assert.doesNotMatch(app.slice(start,end),/Math\.random|fetch\(|call\(/);
 });
+
+// F140: only the strict authenticated commerce wire can drive the native art.
+const clientSource=await readFile(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
+const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(clientSource).toString('base64'));
+test('F140 strict owner artwork binds original keys to the same authenticated shop and rejects unreviewed paths',async()=>{
+ const shop={id:100,shopName:'shop',ownerName:'owner',money:100,time:1};
+ let ownerArtwork={shopId:100,icon:3,job:'cow'};
+ const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:43201,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},...(ownerArtwork===undefined?{}:{ownerArtwork})})}));
+ assert.deepEqual((await api.commerce()).ownerArtwork,{icon:3,job:'cow'});
+ ownerArtwork={shopId:100,icon:25,job:''};assert.deepEqual((await api.commerce()).ownerArtwork,{icon:25,job:''});
+ for(const invalid of [{shopId:101,icon:3,job:'cow'},{shopId:100,icon:'3',job:'cow'},{shopId:100,icon:26,job:'cow'},{shopId:100,icon:3,job:'../cow'},{shopId:100,icon:3,job:'guest'},{shopId:100,icon:3,job:'cow',url:'bad'}]){ownerArtwork=invalid;assert.equal((await api.commerce()).ownerArtwork,null);}
+ ownerArtwork=undefined;assert.equal(Object.hasOwn(await api.commerce(),'ownerArtwork'),false);
+});
