@@ -17,7 +17,7 @@ function clearSecrets(){
 let accountGroup='self',accountPage='shop';
 const accountPages=Object.freeze({
  shop:['self','店內'],stock:['self','倉庫'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -158,7 +158,7 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-palace','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -224,6 +224,7 @@ async function showPublicMarket(page=0){
 let streetListsRequest=0,palaceRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
+ if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取商店街…'));
@@ -253,7 +254,9 @@ async function showStreetLists(byShop=false,filters={}){
 }
 async function showMarketSurvey(filters={}){
  if(pending||mode==='unknown')return;
- const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
+ const guest=mode==='guest',separate=!guest&&approvedScene;
+ const panel=$(guest?'account-guest-street-lists-panel':separate?'account-survey-panel':'account-street-lists-panel');if(!panel)return;
+ if(separate)selectOwnerPage('survey');
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取市場相場…'));
  const v=await api.marketSurvey({guest,filters});
@@ -740,7 +743,7 @@ function hideOwner(){
  for(const id of ['account-status-shop','account-status-money','account-status-time'])if($(id))$(id).textContent='';
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
  streetListsRequest++;palaceRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;
@@ -834,6 +837,7 @@ sweep.addEventListener('submit',e=>{
 $('account-logout').addEventListener('click',()=>{if(mode==='owner'&&!pending)void exclusive(()=>mutate(()=>api.logout(),'登出'));});
 $('account-refresh').addEventListener('click',()=>void exclusive(()=>refresh()));
 for(const id of ['account-street-lists-open','account-guest-street-lists-open']){const open=$(id);if(open)open.addEventListener('click',()=>void showStreetLists());}
+for(const id of ['account-survey-open','account-guest-survey-open'])$(id)?.addEventListener('click',()=>void showMarketSurvey());
 for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addEventListener('click',()=>void showNews());
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());

@@ -507,6 +507,9 @@ try{
    assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
    await vp.getByRole('button',{name:'市場調查',exact:true}).click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
+   await visitor.locator('[data-account-group="trade"]').click();
+   await visitor.locator('[data-account-guest-target="account-guest-survey-open"]').click();
+   await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
    const sr=vp.locator('tr').filter({hasText:listed.name});
    await sr.waitFor();
    assert.deepEqual((await sr.locator('td').allTextContents()).slice(1,6),[survey.survey.rows[0].soldToday+'/'+survey.survey.rows[0].soldYesterday,...['lowestPrice','highestPrice','marketPrice','standardPrice'].map(k=>survey.survey.rows[0][k].toLocaleString('zh-TW')+' G')]);
@@ -561,11 +564,21 @@ try{
   }finally{await visitorContext.close();}
   stage='F89 native owner market survey';
   const ownerSurvey=await page.evaluate(async()=>await(await fetch('/api/account/market-survey')).json());
+  const surveyPosts=posts.length;
   await streetPanel.getByRole('button',{name:'市場調查',exact:true}).click();
-  await streetPanel.getByRole('heading',{name:'●'+ownerSurvey.survey.title}).waitFor();
-  await streetPanel.getByRole('button',{name:listed.name,exact:true}).waitFor();
+  const surveyPanel=page.locator('#account-survey-panel');
+  await surveyPanel.getByRole('heading',{name:'●'+ownerSurvey.survey.title}).waitFor();
+  await surveyPanel.getByRole('button',{name:listed.name,exact:true}).waitFor();
+  assert.equal(await page.locator('[data-account-page="survey"]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-page="streets"]').isVisible(),false);
   assert.equal(ownerSurvey.revision,state.revision);
-  assert.equal(await streetPanel.locator('a,form').count(),0);
+  assert.equal(await surveyPanel.locator('a,form').count(),0);
+  await surveyPanel.getByRole('button',{name:listed.name,exact:true}).click();
+  await streetPanel.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
+  assert.equal(await page.locator('[data-account-page="survey"]').isVisible(),false);
+  await ownerNav(page,'trade','account-survey-open');
+  await surveyPanel.getByRole('heading',{name:'●'+ownerSurvey.survey.title}).waitFor();
+  assert.equal(await status(origin),state.revision);assert.equal(posts.length,surveyPosts);
   for(const n of ['t','r','b']){
    const file='image/'+n+'.gif',bytes=await readFile(join(sourceRoot,'assets',file));
    assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file].sha256);

@@ -16,7 +16,7 @@
 <button type="button" data-account-owner-target="account-warehouse">［倉庫］</button><button type="button" data-account-owner-target="account-shelves">［展示架］</button><button type="button" data-account-owner-target="account-sweep-section">［掃除］</button><button type="button" data-account-owner-target="account-balance">［收支］</button><button type="button" data-account-owner-target="account-password">［手續］</button>
 </span>
 <span class="subgroup" data-account-subgroup="trade" hidden>
-<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" disabled>［行情調查］</button><button type="button" disabled>［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［宮殿］</button>
+<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" data-account-owner-target="account-survey-open" data-account-guest-target="account-guest-survey-open">［行情調查］</button><button type="button" disabled>［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［宮殿］</button>
 </span>
 <span class="subgroup" data-account-subgroup="info" hidden>
 <button type="button" disabled>［風景］</button><button type="button" data-account-owner-target="account-owner-news-open" data-account-guest-target="account-guest-news-open">［新聞］</button><button type="button" data-account-owner-target="account-library-open" data-account-guest-target="account-library-open">［圖書館］</button>
@@ -43,6 +43,7 @@
 <div id="account-guest" hidden>
 <section id="account-guest-home-top-panel" hidden aria-live="polite"></section>
 <button id="account-guest-street-lists-open" type="button" disabled>商店街</button>
+<button id="account-guest-survey-open" type="button" disabled>行情調查</button>
 <section id="account-guest-street-lists-panel" hidden aria-live="polite"></section>
 <button id="account-guest-news-open" type="button" disabled>新聞</button>
 <section id="account-guest-news-panel" hidden aria-live="polite"></section>
@@ -91,6 +92,8 @@
 </div>
 <div data-account-page="streets"><h3 class="section-title">● 商店街</h3><button id="account-street-lists-open" type="button" disabled>商店街</button>
 <section id="account-street-lists-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="survey"><h3 class="section-title">● 行情調查</h3><button id="account-survey-open" type="button" disabled>行情調查</button>
+<section id="account-survey-panel" hidden aria-live="polite"></section></div>
 <div data-account-page="palace"><h3 class="section-title">● 宮殿</h3><button id="account-palace-open" type="button" disabled>宮殿</button>
 <section id="account-palace-panel" hidden aria-live="polite"></section></div>
 <div data-account-page="army"><h3 class="section-title">● 傭兵所</h3><button id="account-army-open" type="button" disabled>傭兵所</button>

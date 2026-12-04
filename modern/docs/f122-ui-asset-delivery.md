@@ -36,3 +36,7 @@ F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 
 
 ## F125 候選：正式首頁區塊與店內商品熱區
 實際下載並目視 F122.1 artifact15820613729、F123 artifact15840737956、F124 artifact15840719346，各12張（3模式×桌機/手機×entry/scene）。F122.1 店內混入圖書館；F123 排他 pane 已改善；F124 狀態列及矮人裝飾可見，但首頁橫幅仍占店內空間。原設計 ZIP 未取得，未宣稱逐像素相符。F125 native owner 隱藏訪客橫幅（保留 notice/refresh），訪客登入/登記分成有標題的區塊，非獨立登入/登記頁，仍待完整改版。復用 app.js sourceSceneItems/renderShopScene、frozen core-inc-main.cgi DevelopImage（5cd020011f6676ec4a8a202ab1bb28b90515ce8d）stock-positive 規則：只有同次有效 owner warehouse detail、非垃圾阻擋、正庫存、非保管且 itemLink 非明確 null 的商品可點；導往既有倉庫詳情並展開，不創造新商品資料/價格/API/交易，不新增權威。無明細維持純圖片。保留原生/歷史 intake 能力界線。新增真 Chromium 訪客區塊、店內橫幅隱藏、合法禮物卷點擊/回返/無 POST/revision 不變斷言；新CI待證。原有素材服務不變。
+
+
+## F127：原有行情調查正式獨立入口（候選）
+復用 F88–F90 已有正式 owner/public GET、strict client、原版 shop-c renderer、分類圖及供需圖，不重建計算。五分類交易直接行情調查按鈕（owner/guest）；native owner 排他 survey pane 與原 shop-a/shop-b 搜尋返回 streets，guest 復用既有公開區塊，歷史窄白名單仍維持 flat renderer。使用同一 revision 和 request sequence，登出/未知清除，不加 POST/假市價。Chromium 原 F89 owner/guest 原斷言保留到對應 pane，新增真商品連結返回、直接導覽、排他 pane、零 POST/revision 不變；CI 待證。F125.1 UI 和308圖片服務不改，不宣稱所有頁面完工。
