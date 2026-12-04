@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {reviewAccountDwarf,projectAccountDwarfList} from '../src/b-account-dwarf-read.mjs';
+import {reviewAccountDwarf,projectAccountDwarfList,planAccountDwarfLocalMutation} from '../src/b-account-dwarf-read.mjs';
 const cwd=new URL('./original-perl/',import.meta.url);
 const read=p=>readFileSync(new URL(p,cwd),'utf8'),config=read('../../../_config.cgi');
 const review=reviewAccountDwarf({wrapper:read('pinned-dwarf.cgi'),edit:read('pinned-inc-dwarf-edit.cgi'),form:read('pinned-inc-dwarf-form.cgi'),view:read('pinned-inc-dwarf.cgi'),calc:read('calc.cgi'),config,itemDsl:read('../../../custom/inc-item-data.cgi'),rebelDsl:read('../../../custom/inc-rebel-data.cgi'),func:read('inc-func.cgi'),letterSources:{wrapper:read('pinned-letter.cgi'),edit:read('pinned-inc-letter-edit.cgi'),form:read('pinned-inc-letter-form.cgi'),view:read('pinned-inc-letter.cgi'),helper:read('pinned-plug-letter.cgi'),sub:read('pinned-sub.cgi'),query:read('inc-func.cgi'),config}});
@@ -53,4 +53,60 @@ test('B29 rejects wrong actor, stale street snapshot, malformed bytes and missin
   assert.throws(()=>projectAccountDwarfList({...base,streetFiles:{...streetFiles,...patch}}));
  for(const patch of [{review:{}},{items:undefined},{terms:undefined},{townTaxRate:undefined},{townTaxRate:41}])
   assert.throws(()=>projectAccountDwarfList({...base,...patch}));
+});
+
+const fundedWorld={...world,shops:world.shops.map(s=>({...s,money:10000,paytoday:0,saletoday:0,taxtoday:0,item:s.item.map((v,i)=>i===0?100:v)}))};
+const localBase={...base,world:fundedWorld};
+const plan=(command,patch={})=>planAccountDwarfLocalMutation({...localBase,command,...patch});
+const fresh={...streetFiles,dwarf:{status:'present',bytes:'',mtime:now}};
+test('B30 local no-notice send stages exact tax and stock with no common effect',()=>{
+ const before=structuredClone(localBase);
+ const cmd={kind:'new',toId:101,itemId:1,count:20,price:50,unit:true,notice:false};
+ const p=plan(cmd,{streetFiles:fresh});
+ assert.equal(p.committable,false);assert.equal(p.commonWrite,null);
+ assert.equal(p.streetWrite.dwarfBytes,row(1,now,100,101,1).replace(',1,2,100,',',1,20,1000,'));
+ assert.deepEqual(p.streetWrite.stages,['data-write','dwarf-stage','commit-request','unlock']);
+ assert.equal(p.streetWrite.shops[0].money,9900);assert.equal(p.streetWrite.shops[0].taxtoday,100);
+ assert.equal(p.streetWrite.shops[0].item[0],80);
+ assert.equal(p.responseAfterCommit.parcels.outgoing[0].no,1);
+ assert.equal(Object.hasOwn(p.responseAfterCommit,'revision'),false);
+ assert.equal(Object.hasOwn(p.responseAfterCommit,'streetWrite'),false);
+ assert.equal(Object.hasOwn(p.responseAfterCommit,'expected'),false);
+ p.expected.shops[0].item[0]=0;p.expected.dwarf.bytes='modified';
+ assert.equal(fundedWorld.shops[0].item[0],100);assert.equal(fresh.dwarf.bytes,'');
+ assert.deepEqual(localBase,before);
+ assert.deepEqual(plan({...cmd,notice:true},{streetFiles:fresh}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+});
+test('B30 receive pays actual sender and preserves order, reject and delete keep source data-write boundary',()=>{
+ const received=plan({kind:'receive',numbers:[9]});
+ assert.equal(received.streetWrite.shops[0].money,9900);
+ assert.equal(received.streetWrite.shops[0].paytoday,100);
+ assert.equal(received.streetWrite.shops[1].money,10100);
+ assert.equal(received.streetWrite.shops[1].saletoday,100);
+ assert.equal(received.streetWrite.shops[0].item[0],102);
+ assert.equal(received.streetWrite.dataWrite,true);
+ assert.equal(received.responseAfterCommit.parcels.incoming[0].mode,2);
+ assert.equal(received.streetWrite.dwarfBytes.includes(row(7,now-172801,101,100,1)),false);
+ const rejected=plan({kind:'reject',numbers:[9]});
+ assert.equal(rejected.streetWrite.dataWrite,false);
+ assert.equal(rejected.responseAfterCommit.parcels.incoming[0].mode,3);
+ assert.deepEqual(rejected.streetWrite.shops,fundedWorld.shops.filter(s=>s.status===1));
+ const deleted=plan({kind:'delete',numbers:[6,5]});
+ assert.equal(deleted.streetWrite.dataWrite,true);
+ assert.equal(deleted.streetWrite.shops[0].item[0],102);
+ assert.deepEqual(deleted.responseAfterCommit.parcels.outgoing,[]);
+ for(const [kind,dataWrite] of [['receive',true],['reject',false],['delete',false]]){
+  const p=plan({kind,numbers:[]});assert.equal(p.streetWrite.dataWrite,dataWrite);
+  assert.deepEqual(p.streetWrite.shops,fundedWorld.shops.filter(s=>s.status===1));
+  assert.equal(p.commonWrite,null);
+ }
+});
+test('B30 refuses stale or unknown authority, forged commands, unauthorized selection and insufficient cash',()=>{
+ const c={kind:'receive',numbers:[9]};
+ assert.deepEqual(plan(c,{streetFiles:{...streetFiles,dwarf:{status:'unknown'}}}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
+ for(const patch of [{actor:{...actor,revision:6}},{streetFiles:{...streetFiles,revision:6}},
+  {command:{...c,actorId:101}},{command:{kind:'receive',numbers:[4]}},
+  {command:{kind:'delete',numbers:[9]}},{command:{kind:'receive',numbers:[9,9]}},
+  {streetFiles:fresh},{world:{...fundedWorld,shops:fundedWorld.shops.map(s=>s.id===100?{...s,money:0}:s)}}])
+   assert.throws(()=>plan(c,patch));
 });
