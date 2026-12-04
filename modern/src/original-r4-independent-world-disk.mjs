@@ -3,7 +3,7 @@
  * No original account/session, dragon or guild membership is manufactured.
  */
 import {createHash} from 'node:crypto';
-import {firstRegistrationClock} from './original-r4-account-registration-command.mjs';
+import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
 import {isStableShowcaseResizeUseCommand,projectStableShowcaseResizeLogRows} from './original-r4-stable-showcase-resize-use.mjs';
 import {isStableBookWorkUseCommand,projectStableBookWorkLogRows} from './original-r4-stable-book-work-use.mjs';
@@ -103,6 +103,8 @@ export function createIndependentDiskProjection({sources,sort,street}){
   const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
+  const multiCodec=stableAccount?{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})}:null;
+  const worldCodec=world=>world.shops.length>1&&multiCodec?multiCodec:codec;
   const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.
@@ -116,14 +118,14 @@ export function createIndependentDiskProjection({sources,sort,street}){
   const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
   const initialHeader={nextid:100,blockip:''};
   function sourceHeader(world){
-    const p=parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});
+    const p=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
     if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
     return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip};
   }
   function wire(world,header=null){
     if(!world.market||world.period.eventState===null)fail('known source market and events required');
     const h=stableAccount?(header??sourceHeader(world)):initialHeader;
-    return serializePeriodPlay({...codec,world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:0,
+    return serializePeriodPlay({...worldCodec(world),world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:0,
       state:world.period.town,town:{},events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
   }
   const entry=(bytes,mtime)=>({bytes,mtime});
@@ -132,18 +134,30 @@ export function createIndependentDiskProjection({sources,sort,street}){
     if(!exact(files,names.join(',')))fail('exact independent file set');
     for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||!safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('bounded source file');
   }
-  function validate(world){
+  // A later registration projection is not an authenticated committed
+  // snapshot. Only finalize may validate its newly derived file generation
+  // at request NOW_TIME; the exported committed validator remains strict
+  // until exact history/CAS/checkpoint lineage is connected.
+  function validateDisk(world,registrationProjection=null){
     const d=world.period.disk;
+    if(registrationProjection!==null&&(!stableAccount||world.shops.length<2||
+       registrationProjection.disk!==d||registrationProjection.observedAtSeconds<world.nowSeconds))
+      fail('registration projection provenance');
+    if(registrationProjection===null&&world.shops.length>1)fail('committed multi-shop disk lineage not reviewed');
+    const fileClock=registrationProjection?.observedAtSeconds??world.nowSeconds;
+    const readCodec=registrationProjection===null?codec:multiCodec;
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
     if(!exact(d,'source,live,backup,generations')||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
-    validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],world.nowSeconds);
+    validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],fileClock);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
-    parsePeriodPlay({...codec,bytes:d.live['play.cgi'].bytes});
-    for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,world.nowSeconds);parsePeriodPlay({...codec,bytes:f['play.cgi'].bytes});}
+    parsePeriodPlay({...readCodec,bytes:d.live['play.cgi'].bytes});
+    for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...readCodec,bytes:f['play.cgi'].bytes});}
     if(Buffer.byteLength(JSON.stringify(d))>100000)fail('independent source file history capacity');
     return true;
   }
+  function validate(world){return validateDisk(world);}
   function finalize({before,command,applied,logRows=[]}){
+    if(before.shops.length>1&&command.kind!=='register-owner')fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
@@ -153,13 +167,24 @@ export function createIndependentDiskProjection({sources,sort,street}){
          applied.receipt.action!=='owner-login')fail('source login is read-only game state');
       return {...applied,market:before.market,period:before.period};
     }
-    const clockedRegistration=command.kind==='register-owner'&&Object.hasOwn(command,'observedAtSeconds');
-    if(clockedRegistration&&!stableAccount)fail('stable registration clock required');
-    const now=clockedRegistration?firstRegistrationClock({world:before,command}):(applied.nowSeconds??before.nowSeconds);
+    const registration=command.kind==='register-owner';
+    const clockedRegistration=registration&&Object.hasOwn(command,'observedAtSeconds');
+    if(registration&&!stableAccount)fail('stable registration clock required');
+    const registrationClock=registration?registrationCommandClock({world:before,command}):null;
+    const now=registrationClock?.lasttimeSeconds??(applied.nowSeconds??before.nowSeconds);
+    const observedAtSeconds=registrationClock?.observedAtSeconds??now;
+    const laterRegistration=registration&&before.shops.length>0;
+    if(laterRegistration&&(!clockedRegistration||command.expectedRevision!==before.revision||
+       (applied.nowSeconds!==undefined&&applied.nowSeconds!==now)||
+       (applied.market!==undefined&&!same(applied.market,before.market))||
+       (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
+       applied.shops.length!==before.shops.length+1||!same(applied.shops.slice(0,-1),before.shops)))
+      fail('registration must preserve prior world and shops');
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
-    const shops=applied.shops.map(s=>{
+    const shops=applied.shops.map((s,i)=>{
+      if(laterRegistration&&i<before.shops.length)return s;
       let next={...s};
       if(command.kind==='open-shop'){
         // Local single account has no original login/password/IP/session.
@@ -173,16 +198,25 @@ export function createIndependentDiskProjection({sources,sort,street}){
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
     const old=before.period.disk;
     let header=stableAccount&&old?sourceHeader(before):initialHeader;
-    if(command.kind==='register-owner'){
-      if(!stableAccount||!old||before.shops.length||shops.length!==1||shops[0].id!==header.nextid||shops[0].remoteaddr!==command.sourceIpToken)fail('source registration header');
-      header=projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:now,operation:'register',registrationIp:command.sourceIpToken}).canonicalReloadHeader;
+    const registeredShop=registration?shops.at(-1):null;
+    if(registration){
+      if(!stableAccount||!old||shops.length!==before.shops.length+1||header.lasttime!==before.nowSeconds||
+         registeredShop.id!==header.nextid||registeredShop.id!==command.shopId||
+         registeredShop.remoteaddr!==command.sourceIpToken)fail('source registration header');
+      if(laterRegistration&&(registeredShop.name!==command.ownerName||registeredShop.shopname!==command.shopName||
+         registeredShop.icon!==command.icon||registeredShop.status!==1||registeredShop.pass!==''||
+         registeredShop.foundation!==observedAtSeconds||registeredShop.lastlogin!==observedAtSeconds||
+         registeredShop.time!==observedAtSeconds-43200||applied.receipt?.action!=='register-owner'||
+         applied.receipt.shopId!==command.shopId))fail('source registration successor identity or clock');
+      header=projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'register',registrationIp:command.sourceIpToken}).canonicalReloadHeader;
+      if(header.lasttime!==now)fail('source registration header clock');
     }
     const play=wire(after,header);
     const newRows=[...logRows];
     // Local ordinary operation messages are explicit adapter logs, not a
     // claim of historical locale / original login / CGI formatting parity.
     // Source locale is enabled only in the same staged commerce mode.
-    if(command.kind==='register-owner')newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds:now,shopName:shops[0].shopname}));
+    if(registration)newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds,shopName:registeredShop.shopname}));
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
       if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
@@ -219,10 +253,10 @@ export function createIndependentDiskProjection({sources,sort,street}){
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(![0,1].includes(crossings))fail('one source boundary per command');
-      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds:now,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
+      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validate({...after,period:next.period});
+    validateDisk({...after,period:next.period},laterRegistration?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,

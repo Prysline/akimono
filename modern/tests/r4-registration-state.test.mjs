@@ -65,7 +65,8 @@ test('R4 registration projection first store uses trusted allocator, not local I
 
 test('D109 actual first, second and third registration preserve NOW_TIME, DTlasttime and source order',async()=>{
   const {reviewStableRegistrationPlay,projectStableRegistrationPlay,projectStableRegistrationDisk}=await import('../src/original-r4-stable-registration-play.mjs');
-  const {R4_INDEPENDENT_DISK}=await import('../src/original-r4-independent-world-disk.mjs');
+  const {R4_INDEPENDENT_DISK,createIndependentDiskProjection}=await import('../src/original-r4-independent-world-disk.mjs');
+  const {reviewOriginalSoloSort}=await import('../src/original-period-solo-sort.mjs');
   const {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
   const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
   const config=read('../../_config.cgi'),custom=read('./original-perl/pinned-custom.cgi');
@@ -81,7 +82,14 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
   const prefix='# D109_REGISTRATION_CLOCK ';
   const observations=out.split('\n').filter(l=>l.startsWith(prefix)).map(l=>JSON.parse(l.slice(prefix.length)));
   assert.equal(observations.length,3);
-  let previous,priorDisk;
+  const diskSources={configSource:config,customSource:custom,readSource:sources.read,writeSource:sources.write,
+    newSource:sources.register,membershipSource:sources.membership,detailSource:sources.detail,
+    itemDsl:sources.dsl,periodSource:read('./original-perl/period.cgi'),logSource:read('./original-perl/pinned-log.cgi'),
+    coreLocaleSource:read('./original-perl/pinned-core-zh_TW.po'),localLocaleSource:read('../../locale/zh_TW.po'),
+    localeLoaderSource:read('../../custom/inc-locale.cgi')};
+  const actualDisk=createIndependentDiskProjection({sources:diskSources,
+    sort:reviewOriginalSoloSort(diskSources,{stableSingleSource:true}),street:{reviewedAccountRegistration:true}});
+  let previous,priorDisk,projectedWorld;
   const commands=[];
   const anchor={nowSeconds:observations[0].before.lasttime,shops:observations[0].before.shops};
   // Exercise the real append validator with detached native source observations.
@@ -177,6 +185,45 @@ test('D109 actual first, second and third registration preserve NOW_TIME, DTlast
       assert.throws(()=>projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:legacy}),/reviewed authority/);
       assert.throws(()=>projectOriginalRegistrationCommand({reviewed:registrationReview,world:commandWorld,command:{...commandWire,observedAtSeconds:commandWorld.nowSeconds-1}}),/reviewed authority/);
     }
+    // D145 actual independent disk finalizer, with the native observed
+    // play input and controlled auxiliary files. This is not CAS/admission.
+    if(!projectedWorld){
+      const market={wholesale:p.before.wholesale,originalWholesaleCsv:p.before.wholesaleCsv};
+      const period={settledCount:0,dtPeople:p.before.people,town:p.before.state,eventState:p.before.events};
+      const seed={revision:0,nowSeconds:p.before.lasttime,shops:[],market:null,period};
+      const initialized=actualDisk.finalize({before:seed,command:{kind:'initialize-source-market'},applied:{shops:[],market,period}});
+      projectedWorld={...seed,revision:1,market:initialized.market,period:initialized.period};
+      actualDisk.validate(projectedWorld);
+    }
+    assert.equal(projectedWorld.period.disk.live['play.cgi'].bytes,serializePeriodPlay({...codec,world:nativeBefore}));
+    const originalWorld=structuredClone(projectedWorld);
+    const actualApplied=projectOriginalRegistrationCommand({reviewed:registrationReview,world:projectedWorld,command:commandWire});
+    const finalized=actualDisk.finalize({before:projectedWorld,command:commandWire,applied:actualApplied});
+    const successor={...projectedWorld,revision:projectedWorld.revision+1,shops:finalized.shops,
+      nowSeconds:finalized.nowSeconds,period:finalized.period};
+    const d=successor.period.disk;
+    const nativeAfter={...p.after,shops:tokenized(p.after.shops),blockip:ipToken(p.after.blockip)};
+    assert.equal(d.live['play.cgi'].bytes,serializePeriodPlay({...codec,world:nativeAfter}));
+    assert.equal(d.live['play.cgi'].mtime,p.observedAtSeconds);
+    assert.equal(d.live['lasttime.cgi'].mtime,p.lasttimeMtime);
+    assert.equal(d.live['log0.cgi'].mtime,p.observedAtSeconds);
+    assert.equal(d.live['log0.cgi'].bytes,[p.observedAtSeconds,1,0,p.identity.shopname+'開設新商店了。'].join('\t')+'\n'+projectedWorld.period.disk.live['log0.cgi'].bytes);
+    assert.equal(successor.nowSeconds,p.after.lasttime);
+    assert.deepEqual(successor.shops.slice(0,-1),projectedWorld.shops);
+    assert.deepEqual(d.backup,projectedWorld.period.disk.backup);
+    assert.deepEqual(d.generations,projectedWorld.period.disk.generations);
+    assert.deepEqual(projectedWorld,originalWorld);
+    if(i===0)actualDisk.validate(successor);
+    else{
+      assert.throws(()=>actualDisk.validate(successor),/committed multi-shop disk lineage/);
+      const altered=structuredClone(actualApplied);altered.shops[0].money++;
+      assert.throws(()=>actualDisk.finalize({before:projectedWorld,command:commandWire,applied:altered}),/preserve prior world and shops/);
+      const wrong=structuredClone(actualApplied);wrong.shops.at(-1).foundation++;
+      assert.throws(()=>actualDisk.finalize({before:projectedWorld,command:commandWire,applied:wrong}),/successor identity or clock/);
+      const future=structuredClone(projectedWorld);future.period.disk.live['log0.cgi'].mtime=p.observedAtSeconds+1;
+      assert.throws(()=>actualDisk.finalize({before:future,command:commandWire,applied:actualApplied}),/prior file clock/);
+    }
+    projectedWorld=successor;
     const oldProof=structuredClone(appendProof);
     appendProof=appendReviewedWorldHistory(appendArgs);
     assert.deepEqual(appendProof.commands,commands);
