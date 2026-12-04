@@ -122,6 +122,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   serveStreet:(context,input)=>run(()=>initializer.serveVerifiedStreet(context,input)),
   activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
   listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
+  listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
   submitStreetSourceTime:(context,input)=>run(()=>initializer.submitStreetSourceTime(context,input)),
   readLiveSchedule:(context,input)=>{ready();return initializer.readVerifiedLiveSchedule(context,input)},

@@ -90,12 +90,12 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],
   ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
   ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
-  ['GET /api/platform/admin/streets','intents'],['POST /api/platform/admin/street/open','open'],
+  ['GET /api/platform/admin/streets','intents'],['GET /api/platform/admin/runtime','runtime'],['POST /api/platform/admin/street/open','open'],
   ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
   ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
   ['POST /api/platform/admin/street/source-time','source-time']
  ]);
- const adminRoutes=new Set(['intents','open','serve','activate','stop','due','source-time']);
+ const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time']);
  async function dispatch(req,res){
   if(closing)fail(503,'PLATFORM_STOPPING');
   const ip=req.socket.remoteAddress;
@@ -145,6 +145,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   const context=resolveAdministrator(identity.accountId);
   if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
   if(route==='intents')return [200,platform.listOpeningIntents(context)];
+  if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
   if(route==='due')return [200,platform.planDueStreets(context)];
   if(adminBusy)fail(409,'PLATFORM_ADMIN_BUSY');
   adminBusy=true;

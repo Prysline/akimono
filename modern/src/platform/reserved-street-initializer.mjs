@@ -115,7 +115,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   registry.listStreets(context);
   return intentStore.listIntents();
  }
- const serving=new Map(),livePorts=new Map(),timeLeases=new Map();
+ const serving=new Map(),livePorts=new Map(),timeLeases=new Map(),starting=new Set(),closingStates=new Map();
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.
  async function serveVerifiedStreet(context,request){
@@ -142,18 +142,23 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     const current=verifiedRow(id);
     return current.state==='active'&&JSON.stringify(current)===ticket.row;
    };
-   const opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
+   let opened;
+   starting.add(id);
+   try{opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
      ...(managed===null?{}:{platformRegistration:Object.freeze({operatingStreetId:id,
        settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})}),
      ...(enableManagedTime?{platformTime:{authorizeLease}}:{})});
+   }finally{starting.delete(id)}
    serving.set(id,opened);
    let stopping;
    const close=()=>{
     if(!stopping)stopping=(async()=>{
      // Revoke E access to private ports before waiting for D to drain.
      livePorts.delete(id);
-     await opened.close();
+     closingStates.set(id,'closing');
+     try{await opened.close()}catch(error){closingStates.set(id,'close-uncertain');throw error}
      if(serving.get(id)===opened)serving.delete(id);
+     closingStates.delete(id);
     })();
     return stopping;
    };
@@ -224,6 +229,18 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    const activated=intentStore.activate(identity,{...identity,generation:v.generation,revision:v.worldRevision});
    return activeResult(activated);
   });
+ }
+ // Administrator observation for F. Durable lifecycle is not runtime
+ // attachment. No D origin, receipt, token, path or independent game state.
+ function listStreetRuntimeStatus(context){
+  registry.listStreets(context);checkRoot();
+  return Object.freeze(intentStore.listIntents().map(row=>{
+   const id=row.operatingStreetId,live=livePorts.get(id);
+   const runtimeState=closingStates.get(id)??(starting.has(id)?'starting':live?'serving':serving.has(id)?'unverified':'not-attached');
+   return Object.freeze({operatingStreetId:id,state:row.state,
+    lifecycleRevision:row.lifecycleRevision??null,runtimeState,
+    sourceTimeAvailable:row.state==='active'&&runtimeState==='serving'&&enableManagedTime&&typeof live?.opened.submitPlatformSourceTime==='function'});
+  }));
  }
  // Server-private catalog reads, not a user authentication API. A persisted
  // active row can be stopped; operation execution still requires a live D port.
@@ -351,5 +368,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,submitStreetSourceTime,close});
 }

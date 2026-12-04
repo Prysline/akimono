@@ -190,14 +190,31 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal((await tlsCall('POST','/api/platform/street/select',{session,data:a,origin:'https://evil.example'})).status,403);
   assert.equal((await tlsCall('GET','/api/platform/master',{session,host:'evil.example'})).status,403);
   assert.equal((await tlsCall('GET','/api/platform/admin/streets',{session})).status,403);
+  assert.equal((await tlsCall('GET','/api/platform/admin/runtime',{session})).status,403);
+  assert.equal((await tlsCall('GET','/api/platform/admin/runtime')).status,401);
   const administrator=await tlsCall('POST','/api/platform/master/login',{data:other});
   assert.equal(administrator.status,200);
   const adminSession=administrator.headers['set-cookie'][0].split(';')[0];
   const c={operatingStreetId:'street-c'};
+  const runtime=async()=>{
+   const result=await tlsCall('GET','/api/platform/admin/runtime',{session:adminSession});
+   assert.equal(result.status,200);assert.equal(result.authorized,true);
+   assert.equal(result.body.length,3);
+   return result.body;
+  };
+  const initial=await runtime();
+  for(const row of initial)assert.deepEqual(row,{operatingStreetId:row.operatingStreetId,state:'active',
+   lifecycleRevision:1,runtimeState:'not-attached',sourceTimeAvailable:false,ownedByEndpoint:false});
   assert.equal((await tlsCall('POST','/api/platform/admin/street/serve',{session:adminSession,data:c})).status,200);
+  const live=await runtime();
+  assert.deepEqual(live.find(row=>row.operatingStreetId===c.operatingStreetId),
+   {...c,state:'active',lifecycleRevision:1,runtimeState:'serving',sourceTimeAvailable:false,ownedByEndpoint:true});
+  assert.deepEqual(live.filter(row=>row.operatingStreetId!==c.operatingStreetId),initial.filter(row=>row.operatingStreetId!==c.operatingStreetId));
   const repeats=await Promise.all([0,1].map(()=>tlsCall('POST','/api/platform/shop/register',{session,data:{...c,registration:body}})));
   for(const repeat of repeats){assert.equal(repeat.status,200);assert.deepEqual(repeat.body,thirdBinding)}
   assert.equal((await tlsCall('POST','/api/platform/street/select',{session:adminSession,data:c})).body.binding,null);
+  assert.equal((await tlsCall('POST','/api/platform/admin/street/stop',{session:adminSession,data:c})).body.serving,false);
+  assert.deepEqual(await runtime(),initial);
   assert.equal((await tlsCall('POST','/api/platform/master/logout',{session,data:{}})).status,200);
   assert.equal((await tlsCall('GET','/api/platform/master',{session})).status,401);
   endpoint.beginClose();
