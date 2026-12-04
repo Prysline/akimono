@@ -363,7 +363,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!shop)return deny('OWNER_SESSION_DENIED');
-    return projectAccountArmy({review:armyReview,world,actor});
+    let observedAtSeconds;
+    if(world.shops.length>1){
+      if(!registrationClock||selectOriginalOwnerReadShop({world,ownerId:actor.shopId})!==shop)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{observedAtSeconds=originalOwnerReadNow({world,shop,observedAtSeconds:registrationClock()});}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    return projectAccountArmy({review:armyReview,world,actor,observedAtSeconds});
   }
   function readLord({request,guest=false}={}){
     assertAvailable();

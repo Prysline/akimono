@@ -875,6 +875,9 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    registrationClock:()=>requestNow,passwordChange:{membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions:readSessions},
    streetListSources:{product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
      page:await read('./original-perl/pinned-street-shop-page.cgi'),config:source.configSource,read:source.readSource},
+   armySources:{view:await read('./original-perl/pinned-army-view.cgi'),army:await read('./original-perl/pinned-army.cgi'),
+     calc:await read('./original-perl/calc.cgi'),config:source.configSource,turn:await read('./original-perl/inc-turn.cgi'),
+     write:source.writeSource,read:source.readSource,detail:source.detailSource,custom:source.customSource},
    newsSources:{newsViewSource:await read('./original-perl/core-log-view.cgi'),newsHtmlSource:await read('./original-perl/core-inc-html-log.cgi'),
      newsPageSource:await read('./original-perl/core-page.cgi'),newsTimeSource:await read('./original-perl/core-time.cgi'),logSource:await read('./original-perl/pinned-log.cgi'),
      configSource:source.configSource,itemDsl:source.itemDsl,rebelDsl:source.rebelDsl,compilerSource:source.compilerSource,
@@ -914,6 +917,19 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.equal(survey.ok,true);
    assert.deepEqual(survey.survey.shopSearch.options.map(o=>o.shopId),[null,...allIds.filter(x=>x!==id)]);
  }
+ // D167: actual signed independent generation has no army authority file.
+ // The read route uses the whole committed play and actor NOW_TIME, never
+ // supplies a fabricated army file or enables military mutation.
+ for(const [request,id] of [[request0,100],[request1,101]]){
+   const army=readPublisher.readArmy({request}),shop=world.shops.find(s=>s.id===id);
+   assert.equal(army.ok,true,JSON.stringify(army));
+   assert.equal(army.revision,world.revision);assert.equal(army.shopId,id);
+   assert.equal(army.scope,'stable-multi-independent-absent-army');
+   assert.equal(army.armyFilePresent,false);assert.equal(army.count,0);
+   assert.equal(army.stockTimeSeconds,Math.min(observedAtSeconds-shop.time,259200));
+   assert.equal(army.submissionAvailable,false);assert.equal(army.militaryMutationAvailable,false);
+   assert.equal(Object.hasOwn(army,'armyBytes'),false);assert.equal(Object.hasOwn(army,'shops'),false);
+ }
  // D164: later registration logs may have timestamps newer than DTlasttime.
  // News and ranking use trusted observed request time, never advance Turn.
  const newsFilters={keyword:'',target:'',mode:0,page:0};
@@ -931,6 +947,7 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.equal(readPublisher.readNewsAwards({request}).ok,true);
  }
  const forgedRequest={token:'0'.repeat(64)};
+ assert.equal(readPublisher.readArmy({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readStreetNews({request:forgedRequest,filters:newsFilters}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readNewsRanking({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readNewsAwards({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
@@ -940,6 +957,7 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(readPublisher.readMarketSurvey({request:{token:null},guest:true,filters:surveyFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readOwnerCommerce({request:{token:'0'.repeat(64)}}).code,'OWNER_SESSION_DENIED');
  requestNow=999999;assert.equal(readPublisher.readOwnerCommerce({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.equal(readPublisher.readArmy({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readStreetNews({request:request1,filters:newsFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readNewsRanking({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));
