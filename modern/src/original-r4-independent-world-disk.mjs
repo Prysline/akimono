@@ -269,7 +269,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       verifyCommittedMultiWorld(world);
     }else validate(world);
     if(!world.period.disk)fail('initialized source disk required');
-    const {lasttime,nextid,blockip}=sourceHeader(world);
+    // Preserve the legacy/single-shop reader's prior codec and shape.
+    const {lasttime,nextid,blockip}=world.shops.length>1?sourceHeader(world):
+      parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});
     return Object.freeze({lasttime,nextid,blockip});
   }
   return Object.freeze({validate,finalize,readLifecycleHeader,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
