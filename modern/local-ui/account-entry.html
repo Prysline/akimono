@@ -26,6 +26,10 @@
 </span>
 <span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅配］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［私訊］</button></span>
 </nav>
+<div id="account-owner-header" hidden>
+<div class="status-scroll"><table class="status-table" aria-label="店家簡要資訊"><tbody><tr><th scope="row">店名</th><td id="account-status-shop"></td><th scope="row">資金</th><td id="account-status-money"></td><th scope="row">行動時間</th><td id="account-status-time"></td></tr></tbody></table></div>
+<div class="account-owner-toolbar"><span id="account-page-location" aria-live="polite">自店 &gt; 店內</span><button id="account-owner-home" type="button" class="text-link">［返回店內］</button><button id="account-logout" type="button" disabled>LogOut</button></div>
+</div>
 </header>
 <section class="section street-home">
 <h2>商人物語・標準街</h2>
@@ -65,7 +69,6 @@
 <small>請避免容易被視為破壞遊戲秩序的名稱，並使用他人難以猜測的密碼。隨機頭像預選尚待伺服器來源介面。</small>
 </div>
 <div id="account-owner" hidden>
-<div class="account-owner-toolbar"><span id="account-page-location" aria-live="polite">自店 &gt; 店內</span><button id="account-owner-home" type="button" class="text-link">［返回店內］</button><button id="account-logout" type="button" disabled>LogOut</button></div>
 <div data-account-page="shop"><h3 class="section-title">● 店內</h3>
 <div id="account-shop-scene" class="shop-c-overview">
 <section id="account-shop-art" class="shop-c-view" aria-label="C 版店內場景" hidden>
@@ -75,10 +78,12 @@
 <img class="shop-c-counter" width="304" height="192" alt="" data-account-raster="preview-assets/shop-c/scene/shop-c-counter-front.png">
 <button type="button" class="shop-c-fixture shop-c-mail" disabled title="信箱尚未接線"><img alt="信箱" data-account-raster="preview-assets/shop-c/props/mailbox.png"></button>
 <button type="button" class="shop-c-fixture shop-c-news" id="account-scene-news" title="新聞"><img alt="新聞" data-account-raster="preview-assets/shop-c/props/newspaper.png"></button>
+<button type="button" class="shop-c-fixture shop-c-dwarf" id="account-scene-dwarf" disabled title="矮人宅急便尚未接線"><img alt="矮人宅急便" data-account-raster="preview-assets/shop-c/characters/c-s11.png"></button>
 <div class="shop-c-stock"><button type="button" id="account-scene-stock">［倉庫］</button></div>
 <div id="account-scene-items" class="shop-c-items" aria-label="場景展示商品"></div>
 <p id="account-scene-empty" class="shop-c-empty">目前沒有展示商品</p>
 <div id="account-scene-gold" class="shop-c-gold" aria-hidden="true"></div>
+<button id="account-scene-bags" class="shop-c-bags" type="button" aria-label="打掃" title="打掃" hidden disabled></button>
 </div></div></section>
 <div class="shop-c-overview-info account-shop-info"><h4>店家資訊</h4><p id="account-owner-name"></p><p id="account-shop-name"></p><p id="account-money"></p><p id="account-time"></p></div>
 </div>

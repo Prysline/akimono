@@ -564,3 +564,9 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 [data-account-page=shop] .shop-c-overview{justify-content:center}
 [data-account-page=stock] #account-use{margin-top:12px}
 [data-account-page=stock] #account-use-result{padding:6px;border:1px solid var(--line);margin-bottom:10px}
+
+/* F124: authenticated status remains above all owner pages, same DTO as scene. */
+#account-owner-header .status-scroll{max-width:100%;overflow-x:auto;margin-top:4px}
+#account-owner-header .status-table{font-size:12px;max-width:100%}
+#account-owner-header .account-owner-toolbar{border-bottom:0}
+#account-shop-art .shop-c-bags:disabled{opacity:.7}

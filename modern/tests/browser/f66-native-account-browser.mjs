@@ -241,6 +241,8 @@ try{
   await page.locator('#account-shop-art').waitFor({state:'visible'});
   for(const img of await page.locator('#account-shop-art img[data-account-raster]').all())await img.evaluate(x=>x.decode());
   assert.equal(await page.locator('#account-scene-items img').count(),0);
+  assert.equal(await page.locator('#account-scene-dwarf').isDisabled(),true);
+  assert.equal(await page.locator('#account-owner-header').isVisible(),true);
   assert.equal(await page.locator('#account-scene-stock').isEnabled(),true);
   await page.locator('#account-scene-stock').click();
   assert.equal(await page.locator('#account-warehouse').evaluate(x=>document.activeElement===x),true);
@@ -267,6 +269,13 @@ try{
     const projected=await f.commerce();
     assert.equal(projected.kind,'ok','exact F candidate client rejected native candidate commerce');
     assert.equal(projected.revision,d.json.revision);
+    assert.equal(projected.sceneGarbage,d.json.shop.garbage);
+    const expectedBags=Math.min(6,Math.trunc(0.9+d.json.shop.garbage/1000000));
+    const bagLayer=page.locator('#account-scene-bags');assert.equal(await bagLayer.locator('img').count(),expectedBags);
+    for(const bag of await bagLayer.locator('img').all())await bag.evaluate(x=>x.decode());
+    assert.equal(await page.locator('#account-status-shop').innerText(),d.json.shop.shopName);
+    assert.equal(await page.locator('#account-status-money').innerText(),d.json.shop.money.toLocaleString('zh-TW')+' G');
+    assert.equal(await page.locator('#account-status-time').innerText(),d.json.ownerClock.label);
     assert.equal(projected.ownerClock.remainingSeconds,d.json.nowSeconds-d.json.shop.time);
     assert.deepEqual(projected.ownerClock,d.json.ownerClock);
     assert.equal(projected.warehouse?.blocked,d.json.warehouse.blocked);
@@ -673,6 +682,9 @@ try{
   await page.locator('#account-guest').waitFor({state:'visible'});
   assert.equal(await status(origin),state.revision);
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
+  assert.equal(await page.locator('#account-owner-header').isVisible(),false);
+  assert.equal(await page.locator('#account-status-shop').textContent(),'');
+  assert.equal(await page.locator('#account-scene-bags img').count(),0);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);
   assert.equal(await page.locator('#account-army-panel').isVisible(),false);assert.equal(await page.locator('#account-army-panel').innerText(),'');
   assert.equal((await page.request.get(origin+'/api/account/army')).status(),401);

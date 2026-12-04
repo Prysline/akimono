@@ -29,3 +29,6 @@ F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 
 
 ## F123 原生玩家頁面分離候選
 正式 account native owner：店內、倉庫及使用、展示架、掃除、收支、手續、市場、商店街、宮殿、新聞/近況、領主、傭兵所及共用圖書館依頁面分離；頂端固定返回店內/登出及位置。只改展示與導覽，不改現有 ID/API/表單/拒絕/交易；同一 owner refresh 保留核心頁面，登出/身分改變重設；外部頁面 refresh 清舊資料並回店內。歷史 D98 舊靜態配對保留 flat fallback；訪客首頁及登記尚待下一切片。Native Chromium 原流程改由真選單切換，加入頁面排他可見斷言、保留 API/revision/POST/資源與原功能測試。F81 真市場/USE 操作也改以選單導航。尚未取得新 CI，不代表已達既定全設計。
+
+## F124 店內來源圖層及跨頁狀態候選
+實讀 frozen core-inc-main.cgi DevelopImage（blob 5cd020011f6676ec4a8a202ab1bb28b90515ce8d）及 readOwnerCommerce：shop.garbage 即同 revision s.trush，strict client 僅選收已驗證非負安全整數 sceneGarbage；不以掃除 rounded kg 推算、unknown 不造0。垃圾袋原版 int(0.9+trush/1000000) cap6，復用早期 C 版圖層；熱區只進現有正式掃除頁，不提交。矮人 c-s11 裝飾採原早期設計，未接宅配保持 disabled，無動態客人。跨頁店名/資金/行動時間 status strip 與返回/登出在 header，資料來自同一已驗證 owner DTO，登出/失敗清除。原生瀏覽器按真 wire 核對袋數/解碼及 header 值/清除，另有受控 source formula 與 malformed/absent 測試。正值垃圾袋真流程是否命中待 CI；不宣稱完整 C scene、職業/頭像或宅配功能。無核心/entry/migration 改動。

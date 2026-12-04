@@ -28,3 +28,13 @@ test('F54 actual account balance shows A49 source ledger and fee, not a fabricat
  render({},{...owner(),mobile:true});assert.equal(rows['前期銷售額'],undefined);assert.equal(rows['本期銷售額'],'123456 G');
  render({},common);assert.equal(rows['本期銷售額'],undefined);assert.equal(rows['前期維持費'],'44 G');
 });
+
+test('F124 scene raw garbage is optional validated owner wire, never guessed from rounded kg',async()=>{
+ let wire={...shop};const api=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop:wire,nowSeconds:1000000,ownerClock:clock})}));
+ assert.equal((await api.commerce()).sceneGarbage,50000);
+ for(const raw of [undefined,null,-1,0.25,'100000',Number.MAX_SAFE_INTEGER+1]){wire={...shop,garbage:raw};assert.equal(Object.hasOwn(await api.commerce(),'sceneGarbage'),false);}
+ wire={...shop,garbage:0};assert.equal((await api.commerce()).sceneGarbage,0);
+ const start=ui.indexOf('function accountSceneBagCount('),end=ui.indexOf('function renderAccountScene(',start);
+ assert.ok(start>=0&&end>start);const count=new Function(ui.slice(start,end)+';return accountSceneBagCount')();
+ for(const [raw,n] of [[undefined,null],[-1,null],[0,0],[99999,0],[100001,1],[1100001,2],[3100001,4],[5100001,6],[99000000,6]])assert.equal(count(raw),n);
+});
