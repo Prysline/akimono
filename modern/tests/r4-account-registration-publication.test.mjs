@@ -870,7 +870,19 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    ownerLogin:{...source,readClientContext:()=>({ip:'192.0.2.10',userAgent:'controlled reader',mobile:false})},registration:source,
    registrationClock:()=>requestNow,passwordChange:{membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions:readSessions},
    streetListSources:{product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
-     page:await read('./original-perl/pinned-street-shop-page.cgi'),config:source.configSource,read:source.readSource}});
+     page:await read('./original-perl/pinned-street-shop-page.cgi'),config:source.configSource,read:source.readSource},
+   newsSources:{newsViewSource:await read('./original-perl/core-log-view.cgi'),newsHtmlSource:await read('./original-perl/core-inc-html-log.cgi'),
+     newsPageSource:await read('./original-perl/core-page.cgi'),newsTimeSource:await read('./original-perl/core-time.cgi'),logSource:await read('./original-perl/pinned-log.cgi'),
+     configSource:source.configSource,itemDsl:source.itemDsl,rebelDsl:source.rebelDsl,compilerSource:source.compilerSource,
+     ownerMainSource:mainSource,readSource:source.readSource,localeSource:await read('./original-perl/core-news-zh_TW.po')},
+   newsAwardSources:{newsSource:await read('./original-perl/core-log-view.cgi'),awardSource:await read('./original-perl/core-inc-html-ranking-3.cgi'),
+     readSource:source.readSource,detailSource:source.detailSource,customSource:source.customSource,configSource:source.configSource,localeSource:await read('./original-perl/core-news-zh_TW.po')},
+   newsRankingSources:{newsSource:await read('./original-perl/core-log-view.cgi'),awardSource:await read('./original-perl/core-inc-html-ranking-3.cgi'),
+     readSource:source.readSource,detailSource:source.detailSource,customSource:source.customSource,configSource:source.configSource,localeSource:await read('./original-perl/core-news-zh_TW.po'),
+     rankingSource:await read('./original-perl/core-inc-html-ranking.cgi'),topSource:await read('./original-perl/core-inc-html-top.cgi'),pageSource:await read('./original-perl/core-page.cgi'),
+     timeSource:await read('./original-perl/core-time.cgi'),imageSource:await read('./original-perl/core-img.cgi'),itemDsl:source.itemDsl,compilerSource:source.compilerSource,
+     showcaseSource:await read('./original-perl/sc-s.cgi'),turnSource:await read('./original-perl/inc-turn.cgi'),
+     dignitySource:await read('./original-perl/core-inc-html-ranking-2.cgi'),ownerInfoSource:await read('./original-perl/core-inc-html-ownerinfo.cgi')}});
  const request0=await readSessions.issue({credentials:{ownerName:'owner0',password:'pw_0'}});
  const request1=await readSessions.issue({credentials:{ownerName:'owner1',password:'changed_pw'}});
  const readStatus=readPublisher.status();
@@ -898,13 +910,34 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    assert.equal(survey.ok,true);
    assert.deepEqual(survey.survey.shopSearch.options.map(o=>o.shopId),[null,...allIds.filter(x=>x!==id)]);
  }
+ // D164: later registration logs may have timestamps newer than DTlasttime.
+ // News and ranking use trusted observed request time, never advance Turn.
+ const newsFilters={keyword:'',target:'',mode:0,page:0};
+ for(const [request,id] of [[request0,100],[request1,101]]){
+   const news=readPublisher.readStreetNews({request,filters:newsFilters});
+   assert.equal(news.ok,true);assert.equal(news.revision,world.revision);
+   assert.deepEqual(news.news.search.targets.map(x=>x.name),['',...world.shops.map(s=>s.shopname)]);
+   assert.ok(news.news.rows.some(row=>row.timestamp===1000122));
+   assert.ok(news.news.rows.every(row=>row.timestamp<=observedAtSeconds&&!Object.hasOwn(row,'wire')&&!Object.hasOwn(row,'id')));
+   const ranking=readPublisher.readNewsRanking({request});
+   assert.equal(ranking.ok,true);assert.equal(ranking.ownerInfo.shopId,id);
+   assert.deepEqual(ranking.ranking.rows.map(row=>row.shopId),allIds);
+   assert.equal(ranking.ownerInfo.money,world.shops.find(s=>s.id===id).money);
+   assert.equal(readPublisher.readNewsRanking({request,kind:'dignity'}).ok,true);
+   assert.equal(readPublisher.readNewsAwards({request}).ok,true);
+ }
  const forgedRequest={token:'0'.repeat(64)};
+ assert.equal(readPublisher.readStreetNews({request:forgedRequest,filters:newsFilters}).code,'OWNER_SESSION_DENIED');
+ assert.equal(readPublisher.readNewsRanking({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
+ assert.equal(readPublisher.readNewsAwards({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readStreetLists({request:forgedRequest,filters:listFilters}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readMarketSurvey({request:forgedRequest,filters:surveyFilters}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readStreetLists({request:{token:null},guest:true,filters:listFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readMarketSurvey({request:{token:null},guest:true,filters:surveyFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readOwnerCommerce({request:{token:'0'.repeat(64)}}).code,'OWNER_SESSION_DENIED');
  requestNow=999999;assert.equal(readPublisher.readOwnerCommerce({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.equal(readPublisher.readStreetNews({request:request1,filters:newsFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.equal(readPublisher.readNewsRanking({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));
  // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
  // with actual source registrations and real credential records, not a fake
