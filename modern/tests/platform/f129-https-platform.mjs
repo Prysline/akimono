@@ -50,6 +50,17 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   assert.equal((await wire('/api/platform/admin/street/activate',{cookie,body:street})).status,200);
   const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href);
   browser=await chromium.launch({headless:true});
+  const withoutJs=await browser.newContext({ignoreHTTPSErrors:true,javaScriptEnabled:false});
+  try{
+   const inert=await withoutJs.newPage();
+   for(const [route,label] of [['login','登入'],['register','登記']]){
+    await inert.goto(origin+'/platform/'+route);
+    assert.equal(await inert.locator('#credentials').getAttribute('method'),'post');
+    assert.equal(await inert.locator('#credentials').getAttribute('action'),'/platform/'+route);
+    assert.equal(await inert.getByRole('button',{name:label,exact:true}).isDisabled(),true);
+    assert.equal(await inert.locator('[name=loginName]').getAttribute('pattern'),'[a-z][a-z0-9._-]{2,63}');
+   }
+  }finally{await withoutJs.close()}
   // Controlled self-signed browser TLS; certificate validation independently
   // required above on every Node HTTPS request. No production TLS claim.
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});

@@ -158,3 +158,5 @@ F 自有 startFPlatformHttps 明確由可信配置供 HTTPS origin、TLS key/cer
 |---|---|---|---|---|---|---|---|---|---|
 | HTTPS ingress、主帳號、選街/歸屬 | E3.7.6 transport/service | D138 原 factory | F128 exact E | F129 真入口、登入登記/選街/歸屬 | 新 TLS/真E+D wire 待 | 新自簽受控瀏覽器待 | 待 | 待 | 未發布 |
 | 玩家新開店、店主 session | E/D 契約 | 當前 revision/actor bridge 待 | E register/reconcile | 尚未接玩家表單及 D entry | fresh world API test 待，非正式玩家開店 | 待 | 待 | 待 | 未發布 |
+
+F129.1 靜態安全補核：登入/登記預設 POST 到拒絕非 API mutation 的固定頁，JS 事件掛載前提交 disabled；E 帳號 pattern exact，防 JS 缺失時密碼落入 GET URL。新 Chromium 無 JS 斷言，不改原 wire/TLS/ACL/receipt 斷言。待原始 CI。

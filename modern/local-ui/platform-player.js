@@ -30,6 +30,7 @@ if(form){
    }
   }catch(error){failure(error)}finally{button.disabled=false}
  });
+ form.querySelector('button').disabled=false;
 }
 const streets=document.querySelector('#streets');
 if(streets){
