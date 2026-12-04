@@ -481,9 +481,41 @@ try{
   await ownerNav(page,'trade','account-market');
   const offer=state.marketOffers.find(x=>x.itemId===9);
   assert.ok(offer?.canBuy&&offer.price>0&&offer.marketStock>0);
-  const market=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
+  const market=page.locator('#account-market-rows .account-market-table tr[data-market-item="'+offer.itemId+'"][data-market-shelf="'+offer.shelf+'"]');
   assert.equal(await market.count(),1);
-  let purchaseRow=market;
+  assert.equal(await market.getByRole('button',{name:offer.name,exact:true}).count(),1);
+  assert.equal(await market.locator('td').nth(1).innerText(),'@'+offer.price+' G');
+  assert.equal(await market.locator('td').nth(2).innerText(),'剩下'+offer.marketStock+'份');
+  assert.equal(await market.locator('td').nth(3).innerText(),offer.owned?'持有'+offer.owned+'份':'');
+  await market.locator('img').evaluate(img=>img.decode());
+  const marketNavPosts=posts.length;
+  const marketVisual=async name=>{
+   if(!process.env.F122_VISUAL_DIR)return;
+   const original=page.viewportSize(),prefix=ownerInformation?'owner-info':publicMarket?'public-market':'default';
+   await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});
+   for(const [viewport,width,height] of [['desktop',1280,900],['mobile',390,844]]){
+    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:join(process.env.F122_VISUAL_DIR,prefix+'-'+viewport+'-'+name+'.png'),fullPage:true});
+   }
+   if(original)await page.setViewportSize(original);
+  };
+  await marketVisual('market');
+  await market.getByRole('button',{name:offer.name,exact:true}).click();
+  const purchase=page.locator('#account-market-rows .account-market-detail[data-market-item="'+offer.itemId+'"][data-market-shelf="'+offer.shelf+'"]');
+  assert.equal(await purchase.isVisible(),true);assert.equal(await page.locator('.account-market-detail:visible').count(),1);
+  assert.equal(await page.locator('.account-market-list').isVisible(),false);
+  const fields=purchase.locator('.account-buy-facts');
+  for(const [label,value] of [['店名','市場'],['商品',offer.name],['價格','@'+offer.price+' G'],['販售庫存數',offer.marketStock+'份'],['自店持有數',offer.owned+'份']]){
+   assert.equal(await fields.getByRole('rowheader',{name:label,exact:true}).locator('..').locator('td').innerText(),value);
+  }
+  if(offer.form?.available)assert.deepEqual(await purchase.locator('select option').evaluateAll(opts=>opts.map(o=>[o.value,o.textContent])),[['0','請選擇'],...offer.form.options.map(o=>[String(o.count),o.label])]);
+  assert.equal(await status(origin),state.revision);assert.equal(posts.length,marketNavPosts);
+  await marketVisual('buy');
+  await purchase.getByRole('button',{name:'返回市場',exact:true}).first().click();
+  assert.equal(await market.getByRole('button',{name:offer.name,exact:true}).evaluate(el=>el===document.activeElement),true);
+  assert.equal(await status(origin),state.revision);assert.equal(posts.length,marketNavPosts);
+  let purchaseRow=purchase;
+  if(!publicMarket)await market.getByRole('button',{name:offer.name,exact:true}).click();
   if(publicMarket){
    stage='F77 live public market owner purchase';
    const publicRead=await (await fetch(origin+'/api/account/market')).json();
@@ -505,8 +537,17 @@ try{
    assert.equal(await status(origin),state.revision);
   }
   await purchaseRow.locator('input[aria-label="自訂數量"]').fill('1');
-  result=await mutateAt(purchaseRow.getByRole('button',{name:'進貨',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+  result=await mutateAt(purchaseRow.getByRole('button',{name:publicMarket?'進貨':'購買',exact:true}),'buy',{expectedRevision:state.revision,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
   assert.equal(result.details.totalPaid,offer.price);assert.equal(result.details.purchasedCount,1);
+  const receipt=page.locator('.account-market-receipt');assert.equal(await receipt.isVisible(),true);
+  assert.ok((await receipt.innerText()).includes('合計 '+result.details.totalPaid+' G'));
+  assert.ok((await receipt.innerText()).includes('消費時間 '+result.details.timeConsumedSeconds+' 秒'));
+  assert.ok((await receipt.innerText()).includes('本次已提交版本：'+result.revision));
+  assert.equal(await page.locator('.account-market-detail:visible').count(),0);
+  await marketVisual('buy-result');
+  const receiptPosts=posts.length;await receipt.getByRole('button',{name:'去倉庫',exact:true}).click();
+  assert.equal(await page.locator('#account-warehouse').isVisible(),true);assert.equal(await receipt.count(),0);
+  assert.equal(posts.length,receiptPosts);
   state=await readCommerce();
   assert.equal(state.warehouse.rows.find(x=>x.itemId===9).count,1);
   stage='F80 owner-only committed street lists empty';

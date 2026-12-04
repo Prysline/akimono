@@ -755,3 +755,24 @@ body[data-account-native="1"] #account-use-rows .account-use-offer[hidden],
 .account-use-actions .inline-form{justify-content:center;flex-wrap:wrap;max-width:100%}
 .account-use-actions input{max-width:100%;min-width:0}
 @media(max-width:640px){.account-use-facts{width:100%;font-size:13px}.account-use-facts>tr>th,.account-use-facts>tr>td{padding:3px 4px}.account-use-summary button,.account-use-return button,.account-use-actions button,.account-use-actions input{min-height:44px}.account-use-summary{justify-content:flex-start}}
+
+/* F151 — actual shop-m/buy/buy-result, source compact table + independent
+ * confirmation and confirmed receipt; no local economic calculation. */
+body[data-account-native="1"] #account-market{text-align:center;overflow:visible}
+body[data-account-native="1"] #account-market>.section-title{background:none;border:0;text-align:center;margin:10px 0 16px;font-weight:400}
+body[data-account-native="1"] #account-market>.section-title::before{content:none}
+body[data-account-native="1"] #account-market.account-market-focused>.section-title{display:none}
+.account-market-list{max-width:100%;overflow-x:auto;margin:auto}
+.account-market-table{width:max-content;max-width:none;font-size:14px;border-spacing:2px;background:#b8ad9d;margin:auto}
+.account-market-table td{padding:2px 6px;white-space:nowrap;text-align:left;background:#F0E9DB}
+.account-market-table tr:nth-child(even) td{background:#ECE3D4}
+.account-market-table td:empty{background:#b8ad9d}
+.account-market-item-link{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#4D5B42;min-height:32px}
+.account-market-item-link .account-item-art{flex:none;margin:0}
+.account-market-detail,.account-market-receipt{width:min(100%,560px);margin:4px auto;text-align:center}
+.account-market-list[hidden],.account-market-detail[hidden],.account-market-receipt[hidden]{display:none!important}
+.account-market-detail>h4{font-weight:400;font-size:15px;margin:16px auto}
+.account-market-return{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px auto}
+.account-market-receipt p{margin:22px auto;overflow-wrap:anywhere}
+.account-buy-facts td .account-item-art{vertical-align:middle}
+@media(max-width:640px){.account-market-item-link,.account-market-return button{min-height:44px}.account-market-table{font-size:13px}.account-market-list{max-width:100%}}

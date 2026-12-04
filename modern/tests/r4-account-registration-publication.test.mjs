@@ -186,9 +186,13 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const supplied=await dto();assert.equal(supplied.status,200);assert.equal(supplied.body.revision,4);
      const offer=supplied.body.marketOffers.find(o=>o.itemId===78);assert.ok(offer?.canBuy&&offer.price>0);
      await page.locator('[data-account-group="trade"]').click();await page.locator('[data-account-owner-target="account-market"]').click();
-     const marketRow=page.locator('#account-market-rows .postal-field').filter({has:page.getByText(offer.name+'　@'+offer.price+' G　剩餘 '+offer.marketStock+'　持有 '+offer.owned,{exact:true})});
-     await marketRow.getByRole('textbox',{name:'自訂數量'}).fill('1');
-     const bought=await submit(marketRow.getByRole('button',{name:'進貨',exact:true}),'buy');
+     const marketRow=page.locator('#account-market-rows .account-market-table tr[data-market-item="'+offer.itemId+'"][data-market-shelf="'+offer.shelf+'"]');
+     assert.equal(await marketRow.count(),1);assert.equal(await marketRow.locator('td').nth(1).innerText(),'@'+offer.price+' G');
+     await marketRow.getByRole('button',{name:offer.name,exact:true}).click();
+     const purchase=page.locator('#account-market-rows .account-market-detail[data-market-item="'+offer.itemId+'"][data-market-shelf="'+offer.shelf+'"]');
+     assert.equal(await purchase.isVisible(),true);assert.equal(publisher.read().revision,4);
+     await purchase.getByRole('textbox',{name:'自訂數量'}).fill('1');
+     const bought=await submit(purchase.getByRole('button',{name:'購買',exact:true}),'buy');
      assert.deepEqual(bought.request,{expectedRevision:4,itemId:78,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
      const prior=publisher.read();assert.equal(prior.revision,5);assert.equal(prior.shops[0].item[77],1);
      const acquired=await dto();assert.equal(acquired.status,200);
