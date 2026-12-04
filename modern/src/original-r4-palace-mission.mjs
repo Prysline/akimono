@@ -113,3 +113,38 @@ export function projectOriginalPalaceForActor({reviewed,townReview,town,shops,ac
     receipt:effect.receipt,logCalls:[[0,0,{key:'%1が王様の使命を達成しました。',args:[actor.shopname]}]],
     drawRanges:[reviewed.tasks.length],publicationIntent:['renew-log','data-write','commit-request','unlock'],committable:false,worldStateWritten:false};
 }
+
+// D supplies the decoded committed DTtown and full authoritative WorldState.
+// No new publisher, RNG stream, or client-provided actor/town/draw is allowed.
+const exactData=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{
+  const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value');
+});
+export function parseAccountPalaceMissionCommand(body){
+  if(!exactData(body,['expectedRevision','command'])||!safe(body.expectedRevision)||
+    !exactData(body.command,['kind'])||body.command.kind!==PALACE_COMMAND)fail('normal palace command envelope');
+  return structuredClone(body);
+}
+export function materializeAccountPalaceMissionEffect({reviewed,townReview,world,actor,town,body}={}){
+  const {expectedRevision}=parseAccountPalaceMissionCommand(body);
+  if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||!safe(world.revision)||
+    world.revision!==expectedRevision||!safe(world.nowSeconds)||!Array.isArray(world.shops)||!world.shops.length||
+    world.shops.some(s=>!plain(s)||!safe(s.id,1)||!safe(s.status))||
+    new Set(world.shops.map(s=>s.id)).size!==world.shops.length)fail('full current street required');
+  if(!actor||actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
+    !safe(actor.shopId,100)||typeof actor.ownerName!=='string')fail('trusted stable actor required');
+  const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
+  if(!shop||typeof shop.shopname!=='string'||!shop.shopname)fail('active owner row required');
+  const status=describeOriginalPalaceForActor({reviewed,townReview,town,shops:active,actorId:shop.id});
+  // Every normal audience/stock refusal and dignity overflow precedes the
+  // only command draw. Never consume a draw to probe whether a task is legal.
+  if(!status.canMeet)fail('original audience requires 20000 source-derived points');
+  if(!status.canComplete)fail('mission inventory insufficient');
+  if(!safe(shop.dignity+1))fail('dignity overflow');
+  const [sample]=sourceCommandDraws({world,kind:PALACE_COMMAND,args:{shopId:shop.id},count:1});
+  const r=projectOriginalPalaceForActor({reviewed,townReview,town,shops:active,actorId:shop.id,sample});
+  const next=r.shops.find(s=>s.id===shop.id);
+  return {committable:false,expectedRevision,expectedTown:structuredClone(town),
+    shops:world.shops.map(s=>structuredClone(s.id===shop.id?next:s)),town:r.town,
+    receipt:r.receipt,drawRanges:r.drawRanges,logCalls:r.logCalls,dataWrite:true,
+    stages:['push-log',...r.publicationIntent]};
+}

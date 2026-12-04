@@ -1,0 +1,82 @@
+{
+  "sourceHead": "9a0f3c48b3e231266a5a143a2f255959333b811b",
+  "sourceTree": "b8688c8341eb7db6bb14e6afdeae5fb24bc510e8",
+  "previousPalace": "1f60d9eeda03caceb0c5b0c6510856f344c56d27",
+  "files": [
+    {
+      "path": "modern/src/original-r4-palace-mission.mjs",
+      "sha": "f9b8ea3be5fee0eb4ed18c950320bedafbb3e2f0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b42-account-palace-mission-effect.test.mjs",
+      "sha": "7b0b8b7f58e1ae96e1b21df9f73802aa97302e25",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-palace.cgi",
+      "sha": "d8ccf91ccb8978c2de542d5a19db59ca168ec47e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-source-command-draws.mjs",
+      "sha": "6a16fa802ef4c29a3b9a712db8bf56917f93be07",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-source-text.mjs",
+      "sha": "7278140f27330372b696117b67bbb206d67a3b62",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-period-solo-sort.mjs",
+      "sha": "979e39482d6e058f333c18a72febe36fe466c0b0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-town-files.mjs",
+      "sha": "b1b902e6e0bc94a278a92dfcd546f215ec4e19d6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-custom.cgi",
+      "sha": "93d7f77df648df0c46e5dca4763afd3d2c48654b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-palace-s.cgi",
+      "sha": "f3a918d6fcffd435e478dce53b812a89c1429ef2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-palace.cgi",
+      "sha": "e197a6f05c6d155e3a38aadebf92682a4b20b565",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-palace-multishop-probe.pl",
+      "sha": "c03693a30a68605df4037c87a41d311203acff7f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-palace-multishop-source.test.mjs",
+      "sha": "0cf1b80508d4d4fa0cc126ac009e9380f3eee9d6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b54-repeatable-source-command-draws.test.mjs",
+      "sha": "533ad00ca9f6e9bc981375248f4d9fa98d216939",
+      "mode": "100644"
+    }
+  ]
+}
