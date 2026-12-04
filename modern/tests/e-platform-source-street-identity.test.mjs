@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,chmodSync,symlinkSync,rmSync,realpathSync,mkdirSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,chmodSync,symlinkSync,linkSync,rmSync,realpathSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from '../src/platform/source-street-identity.mjs';
@@ -80,6 +80,9 @@ test('E source configuration: private durable deployment file is read on each op
  if(process.platform!=='win32'){
   const link=join(dir,'link.json');symlinkSync(file,link);
   assert.throws(()=>readSourceStreetConfiguration(link),rejected);
+  const hardLink=join(dir,'hard.json');linkSync(file,hardLink);
+  assert.throws(()=>readSourceStreetConfiguration(file),rejected);
+  rmSync(hardLink);
   chmodSync(file,0o644);assert.throws(()=>readSourceStreetConfiguration(file),rejected);chmodSync(file,0o600);
   chmodSync(dir,0o755);assert.throws(()=>readSourceStreetConfiguration(file),rejected);chmodSync(dir,0o700);
  }
@@ -87,5 +90,27 @@ test('E source configuration: private durable deployment file is read on each op
  assert.throws(()=>readSourceStreetConfiguration(dir),rejected);
  for(const invalid of ['{',JSON.stringify({...configuration,version:2}),JSON.stringify({...configuration,extra:true}),' '.repeat(1024*1024+1)]){
   writeFileSync(file,invalid);assert.throws(()=>readSourceStreetConfiguration(file),rejected);
+ }
+});
+
+test('E source configuration: duplicate JSON members including escaped keys never override reviewed identity',t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'akimono-source-duplicate-')));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const file=join(root,'source.json');
+ const configuration={version:1,bindings:[a,b],otherDirs:[{...select(a),otherDir:['old_b','old_a']}]};
+ const valid=JSON.stringify(configuration,null,2);
+ writeFileSync(file,valid,{mode:0o600});
+ assert.deepEqual(readSourceStreetConfiguration(file),{bindings:configuration.bindings,otherDirs:configuration.otherDirs});
+ const duplicates=[
+  valid.replace('"version": 1','"version": 2, "version": 1'),
+  valid.replace('"version": 1','"version": 2, "vers\\u0069on": 1'),
+  valid.replace('"scriptName":','"scriptName": "/game/forged/main.cgi", "scriptName":'),
+  valid.replace('"otherDir":','"otherDir": ["old_a"], "otherDir":')
+ ];
+ for(const invalid of duplicates){
+  assert.notEqual(invalid,valid);
+  assert.doesNotThrow(()=>JSON.parse(invalid));
+  writeFileSync(file,invalid);
+  assert.throws(()=>readSourceStreetConfiguration(file),{code:'INVALID_SOURCE_STREET_CONFIGURATION'});
  }
 });

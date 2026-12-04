@@ -9,6 +9,23 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
 const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
 const world=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s);
+// JSON.parse accepts duplicate object members (last value wins). For trusted
+// deployment identity this would silently override a reviewed mapping. Scan
+// the already syntax-validated JSON's string and object tokens; compare decoded
+// keys per object, including escaped spellings of the same key.
+function rejectDuplicateConfigurationKeys(json,code){
+ const stack=[];
+ for(const token of json.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}]/g)){
+  if(token[0]==='{'){stack.push(new Set());continue}
+  if(token[0]==='}'){stack.pop();continue}
+  let end=token.index+token[0].length;
+  while(end<json.length&&/[ \t\r\n]/.test(json[end]))end++;
+  if(json[end]!==':')continue;
+  const keys=stack.at(-1),key=JSON.parse(token[0]);
+  if(!keys||keys.has(key))fail(code);
+  keys.add(key);
+ }
+}
 // Read-only deployment configuration, outside the platform's writable stores.
  // The operator retains the canonical file across restarts; E never writes it.
 export function readSourceStreetConfiguration(file){
@@ -27,7 +44,13 @@ export function readSourceStreetConfiguration(file){
   let size=0,n;
   while(size<buf.length&&(n=fs.readSync(fd,buf,size,buf.length-size,null))>0)size+=n;
   if(size!==before.size||!same(before,fs.fstatSync(fd))||!same(before,fs.lstatSync(file))||fs.realpathSync(file)!==file)fail(code);
-  const parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,size)));
+  const parentAfter=fs.lstatSync(path.dirname(file));
+  if(!parentAfter.isDirectory()||!privateMode(parentAfter)||parent.dev!==parentAfter.dev||
+     parent.ino!==parentAfter.ino||parent.mode!==parentAfter.mode||parent.uid!==parentAfter.uid||
+     parent.gid!==parentAfter.gid)fail(code);
+  const json=new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,size));
+  const parsed=JSON.parse(json);
+  rejectDuplicateConfigurationKeys(json,code);
   if(!exact(parsed,['version','bindings','otherDirs'])||parsed.version!==1||
      !Array.isArray(parsed.bindings)||!Array.isArray(parsed.otherDirs))fail(code);
   return {bindings:parsed.bindings,otherDirs:parsed.otherDirs};
