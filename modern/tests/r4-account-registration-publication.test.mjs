@@ -14,7 +14,7 @@ import {createReviewedHistoryCheckpointStore} from '../src/reviewed-history-chec
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
 import {createLocalWorldSaveStore} from '../src/local-world-save-store.mjs';
 import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
-import {createOwnerCredentialRecord,createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator,verifyOwnerCredential} from '../src/r4-owner-credential-record.mjs';
+import {createOwnerCredentialRecord,createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator,verifyOwnerCredential,changeOwnerCredentialPassword} from '../src/r4-owner-credential-record.mjs';
 import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {loadNormalCommerceAuditSources} from './support/r4-source-inputs.mjs';
@@ -753,6 +753,26 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
    records=login.ownerDirectory;proof=appendReviewedWorldHistory({proof,before:result.world,command:loginCommand,result:logged,...p});
    save(logged.world);
  }
+ // D154: source repass uses request NOW_TIME for just the actor and
+ // DataWrite mtime, without advancing DTlasttime or inventing a log.
+ const beforeRepass=repository.read(),oldCredential=credentials[1],newCredential=await changeOwnerCredentialPassword({membershipSource,record:oldCredential,binding:oldCredential.binding,password:'changed_pw',confirmation:'changed_pw'});
+ const repass={kind:'change-owner-password',expectedRevision:beforeRepass.revision,shopId:101,observedAtSeconds:1000180};
+ for(const bad of [{...repass,shopId:999},{...repass,observedAtSeconds:999999}]){assert.equal(executeMemoryCommand({repository,streetModule,command:bad}).ok,false);assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(beforeRepass));}
+ const previewRepass=applyGameCommand({world:beforeRepass,streetModule,command:repass});assert.equal(previewRepass.ok,true,JSON.stringify(previewRepass.details));
+ const forgedRepass=structuredClone(previewRepass.world);forgedRepass.shops[0].lastlogin=1000180;
+ assert.equal(repository.compareAndSwap({expectedRevision:beforeRepass.revision,nextWorld:forgedRepass,command:repass,advanceSeconds:0}).ok,false);
+ const resultRepass=executeMemoryCommand({repository,streetModule,command:repass});assert.equal(resultRepass.ok,true,JSON.stringify(resultRepass.details));
+ assert.deepEqual(resultRepass.world.shops,beforeRepass.shops.map(s=>s.id===101?{...s,lastlogin:1000180}:s));
+ assert.equal(resultRepass.world.period.disk.live['play.cgi'].mtime,1000180);
+ assert.deepEqual(resultRepass.world.period.disk.live['lasttime.cgi'],beforeRepass.period.disk.live['lasttime.cgi']);
+ assert.deepEqual(resultRepass.world.period.disk.live['log0.cgi'],beforeRepass.period.disk.live['log0.cgi']);
+ assert.deepEqual(resultRepass.world.period.disk.backup,beforeRepass.period.disk.backup);
+ assert.deepEqual(resultRepass.world.period.disk.generations,beforeRepass.period.disk.generations);
+ credentials=credentials.map(r=>r.binding.shopId===101?newCredential:r);
+ proof=appendReviewedWorldHistory({proof,before:beforeRepass,command:repass,result:resultRepass,...p});save(resultRepass.world);
+ assert.equal(await verifyOwnerCredential({record:newCredential,binding:newCredential.binding,password:'changed_pw'}),true);
+ assert.equal(await verifyOwnerCredential({record:newCredential,binding:newCredential.binding,password:'pw_1'}),false);
+ assert.equal(await verifyOwnerCredential({record:credentials[0],binding:credentials[0].binding,password:'pw_0'}),true);
  const world=repository.read();assert.equal(world.shops.length,3);assert.equal(world.nowSeconds,1000000);
  assert.deepEqual(records.map(r=>r.shopId),[100,101,102]);
  assert.equal(await verifyOwnerCredential({record:credentials[0],binding:credentials[1].binding,password:'pw_0'}),false);

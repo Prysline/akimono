@@ -267,6 +267,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     catch{return deny('OWNER_SESSION_DENIED');}
     const {revision,...binding}=actor;
     if(revision!==expectedRevision)return deny('REVISION_CONFLICT');
+    if(before.world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const record=before.ownerCredentials.find(r=>r.binding.shopId===binding.shopId);
     let successor;
     try{successor=await changeOwnerCredentialPassword({membershipSource:passwordChange.membershipSource,record,binding,password,confirmation});}

@@ -6,6 +6,7 @@
  */
 import {createHash} from 'node:crypto';
 import {firstRegistrationClock,isRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {isPasswordChangeCommand,passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
@@ -109,6 +110,12 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
        encodeMemorySnapshot({...before,revision:after.revision})!==encodeMemorySnapshot(after))fail('multi-shop login must preserve source state');
     return before.nowSeconds;
   }
+  if(command.kind==='change-owner-password'&&before.shops.length>1){
+    const clock=passwordChangeCommandClock({world:before,command});
+    if(streetModule?.reviewedAccountPasswordChange!==true||
+       JSON.stringify(after.shops)!==JSON.stringify(before.shops.map(s=>s.id===command.shopId?{...s,lastlogin:clock.observedAtSeconds}:s)))fail('multi-shop repass must preserve other shops');
+    return clock.lasttimeSeconds;
+  }
   if(command.kind!=='register-owner'||before.shops.length===0)return firstRegistrationClock({world:before,command});
   const activeIds=new Set(before.shops.map(s=>s.id));
   if(activeIds.size!==before.shops.length||before.shops.some(s=>s.status!==1))fail('invalid active shop lineage');
@@ -158,7 +165,8 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
   }
   for(const entry of commands){
     if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner'&&
-       !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId)))
+       !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId))&&
+       !(streetModule.reviewedAccountPasswordChange===true&&isPasswordChangeCommand(entry)&&Object.hasOwn(entry,'observedAtSeconds')&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)))
       fail('multi-shop ordinary history not reviewed');
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
@@ -185,19 +193,21 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
 }
 export function verifyReviewedWorldHistory(args){return verifyReviewedHistorySegment(args);}
 // Walk decreasing authenticated revisions before replaying forward. Same
-// shop count is permitted only for the exact read-only login command.
+// shop count is permitted only for the reviewed login and repass commands.
 // The private ready flag is never accepted through the public verifier.
 function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore,generation}){
-  checkpointStore.verifyChain(proof,generation);
+  // Authenticate every segment as it is opened, before replaying it.
+  // The base single-store/fresh segment still uses its existing verifier.
   const segments=[];
   let cursor=proof,target=anchor,ceiling=generation;
   while(cursor.anchorKind==='checkpoint'&&target.shops.length>1){
     if(segments.length>=MAX_MULTI_RETAINED_SEGMENTS)fail('bounded multi-shop retained history exhausted');
     const prefix=checkpointStore.openPrefix(cursor,ceiling);
     withinBounds(prefix);
+    if(prefix.anchorKind==='checkpoint'&&prefix.checkpoint?.generation>cursor.checkpoint.generation)fail('retained checkpoint generation order');
     const prior=decodeMemorySnapshot(prefix.anchor);
     if(prior.shops.length>target.shops.length||
-       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>c.kind!=='owner-login')))fail('unreviewed multi-shop checkpoint lineage');
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind))))fail('unreviewed multi-shop checkpoint lineage');
     segments.push({world:target,proof:prefix});
     cursor=prefix;target=prior;ceiling=null;
   }

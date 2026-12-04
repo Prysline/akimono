@@ -77,7 +77,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   // never through a caller-selected upper bound for disk mtimes.
   const multiRegistration=world=>world.shops.length>1;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
-    (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login');
+    (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
+    (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password');
   function requireReviewedMultiCommand(world,command){
     if(multiRegistration(world)&&!reviewedMultiCommand(command))
       fail('multi-shop ordinary command not reviewed');

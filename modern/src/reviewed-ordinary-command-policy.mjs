@@ -1,6 +1,7 @@
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {isPasswordChangeCommand} from './original-r4-account-password-command.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
@@ -22,8 +23,8 @@ export function isReviewedOrdinaryCommand(c,street){
       exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1);
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
       exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1);
-    return ['owner-login','change-owner-password'].includes(c.kind)&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&
-      (c.kind==='owner-login'?street.reviewedOwnerLogin===true:street.reviewedAccountPasswordChange===true);
+    if(c.kind==='change-owner-password')return street.reviewedAccountPasswordChange===true&&int(c.shopId,100)&&isPasswordChangeCommand(c);
+    return c.kind==='owner-login'&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&street.reviewedOwnerLogin===true;
   }
   if(c.shopId!==1)return false;
   const common='kind,expectedRevision,shopId,';

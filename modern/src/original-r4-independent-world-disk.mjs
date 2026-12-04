@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
+import {passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
 import {isStableShowcaseResizeUseCommand,projectStableShowcaseResizeLogRows} from './original-r4-stable-showcase-resize-use.mjs';
 import {isStableBookWorkUseCommand,projectStableBookWorkLogRows} from './original-r4-stable-book-work-use.mjs';
@@ -158,7 +159,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   function validate(world){return validateDisk(world);}
   function finalize({before,command,applied,logRows=[]}){
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
-       !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')))fail('multi-shop ordinary disk command not reviewed');
+       !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
+       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')))fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
@@ -173,9 +175,16 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const clockedRegistration=registration&&Object.hasOwn(command,'observedAtSeconds');
     if(registration&&!stableAccount)fail('stable registration clock required');
     const registrationClock=registration?registrationCommandClock({world:before,command}):null;
-    const now=registrationClock?.lasttimeSeconds??(applied.nowSeconds??before.nowSeconds);
-    const observedAtSeconds=registrationClock?.observedAtSeconds??now;
+    const multiRepass=before.shops.length>1&&command.kind==='change-owner-password';
+    const repassClock=multiRepass?passwordChangeCommandClock({world:before,command}):null;
+    const now=registrationClock?.lasttimeSeconds??repassClock?.lasttimeSeconds??(applied.nowSeconds??before.nowSeconds);
+    const observedAtSeconds=registrationClock?.observedAtSeconds??repassClock?.observedAtSeconds??now;
     const laterRegistration=registration&&before.shops.length>0;
+    if(multiRepass&&((applied.nowSeconds!==undefined&&applied.nowSeconds!==now)||
+       (applied.market!==undefined&&!same(applied.market,before.market))||
+       (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
+       !same(applied.shops,before.shops.map(s=>s.id===command.shopId?{...s,lastlogin:observedAtSeconds}:s))||
+       applied.receipt?.action!=='change-owner-password'||applied.receipt.shopId!==command.shopId))fail('multi-shop repass must preserve other source state');
     if(laterRegistration&&(!clockedRegistration||command.expectedRevision!==before.revision||
        (applied.nowSeconds!==undefined&&applied.nowSeconds!==now)||
        (applied.market!==undefined&&!same(applied.market,before.market))||
@@ -258,7 +267,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validateDisk({...after,period:next.period},laterRegistration?{disk:d,observedAtSeconds}:null);
+    validateDisk({...after,period:next.period},laterRegistration||multiRepass?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,
