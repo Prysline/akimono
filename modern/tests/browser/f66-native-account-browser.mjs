@@ -159,6 +159,8 @@ try{
   let context=await browser.newContext(),page=await pageFor(origin,context);
   stage='F122 native five-category navigation';
   assert.equal(await page.locator('#account-menu button').count(),5);
+  assert.equal(await page.locator('#account-street-brand').isVisible(),true);
+  assert.equal(await page.locator('.account-guest-auth').count(),2);
   await page.locator('[data-account-group="facility"]').click();
   assert.equal(await page.locator('[data-account-subgroup="facility"]').isVisible(),true);
   assert.equal(await page.locator('[data-account-owner-target="account-army-open"]').isDisabled(),true);
@@ -439,6 +441,15 @@ try{
   assert.equal(await warehouseGift.getAttribute('src'),'/assets/image/item-no-79.png');await warehouseGift.evaluate(x=>x.decode());
   const shelfGift=page.locator('#account-shelves-rows img.account-item-art[src="/assets/image/item-no-79.png"]');
   assert.equal(await shelfGift.count(),1);await shelfGift.evaluate(x=>x.decode());
+  assert.equal(await page.locator('#account-street-brand').isVisible(),false);
+  const sceneReadStart=posts.length,sceneRevision=state.revision;
+  const sceneDetail=page.locator('#account-scene-items button').filter({has:sceneGift});
+  assert.equal(await sceneDetail.count(),1);await sceneDetail.click();
+  assert.equal(await page.locator('[data-account-page="stock"]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-page="shop"]').isVisible(),false);
+  assert.equal(await itemRow('禮物卷').locator('details').evaluate(d=>d.open),true);
+  assert.equal(await status(origin),sceneRevision);assert.equal(posts.length,sceneReadStart);
+  await ownerNav(page,'self','account-shop-scene');
   const visualDir=process.env.F122_VISUAL_DIR;
   if(visualDir){
    await mkdir(visualDir,{recursive:true});

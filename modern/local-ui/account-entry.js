@@ -28,6 +28,7 @@ function selectOwnerPage(page){
 }
 function paintOwnerPages(){
  const separate=approvedScene&&mode==='owner';
+ const brand=$('account-street-brand');if(brand)brand.hidden=separate;
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
  for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=separate&&pane.dataset.accountSharedPage!==accountPage;
  const location=$('account-page-location');
@@ -54,6 +55,7 @@ function paintAccountNavigation(){
  if($('account-scene-stock'))$('account-scene-stock').disabled=pending||mode!=='owner'||$('account-warehouse').hidden;
  if($('account-scene-news'))$('account-scene-news').disabled=pending||mode!=='owner';
  if($('account-scene-bags'))$('account-scene-bags').disabled=pending||mode!=='owner'||$('account-sweep-section').hidden;
+ for(const button of $('account-scene-items')?.querySelectorAll('button')??[])button.disabled=pending||mode!=='owner';
  paintOwnerPages();mountAccountItemArt();
 }
 function goAccountTarget(id){
@@ -82,7 +84,8 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  approvedScene=true;
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);paintAccountNavigation();}
+ if(mode==='owner'&&sceneCommerce)renderAccountScene(sceneCommerce);
+ paintAccountNavigation();
 }).catch(()=>{});
 let sceneCommerce=null;
 function mountAccountItemArt(){
@@ -97,6 +100,21 @@ function mountAccountItemArt(){
 // Frozen core-inc-main.cgi DevelopImage: visual count only, not a game effect.
 function accountSceneBagCount(raw){
  return Number.isSafeInteger(raw)&&raw>=0?Math.min(6,Math.trunc(0.9+raw/1000000)):null;
+}
+function accountSceneDetail(commerce,itemId){
+ const warehouse=commerce.warehouse;
+ if(!warehouse||warehouse.blocked)return false;
+ const row=warehouse.rows.find(r=>r.itemId===itemId&&r.count>0&&!r.storage);
+ return Boolean(row&&(!Object.hasOwn(row,'itemLink')||row.itemLink!==null)&&warehouse.marketItems?.some(m=>m.itemId===itemId&&m.count===row.count&&m.storage===row.storage));
+}
+function openAccountSceneDetail(commerce,itemId){
+ if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||!accountSceneDetail(commerce,itemId))return;
+ const wh=$('account-warehouse-rows');warehouseType=0;
+ renderWarehouseRows(commerce,wh,commerce.showcase?.rows??[]);
+ const detail=wh.querySelector('[data-account-item-id="'+itemId+'"] details');
+ if(!detail)return;
+ selectOwnerPage('stock');paint();detail.open=true;
+ detail.scrollIntoView({block:'center'});detail.querySelector('summary')?.focus({preventScroll:true});
 }
 function renderAccountScene(commerce){
  sceneCommerce=commerce;
@@ -113,7 +131,11 @@ function renderAccountScene(commerce){
   const stock=Number.isSafeInteger(row.stock)?row.stock:owned?.count;
   if(!Number.isSafeInteger(stock)||stock<0){unknownStock=true;continue;}
   if(stock===0)continue;
-  const img=element('img');img.src='/assets/image/item-no-'+row.itemId+'.png';img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';items.append(img);
+  const img=element('img');img.src='/assets/image/item-no-'+row.itemId+'.png';img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';
+  if(accountSceneDetail(commerce,row.itemId)){
+   const button=element('button');button.type='button';button.className='account-scene-item-link';button.disabled=pending;button.setAttribute('aria-label','架'+(row.shelf+1)+'：'+img.alt+' 商品明細');
+   button.append(img);button.addEventListener('click',()=>openAccountSceneDetail(commerce,row.itemId));items.append(button);
+  }else items.append(img);
  }
  const empty=$('account-scene-empty');
  empty.textContent=unknownStock?'部分展示商品庫存尚未確認':'目前沒有展示商品';

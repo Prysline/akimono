@@ -32,3 +32,7 @@ F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 
 
 ## F124 店內來源圖層及跨頁狀態候選
 實讀 frozen core-inc-main.cgi DevelopImage（blob 5cd020011f6676ec4a8a202ab1bb28b90515ce8d）及 readOwnerCommerce：shop.garbage 即同 revision s.trush，strict client 僅選收已驗證非負安全整數 sceneGarbage；不以掃除 rounded kg 推算、unknown 不造0。垃圾袋原版 int(0.9+trush/1000000) cap6，復用早期 C 版圖層；熱區只進現有正式掃除頁，不提交。矮人 c-s11 裝飾採原早期設計，未接宅配保持 disabled，無動態客人。跨頁店名/資金/行動時間 status strip 與返回/登出在 header，資料來自同一已驗證 owner DTO，登出/失敗清除。原生瀏覽器按真 wire 核對袋數/解碼及 header 值/清除，另有受控 source formula 與 malformed/absent 測試。正值垃圾袋真流程是否命中待 CI；不宣稱完整 C scene、職業/頭像或宅配功能。無核心/entry/migration 改動。
+
+
+## F125 候選：正式首頁區塊與店內商品熱區
+實際下載並目視 F122.1 artifact15820613729、F123 artifact15840737956、F124 artifact15840719346，各12張（3模式×桌機/手機×entry/scene）。F122.1 店內混入圖書館；F123 排他 pane 已改善；F124 狀態列及矮人裝飾可見，但首頁橫幅仍占店內空間。原設計 ZIP 未取得，未宣稱逐像素相符。F125 native owner 隱藏訪客橫幅（保留 notice/refresh），訪客登入/登記分成有標題的區塊，非獨立登入/登記頁，仍待完整改版。復用 app.js sourceSceneItems/renderShopScene、frozen core-inc-main.cgi DevelopImage（5cd020011f6676ec4a8a202ab1bb28b90515ce8d）stock-positive 規則：只有同次有效 owner warehouse detail、非垃圾阻擋、正庫存、非保管且 itemLink 非明確 null 的商品可點；導往既有倉庫詳情並展開，不創造新商品資料/價格/API/交易，不新增權威。無明細維持純圖片。保留原生/歷史 intake 能力界線。新增真 Chromium 訪客區塊、店內橫幅隱藏、合法禮物卷點擊/回返/無 POST/revision 不變斷言；新CI待證。原有素材服務不變。

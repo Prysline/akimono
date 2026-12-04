@@ -118,3 +118,11 @@ F121：逐函式實讀 D131 clock、D132 signed multi wire、D133 legal gift #79
 C140 raw144755910422 F116 exact：wall elapsed303>300，HTTP200 OWNER_COMMERCE，mtime/worldNow/revision/generation 仍1796349612/1796349612/3/3、slotsUnchanged=true，真自然時間缺口。B23 已達 -1597，publisher[method] is not a function 保留；C142 靜態診斷 readMarketSurvey 缺 originalWholesalePageSource+originalWholesaleLocaleSource，四變體 CI 待，並非修復。B26.1郵件投影需 D/E 同 revision 權威 common.box bytes/mtime、absent vs unknown、真 sourceStreetCode（不是 rule ID）、完整目錄；不接假未讀值。E3.7.3 createPlatformHttpEndpoint/isPlatformHttpRequest 候選需實際整合及 exact CI，不自行建立第二主帳號/路由權威。
 
 刷新 A884bf16195586382adfa1dcdf50ca600e8bf1b49/tree2b0d624c2582d8d64022e07b7386dbd1cf3ac59a；B2a2d66493e66276f6478cf62ad4f6aedd1ec50f3/tree536a57fc131755c64bde4053ef13264a9a9af895；C84129dee6a0fe425d10312b8f43415a947e9d4e6/tree0e3052ed931d27f3cba4df649c686efdf5185517；D30ae43e79f43165c2b596c07bd184c199cbd8fa7/tree3dc05ee1a84b50b3791c2a5eebd1a631a73efbed；E24b8ddbc6f4273b053a32a1d4243c2ff0ae9d188/tree896369bf8a9849da4ba0f77f95530ffd08c6a464。正式基線不變。D138新commit/tree已取，尚未核原始或收錄。下一步優先F120/121原始、真郵件/商品詳細/倉庫/相場/正常經營、剩餘新聞安全呈現、B外設與D/E正式權威。C受控/HTTP/Chromium/真人各自記錄。無本機checkout/test、merge、force、原版改動或正式發布。
+
+
+## F125 接續（候選，未發布）
+| 功能 | 來源 | D收錄 | E收錄 | F接線 | 必要整合 | Chromium | C獨立 | 真人長程 | 正式發布 |
+|---|---|---|---|---|---|---|---|---|---|
+| 店內商品明細熱區 | frozen DevelopImage / 既有 F9/F23 | 既有正式 owner warehouse projection | 不適用 | F125 導既有正庫存明細 | 新CI待 | 新斷言待 | 待 | 待 | 未發布 |
+| 訪客登入登記區塊及店內配置 | F8/F123及實際截圖 | 既有 account client | 主帳號未接 | F125區塊分離（非完整獨立頁） | 待 | 待 | 待 | 待 | 未發布 |
+F124 exact Node 原始 job144991773119 1721/1721、native144991773447 HTTP3/3、三模式308素材與商品圖、career1/1；E歷史配對144991773372 0/1 AKIMONO_PERL_UNAVAILABLE（JSON::PP/native hash 3秒逾時，未到配對測試實質）；D80/D101 144991773196/144991773222 兩原始0/1 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT。F122.2/F123 Node 原始取消無終TAP。原有有限F122 pin及歷史紅保留，非完整交付。三份視覺artifact已實際檢視，原ZIP仍缺；無本機 checkout/test、無重簽/換pin/部署。
