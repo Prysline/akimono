@@ -23,3 +23,6 @@ F122 仍保留原正式區塊的可見性及所有既有操作；五分類導覽
 原 native Chromium 合法登記、取得禮物卷、陳列、下架流程新增場景/倉庫/展示架 #79 實際 decode、下架場景清除、正式圖片 4xx/5xx 拒絕斷言，保留原 POST/版本/保存/ACL 斷言。新增 1280×900 與 390×844 正式入口及店內場景 PNG artifacts（原三模式各自分名），只用測試帳號；未取得 CI 截圖或實際解碼結果前均為候選，不宣稱設計符合或手機驗收通過。F122 的逐頁分離仍待施工。
 
 提交前靜態核對 strict client：舊 r4-frozen-inc-sc.v1 列無 stock 欄；場景由同 revision 已驗證 warehouse.rows count 補足，無已知庫存不顯示商品或冒稱空架。full owner shelf DTO 有 stock 則優先使用。未變更 strict DTO client。
+
+## F122.2 原始 CI 修正
+F122.1 native job144843826226 真 HTTP3/3、三模式各308張精確HTTP與 #79 場景/倉庫/展示架 decode、career1/1；Node144843826229 1717/1720，F51/F55/F63 三個受控 DOM fixture 缺 setAttribute，並非瀏覽器失敗。補 fixture 的 attributes/setAttribute 並新增真 ID 與空架不設 ID 斷言，所有原本交易、來源與拒絕斷言保持。新 exact CI 待證。F122 144842017708 Node1720/1720；F121 144837187904 負現金專項1/1。跨版拒絕未改。

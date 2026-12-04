@@ -25,7 +25,7 @@ test('F51 actual renderCommerce refuses malformed or denied form, keeps valid so
  const start=ui.indexOf('function renderCommerce('),end=ui.indexOf('function tableRows(',start);
  assert.ok(start>=0&&end>start);
  const host={};const forms=[];
- const node=(tag,textContent='')=>({tag,textContent,children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+ const node=(tag,textContent='')=>({tag,textContent,children:[],attributes:{},setAttribute(k,v){this.attributes[k]=String(v)},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
  const render=new Function('$','element','commerceForm','api',ui.slice(start,end)+';return renderCommerce')(
   id=>host[id]??(host[id]=node('div')),node,(_row,label,_submit,opts)=>forms.push({label,opts}),{});
  const base={itemId:9,name:'地圖',price:10000,marketStock:3,shelf:0,owned:0,canBuy:true,form:null};
@@ -33,6 +33,7 @@ test('F51 actual renderCommerce refuses malformed or denied form, keeps valid so
  view({...base,formInvalid:true});assert.equal(forms.length,0);
  view({...base,form:{available:false,reason:'倉庫已滿',options:[]}});assert.equal(forms.length,0);
  view(base);assert.deepEqual(forms.pop().opts,{options:[]});
+ assert.equal(host['account-market-rows'].children[0].children[0].attributes['data-account-item-id'],'9');
  const options=[{count:1,label:'1'},{count:3,label:'3（倉庫最多）'}];
  view({...base,form:{available:true,reason:null,options}});assert.deepEqual(forms.pop().opts,{options});
 });

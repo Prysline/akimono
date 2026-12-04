@@ -20,12 +20,13 @@ test('F55 A49 exact stock-gated shelf source links and zero-based removal; incon
 });
 test('F55 actual shelf renderer keeps sold-out removal and empty shelf without remove or invented detail',()=>{
  let cells,headers,requests=[];
- const node=(tag,textContent='')=>({tag,textContent,children:[],append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},addEventListener(_event,fn){this.click=fn}});
+ const node=(tag,textContent='')=>({tag,textContent,children:[],attributes:{},setAttribute(k,v){this.attributes[k]=String(v)},append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},addEventListener(_event,fn){this.click=fn}});
  const start=ui.indexOf('function renderAccountShelves('),end=ui.indexOf('function renderAccountBalance(',start);
  const render=new Function('element','tableRows','moneyText','sourceItemName','api','exclusive','mutate',
  'let mode="owner",pending=false,revision=7;'+ui.slice(start,end)+';return renderAccountShelves;')(node,(_p,h,r)=>{headers=h;cells=r},n=>String(n)+' G',id=>'物品'+id,
  {showcase:body=>requests.push(body)},fn=>fn(),fn=>fn());
  const p=node('div'),v=fixture();render(p,{showcase:v,warehouse:{marketItems:[{itemId:40,count:3,stockLimit:8,standardPrice:1000,compiledCost:2,marketPrice:null,storage:false}]}});
+ assert.deepEqual(cells.map(r=>r[1].attributes['data-account-item-id']),['40','41',undefined]);
  assert.equal(headers[4],'販售稅（倍稅）');assert.equal(cells[0][1].children[0].tag,'details');
  assert.equal(cells[1][1].children.length,0);assert.equal(cells[1][5],'0');
  assert.equal(cells[1][8].children.length,1);assert.equal(cells[2][8].children.length,0);
@@ -38,7 +39,7 @@ test('F63 A49 mobile source uses six inline labels, no desktop header and unchan
  const apiClient=createAccountEntryClient(async()=>({status:200,json:async()=>({ok:true,code:'OWNER_COMMERCE',revision:7,shop,nowSeconds:43201,ownerClock:{source:'r4-frozen-owner-clock.v1',remainingSeconds:43200,displaySeconds:43200,label:'12小時'},showcase})}));
  const v=(await apiClient.commerce()).showcase;assert.equal(v.mobile,true);
  const requests=[];
- const node=(tag,textContent='')=>({tag,textContent,children:[],append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},addEventListener(_event,fn){this.click=fn}});
+ const node=(tag,textContent='')=>({tag,textContent,children:[],attributes:{},setAttribute(k,v){this.attributes[k]=String(v)},append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},addEventListener(_event,fn){this.click=fn}});
  const t0=ui.indexOf('function tableRows('),t1=ui.indexOf('const moneyText=',t0);
  const s0=ui.indexOf('function renderAccountShelves('),s1=ui.indexOf('function renderAccountBalance(',s0);
  const render=new Function('element','moneyText','sourceItemName','api','exclusive','mutate',
