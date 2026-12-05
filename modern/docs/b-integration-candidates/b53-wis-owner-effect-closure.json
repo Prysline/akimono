@@ -1,0 +1,66 @@
+{
+  "sourceHead": "80faf701a2b4657cefade0a08d05e5006b589295",
+  "sourceTree": "19302be6dbd41265ff4a5da3a4f210072e45f174",
+  "files": [
+    {
+      "path": "modern/src/b-account-wis.mjs",
+      "sha": "79b55a025e903be96a031e97577f194c6109da4a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b53-account-wis.test.mjs",
+      "sha": "42d5e92c19b28154aef41766a268deb7685986a2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-wis.mjs",
+      "sha": "18be457bc822187422962a2126a0f880732d423c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-wis-source.test.mjs",
+      "sha": "2023e6668af33d7836f7a821011dbf993f0ac29f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-wis.cgi",
+      "sha": "9cf103e681229dd765c04465a41aa4975d9d7fac",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-menu.cgi",
+      "sha": "53e8e64f1b3c1d0eeb67104cc3377b50996c4187",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-street-menu.mjs",
+      "sha": "d86b5987fafac606dd03333c1e102332dbd8537c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-street-menu-source.test.mjs",
+      "sha": "b917d96a920753f02a9d019c1d16c767d4723576",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-street-menu-probe.pl",
+      "sha": "5078ac161d33452197641cc2fba8f7b1a782f717",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    }
+  ]
+}
