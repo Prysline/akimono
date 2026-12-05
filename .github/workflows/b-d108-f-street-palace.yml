@@ -1,3 +1,7 @@
+# Historical exact read-only replay, not current B42+ product evidence.
+# Freeze the last original green B41 donor (run 47418952442); the B42
+# successor deliberately changed the palace producer. Current palace effect
+# is separately verified by b42-palace-effect.yml. Keep every old assertion.
 name: B D108 and F palace read integration
 on:
   push:
@@ -13,25 +17,39 @@ jobs:
           - name: d108
             ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
             tree: 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+            patch_sha256: 5b21714b1bf27ec7dce8829073878a2fb344bfa50ce12a87251447893a24c8dd
+            result_tree: eb0bd079cbc59ef5b68e34c631244ab7fdc03d6a
+            tests: 20
           - name: f-current
             ref: 7081a8103e720515f0b9e967396cc72caa19bff8
             tree: d70ed30b3ae2b32fd0217e133ae1dd2bde2eca37
+            patch_sha256: 9569c0be45151b32c8e87fff8c095c3f36d35b19a0b6eaef8fc05969b29acded
+            result_tree: 00ba8c13e54a3cdf0c9cdbafa4979d577848cd01
+            tests: 19
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9a0f3c48b3e231266a5a143a2f255959333b811b
           path: b
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.ref }}
           path: target
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Exact base, source blob closure, patch and true process tests
+      - name: Historical donor and target exact source closure, patch and true process tests
         working-directory: target
         run: |
+          set -euo pipefail
+          echo 'HISTORICAL REPLAY ONLY; trigger head ${{ github.sha }}'
+          test "$(git -C ../b rev-parse HEAD)" = "9a0f3c48b3e231266a5a143a2f255959333b811b"
+          test "$(git -C ../b rev-parse 'HEAD^{tree}')" = "b8688c8341eb7db6bb14e6afdeae5fb24bc510e8"
+          test -z "$(git -C ../b status --porcelain)"
+          test -z "$(git status --porcelain)"
           test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
           test "$(git rev-parse 'HEAD^{tree}')" = "${{ matrix.tree }}"
           git -C ../b rev-parse HEAD
@@ -63,10 +81,15 @@ jobs:
           test "$(git hash-object modern/tests/r4-palace-multishop-source.test.mjs)" = "0cf1b80508d4d4fa0cc126ac009e9380f3eee9d6"
           candidate=../b/modern/docs/b-integration-candidates/${{ matrix.name }}-street-palace-read.patch
           sha256sum "$candidate"
+          printf '%s  %s\n' '${{ matrix.patch_sha256 }}' "$candidate" | sha256sum -c -
           git apply --check "$candidate"
           git apply "$candidate"
           git add modern
           git diff --cached --stat
           git write-tree
+          test "$(git write-tree)" = "${{ matrix.result_tree }}"
           cd modern
-          node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-account-local-process.test.mjs
+          node --test --test-reporter=tap tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-account-local-process.test.mjs | tee "$RUNNER_TEMP/palace-historical.tap"
+          for summary in '# tests ${{ matrix.tests }}' '# pass ${{ matrix.tests }}' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/palace-historical.tap")" = 1
+          done
