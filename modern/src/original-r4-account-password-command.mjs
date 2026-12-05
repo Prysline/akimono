@@ -12,11 +12,26 @@ export function reviewOriginalAccountPasswordChange({membershipSource,readSource
     blob(itemDsl)!=='7a18185e98b32aee82ca1ce30d6f3c395157dbcb')fail();
  const token=Object.freeze({});reviewedTokens.add(token);return token;
 }
+export function isPasswordChangeCommand(command){
+ const clocked=command&&Object.hasOwn(command,'observedAtSeconds');
+ return command&&Object.keys(command).sort().join(',')===(clocked?'expectedRevision,kind,observedAtSeconds,shopId':'expectedRevision,kind,shopId')&&
+   command.kind==='change-owner-password'&&Number.isSafeInteger(command.expectedRevision)&&command.expectedRevision>=0&&
+   Number.isSafeInteger(command.shopId)&&command.shopId>=1&&
+   (!clocked||(command.shopId>=100&&Number.isSafeInteger(command.observedAtSeconds)&&command.observedAtSeconds>=43200));
+}
+export function passwordChangeCommandClock({world,command}){
+ if(!isPasswordChangeCommand(command)||command.expectedRevision!==world.revision||!Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50)fail();
+ const multi=world.shops.length>1,shop=world.shops.find(s=>s.id===command.shopId&&s.status===1);
+ if(!shop||(!multi&&Object.hasOwn(command,'observedAtSeconds')))fail();
+ if(multi&&(!Object.hasOwn(command,'observedAtSeconds')||command.observedAtSeconds<world.nowSeconds||
+    command.observedAtSeconds<shop.foundation||command.observedAtSeconds<shop.lastlogin||
+    new Set(world.shops.map(s=>s.id)).size!==world.shops.length||
+    world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||s.pass!=='')))fail();
+ return {lasttimeSeconds:world.nowSeconds,observedAtSeconds:multi?command.observedAtSeconds:world.nowSeconds};
+}
 export function projectOriginalAccountPasswordChange({reviewed,world,command}={}){
- if(!reviewedTokens.has(reviewed)||!command||Object.keys(command).sort().join(',')!=='expectedRevision,kind,shopId'||
-    command.kind!=='change-owner-password'||command.expectedRevision!==world.revision||
-    !Number.isSafeInteger(command.shopId)||command.shopId<1||
-    world.shops.length!==1||world.shops[0].id!==command.shopId||world.shops[0].status!==1)fail();
- const shop={...world.shops[0],lastlogin:world.nowSeconds};
- return {shops:[shop],receipt:{action:'change-owner-password',shopId:shop.id}};
+ if(!reviewedTokens.has(reviewed))fail();
+ const clock=passwordChangeCommandClock({world,command});
+ const shops=world.shops.map(s=>s.id===command.shopId?{...s,lastlogin:clock.observedAtSeconds}:s);
+ return {shops,receipt:{action:'change-owner-password',shopId:command.shopId}};
 }

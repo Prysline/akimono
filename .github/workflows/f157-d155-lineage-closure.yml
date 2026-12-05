@@ -1,0 +1,49 @@
+name: F157 D155 lineage replay and save closure
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+    paths:
+      - '.github/workflows/f157-d155-lineage-closure.yml'
+      - 'modern/docs/f157-d155-lineage-intake.json'
+permissions:
+  contents: read
+jobs:
+  exact-f-d155-lineage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify actual checkout and selected source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/f157-d155-lineage-intake.json','utf8'));
+          if(m.files.length!==19||m.files.filter(x=>x.adapted).length!==7||m.dependencies.length!==9)throw Error('closure size');
+          for(const f of [...m.files,...m.dependencies]){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Complete account and registration state suites with D146 and D152 and F career
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-account-registration-publication.test.mjs tests/r4-registration-state.test.mjs | tee "$RUNNER_TEMP/f157.tap"
+          grep -E '^ok [0-9]+ - D146 controlled registration-only' "$RUNNER_TEMP/f157.tap"
+          grep -E '^ok [0-9]+ - D152 controlled private multi-store' "$RUNNER_TEMP/f157.tap"
+          grep -E '^ok [0-9]+ - F70 controlled authentic account' "$RUNNER_TEMP/f157.tap"
+          for line in '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f157.tap")" = 1; done
+          tests=$(awk '/^# tests [0-9]+$/ {print $3}' "$RUNNER_TEMP/f157.tap")
+          pass=$(awk '/^# pass [0-9]+$/ {print $3}' "$RUNNER_TEMP/f157.tap")
+          test "$tests" -gt 0
+          test "$tests" = "$pass"

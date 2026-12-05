@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 /** Read-only source inc-info.cgi: no ledger mutation, account or guild authority. */
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
@@ -30,12 +31,13 @@ export function formatOriginalBalanceDuration(seconds){
  if(h<72)return h+'小時'+(m?String(m).padStart(2,'0')+'分':'');
  return Math.trunc(h/24)+'日';
 }
-export function describeOriginalBalance({reviewed,world}){
- if(!reviews.has(reviewed)||world?.shops?.length!==1||!validateSourceSparseMarket(world.market))fail('independent original balance input');
- const s=world.shops[0];
+export function describeOriginalBalance({reviewed,world,ownerId=null,observedAtSeconds=null}){
+ const s=selectOriginalOwnerReadShop({world,ownerId});
+ if(!reviews.has(reviewed)||!s||!validateSourceSparseMarket(world.market))fail('independent original balance input');
+ const now=originalOwnerReadNow({world,shop:s,observedAtSeconds});
  const sourceTax=Number(world.market.originalBootstrapMeta.split(',')[3]);
  if(sourceTax!==0)fail('unreviewed independent base tax');
- return {source:'r4-frozen-inc-info-independent.v1',...balanceFields(reviewed,s,world.nowSeconds,0)};
+ return {source:'r4-frozen-inc-info-independent.v1',...balanceFields(reviewed,s,now,0)};
 }
 function balanceFields(reviewed,s,nowSeconds,baseTaxRate){
  const dignity=s.dignity??0,rankingCount=s.rankingcount??0,taxMode=s.taxmode??0;

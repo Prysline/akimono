@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
@@ -691,12 +692,14 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalBalanceView({...r4Sources,balanceViewSource:originalBalanceViewSource,infoViewSource:originalInfoViewSource}):null;
   if(enableReviewedOwnerInformation&&(!balanceReview||!showcaseViewReview||!registrationReview))bad('owner information source reviews required');
   const ownerInformationSort=enableReviewedOwnerInformation?reviewOriginalSoloSort({detailSource:originalDetailSource,readSource:originalDataReadSource},{stableSingleSource:true}):null;
-  function commerceReadItems(world){
-    if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||world.shops?.length!==1||
-       (registrationReview?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1)||world.shops[0].status!==1||world.shops[0].guild||!knownOrdinaryEvents(world))return null;
+  function commerceReadItems(world,ownerId=null){
+    const shop=selectOriginalOwnerReadShop({world,ownerId}),multi=world?.shops?.length>1;
+    if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||!shop||
+       (registrationReview?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||shop.guild||
+       (multi?!registrationReview||ownerId===null:!knownOrdinaryEvents(world)))return null;
     const input=enableReviewedCrossPeriod?independentCandidateWorld(world):world;
     return projectR4CommerceReadItems({reviewed:ordinaryEventReview,world:input,normalCommerce:reviewedMarketToolMetadata,
-      plusReview:reviewedAllPlus,candidateSettled:enableReviewedCrossPeriod});
+      plusReview:reviewedAllPlus,candidateSettled:enableReviewedCrossPeriod,ownerId});
   }
   function buyDetailItems(world){return reviewedBuyDetail?commerceReadItems(world):null;}
   function addBuyDetail(offer,items){
@@ -802,13 +805,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     },
     ...(sweepReview?{reviewedSweep:true,describeSweep:world=>describeOriginalSweep({reviewed:sweepReview,world})}:{}),
     ...(reviewedDiscard?{reviewedDiscard:true,listDiscardOffers:world=>listOriginalDiscardOffers({reviewed:reviewedDiscard,world})}:{}),
-    ...(warehouseReview?{describeWarehouse(world){
-      const items=commerceReadItems(world);if(!items)return null;
+    ...(warehouseReview?{describeWarehouse(world,{ownerId=null}={}){
+      const items=commerceReadItems(world,ownerId);if(!items)return null;
       // The read overlay is derived from the existing source ITEM review;
       // never register these read-only values as a transaction overlay.
       const overlay={saleRules:Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}]))};
-      if(ownerWarehouseReview)return describeOriginalOwnerWarehouse({reviewed:ownerWarehouseReview,shops:world.shops,ownerId:world.shops[0].id,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,limits:giftMap.limits});
-      return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits});
+      if(ownerWarehouseReview)return describeOriginalOwnerWarehouse({reviewed:ownerWarehouseReview,shops:world.shops,ownerId:selectOriginalOwnerReadShop({world,ownerId}).id,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,limits:giftMap.limits});
+      return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits,ownerId});
     }}:{}),
     ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
       if(!world?.period?.eventState||!Array.isArray(world.shops)||world.shops.length>1)return null;
@@ -823,13 +826,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const overlay={saleRules:items?Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}])):reviewedMarketToolMetadata.saleRules};
       return describeOriginalMarketSurvey({reviewed:ownerWarehouseReview,shops:world.shops,viewerId,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,page,tp,itn,senditem,mobile:false});
     }}:{}),
-    ...(balanceReview?{describeBalance(world){
-      if(!commerceReadItems(world))return null;
-      return describeOriginalBalance({reviewed:balanceReview,world});
+    ...(balanceReview?{describeBalance(world,{ownerId=null,observedAtSeconds=null}={}){
+      if(!commerceReadItems(world,ownerId))return null;
+      return describeOriginalBalance({reviewed:balanceReview,world,ownerId,observedAtSeconds});
     }}:{}),
-    ...(showcaseViewReview?{describeShowcase(world){
-      if(!commerceReadItems(world))return null;
-      return describeOriginalShowcase({reviewed:showcaseViewReview,world,normalCommerce:reviewedMarketToolMetadata});
+    ...(showcaseViewReview?{describeShowcase(world,{ownerId=null}={}){
+      if(!commerceReadItems(world,ownerId))return null;
+      return describeOriginalShowcase({reviewed:showcaseViewReview,world,normalCommerce:reviewedMarketToolMetadata,ownerId});
     }}:{}),
     ...(ownerInformationSort?{describeOwnerInformation(world,shop){
       // Server-private read-only hook: exact same committed owner object; no caller IDs, tax, time or mutation.

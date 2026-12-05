@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 /** Frozen inc-sc.cgi shelf tax projection, independent shop only. */
 import {createHash} from 'node:crypto';
 import {calculateSourceSaleTax} from './shared-source-sale-tax.mjs';
@@ -11,9 +12,10 @@ export function reviewOriginalShowcaseView(sources){
  }
  const reviewed=Object.freeze({source:'r4-frozen-inc-sc.v1'});reviews.add(reviewed);return reviewed;
 }
-export function describeOriginalShowcase({reviewed,world,normalCommerce}){
- if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||world?.shops?.length!==1)fail('source shelf input');
- const shop=world.shops[0],mode=shop.taxmode??0;
+export function describeOriginalShowcase({reviewed,world,normalCommerce,ownerId=null}){
+ const shop=selectOriginalOwnerReadShop({world,ownerId});
+ if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!shop)fail('source shelf input');
+ const mode=shop.taxmode??0;
  if(![0,1,2].includes(mode)||Number(world.market.originalBootstrapMeta.split(',')[3])!==0)fail('independent source tax context');
  const rows=shop.showcase.map((itemId,shelf)=>{
   if(!itemId)return {shelf,itemId,taxRate:null,tax:null};

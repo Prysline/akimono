@@ -1,3 +1,4 @@
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 /** Read-only original desktop menu settlement notice; no clock mutation. */
 import {createHash} from 'node:crypto';
 import {formatOriginalBalanceDuration} from './original-r4-balance-view.mjs';
@@ -38,11 +39,12 @@ export function reviewOriginalOwnerClock({reviewed,incMainSource,infoSource},{st
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('owner clock source drift');
   const r=Object.freeze({maxStockSeconds:72*3600});ownerReviews.add(r);if(stableSingleSource)stableOwnerReviews.add(r);return r;
 }
-export function describeOriginalOwnerClock({reviewed,world}){
+export function describeOriginalOwnerClock({reviewed,world,ownerId=null,observedAtSeconds=null}){
   if(!ownerReviews.has(reviewed))fail('reviewed owner clock');
-  if(!world||world.shops?.length!==1||(stableOwnerReviews.has(reviewed)?(!Number.isSafeInteger(world.shops[0].id)||world.shops[0].id<100):world.shops[0].id!==1)||world.shops[0].status!==1)return null;
-  const s=world.shops[0],remaining=world.nowSeconds-s.time;
-  if(![world.nowSeconds,s.time,remaining].every(Number.isSafeInteger))fail('source owner clock values');
+  const stable=stableOwnerReviews.has(reviewed),s=selectOriginalOwnerReadShop({world,ownerId});
+  if(!s||(!stable&&ownerId!==null)||(stable?(!Number.isSafeInteger(s.id)||s.id<100):s.id!==1)||s.status!==1)return null;
+  const now=originalOwnerReadNow({world,shop:s,observedAtSeconds}),remaining=now-s.time;
+  if(![now,s.time,remaining].every(Number.isSafeInteger))fail('source owner clock values');
   const displaySeconds=remaining<0?-remaining:Math.min(remaining,reviewed.maxStockSeconds);
   const label=formatOriginalBalanceDuration(displaySeconds);
   return {source:'r4-frozen-owner-clock.v1',remainingSeconds:remaining,displaySeconds,

@@ -272,6 +272,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     catch{return deny('OWNER_SESSION_DENIED');}
     const {revision,...binding}=actor;
     if(revision!==expectedRevision)return deny('REVISION_CONFLICT');
+    if(before.world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const record=before.ownerCredentials.find(r=>r.binding.shopId===binding.shopId);
     let successor;
     try{successor=await changeOwnerCredentialPassword({membershipSource:passwordChange.membershipSource,record,binding,password,confirmation});}
@@ -520,10 +521,11 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    if(world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!s)return deny('OWNER_SESSION_DENIED');
     // F67 candidate: derive both projections from this authenticated committed world only.
-    const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world}):null;
+    const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId}):null;
     const information=clock?streetModule.describeOwnerInformation?.(world,s):null;
     if(information&&(!information.balance?.clock||!['source','remainingSeconds','displaySeconds','label'].every(k=>information.balance.clock[k]===clock[k])||information.balance.shopId!==s.id||information.showcase?.shopId!==s.id))fail();
     // Explicit DTO, never return world, private index, credentials, disk or raw shop.
@@ -539,9 +541,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
-      warehouse:streetModule.describeWarehouse?.(world)??null,
-      balance:information?.balance??streetModule.describeBalance?.(world)??null,
-      showcase:information?.showcase??streetModule.describeShowcase?.(world)??null});
+      warehouse:streetModule.describeWarehouse?.(world,{ownerId:actor.shopId})??null,
+      balance:information?.balance??streetModule.describeBalance?.(world,{ownerId:actor.shopId})??null,
+      showcase:information?.showcase??streetModule.describeShowcase?.(world,{ownerId:actor.shopId})??null});
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}
@@ -571,6 +573,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!loginReview||!isVerifiedOwnerLoginTicket(ticket))return deny('OWNER_LOGIN_DENIED');
     const current=read();
     if(encodeMemorySnapshot(current)!==encodeMemorySnapshot(ticket.world))return deny('REVISION_CONFLICT');
+    // The reviewed source-core login is not yet a published multi-owner
+    // session/commerce contract. Keep the product boundary closed.
+    if(current.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const actor=ticket.binding;
     if(!ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_LOGIN_DENIED');
     let planned;
@@ -642,9 +647,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       sourceIpToken=checkpointStore.accountAddressToken({worldId:before.world.worldId,streetId:before.world.streetId,ip:sourceIp});
       const observedAtSeconds=registrationClock===null?undefined:registrationClock();
       if(registrationClock!==null&&(!Number.isSafeInteger(observedAtSeconds)||observedAtSeconds<before.world.nowSeconds))return deny('REGISTRATION_REJECTED');
-      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds});
+      planned=planPrivateOwnerRegistration({reviewed:registrationReview,world:before.world,ownerCredentials:before.ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds,
+        readReviewedLifecycleHeader:world=>streetModule.readReviewedLifecycleHeader(world)});
     }catch{return deny('REGISTRATION_REJECTED');}
     if(!planned.ok)return deny(planned.code);
+    // Later source admission is reviewed independently; do not publish a
+    // second owner until the durable login/repass/actor-view closure is ready.
+    if(before.world.shops.length>0)return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
     const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
     let record;
     try{

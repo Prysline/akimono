@@ -18,7 +18,11 @@ export function reviewOriginalOwnerLogin(sources){
 }
 export function projectOriginalOwnerLoginCommand({reviewed,world,command}){
  if(!reviews.has(reviewed)||!command||Object.keys(command).sort().join(',')!=='expectedRevision,kind,shopId'||command.kind!=='owner-login'||command.expectedRevision!==world.revision||
-    !Number.isSafeInteger(command.shopId)||command.shopId<1||world.shops.length!==1||world.shops[0].id!==command.shopId||world.shops[0].status!==1)fail();
+    !Number.isSafeInteger(command.shopId)||command.shopId<1||!Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50)fail();
+ const multi=world.shops.length>1;
+ if(multi&&(new Set(world.shops.map(s=>s.id)).size!==world.shops.length||world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||s.pass!=='')))fail();
+ const shop=world.shops.find(s=>s.id===command.shopId);
+ if(!shop||shop.status!==1)fail();
  return {shops:world.shops,receipt:{action:'owner-login',shopId:command.shopId}};
 }
 export function planPrivateOwnerLogin({reviewed,world,ownerDirectory,actor,client}){
