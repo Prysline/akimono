@@ -247,21 +247,22 @@ async function showAccountLibrary(id=null){
  if(request!==libraryRequest)return;
  section.replaceChildren(element('h3','● 圖書館'));
  if(view.kind!=='ok'){section.append(element('p','目前無法讀取圖書館。'));return;}
- const attendant=element('p');
+ const attendant=element('div');attendant.className='account-library-attendant';
  const portrait=element('img');portrait.src='/assets/image/kao/kaolib.png';portrait.width=48;portrait.height=48;portrait.alt='圖書館員';
- attendant.append(portrait,element('strong','圖書館員：'));
+ const copy=element('div');copy.className='account-library-copy';
+ copy.append(element('strong','圖書館員：'));
+ attendant.append(portrait,copy);section.append(attendant);
  if(id===null){
-  attendant.append(element('span','這裡從遊戲遊玩的基礎知識到進階資訊都有，都有按照項目整理好了。我們建議您仔細閱讀。'));
-  section.append(attendant);
-  const nav=element('div');nav.className='postal-field';
+  copy.append(document.createTextNode('這裡從遊戲遊玩的基礎知識到進階資訊都有'),element('br'),document.createTextNode('都有按照項目整理好了。我們建議您仔細閱讀。'));
+  const nav=element('div');nav.className='account-library-index';
   for(const c of view.chapters){
-   const button=element('button','●'+c.title);button.type='button';
+   const button=element('button','●'+c.title);button.type='button';button.className='text-link';
    button.addEventListener('click',()=>void showAccountLibrary(c.id));nav.append(button);
   }
   section.append(nav);
  }else{
-  attendant.append(element('span','關於'+view.chapter.title+'的內容，找到了以下的書籍。'));
-  const back=element('button','[回到項目列表]');back.type='button';back.addEventListener('click',()=>void showAccountLibrary());section.append(attendant,back);
+  copy.append(document.createTextNode('關於'),element('strong',view.chapter.title),document.createTextNode('的內容，找到了以下的書籍。'),element('br'),document.createTextNode('--- '));
+  const back=element('button','[回到項目列表]');back.type='button';back.className='text-link';back.addEventListener('click',()=>void showAccountLibrary());copy.append(back);
   const body=element('pre');body.className='account-library-body';
   for(const part of view.chapter.parts)body.append(element(part.heading?'strong':'span',part.text));
   section.append(body);

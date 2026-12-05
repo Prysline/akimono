@@ -524,9 +524,14 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
 .postal-compose-table .postal-field{justify-content:flex-start;margin:2px 0}
 .postal-compose-table input,.postal-compose-table select{max-width:100%}
 
-/* F71 source library line breaks, safe text and fixed portrait. */
-.account-library-body { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
-#account-library-panel img { vertical-align: middle; margin-right: 0.5rem; }
+/* F158 original library index and guide: compact portrait/text row, vertical links and left-aligned source text. */
+#account-library-panel{text-align:center}
+.account-library-attendant{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin:12px auto 16px;text-align:left}
+.account-library-attendant>img{width:48px;height:48px;flex:none}
+.account-library-copy{min-width:0;overflow-wrap:anywhere}
+.account-library-index{display:flex;flex-direction:column;align-items:flex-start;width:fit-content;max-width:100%;margin:0 auto 16px;text-align:left}
+.account-library-index>button,.account-library-copy>button{white-space:normal;max-width:100%;text-align:left}
+.account-library-body{box-sizing:border-box;width:fit-content;max-width:100%;margin:18px auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;text-align:left;line-height:1.4}
 
 /* F92 original newspaper typography; literal message text only. */
 .account-news-private{color:#666}

@@ -125,3 +125,8 @@ D140 `ca7d68bb003ae6dcb87fdc1f4fd325e35bc78531` → D155 `2dfbf690c2b90f0f661a9e
 Complete D155 registration lineage, multi-shop replay/retained authenticated prefix, exact verified object and generation stage, disk clock split, read scope, password and login command contract enter one candidate commit. Multi-owner public registration, commerce, login and repass remain denied at D155 publisher boundary; no activation, no trusted managed startup opt-in, no new HTTP, no change to time/RNG/economics. F keeps F156 WIS source-only. Dedicated exact 28-pin workflow executes both complete registration suites, requires D146/D152 and F70 and zero non-pass; native F81 and full Node/Perl retained. Candidate not certified until exact F157 CI. D164/D168/D169/D170 and D96 migrations remain separate; no formal merge, public deployment, re-sign or migration pins. F153 raw Node1894/1894 all zero; F154 raw Node1900/1900 all zero, Perl2829, native HTTP3/3 and F81 1/1, B47 6/6. F155 Node skip was P4 bounded cow mortality experiment, still pending; F152 #66 historical red retained, no budget change.
 
 UI scope: no new layout or assets in this core intake; preserve F's existing true owner DTO and visual contracts. New exact native output remains to be examined.
+
+
+### F158 — 圖書館原版整頁（施工候選）
+- 原設計 ZIP SHA-256 `7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0`，直接實讀 `library.html` / `library-guide.html`：48px 館員圖、相鄰兩行說明、八章垂直索引、章節內返回及左對齊 PRE。維持既有 `/api/account/library`、真實章節與文字，不帶入預覽 offline.js / 假資料，不新增操作或權威。
+- Native Chromium 既有八章文字、資產 bytes、revision / POST 不變斷言保留，新增桌機／手機索引幾何、圖解碼、章節返回位置與截圖。新 F158 CI、實際截圖目視待回讀，不宣告視覺驗收。街景真實人口／發展／NPC／共同資料仍須核心接線。

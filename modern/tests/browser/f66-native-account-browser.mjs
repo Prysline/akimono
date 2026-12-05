@@ -206,11 +206,30 @@ try{
   const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
   await page.locator('#account-library-open').click();
   const panel=page.locator('#account-library-panel');await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
+  const librarian=panel.getByRole('img',{name:'圖書館員',exact:true});
+  await librarian.evaluate(img=>img.decode());
+  assert.equal(await librarian.evaluate(img=>img.naturalWidth>0&&img.naturalHeight>0),true);
+  assert.deepEqual(await panel.locator('.account-library-index button').allTextContents(),libraryIndex.chapters.map(c=>'●'+c.title));
+  assert.equal(await panel.locator('.account-library-copy br').count(),1);
+  const libraryViewport=page.viewportSize();
+  for(const [width,height] of [[1280,900],[390,844]]){
+   await page.setViewportSize({width,height});
+   assert.equal(await panel.locator('.account-library-index').evaluate(el=>getComputedStyle(el).flexDirection),'column');
+   const bounds=await panel.locator('.account-library-index button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+   assert.ok(bounds.every((y,i)=>i===0||y>bounds[i-1]));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  if(libraryViewport)await page.setViewportSize(libraryViewport);
+  await captureGuest('library-index');
   for(const chapter of libraryIndex.chapters){
    await panel.getByRole('button',{name:'●'+chapter.title,exact:true}).click();
    const v=await (await fetch(origin+'/api/account/library?t='+chapter.id)).json();
    await panel.locator('pre').waitFor();
    assert.equal(await panel.locator('pre').textContent(),v.chapter.parts.map(p=>p.text).join(''));
+   assert.equal(await panel.locator('pre').evaluate(el=>getComputedStyle(el).textAlign),'left');
+   assert.equal(await panel.locator('.account-library-copy button').textContent(),'[回到項目列表]');
+   await panel.getByRole('img',{name:'圖書館員',exact:true}).evaluate(img=>img.decode());
+   if(chapter.id===libraryIndex.chapters[0].id)await captureGuest('library-chapter');
    await panel.getByRole('button',{name:'[回到項目列表]',exact:true}).click();
    await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
   }
