@@ -294,23 +294,49 @@ async function showStreetLists(byShop=false,filters={}){
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
  if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.shopId!==ownerId)){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));return;}
- const button=(name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);panel.append(b);};
+ const native=!guest&&approvedScene;
+ const controls=native?element('div'):panel;
+ if(native){controls.className='account-trade-controls';panel.append(controls);}
+ const button=(name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);controls.append(b);};
  for(const [name,shop] of [['依商品顯示',false],['依店名顯示',true]])button(name,()=>void showStreetLists(shop,v.filters));
  const selector=(name,choices,value)=>{const s=element('select');s.setAttribute('aria-label',name);
   for(const c of choices){const o=element('option',c.name);o.value=String(c.id);s.append(o);}
-  if(choices.some(c=>c.id===value))s.value=String(value);panel.append(s);return s;};
- const type=selector('商品分類',v.typeChoices,v.filters.tp);
- button('商品分類篩選',()=>void showStreetLists(false,{...v.filters,tp:Number(type.value),itn:0,productPage:0}));
+  if(choices.some(c=>c.id===value))s.value=String(value);controls.append(s);return s;};
+ if(!native){
+  const type=selector('商品分類',v.typeChoices,v.filters.tp);
+  button('商品分類篩選',()=>void showStreetLists(false,{...v.filters,tp:Number(type.value),itn:0,productPage:0}));
+ }
  const item=selector('商品搜尋',byShop?v.shopItemChoices:v.productItemChoices,v.filters.itn);
  button('依商品搜尋',()=>void showStreetLists(false,{...v.filters,itn:Number(item.value),tp:byShop?0:v.filters.tp,productPage:0}));
  const shop=selector('店名搜尋',[{id:0,name:'全部'},...v.shopChoices],v.filters.ds);
  button('依店名搜尋',()=>void showStreetLists(true,{...v.filters,ds:Number(shop.value),senditem:Number(shop.value),shopPage:0}));
  button('市場調查',()=>void showMarketSurvey());
+ if(native&&!byShop){
+  const categories=element('div');categories.className='account-trade-categories';
+  for(const c of v.typeChoices){
+   const b=element('button');b.type='button';b.dataset.sourceType=String(c.id);
+   b.setAttribute('aria-pressed',String(v.filters.tp===c.id));
+   if(c.id!==0){const icon=element('img');icon.src='/assets/image/item-type'+c.id+'.png';icon.width=16;icon.height=16;icon.alt='';b.append(icon);}
+   b.append(element('span',c.name));
+   b.addEventListener('click',()=>void showStreetLists(false,{...v.filters,tp:c.id,itn:0,productPage:0}));categories.append(b);
+  }
+  panel.append(categories);
+ }
+ const itemCell=r=>{
+  if(!native)return r.name;
+  const cell=element('span');cell.className='account-trade-item';
+  const icon=element('img');icon.src='/assets/image/item-no-'+r.itemId+'.png';icon.width=32;icon.height=32;icon.alt='';
+  cell.append(icon,element('span',r.name));return cell;
+ };
+ const table=rows=>{
+  if(!native){tableRows(panel,[],rows);return;}
+  const wrap=element('div');wrap.className='account-trade-scroll';tableRows(wrap,[],rows);wrap.querySelector('table').className='account-market-table account-trade-table';panel.append(wrap);
+ };
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
   if(v.shopId!==null)panel.append(element('p','RANK '+v.rank+' '+v.shopname));
-  tableRows(panel,[],v.shops.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
- }else tableRows(panel,[],v.products.map(r=>[r.name,'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
+  table(v.shops.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
+ }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
  // Current D114 single-shop scope has max page zero; no fictitious next page.
  paint();
 }
@@ -325,24 +351,30 @@ async function showMarketSurvey(filters={}){
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','相場狀態未能確認，請重新讀取。'));return;}
  panel.replaceChildren(element('h3','●'+v.title));
+ const controls=separate?element('div'):panel;
+ if(separate){controls.className='account-trade-controls';panel.append(controls);}
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
- const select=(label,opts)=>{const s=element('select');s.setAttribute('aria-label',label);for(const o of opts){const opt=element('option',o.name);opt.value=String(o.id);opt.selected=o.selected;s.append(opt);}panel.append(s);return s;};
+ const select=(label,opts)=>{const s=element('select');s.setAttribute('aria-label',label);for(const o of opts){const opt=element('option',o.name);opt.value=String(o.id);opt.selected=o.selected;s.append(opt);}controls.append(s);return s;};
  const item=select('商品搜尋',v.productSearch.options.map(o=>({id:o.itemId,name:o.name,selected:o.selected})));
- button(panel,v.productSearch.label,()=>void showStreetLists(false,{tp:v.productSearch.tp,itn:Number(item.value)}));
+ button(controls,v.productSearch.label,()=>void showStreetLists(false,{tp:v.productSearch.tp,itn:Number(item.value)}));
  const shop=select('店名搜尋',v.shopSearch.options.map(o=>({id:o.shopId??0,name:o.name,selected:o.selected})));
- button(panel,v.shopSearch.label,()=>void showStreetLists(true,{ds:Number(shop.value),senditem:Number(shop.value)}));
- button(panel,v.surveyLabel,()=>void showMarketSurvey());
+ button(controls,v.shopSearch.label,()=>void showStreetLists(true,{ds:Number(shop.value),senditem:Number(shop.value)}));
+ button(controls,v.surveyLabel,()=>void showMarketSurvey());
  const nav=()=>{const n=element('div');for(const p of v.pageNumbers){if(p===v.page)n.append(element('span','['+(p+1)+']'));else button(n,String(p+1),()=>void showMarketSurvey({...v.filters,page:p}));}return n;};
  if(v.pageNumbers.length)panel.append(nav());
  const price=n=>n===null?' ':moneyText(n);
  const rows=v.rows.map(r=>{
-  const item=element('span'),icon=element('img');icon.src='/assets/image/item-type'+r.typeId+'.png';icon.width=16;icon.height=16;icon.alt='';
+  const item=element('span'),icon=element('img');icon.src=separate?'/assets/image/item-no-'+r.itemId+'.png':'/assets/image/item-type'+r.typeId+'.png';icon.width=separate?32:16;icon.height=separate?32:16;icon.alt='';
+  if(separate)item.className='account-trade-item';
   item.append(icon);button(item,r.name,()=>void showStreetLists(false,{itn:r.itemId}));
   const graph=element('span');graph.setAttribute('aria-label',r.graphDisplay.text);
   for(const seg of r.graphDisplay.segments){if(seg.kind==='text')graph.append(element('span',seg.text));else{const img=element('img');img.src='/assets/image/'+seg.asset;img.width=Math.max(0,seg.width);img.height=seg.height;img.alt='';graph.append(img);}}
   return [item,r.soldToday+'/'+r.soldYesterday,price(r.lowestPrice),price(r.highestPrice),price(r.marketPrice),moneyText(r.standardPrice),graph];
  });
- tableRows(panel,v.headings,rows);if(v.pageNumbers.length)panel.append(nav());paint();
+ if(separate){
+  const wrap=element('div');wrap.className='account-trade-scroll';tableRows(wrap,v.headings,rows);wrap.querySelector('table').className='account-market-table account-trade-table';panel.append(wrap);
+ }else tableRows(panel,v.headings,rows);
+ if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // Frozen inc-html-log.cgi 830196aa4a1b10f26934ec34675a239b19d822f8
 // prints the original message inline. Preserve only inert source formatting.

@@ -776,3 +776,16 @@ body[data-account-native="1"] #account-market.account-market-focused>.section-ti
 .account-market-receipt p{margin:22px auto;overflow-wrap:anywhere}
 .account-buy-facts td .account-item-art{vertical-align:middle}
 @media(max-width:640px){.account-market-item-link,.account-market-return button{min-height:44px}.account-market-table{font-size:13px}.account-market-list{max-width:100%}}
+
+/* F152 original shop-a/shop-b/shop-c: current validated owner reads only. */
+.account-trade-controls,.account-trade-categories{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;margin:6px auto;max-width:100%}
+.account-trade-controls select{max-width:100%;min-width:0}
+.account-trade-categories button,.account-trade-item button{display:inline-flex;align-items:center;gap:4px;color:#34421d;text-decoration:underline;background:transparent;border:1px solid transparent;padding:3px 5px;font:inherit;cursor:pointer}
+.account-trade-categories button[aria-pressed="true"]{border-color:#59643e;background:#ecebd9}
+.account-trade-scroll{max-width:100%;overflow-x:auto;margin:8px auto}
+.account-trade-table{margin:0 auto;width:max-content;max-width:none}
+.account-trade-table th{background:#414b30;color:#fff;white-space:nowrap}
+.account-trade-table td{white-space:nowrap}
+.account-trade-item{display:inline-flex;align-items:center;gap:4px}
+.account-trade-item img,.account-trade-categories img{flex:none;object-fit:contain;image-rendering:pixelated}
+@media(max-width:600px){.account-trade-controls button,.account-trade-controls select,.account-trade-categories button,.account-trade-item button{min-height:44px}}
