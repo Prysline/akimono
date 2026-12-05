@@ -279,6 +279,14 @@ jobs:
           for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d152-private.tap")" = 1
           done
+      - name: Controlled managed multi-owner publication with real loopback HTTP
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D169 controlled managed three-owner' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d169-managed.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d169-managed.tap")" = 1
+          done
       - name: Selected B32 exact source effect
         working-directory: modern
         run: |

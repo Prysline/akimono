@@ -15,7 +15,7 @@ import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-sta
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from './original-r4-account-registration-command.mjs';
-import {reviewOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
+import {reviewOriginalAccountPasswordChange,passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
@@ -28,7 +28,7 @@ import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,streetListSources=null,palaceSources=null,lordSources=null,armySources=null,newsSources=null,newsAwardSources=null,newsRankingSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,streetListSources=null,palaceSources=null,lordSources=null,armySources=null,newsSources=null,newsAwardSources=null,newsRankingSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -42,6 +42,12 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
   // Trusted construction only; never accept an observed clock in HTTP body.
   if(registrationClock!==null&&(!registrationReview||streetModule.reviewedRegistrationRequestClock!==true||typeof registrationClock!=='function'))fail();
+  // Trusted server construction only. The default startup contract remains
+  // unchanged until this publication path has its own raw integration proof.
+  if(typeof enableReviewedMultiOwnerLifecycle!=='boolean'||
+     enableReviewedMultiOwnerLifecycle&&(!registrationReview||!loginReview||!passwordChange||
+       !registrationClock||streetModule.reviewedCrossPeriod!==true||
+       typeof streetModule.readReviewedLifecycleHeader!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
   if(streetListSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
@@ -180,6 +186,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       recoveryBlocked=true;throw new AccountRecoveryRequiredError();
     }
   }
+  function reviewedMultiLifecycle(world){
+    if(!enableReviewedMultiOwnerLifecycle||!world.shops.length||
+       !selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id}))return false;
+    // The exact source header is already checked by the single disk/replay
+    // authority, including provenance of a multi-store predecessor.
+    try{streetModule.readReviewedLifecycleHeader(world);return true;}catch{return false;}
+  }
   function readCommittedSchedule({worldId,ruleModuleId}={}){
     assertAvailable();
     if(!scheduleReview)fail();
@@ -268,7 +281,16 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     catch{return deny('OWNER_SESSION_DENIED');}
     const {revision,...binding}=actor;
     if(revision!==expectedRevision)return deny('REVISION_CONFLICT');
-    if(before.world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const multi=before.world.shops.length>1;
+    if(multi&&!reviewedMultiLifecycle(before.world))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const command={kind:'change-owner-password',expectedRevision,shopId:binding.shopId};
+    if(multi){
+      reloadCommittedAuthority(before.world);
+      try{
+        command.observedAtSeconds=registrationClock();
+        passwordChangeCommandClock({world:before.world,command});
+      }catch{return deny('PASSWORD_CHANGE_REJECTED');}
+    }
     const record=before.ownerCredentials.find(r=>r.binding.shopId===binding.shopId);
     let successor;
     try{successor=await changeOwnerCredentialPassword({membershipSource:passwordChange.membershipSource,record,binding,password,confirmation});}
@@ -283,7 +305,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{currentActor=passwordChange.sessions.resolveAuthenticatedActor({request,world:current.world});}
     catch{return deny('OWNER_SESSION_DENIED');}
     if(JSON.stringify(currentActor)!==JSON.stringify(actor))return deny('OWNER_SESSION_DENIED');
-    const command={kind:'change-owner-password',expectedRevision,shopId:binding.shopId};
+    if(multi)reloadCommittedAuthority(current.world);
     const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
     return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
   }
@@ -571,9 +593,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!loginReview||!isVerifiedOwnerLoginTicket(ticket))return deny('OWNER_LOGIN_DENIED');
     const current=read();
     if(encodeMemorySnapshot(current)!==encodeMemorySnapshot(ticket.world))return deny('REVISION_CONFLICT');
-    // The reviewed source-core login is not yet a published multi-owner
-    // session/commerce contract. Keep the product boundary closed.
-    if(current.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(current.shops.length>1){
+      if(!reviewedMultiLifecycle(current))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(current);
+    }
     const actor=ticket.binding;
     if(!ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_LOGIN_DENIED');
     let planned;
@@ -649,9 +672,11 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
         readReviewedLifecycleHeader:world=>streetModule.readReviewedLifecycleHeader(world)});
     }catch{return deny('REGISTRATION_REJECTED');}
     if(!planned.ok)return deny(planned.code);
-    // Later source admission is reviewed independently; do not publish a
-    // second owner until the durable login/repass/actor-view closure is ready.
-    if(before.world.shops.length>0)return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
+    const later=before.world.shops.length>0;
+    if(later){
+      if(!reviewedMultiLifecycle(before.world))return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
+      reloadCommittedAuthority(before.world);
+    }
     const command=planned.command, binding={worldId:before.world.worldId,streetId:before.world.streetId,shopId:command.shopId,ownerName:command.ownerName};
     let record;
     try{
@@ -662,10 +687,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     catch{return deny('REGISTRATION_REJECTED');}
     const current=readCommittedSnapshot();
     if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
-    if(managed){
-      if(!authorizedPlatformIntent(managed.context,managed.intent))return deny('PLATFORM_REGISTRATION_DENIED');
-      reloadCommittedAuthority(current.world);
-    }
+    if(managed&&!authorizedPlatformIntent(managed.context,managed.intent))return deny('PLATFORM_REGISTRATION_DENIED');
+    if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
   return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(newsReview?{readStreetNews}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
