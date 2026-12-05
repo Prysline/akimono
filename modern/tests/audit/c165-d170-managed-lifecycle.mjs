@@ -10,6 +10,7 @@ import {createHash} from 'node:crypto';
 
 const root=resolve(process.env.C165_TARGET);
 const pins={
+  "modern/src/r4-platform-registration-binding.mjs": "67c229bd5f92703d42cab3f9d8a9c6979f806f0f",
   "modern/src/game-core-contract.mjs": "980bb83fade3e5700e915ac2ccd950477244e304",
   "modern/src/standard-street-module.mjs": "1b51ffe673805cd69019b9beea06cef3adbec97f",
   "modern/src/original-r4-account-registration-command.mjs": "795ba84f878b09926678021fa1a342e8a0122907",
@@ -106,7 +107,7 @@ test('C165 D170 controlled lifecycle: default gate, two separate owners, HTTP id
   return saved;
  }
  const names=['amberowner','cedarowner'],passwords=['amber_pw','cedar_pw'];
- const args=i=>({context:admin,intent:{operatingStreetId,settingsVersionId,accountId:'c165-account-'+i,worldId,ruleModuleId:'standard-street',operationId:'31313131-3131-4131-8131-31313131313'+i},request:{client:{ip:'192.0.2.'+(40+i),userAgent:'C165 fixture '+i,mobile:false}},body:{expectedRevision:publisher.status().revision,ownerName:names[i],shopName:i?'Cedar shop':'Amber shop',icon:i?25:3,password:passwords[i],confirmation:passwords[i]}});
+ const args=i=>({context:admin,intent:{operatingStreetId,settingsVersionId,accountId:'account-c165-'+i,worldId,ruleModuleId:'standard-street',operationId:'31313131-3131-4131-8131-31313131313'+i},request:{client:{ip:'192.0.2.'+(40+i),userAgent:'C165 fixture '+i,mobile:false}},body:{expectedRevision:publisher.status().revision,ownerName:names[i],shopName:i?'Cedar shop':'Amber shop',icon:i?25:3,password:passwords[i],confirmation:passwords[i]}});
  const a=args(0),ra=await publisher.registerPlatformOwner(a);
  assert.equal(ra.ok,true,JSON.stringify(ra));assert.equal(ra.receipt.shopId,100);assert.equal(ra.receipt.reloadVerified,true);
  const one=await snapshot('first-default-admission');observed=base+83;
