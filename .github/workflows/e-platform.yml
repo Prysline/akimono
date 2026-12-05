@@ -1,0 +1,26 @@
+name: E platform unit checks
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/e-platform-*.test.mjs'
+      - '.github/workflows/e-platform.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact E platform candidate
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          node --test modern/tests/e-platform-*.test.mjs
