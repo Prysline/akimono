@@ -1,0 +1,105 @@
+diff --git a/modern/tests/offline/d128-signed-cash-publication.test.mjs b/modern/tests/offline/d128-signed-cash-publication.test.mjs
+--- a/modern/tests/offline/d128-signed-cash-publication.test.mjs
++++ b/modern/tests/offline/d128-signed-cash-publication.test.mjs
+@@ -56,7 +56,32 @@
+    actionSource:await read('../../../action.cgi'),routeSources:Object.fromEntries(await Promise.all(Object.entries(routePaths).map(async ([k,v])=>[k,await read(v)])))}}:null;
+  const admin={},platformRegistration=platformMode?{operatingStreetId:'street-alpha',settingsVersionId:'standard-street-source-v1',
+    authorizeIntent:({context})=>context===admin}:null;
++ // B19: configure the existing publisher's native external readers using actual source pins.
++ const streetListSources={product:await read('../original-perl/pinned-shop-a.cgi'),shop:await read('../original-perl/pinned-shop-b.cgi'),
++   page:await read('../original-perl/pinned-street-shop-page.cgi'),config:sources.originalConfigSource,read:sources.originalDataReadSource};
++ const palaceSources={view:await read('../original-perl/pinned-palace.cgi'),handler:await read('../original-perl/pinned-palace-s.cgi'),
++   palaceConfig:await read('../../../custom/inc-palace.cgi'),read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource};
++ const lordSources={public:await read('../original-perl/pinned-lord-public.cgi'),army:await read('../original-perl/pinned-army.cgi'),
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,func:sources.originalDataReadSource,config:sources.originalConfigSource,
++   office:await read('../original-perl/pinned-lord-f.cgi'),command:await read('../original-perl/pinned-lord-s.cgi'),
++   calc:await read('../original-perl/calc.cgi'),write:sources.originalDataWriteSource};
++ // B22: exact D131 source inputs for the native news and ranking publishers.
++ const newsSources={newsViewSource:await read('../original-perl/core-log-view.cgi'),newsHtmlSource:await read('../original-perl/core-inc-html-log.cgi'),
++   newsPageSource:await read('../original-perl/core-page.cgi'),newsTimeSource:await read('../original-perl/core-time.cgi'),logSource:sources.originalLogSource,
++   configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,
++   ownerMainSource:mainSource,readSource:sources.originalDataReadSource,localeSource:await read('../original-perl/core-news-zh_TW.po')};
++ const newsAwardSources={newsSource:newsSources.newsViewSource,awardSource:await read('../original-perl/core-inc-html-ranking-3.cgi'),
++   readSource:sources.originalDataReadSource,detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,
++   configSource:sources.originalConfigSource,localeSource:newsSources.localeSource};
++ const newsRankingSources={...newsAwardSources,rankingSource:await read('../original-perl/core-inc-html-ranking.cgi'),
++   topSource:await read('../original-perl/core-inc-html-top.cgi'),dignitySource:await read('../original-perl/core-inc-html-ranking-2.cgi'),
++   ownerInfoSource:await read('../original-perl/core-inc-html-ownerinfo.cgi'),pageSource:newsSources.newsPageSource,timeSource:newsSources.newsTimeSource,
++   imageSource:await read('../original-perl/core-img.cgi'),itemDsl:sources.itemDsl,compilerSource:sources.originalCompilerSource,
++   showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource};
+  const publisherOptions={streetModule,historyPolicy,checkpointStore,sourceTurn,sourceSchedule:sourceTimeHttp?sourceTurn.sources:null,
++   streetListSources,palaceSources,lordSources,
++   newsSources,newsAwardSources,newsRankingSources,
+    ownerLogin:{...source,readClientContext:()=>client},registration:source,registrationClock:()=>observedNow,
+    passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions},platformRegistration};
+  publisher=createAccountWorldPublisher({saveStore:store,...publisherOptions});
+@@ -123,6 +148,54 @@
+  assert.equal(debt.period.settledCount,1);
+  assert.ok(shop.costyesterday>0);
+  assert.ok(shop.money<0,'legal economy must yield actual negative cash');
++ const checkExternal=async(stage)=>{
++   const snapshot=publisher.read(),status=publisher.status();
++   const files=['world-a.json','world-b.json'].map(name=>join(directory,name));
++   const before=await Promise.all(files.map(file=>readFile(file)));
++   const palace=publisher.readPalace({request}),lord=publisher.readLord({request}),guest=publisher.readLord({request:{token:null},guest:true});
++   for(const view of [palace,lord,guest]){assert.equal(view.ok,true,stage+' '+JSON.stringify(view));assert.equal(view.revision,snapshot.revision);}
++   assert.equal(palace.ownerName,snapshot.shops[0].name);assert.equal(palace.submissionAvailable,false);
++   assert.equal(lord.officeAvailable,false);assert.equal(guest.militaryMutationAvailable,false);
++   assert.deepEqual(guest,{...lord,guest:true});
++   assert.equal(publisher.readPalace({request:{token:null}}).code,'OWNER_SESSION_DENIED');
++   assert.equal(publisher.readLord({request:{token:null}}).code,'OWNER_SESSION_DENIED');
++   assert.equal(publisher.readLord({request,guest:true}).code,'OWNER_SESSION_DENIED');
++   // B22: extend the same committed signed world to all D131 external read variants.
++   const sf={productPage:0,shopPage:0,tp:0,itn:0,ds:0,senditem:0},mf={page:0,tp:0,itn:0,senditem:0},nf={page:0,mode:0,keyword:'',target:''};
++   const publicRequest={token:null};
++   const pairs=[['readStreetLists',{filters:sf}],['readMarketSurvey',{filters:mf}],['readStreetNews',{filters:nf}],
++     ['readNewsAwards',{}],...['ranking','dignity','top'].map(kind=>['readNewsRanking',{kind}])];
++   const assertView=(view,label)=>{assert.equal(view.ok,true,stage+' '+label+' '+JSON.stringify(view));assert.equal(view.revision,snapshot.revision);};
++   assertView(publisher.readStreetLists({request}),'legacy street list');
++   const topic=publisher.readStreetNews({request,topic:true,filters:nf});
++   assertView(topic,'owner topic');assert.equal(topic.news.topic,true);
++   assert.equal(publisher.readStreetLists({request:publicRequest}).code,'OWNER_SESSION_DENIED');
++   assert.equal(publisher.readStreetNews({request:publicRequest,topic:true,filters:nf}).code,'OWNER_SESSION_DENIED');
++   for(const [method,params] of pairs){
++     const owner=publisher[method]({request,...params}),visitor=publisher[method]({request:publicRequest,guest:true,...params});
++     assertView(owner,method+' owner '+JSON.stringify(params));assertView(visitor,method+' guest '+JSON.stringify(params));
++     assert.equal(publisher[method]({request:publicRequest,...params}).code,'OWNER_SESSION_DENIED');
++     assert.equal(publisher[method]({request,guest:true,...params}).code,'OWNER_SESSION_DENIED');
++     if(method==='readStreetLists'){assert.equal(owner.guest,false);assert.equal(visitor.guest,true);}
++     if(method==='readMarketSurvey')assert.deepEqual(visitor.survey.rows,owner.survey.rows);
++     if(method==='readStreetNews')assert.ok(visitor.news.rows.every(row=>!row.private));
++     if(method==='readNewsAwards'){assert.deepEqual(visitor.awards,owner.awards);assert.equal(visitor.awards.rows.length,8);}
++     if(method==='readNewsRanking'){
++       assert.equal(owner.ownerInfo.shopId,snapshot.shops[0].id);assert.equal(owner.ownerInfo.money,snapshot.shops[0].money);
++       assert.equal(visitor.ownerInfo,null);
++       if(params.kind==='dignity'){assert.equal(visitor.ranking.rows.length,6);assert.deepEqual(visitor.ranking,owner.ranking);}
++       else{assert.equal(visitor.ranking.rows.length,1);assert.equal(visitor.ranking.rows[0].shopId,snapshot.shops[0].id);
++         assert.equal(Object.hasOwn(visitor.ranking.rows[0],'money'),false);}
++     }
++   }
++   for(const kind of ['dignity','top'])assert.equal(publisher.readNewsRanking({request:publicRequest,guest:true,kind,page:1}).code,'BAD_REQUEST');
++   t.diagnostic('B22_CUMULATIVE '+JSON.stringify({stage,ownerViews:11,guestViews:8,cash:snapshot.shops[0].money,revision:snapshot.revision,generation:status.generation}));
++   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(snapshot));
++   assert.equal(publisher.status().generation,status.generation);
++   assert.deepEqual(await Promise.all(files.map(file=>readFile(file))),before);
++   t.diagnostic('B19_EXTERNAL '+JSON.stringify({stage,cash:snapshot.shops[0].money,revision:snapshot.revision,generation:status.generation,views:[palace.code,lord.code,guest.code]}));
++ };
++ await checkExternal('committed-debt');
+  const saved=openStore().loadCommittedAccountState();
+  assert.equal(encodeMemorySnapshot(saved.world),encodeMemorySnapshot(debt));
+  assert.equal(saved.generation,publisher.status().generation);
+@@ -141,6 +214,7 @@
+  assert.deepEqual(await readFile(file),original);
+  publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+  assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(debt));
++ await checkExternal('reopened-debt');
+  const denied=publisher.discardOwnerItem({body:{expectedRevision:debt.revision,itemId:9,count:1}});
+  assert.equal(denied.code,'OWNER_SESSION_DENIED');
+  assert.deepEqual(await readFile(file),original);
+@@ -151,4 +225,5 @@
+  assert.equal(next.world.period.settledCount,1);
+  verifyReviewedWorldHistory({world:next.world,proof:next.careerProof,generation:next.generation,checkpointStore,...historyPolicy});
+  t.diagnostic(JSON.stringify({stage:'next-committed-turn',cash:next.world.shops[0].money,generation:next.generation,revision:next.world.revision}));
++ await checkExternal('subsequent-committed-turn');
+ });

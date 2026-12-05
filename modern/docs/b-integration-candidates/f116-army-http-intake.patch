@@ -1,0 +1,112 @@
+diff --git a/modern/src/r4-account-world-publisher.mjs b/modern/src/r4-account-world-publisher.mjs
+--- a/modern/src/r4-account-world-publisher.mjs
++++ b/modern/src/r4-account-world-publisher.mjs
+@@ -24,11 +24,12 @@
+ import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-street-lists.mjs';
+ import {reviewAccountPalace,projectAccountPalace} from './b-account-palace-read.mjs';
+ import {reviewAccountLord,projectAccountLord} from './b-account-lord-read.mjs';
++import {reviewAccountArmy,projectAccountArmy} from './b-account-army-read.mjs';
+ import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4-news-view.mjs';
+ import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
+ import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
+ const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
+-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,newsAwardSources=null,newsRankingSources=null}={}){
++export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null}={}){
+   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
+      !streetModule||streetModule.reviewedNormalTime!==true||
+      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
+@@ -53,6 +54,8 @@
+   const palaceReview=palaceSources===null?null:reviewAccountPalace(palaceSources);
+   if(lordSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
+   const lordReview=lordSources===null?null:reviewAccountLord(lordSources);
++  if(armySources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
++  const armyReview=armySources===null?null:reviewAccountArmy(armySources);
+   if(newsSources!==null&&!streetLists)fail();
+   const newsReview=newsSources===null?null:reviewOriginalStreetNews(newsSources);
+   if(newsAwardSources!==null&&!streetLists)fail();
+@@ -324,6 +327,17 @@
+       streetModule.listMarketOffers(world).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
+     return Object.freeze({ok:true,code:'WHOLESALE_MARKET',revision:world.revision,market,offers});
+   }
++  function readArmy({request}={}){
++    assertAvailable();
++    if(!armyReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    const world=read();let actor;
++    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
++    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
++       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
++    const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
++    if(!shop)return deny('OWNER_SESSION_DENIED');
++    return projectAccountArmy({review:armyReview,world,actor});
++  }
+   function readLord({request,guest=false}={}){
+     assertAvailable();
+     if(!lordReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+@@ -593,5 +607,5 @@
+     }
+     return commitInternal(command,{records:[...current.ownerCredentials,record]});
+   }
+-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
++  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+ }
+diff --git a/modern/src/r4-account-http.mjs b/modern/src/r4-account-http.mjs
+--- a/modern/src/r4-account-http.mjs
++++ b/modern/src/r4-account-http.mjs
+@@ -165,6 +165,11 @@
+        const result=publisher.readStreetLists(guest||streetPath[2]!==undefined?{request,guest,filters}:{request});
+        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+      }
++     if(path==='/army'){
++       if(typeof publisher.readArmy!=='function')return deny(res,404,'NOT_FOUND');
++       const result=publisher.readArmy({request});
++       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
++     }
+      if(path==='/palace'){
+        if(typeof publisher.readPalace!=='function')return deny(res,404,'NOT_FOUND');
+        const result=publisher.readPalace({request});
+diff --git a/modern/scripts/dev-local-account.mjs b/modern/scripts/dev-local-account.mjs
+--- a/modern/scripts/dev-local-account.mjs
++++ b/modern/scripts/dev-local-account.mjs
+@@ -27,6 +27,7 @@
+ import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
+ import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
+ import {reviewAccountLord} from '../src/b-account-lord-read.mjs';
++import {reviewAccountArmy} from '../src/b-account-army-read.mjs';
+ import {reviewOriginalStreetNews} from '../src/original-r4-news-view.mjs';
+ import {reviewOriginalNewsAwards} from '../src/original-r4-news-awards.mjs';
+ import {reviewOriginalNewsInformation} from '../src/original-r4-news-ranking.mjs';
+@@ -44,6 +45,7 @@
+  originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
+  originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
+  originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
++ originalArmyFacilitySource:'modern/tests/original-perl/pinned-army-view.cgi',
+  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
+  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
+  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
+@@ -96,6 +98,9 @@
+  palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
+  detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
+ const lordSourceStrings=s=>({public:s.originalLordPublicSource,army:s.originalArmySource,detail:s.originalDetailSource,custom:s.originalCustomSource,func:s.originalDataReadSource,config:s.originalConfigSource,office:s.originalLordOfficeSource,command:s.originalLordCommandSource,calc:s.originalBuyCalcSource,write:s.originalDataWriteSource});
++const armySourceStrings=s=>({view:s.originalArmyFacilitySource,army:s.originalArmySource,calc:s.originalBuyCalcSource,
++ config:s.originalConfigSource,turn:s.originalTurnSource,write:s.originalDataWriteSource,read:s.originalDataReadSource,
++ detail:s.originalDetailSource,custom:s.originalCustomSource});
+ const newsSourceStrings=sources=>({newsViewSource:sources.originalNewsViewSource,newsHtmlSource:sources.originalNewsHtmlSource,newsPageSource:sources.originalWholesalePageSource,newsTimeSource:sources.originalNewsTimeSource,logSource:sources.originalLogSource,configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,ownerMainSource:sources.originalLoginMainSource,readSource:sources.originalDataReadSource,localeSource:sources.originalWholesaleLocaleSource});
+ const awardSourceStrings=s=>({newsSource:s.originalNewsViewSource,awardSource:s.originalNewsAwardSource,readSource:s.originalDataReadSource,detailSource:s.originalDetailSource,customSource:s.originalCustomSource,configSource:s.originalConfigSource,localeSource:s.originalWholesaleLocaleSource});
+ const rankingSourceStrings=s=>({...awardSourceStrings(s),rankingSource:s.originalNewsRankingSource,topSource:s.originalNewsTopSource,dignitySource:s.originalNewsDignitySource,ownerInfoSource:s.originalNewsOwnerInfoSource,pageSource:s.originalWholesalePageSource,timeSource:s.originalNewsTimeSource,imageSource:s.originalWholesaleImageSource,itemDsl:s.itemDsl,compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,turnSource:s.originalTurnSource});
+@@ -113,6 +118,7 @@
+  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
+  reviewAccountPalace(palaceSourceStrings(sources));
+  reviewAccountLord(lordSourceStrings(sources));
++ reviewAccountArmy(armySourceStrings(sources));
+  reviewOriginalStreetNews(newsSourceStrings(sources));
+  reviewOriginalNewsAwards(awardSourceStrings(sources));
+  reviewOriginalNewsInformation(rankingSourceStrings(sources));
+@@ -276,7 +282,7 @@
+   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
+   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
+  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
+-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
++  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
+   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
+   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
+  let handler,closing,active=0,idle;

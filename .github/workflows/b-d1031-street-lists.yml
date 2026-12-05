@@ -1,0 +1,45 @@
+name: B isolated D103.1 street list integration
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+permissions:
+  contents: read
+jobs:
+  d1031-street-lists:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: adf5d75c5d35c1c07311aac4c06506c2eb0536b2
+          path: d
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D base, patch and true process tests
+        working-directory: d
+        run: |
+          test "$(git rev-parse HEAD)" = "adf5d75c5d35c1c07311aac4c06506c2eb0536b2"
+          test "$(git rev-parse 'HEAD^{tree}')" = "ef04028cc0966b7efb7f4c2c93cd96ac4d88f622"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/src/r4-account-world-publisher.mjs)" = "9be64f678d4950d7b48a71e5a73c7f47a4dde7f1"
+          test "$(git hash-object modern/src/r4-account-http.mjs)" = "828391885c6eb19f98918230a79698da6500bb62"
+          test "$(git hash-object modern/scripts/dev-local-account.mjs)" = "65098d4565fbd0de530bafa2b5af504a446086b9"
+          test "$(git hash-object modern/src/original-r4-street-shop-list.mjs)" = "c85c71f16eba60e63804ed5d770ba6b4858f60b7"
+          test "$(git hash-object modern/tests/r4-account-local-process.test.mjs)" = "1cfbae265903ddd705a12d3eaba2ad8ef48254fc"
+          sha256sum ../b/modern/docs/b-integration-candidates/d1031-street-lists.patch
+          git apply --check ../b/modern/docs/b-integration-candidates/d1031-street-lists.patch
+          git apply ../b/modern/docs/b-integration-candidates/d1031-street-lists.patch
+          git add modern
+          git diff --cached --stat
+          git write-tree
+          cd modern
+          node --test tests/r4-street-shop-list-source.test.mjs tests/r4-account-local-process.test.mjs

@@ -1,0 +1,73 @@
+{
+  "sourceHead": "4bcb33a7fe24487d8e5b389bb4e1faa19322ec95",
+  "sourceTree": "403b804c74cbad31986800e096ad7281e3dbfbff",
+  "previousPersonnel": "bad80ea4b32089e9a60af2622e7b4f5f31132fce",
+  "previousWorkflow": "83b0d14b27dc95181d711c9813d63aae21f7f08a",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-files.mjs",
+      "sha": "c04fd7806b44ab8dfb802874558d7715022abe09",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-view.mjs",
+      "sha": "f857e072c7a4e63b910eb60319672616a47680b8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-army-personnel-probe.pl",
+      "sha": "243b2ab6569fd92ea5241dce9cd07e1a26d441db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-s.cgi",
+      "sha": "6f457b78f530e37aa0ff4074358a57797f5087e2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-view.cgi",
+      "sha": "ed89b1213ec236eb224dac048314be4073c30566",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army.cgi",
+      "sha": "cd29bcbfe52bac84794c4c79426bd559d7616d85",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-army-personnel-source.test.mjs",
+      "sha": "152dd2febe1dddc109babcfca2c6b39dc74c5074",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-army-personnel.mjs",
+      "sha": "86f63d96112d65e3de859d1acfbf22347cc6a705",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b37-account-army-personnel-effect.test.mjs",
+      "sha": "66d959cea163cc36f5b1aec8425fba51edce0a46",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b44-account-army-clock.test.mjs",
+      "sha": "a1d8d0888ba3db63fbc982f53a025317d66785cb",
+      "mode": "100644"
+    }
+  ]
+}

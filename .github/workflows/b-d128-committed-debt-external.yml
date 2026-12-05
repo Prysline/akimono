@@ -1,0 +1,53 @@
+name: B exact D128 committed debt external reads
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-d128-committed-debt-external.yml'
+      - 'modern/docs/b-integration-candidates/d128-committed-debt-external.patch'
+permissions:
+  contents: read
+jobs:
+  d128-debt-external:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: 7143628b2a73d0bbba517741cb281204792e6c0e
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D128 and additive test-only overlay
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "7143628b2a73d0bbba517741cb281204792e6c0e"
+          test "$(git rev-parse 'HEAD^{tree}')" = "b82b7eb66522bc011a916f688f6bcf458b4f6ec0"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/offline/d128-signed-cash-publication.test.mjs)" = "36e10448a3bfc0abc28478d32c4ccc5fa7534e87"
+          test "$(git hash-object modern/src/b-account-palace-read.mjs)" = "aab3f2295d0a2026cca51dc6fad5313c8ca1059c"
+          test "$(git hash-object modern/src/b-account-lord-read.mjs)" = "8d7890402679e2d7f542fad61d2446f978b25c46"
+          test "$(git hash-object modern/src/original-r4-independent-world-disk.mjs)" = "8af29b7b71a29ab3b516a9e5e00169789c502ca7"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          candidate=../b/modern/docs/b-integration-candidates/d128-committed-debt-external.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/offline/d128-signed-cash-publication.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/offline/d128-signed-cash-publication.test.mjs"
+          git write-tree
+      - name: Original D128 legal economy and additional native publisher reads
+        working-directory: target/modern
+        run: node --test tests/offline/d128-signed-cash-publication.test.mjs

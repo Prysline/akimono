@@ -1,0 +1,50 @@
+name: B38 shared house HTTP boundary exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b38-house-http.yml'
+      - 'modern/src/b-account-shared-house-http.mjs'
+      - 'modern/tests/b38-account-shared-house-http.test.mjs'
+permissions:
+  contents: read
+jobs:
+  dto:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b36-house-closure.json','utf8'));
+          if(m.files.length!==21)throw Error('21 source pins required');
+          for(const f of [...m.files,
+            {path:'modern/src/b-account-shared-house-effect.mjs',sha:'edb6f569f51db0cb1dcc4649311fd7a492efe905',mode:'100644'},
+            {path:'modern/tests/b36-account-shared-house-effect.test.mjs',sha:'2feba6cd157f7b8614bab675f70439230cca9cf3',mode:'100644'}]){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: House DTO and full source effect (controlled, no native HTTP)
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs | tee "$RUNNER_TEMP/b38.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b38.tap")" = 1
+          done

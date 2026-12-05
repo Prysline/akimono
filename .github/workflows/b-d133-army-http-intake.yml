@@ -1,0 +1,89 @@
+name: B D133 actual army facility HTTP intake
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-d133-army-http-intake.yml'
+      - 'modern/src/b-account-army-read.mjs'
+      - 'modern/src/original-r4-army-view.mjs'
+      - 'modern/tests/offline/b24-account-army-http.test.mjs'
+      - 'modern/docs/b-integration-candidates/d133-army-http-intake.patch'
+permissions:
+  contents: read
+jobs:
+  army-facility:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: 0323e3add540ce12e1d211e22f06458e4d7e56d2
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply only exact source-backed army read integration
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "0323e3add540ce12e1d211e22f06458e4d7e56d2"
+          test "$(git rev-parse 'HEAD^{tree}')" = "346267e071b27b21deac1d9628276b603153f529"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/src/r4-account-world-publisher.mjs)" = "7e79f8fefdffbcd9aea6eda3280382e2d98c67cb"
+          test "$(git hash-object modern/src/r4-account-http.mjs)" = "cae1a783d73ae47d890f06694ba602b7f1193ea3"
+          test "$(git hash-object modern/scripts/dev-local-account.mjs)" = "ca4fa572e37184dd310522aef06cced000912fca"
+          test "$(git hash-object modern/src/original-r4-army-files.mjs)" = "c04fd7806b44ab8dfb802874558d7715022abe09"
+          test "$(git hash-object modern/src/original-r4-period-play-file.mjs)" = "4397fdc24b488b18fbd87535fce256325e4a728c"
+          test "$(git hash-object modern/src/original-r4-town-files.mjs)" = "b1b902e6e0bc94a278a92dfcd546f215ec4e19d6"
+          test "$(git hash-object modern/src/original-r4-independent-world-disk.mjs)" = "8af29b7b71a29ab3b516a9e5e00169789c502ca7"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object modern/tests/original-perl/calc.cgi)" = "586354a9a300e26d0e12a4efa512fa25760e3197"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/write.cgi)" = "203f33b37511e838800a45b84183af98fcf46e4c"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = "9a83d26fb29edee4032958f1e6de837a250f3384"
+          test "$(git hash-object modern/tests/original-perl/pinned-custom.cgi)" = "93d7f77df648df0c46e5dca4763afd3d2c48654b"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git -C ../b hash-object modern/tests/original-perl/pinned-army-view.cgi)" = "ed89b1213ec236eb224dac048314be4073c30566"
+          test "$(git -C ../b hash-object modern/tests/original-perl/original-r4-army-view-probe.pl)" = "d43c164f8d9af866cc4775c31cbc365bb73aec8e"
+          test "$(git -C ../b hash-object modern/tests/r4-army-view-source.test.mjs)" = "5dc329f5d98e83ddfd02ae85c1d01132f3ec8b89"
+          git apply --check ../b/modern/docs/b-integration-candidates/d133-army-http-intake.patch
+          git apply ../b/modern/docs/b-integration-candidates/d133-army-http-intake.patch
+          test ! -e modern/src/original-r4-army-view.mjs
+          mkdir -p "$(dirname modern/src/original-r4-army-view.mjs)"
+          cp ../b/modern/src/original-r4-army-view.mjs modern/src/original-r4-army-view.mjs
+          git hash-object modern/src/original-r4-army-view.mjs
+          test ! -e modern/src/b-account-army-read.mjs
+          mkdir -p "$(dirname modern/src/b-account-army-read.mjs)"
+          cp ../b/modern/src/b-account-army-read.mjs modern/src/b-account-army-read.mjs
+          git hash-object modern/src/b-account-army-read.mjs
+          test ! -e modern/tests/offline/b24-account-army-http.test.mjs
+          mkdir -p "$(dirname modern/tests/offline/b24-account-army-http.test.mjs)"
+          cp ../b/modern/tests/offline/b24-account-army-http.test.mjs modern/tests/offline/b24-account-army-http.test.mjs
+          git hash-object modern/tests/offline/b24-account-army-http.test.mjs
+          test ! -e modern/tests/original-perl/pinned-army-view.cgi
+          mkdir -p "$(dirname modern/tests/original-perl/pinned-army-view.cgi)"
+          cp ../b/modern/tests/original-perl/pinned-army-view.cgi modern/tests/original-perl/pinned-army-view.cgi
+          git hash-object modern/tests/original-perl/pinned-army-view.cgi
+          test ! -e modern/tests/original-perl/original-r4-army-view-probe.pl
+          mkdir -p "$(dirname modern/tests/original-perl/original-r4-army-view-probe.pl)"
+          cp ../b/modern/tests/original-perl/original-r4-army-view-probe.pl modern/tests/original-perl/original-r4-army-view-probe.pl
+          git hash-object modern/tests/original-perl/original-r4-army-view-probe.pl
+          test ! -e modern/tests/r4-army-view-source.test.mjs
+          mkdir -p "$(dirname modern/tests/r4-army-view-source.test.mjs)"
+          cp ../b/modern/tests/r4-army-view-source.test.mjs modern/tests/r4-army-view-source.test.mjs
+          git hash-object modern/tests/r4-army-view-source.test.mjs
+          git add modern/scripts/dev-local-account.mjs modern/src/b-account-army-read.mjs modern/src/original-r4-army-view.mjs modern/src/r4-account-http.mjs modern/src/r4-account-world-publisher.mjs modern/tests/offline/b24-account-army-http.test.mjs modern/tests/original-perl/original-r4-army-view-probe.pl modern/tests/original-perl/pinned-army-view.cgi modern/tests/r4-army-view-source.test.mjs
+          test "$(git diff --cached --name-only | LC_ALL=C sort)" = "$(printf '%s\n' modern/scripts/dev-local-account.mjs modern/src/b-account-army-read.mjs modern/src/original-r4-army-view.mjs modern/src/r4-account-http.mjs modern/src/r4-account-world-publisher.mjs modern/tests/offline/b24-account-army-http.test.mjs modern/tests/original-perl/original-r4-army-view-probe.pl modern/tests/original-perl/pinned-army-view.cgi modern/tests/r4-army-view-source.test.mjs | LC_ALL=C sort)"
+          git write-tree
+      - name: Original Perl facility differential and actual native HTTP lifecycle
+        working-directory: target/modern
+        run: node --test tests/r4-army-view-source.test.mjs tests/offline/b24-account-army-http.test.mjs

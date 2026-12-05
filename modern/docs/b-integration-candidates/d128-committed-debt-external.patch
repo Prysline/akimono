@@ -1,0 +1,61 @@
+diff --git a/modern/tests/offline/d128-signed-cash-publication.test.mjs b/modern/tests/offline/d128-signed-cash-publication.test.mjs
+--- a/modern/tests/offline/d128-signed-cash-publication.test.mjs
++++ b/modern/tests/offline/d128-signed-cash-publication.test.mjs
+@@ -56,7 +56,18 @@
+    actionSource:await read('../../../action.cgi'),routeSources:Object.fromEntries(await Promise.all(Object.entries(routePaths).map(async ([k,v])=>[k,await read(v)])))}}:null;
+  const admin={},platformRegistration=platformMode?{operatingStreetId:'street-alpha',settingsVersionId:'standard-street-source-v1',
+    authorizeIntent:({context})=>context===admin}:null;
++ // B19: configure the existing publisher's native external readers using actual source pins.
++ const streetListSources={product:await read('../original-perl/pinned-shop-a.cgi'),shop:await read('../original-perl/pinned-shop-b.cgi'),
++   page:await read('../original-perl/pinned-street-shop-page.cgi'),config:sources.originalConfigSource,read:sources.originalDataReadSource};
++ const palaceSources={view:await read('../original-perl/pinned-palace.cgi'),handler:await read('../original-perl/pinned-palace-s.cgi'),
++   palaceConfig:await read('../../../custom/inc-palace.cgi'),read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource};
++ const lordSources={public:await read('../original-perl/pinned-lord-public.cgi'),army:await read('../original-perl/pinned-army.cgi'),
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,func:sources.originalDataReadSource,config:sources.originalConfigSource,
++   office:await read('../original-perl/pinned-lord-f.cgi'),command:await read('../original-perl/pinned-lord-s.cgi'),
++   calc:await read('../original-perl/calc.cgi'),write:sources.originalDataWriteSource};
+  const publisherOptions={streetModule,historyPolicy,checkpointStore,sourceTurn,sourceSchedule:sourceTimeHttp?sourceTurn.sources:null,
++   streetListSources,palaceSources,lordSources,
+    ownerLogin:{...source,readClientContext:()=>client},registration:source,registrationClock:()=>observedNow,
+    passwordChange:{membershipSource,readSource:sources.originalDataReadSource,itemDsl:sources.itemDsl,sessions},platformRegistration};
+  publisher=createAccountWorldPublisher({saveStore:store,...publisherOptions});
+@@ -123,6 +134,24 @@
+  assert.equal(debt.period.settledCount,1);
+  assert.ok(shop.costyesterday>0);
+  assert.ok(shop.money<0,'legal economy must yield actual negative cash');
++ const checkExternal=async(stage)=>{
++   const snapshot=publisher.read(),status=publisher.status();
++   const files=['world-a.json','world-b.json'].map(name=>join(directory,name));
++   const before=await Promise.all(files.map(file=>readFile(file)));
++   const palace=publisher.readPalace({request}),lord=publisher.readLord({request}),guest=publisher.readLord({request:{token:null},guest:true});
++   for(const view of [palace,lord,guest]){assert.equal(view.ok,true,stage+' '+JSON.stringify(view));assert.equal(view.revision,snapshot.revision);}
++   assert.equal(palace.ownerName,snapshot.shops[0].name);assert.equal(palace.submissionAvailable,false);
++   assert.equal(lord.officeAvailable,false);assert.equal(guest.militaryMutationAvailable,false);
++   assert.deepEqual(guest,{...lord,guest:true});
++   assert.equal(publisher.readPalace({request:{token:null}}).code,'OWNER_SESSION_DENIED');
++   assert.equal(publisher.readLord({request:{token:null}}).code,'OWNER_SESSION_DENIED');
++   assert.equal(publisher.readLord({request,guest:true}).code,'OWNER_SESSION_DENIED');
++   assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(snapshot));
++   assert.equal(publisher.status().generation,status.generation);
++   assert.deepEqual(await Promise.all(files.map(file=>readFile(file))),before);
++   t.diagnostic('B19_EXTERNAL '+JSON.stringify({stage,cash:snapshot.shops[0].money,revision:snapshot.revision,generation:status.generation,views:[palace.code,lord.code,guest.code]}));
++ };
++ await checkExternal('committed-debt');
+  const saved=openStore().loadCommittedAccountState();
+  assert.equal(encodeMemorySnapshot(saved.world),encodeMemorySnapshot(debt));
+  assert.equal(saved.generation,publisher.status().generation);
+@@ -141,6 +170,7 @@
+  assert.deepEqual(await readFile(file),original);
+  publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+  assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(debt));
++ await checkExternal('reopened-debt');
+  const denied=publisher.discardOwnerItem({body:{expectedRevision:debt.revision,itemId:9,count:1}});
+  assert.equal(denied.code,'OWNER_SESSION_DENIED');
+  assert.deepEqual(await readFile(file),original);
+@@ -151,4 +181,5 @@
+  assert.equal(next.world.period.settledCount,1);
+  verifyReviewedWorldHistory({world:next.world,proof:next.careerProof,generation:next.generation,checkpointStore,...historyPolicy});
+  t.diagnostic(JSON.stringify({stage:'next-committed-turn',cash:next.world.shops[0].money,generation:next.generation,revision:next.world.revision}));
++ await checkExternal('subsequent-committed-turn');
+ });
