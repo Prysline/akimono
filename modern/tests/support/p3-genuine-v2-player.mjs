@@ -10,7 +10,18 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 const cwd=fileURLToPath(new URL('../../',import.meta.url));
 const ok=(r,code='COMMITTED')=>{
-  assert.equal(r.code,code,JSON.stringify({code:r.code,error:r.error,reason:r.details?.reason,clock:r.state?.world?.nowSeconds,shop:r.state?.shop?.time,money:r.state?.shop?.money,exp:r.state?.shop?.exp}));
+  // Capture the unchanged authority snapshot only on a rejected command.
+  // The B41 generic reason covers multiple predicates; do not infer a
+  // specific failed predicate or alter random draws, retries, or assertions.
+  const shop=r.state?.world?.shops?.[0],period=r.state?.world?.period;
+  const diagnostics=r.code===code?undefined:{
+    shop:shop&&Object.fromEntries(['id','status','time','money','exp','item','showcasecount','showcase','price','paytoday','costtoday','saletoday','taxtoday','taxmode','trush','rank','job'].map(k=>[k,shop[k]])),
+    period:period&&{state:period.state,settledCount:period.settledCount,lastSettledBoundarySeconds:period.lastSettledBoundarySeconds,eventKeys:Object.keys(period.eventState??{})},
+    secondsUntilSettlement:r.state?.secondsUntilSettlement,
+    revision:r.state?.world?.revision,
+    historyCommands:r.state?.historyCommands,
+  };
+  assert.equal(r.code,code,JSON.stringify({code:r.code,error:r.error,reason:r.details?.reason,clock:r.state?.world?.nowSeconds,shop:r.state?.shop?.time,money:r.state?.shop?.money,exp:r.state?.shop?.exp,diagnostics}));
   return r;
 };
 export async function genuinePlayer(t,{now='896401',crossPeriod=false,onTick=null,onPurchase=null}={}){

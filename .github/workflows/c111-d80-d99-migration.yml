@@ -1,0 +1,54 @@
+name: C111 audit - exact D80 to D99 independent continuation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c111-d80-d99-migration.yml'
+      - 'modern/tests/audit/c111-d80-d99-migration.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration-continuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08
+          path: d80
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b286bccdb8ebbdacf24f4ffe7d6700987c5e6d0a
+          path: d99
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source and target
+        run: |
+          for x in audit d80 d99; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C d80 rev-parse HEAD)" = 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08
+          test "$(git -C d80 rev-parse 'HEAD^{tree}')" = 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2
+          test "$(git -C d99 rev-parse HEAD)" = b286bccdb8ebbdacf24f4ffe7d6700987c5e6d0a
+          test "$(git -C d99 rev-parse 'HEAD^{tree}')" = 27a993339520ab130bd837da5e582569e498192c
+      - name: Independent migration, denial, continuation and restart
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c111"
+          node --check audit/modern/tests/audit/c111-d80-d99-migration.mjs
+          node audit/modern/tests/audit/c111-d80-d99-migration.mjs d80 d99 | tee "$RUNNER_TEMP/c111/intake.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/c111/intake.log"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/c111/intake.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c111/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c111/intake.log"
+          grep 'C111_MIGRATION ' "$RUNNER_TEMP/c111/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c111-controlled-cross-version
+          path: ${{ runner.temp }}/c111/

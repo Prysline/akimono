@@ -1,0 +1,61 @@
+name: C115 audit - exact D101 native playable browser
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: D115.1
+            sha: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+            tree: 58480b65e83926e68fce987688fd334124d0ed40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: d101
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees and real Chromium
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C d101 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d101 rev-parse HEAD)" = '${{ matrix.sha }}'
+          test "$(git -C d101 rev-parse 'HEAD^{tree}')" = '${{ matrix.tree }}'
+          test -z "$(git -C d101 status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/c115-pw" "$RUNNER_TEMP/c115-browser"
+          npm install --prefix "$RUNNER_TEMP/c115-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c115-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Native ${{ matrix.target }} served frontend, no overlay or interception
+        env:
+          C115_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cp audit/modern/tests/audit/c115-d101-native-browser.mjs "$RUNNER_TEMP/c115-pw/account.mjs"
+          node --check "$RUNNER_TEMP/c115-pw/account.mjs"
+          set +e
+          node "$RUNNER_TEMP/c115-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/c115-browser/browser.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C d101 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c115-native-browser-${{ matrix.target }}
+          path: ${{ runner.temp }}/c115-browser/
+          retention-days: 30

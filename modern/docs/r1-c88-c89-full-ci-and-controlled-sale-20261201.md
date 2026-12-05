@@ -1,0 +1,17 @@
+# C88–C89 independent CI and controlled active-sale history (2026-12-01 UTC+8)
+
+## C88 raw full CI closure
+Original handoff: https://github.com/Prysline/akimono/pull/26#issuecomment-7283011302
+Remote refs verified: A43 f365dc7222774b54235976901f94ab2ce9059d9f tree 428084eba95dd38fe7500a7b9563a99cb323faa0; B 2c5afad2ae00909502f64f3b2361dab13cba2041 tree 4a285e715b56e536e6decafde2cfdb739b6e860e; D80 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08 tree 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2; F29 d18946e571a236f07706cfc6176f917b2ddb5a3d tree 82134a4eb16da47442e9fe79a8ea8ab2541403ad; baseline 08fdd3b31ff130e66d0337360430fda3d73fdc8d tree 9a6c0d5837042c276eda13f78394025016d332b5; C87 9fd9f74dd074b0e602bcf560df21c5598759784a tree cb9f7d65886cc8939b73645d3056b19c9f71b520.
+
+| Candidate | Run / original job | Actual checkout | Verified tree | JS | Perl |
+|---|---|---|---|---|---|
+| C85 | 46447454012 / 141948569152 | b15b803a51642fe5a7441927c87284e98e3cead8 | 86db99e4ba91d1ef338d19d0aeba83aea7c08a1c | 1350/1350 | 2456/2456 (85) |
+| C86 | 46448131529 / 141950960879 | 59019a74d6e4b9ebac5849a9303b2bd6d2ec109f | 58a879a83653362e5c0a15e3d0bd0503c210b98c | 1350/1350 | 2456/2456 (85) |
+| C87 | 46449113056 / 141954451985 | b60a9a0a79c9752223d48eab7fdf7f5109f7d73d | cb9f7d65886cc8939b73645d3056b19c9f71b520 | 1349/1350 FAIL | not reached (JS exit 1) |
+| D80 | 46448100818 / 141950867062 | f8cb9af16da49d2ac51cde788bf46ec6867da368 | 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2 | 1497/1497 | 2829/2829 (88) |
+
+All JS skip/cancel/todo = 0. C87 raw failure 2026-11-30T15:26:45.2703371Z: P3 #66/3 genuine cross-period player test, expected COMMITTED, got SOURCE_BOUNDARY_REJECTED: B-41 original sale boundary: only source-reviewed #10 or source-acquired #40..44 inventory/shelf supported. clock=1024621 shop.time=956170 money=6612 exp={"9":340,"37":100}. Stack market() -> tick() in support/p3-genuine-v2-player.mjs:124,58; test p3-v2-cross-period-nayuta.test.mjs:14 (book(37)). No change to this runtime/test in C86→C87 (only audit workflows/docs); baseline→C87 comparison no src or dev-local changes. Not a confirmed low-probability no-hit. Re-run original failed job requested successfully; outcome pending. Keep original red even if later green. No assertion weakening or runtime modification.
+
+## C89 candidate, not yet executed
+Existing C86 workflow/jobs unchanged; append controlled-active-sale-history to same C-only workflow. D69 c3ef30dad698842f317b21bc5b12a8742211e6b7 tree 2b2d223043dbdf6ed64810fed91edb83702a8fd4 and D70 35046c65f0666697d128195f53f0abe0760c92f8 tree fd9a390874382370c0f7da8494f1424254804ca7. Test-only loader intercepts only dev-local.mjs import of node:crypto randomUUID, sets 12 predeclared world IDs; all other crypto exports unchanged, no source/runtime edits; original B54 sourceCommandDraws policy unchanged (not Perl exact random stream). Fixed clock, original HTTP initialize, open, PLUS time, quoted legal purchase, list, save, 30+30 min crossing, stale CAS, save/restart D69, read D70 and read again D69. No fake stock, randomDraws or probability changes. Record every acquisition miss and every sale/no-sale classification; assert at least one active sale (no hit is coverage gap) and no incompatible reads (fallback/refusal not accepted). Check slot bytes and recursive persisted file hashes/modes/mtime, old version exact. Controlled, not formal player acceptance. Historical D70→D71 incompatibility remains unresolved; D79 fence is not a migration. F28/F29 and newer account candidates remain pending independent evidence.

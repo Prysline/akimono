@@ -1,0 +1,50 @@
+name: C129 exact D122 native A52 live warehouse
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c129-d122-warehouse.yml'
+permissions:
+  contents: read
+jobs:
+  native-d122-warehouse:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3cfcbbe4215cc8e54c3b1f3750ba33a6a204f676
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D122 native A52 integration against frozen Perl
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 3cfcbbe4215cc8e54c3b1f3750ba33a6a204f676
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 75b9ff48a2411d3c6f84ab0ae878a797181edc3e
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c129"
+          echo 'C129 actual target D122: unchanged C126 F86-named harness, new D-native runtime (not F86 rerun)'
+          node --check audit/modern/tests/audit/c126-f86-live-warehouse.mjs
+          node audit/modern/tests/audit/c126-f86-live-warehouse.mjs target 2>&1 | tee "$RUNNER_TEMP/c129/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c129/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c129-d122-native-warehouse
+          path: ${{ runner.temp }}/c129/
+          retention-days: 30

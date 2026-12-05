@@ -1,0 +1,67 @@
+name: C152 exact F132 and F137 independent item detail differential
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c152-item-detail-differential.yml'
+      - 'modern/tests/audit/c152-item-detail-differential.mjs'
+permissions:
+  contents: read
+jobs:
+  independent-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: F132
+            target: d95512cb08f4b3660a2ae5bf24d5ff8bf68f0832
+            tree: 6d50eee47204eb7bf921c199b3fd18e37b0024d7
+          - version: F137
+            target: 82af2019f018df242927e85b7fdc28e112938a23
+            tree: 94c8e6a7cf30d1f95f64043539b6be529d3a20af
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.target }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent exact original player and heading diagnostics
+        env:
+          C152_VERSION: ${{ matrix.version }}
+          EXPECTED_TARGET: ${{ matrix.target }}
+          EXPECTED_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = "$EXPECTED_TARGET"
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c152" "$RUNNER_TEMP/c152-pw"
+          npm install --prefix "$RUNNER_TEMP/c152-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c152-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c152-item-detail-differential.mjs "$RUNNER_TEMP/c152-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c152-pw/player.mjs"
+          C152_TARGET="$PWD/target" C152_VISUAL="$RUNNER_TEMP/c152" node --test "$RUNNER_TEMP/c152-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c152/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c152/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c152-item-detail-${{ matrix.version }}
+          path: ${{ runner.temp }}/c152/
+          retention-days: 30

@@ -1,0 +1,62 @@
+name: C110 audit - exact B guild hall into F53
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c110-guild-dto.yml'
+      - 'modern/tests/audit/c110-guild-dto.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-guild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e237fb9253e742cb463680c7a094c352cb0b135
+          path: b
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0cc0267dad54541d5efcab71103ea4a9621e3c1f
+          path: f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees
+        run: |
+          for x in audit b f; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C b rev-parse HEAD)" = 6e237fb9253e742cb463680c7a094c352cb0b135
+          test "$(git -C b rev-parse 'HEAD^{tree}')" = ce08255f0e580c965d8f08068603faf62d0f0989
+          test "$(git -C f rev-parse HEAD)" = 0cc0267dad54541d5efcab71103ea4a9621e3c1f
+          test "$(git -C f rev-parse 'HEAD^{tree}')" = 2f7a3e3a1da7630ac298f423fa15ccf421835115
+      - name: Original B Perl oracle and exact F53 tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c110"
+          node --test b/modern/tests/r4-guild-hall-view-source.test.mjs | tee "$RUNNER_TEMP/c110/b.log"
+          node --test f/modern/tests/f53-source-guild-hall-ui.test.mjs | tee "$RUNNER_TEMP/c110/f.log"
+          grep -Fx '# pass 4' "$RUNNER_TEMP/c110/b.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c110/f.log"
+          for x in b f; do grep -Fx '# fail 0' "$RUNNER_TEMP/c110/$x.log"; grep -Fx '# skipped 0' "$RUNNER_TEMP/c110/$x.log"; done
+      - name: Independent actual guild DTO through F53 renderer
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c110"
+          node --check audit/modern/tests/audit/c110-guild-dto.mjs
+          node audit/modern/tests/audit/c110-guild-dto.mjs b f | tee "$RUNNER_TEMP/c110/intake.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/c110/intake.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c110/intake.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c110/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c110/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c110-controlled-guild-dto
+          path: ${{ runner.temp }}/c110/

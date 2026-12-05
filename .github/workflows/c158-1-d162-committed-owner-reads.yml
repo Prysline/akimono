@@ -1,0 +1,61 @@
+name: C158.1 exact D162 controlled committed owner reads
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c158-1-d162-committed-owner-reads.yml'
+      - 'modern/tests/audit/c158-1-d162-committed-owner-reads.mjs'
+permissions:
+  contents: read
+jobs:
+  dual-clock:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: D162
+            target: 770dc7c8454e20ca12a2add41fedcbb794be33d4
+            tree: 737f9fb31eb8d2e9e773317d179591cdcc61bb35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.target }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent committed owner read and source scope differential
+        env:
+          C158_1_VERSION: ${{ matrix.version }}
+          EXPECTED_TARGET: ${{ matrix.target }}
+          EXPECTED_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = "$EXPECTED_TARGET"
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c158-1"
+          node --check audit/modern/tests/audit/c158-1-d162-committed-owner-reads.mjs
+          C158_1_TARGET="$PWD/target" node --test audit/modern/tests/audit/c158-1-d162-committed-owner-reads.mjs 2>&1 | tee "$RUNNER_TEMP/c158-1/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c158-1/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c158-1-dual-clock-${{ matrix.version }}
+          path: ${{ runner.temp }}/c158-1/
+          retention-days: 30

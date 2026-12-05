@@ -1,0 +1,85 @@
+name: C81 audit - B guild hall repair verification
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  guild-hall-repair:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '4262c925ead1d9f8a7e72a68c048405e3cc7865a'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin candidate and original source blobs
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '4262c925ead1d9f8a7e72a68c048405e3cc7865a'
+          test "$(git rev-parse 'HEAD^{tree}')" = '8d7c45c25cf8a05ef000a02afdedb4fff53f079b'
+          test "$(git hash-object modern/src/original-r4-guild-hall-view.mjs)" = '97097d5c128485ab05db6c639583be9043242f5b'
+          test "$(git hash-object modern/tests/r4-guild-hall-view-source.test.mjs)" = '4e08fea7d4949cdec83a5a6ec6f4e8648def7e07'
+          test "$(git hash-object modern/tests/original-perl/original-r4-guild-hall-probe.pl)" = '6339c4014502135d469fb5349451185d51ac64a7'
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-gd.cgi)" = 'fc29abc74d79ee282b86a05a5fa56d9ffd35aa2c'
+          test "$(git hash-object modern/tests/original-perl/pinned-gd.cgi)" = '8eea04ea3109a3751186c505e70561dec099c1ff'
+          test -z "$(git status --porcelain)"
+      - name: Run unchanged C74 hall repro and original B suite
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c81-guild-hall"
+          mkdir -p "$out"
+          hall=modern/tests/c81-guild-hall-edge.mjs
+          origHall=modern/tests/r4-guild-hall-view-source.test.mjs
+          test ! -e "$hall"
+          trap 'rm -f "$hall"' EXIT
+          cp "$origHall" "$hall"
+          cat >>"$hall" <<'NODE'
+
+          // C74: check original inc-gd autovivification before GuildRanking.
+          // Controlled missing-detail snapshot, not a real persisted corrupt guild.
+          test('C74 own guild missing detail versus nonmember, actual original ranking and repair trace',t=>{
+            const guilds=[guild('a',100,null),guild('b',90),guild('c',80)];
+            function observe(actorId) {
+              const input={...base,guilds,actorId,battleEnd:0};
+              const p=spawnSync('perl',[fileURLToPath(new URL('original-r4-guild-hall-probe.pl',dir))],{input:JSON.stringify(input),encoding:'utf8'});
+              assert.equal(p.status,0,p.stderr);
+              const original=JSON.parse(p.stdout);
+              const snapshot={...input,guilds:original.order.map(c=>guilds.find(g=>g.code===c))};
+              const before=JSON.stringify(snapshot);
+              const actual=projectGuildHall({...snapshot,review});
+              assert.equal(JSON.stringify(snapshot),before);
+              assert.equal(actual.committable,false);
+              t.diagnostic('C74_HALL '+JSON.stringify({actorId,original:{mode:original.mode,rows:original.rows.map(r=>({code:r.code,rank:r.rank,member:r.member,comment:r.comment})),writes:original.writes},candidate:{mode:actual.mode,rows:actual.rows.map(r=>({code:r.code,rank:r.rank,member:r.member,comment:r.comment})),repair:actual.repairNeededCodes}}));
+              return {original,actual};
+            }
+            const control=observe(4),member=observe(1);
+            const trace=['Lock','MakeGuildFile','WriteGuildData','DataWrite','RenewLog','DataCommitOrAbort','UnLock'];
+            assert.deepEqual(control.actual.rows,control.original.rows);
+            assert.deepEqual(control.original.writes,trace);
+            assert.deepEqual(control.actual.repairNeededCodes,['a']);
+            assert.deepEqual(member.actual.rows,member.original.rows,'own missing-detail rank/rows must match source');
+            assert.deepEqual(member.original.writes,member.actual.repairNeededCodes.length?trace:[],'own missing-detail repair trace must match source');
+          });
+          NODE
+          git diff --no-index -- "$origHall" "$hall" >"$out/hall.diff" || test "$?" = 1
+          node --check "$hall"
+          set +e
+          node --test "$hall" 2>&1 | tee "$out/observations.log"
+          status=$?
+          set -e
+          rm -f "$hall"
+          test -z "$(git status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c81-guild-hall-repair
+          path: ${{ runner.temp }}/c81-guild-hall/
+          if-no-files-found: warn
+          retention-days: 30
