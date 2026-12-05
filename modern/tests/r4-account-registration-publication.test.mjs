@@ -695,7 +695,7 @@ test('D146 controlled registration-only GameCore CAS and authenticated retained 
  // manufactured by this controlled source-core/history test.
 });
 
-test('D152 controlled private multi-store admission and actual v2 save reload preserve source login directory',async t=>{
+for(const phase of ['capacity','reads'])test('D152 controlled private multi-store admission and actual v2 save reload preserve source login directory: '+phase,async t=>{
  const directory=await mkdtemp(join(tmpdir(),'akimono-multi-save-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
@@ -790,6 +790,46 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.deepEqual(records.map(r=>r.shopId),[100,101,102]);
  assert.equal(await verifyOwnerCredential({record:credentials[0],binding:credentials[1].binding,password:'pw_0'}),false);
  assert.equal(plan(world,3,{body:{...bodyFor(world,3),expectedRevision:world.revision-1}}).code,'BAD_REQUEST');
+ // Each phase builds and reloads its own actual three-shop generation.
+ // Capacity must run even if an unrelated read projector fails.
+ if(phase==='capacity'){
+  // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
+  // with actual source registrations and real credential records, not a fake
+  // row-count world. Only the 49th/50th successors are durably published here.
+  for(const badName of ['11','12','aa']){
+    const before=repository.read(),body=bodyFor(before,3);
+    for(const bad of [{...body,ownerName:'owner'+badName},{...body,shopName:'source shop '+badName}]){
+      assert.equal(plan(before,3,{body:bad}).code,'REGISTRATION_REJECTED');
+      assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(before));
+    }
+  }
+  for(let i=3;i<50;i++){
+    const before=repository.read();
+    const h=streetModule.readReviewedLifecycleHeader(before);
+    assert.equal(h.nextid,100+i);assert.equal(h.lasttime,1000000);
+    const planned=plan(before,i);assert.equal(planned.ok,true,`capacity registration ${i+1}: ${JSON.stringify(planned)}`);assert.equal(planned.command.shopId,h.nextid);
+    const binding={worldId:before.worldId,streetId:before.streetId,shopId:planned.command.shopId,ownerName:planned.command.ownerName};
+    const credential=await createOwnerCredentialRecord({newSource:source.newSource,binding,password:'pw_'+i});
+    const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
+    assert.deepEqual(result.world.shops.slice(0,-1),before.shops);assert.equal(result.world.shops.length,i+1);
+    credentials=[...credentials,credential];proof=appendReviewedWorldHistory({proof,before,command:planned.command,result,...p});
+    if(i>=48){
+      assert.equal(streetModule.readReviewedLifecycleHeader(result.world).nextid,101+i);
+      save(result.world);
+    }
+  }
+  const full=repository.read(),fullWire=encodeMemorySnapshot(full),fullGeneration=generation;
+  assert.equal(full.shops.length,50);assert.equal(streetModule.readReviewedLifecycleHeader(full).nextid,150);
+  assert.equal(plan(full,50).code,'REGISTRATION_CAPACITY_FULL');
+  // The Core refuses a forged 51st registration even if admission is bypassed.
+  const overflow={kind:'register-owner',expectedRevision:full.revision,shopId:150,ownerName:bodyFor(full,50).ownerName,shopName:bodyFor(full,50).shopName,icon:3,sourceIpToken:checkpointStore.accountAddressToken({worldId:full.worldId,streetId:full.streetId,ip:'192.0.2.60'}),observedAtSeconds:1003050};
+  assert.equal(executeMemoryCommand({repository,streetModule,command:overflow}).ok,false);
+  assert.equal(encodeMemorySnapshot(repository.read()),fullWire);
+  const loadedFull=openStore(policy()).loadCommittedAccountState();
+  assert.equal(loadedFull.generation,fullGeneration);assert.equal(encodeMemorySnapshot(loadedFull.world),fullWire);
+  assert.deepEqual(loadedFull.ownerCredentials,credentials);assert.deepEqual(loadedFull.ownerDirectory,records);
+  return;
+ }
  // D153 uses the real three-store WorldState and source-reviewed read
  // modules, with request NOW_TIME independent from DTlasttime.
  const infoSource=await read('./original-perl/core-inc-info.cgi');
@@ -799,7 +839,7 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:999,observedAtSeconds}),null);
  assert.throws(()=>describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:102}),/trusted request clock/);
  for(let i=0;i<3;i++)assert.equal(describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:100+i,observedAtSeconds}).remainingSeconds,43400-i*61);
- const readStreet=createStandardStreetModule({...opts,enableReviewedMarketCommerce:true,originalBuyFormSource:await read('./original-perl/core-buy-view.cgi'),originalUseSubmitSource:await read('./original-perl/core-item-submit.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:infoSource});
+ const readStreet=createStandardStreetModule({...opts,enableReviewedMarketCommerce:true,originalBuyFormSource:await read('./original-perl/core-buy-view.cgi'),originalUseSubmitSource:await read('./original-perl/core-item-submit.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalWholesalePageSource:await read('./original-perl/core-page.cgi'),originalWholesaleLocaleSource:await read('./original-perl/core-news-zh_TW.po'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:infoSource});
  assert.equal(readStreet.describeBalance(world),null);assert.equal(readStreet.describeWarehouse(world),null);assert.equal(readStreet.describeShowcase(world),null);
  for(let i=0;i<3;i++)assert.equal(readStreet.describeBalance(world,{ownerId:100+i,observedAtSeconds}).foundedSeconds,200-i*61);
  assert.equal(readStreet.describeBalance(world,{ownerId:999,observedAtSeconds}),null);
@@ -961,41 +1001,6 @@ test('D152 controlled private multi-store admission and actual v2 save reload pr
  assert.equal(readPublisher.readStreetNews({request:request1,filters:newsFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readNewsRanking({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));
- // D156: check the frozen new.cgi checkMaxUser gate (DTusercount >= MAX_USER=50)
- // with actual source registrations and real credential records, not a fake
- // row-count world. Only the 49th/50th successors are durably published here.
- for(const badName of ['11','12','aa']){
-   const before=repository.read(),body=bodyFor(before,3);
-   for(const bad of [{...body,ownerName:'owner'+badName},{...body,shopName:'source shop '+badName}]){
-     assert.equal(plan(before,3,{body:bad}).code,'REGISTRATION_REJECTED');
-     assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(before));
-   }
- }
- for(let i=3;i<50;i++){
-   const before=repository.read();
-   const h=streetModule.readReviewedLifecycleHeader(before);
-   assert.equal(h.nextid,100+i);assert.equal(h.lasttime,1000000);
-   const planned=plan(before,i);assert.equal(planned.ok,true,`capacity registration ${i+1}: ${JSON.stringify(planned)}`);assert.equal(planned.command.shopId,h.nextid);
-   const binding={worldId:before.worldId,streetId:before.streetId,shopId:planned.command.shopId,ownerName:planned.command.ownerName};
-   const credential=await createOwnerCredentialRecord({newSource:source.newSource,binding,password:'pw_'+i});
-   const result=executeMemoryCommand({repository,streetModule,command:planned.command});assert.equal(result.ok,true,JSON.stringify(result.details));
-   assert.deepEqual(result.world.shops.slice(0,-1),before.shops);assert.equal(result.world.shops.length,i+1);
-   credentials=[...credentials,credential];proof=appendReviewedWorldHistory({proof,before,command:planned.command,result,...p});
-   if(i>=48){
-     assert.equal(streetModule.readReviewedLifecycleHeader(result.world).nextid,101+i);
-     save(result.world);
-   }
- }
- const full=repository.read(),fullWire=encodeMemorySnapshot(full),fullGeneration=generation;
- assert.equal(full.shops.length,50);assert.equal(streetModule.readReviewedLifecycleHeader(full).nextid,150);
- assert.equal(plan(full,50).code,'REGISTRATION_CAPACITY_FULL');
- // The Core refuses a forged 51st registration even if admission is bypassed.
- const overflow={kind:'register-owner',expectedRevision:full.revision,shopId:150,ownerName:bodyFor(full,50).ownerName,shopName:bodyFor(full,50).shopName,icon:3,sourceIpToken:checkpointStore.accountAddressToken({worldId:full.worldId,streetId:full.streetId,ip:'192.0.2.60'}),observedAtSeconds:1003050};
- assert.equal(executeMemoryCommand({repository,streetModule,command:overflow}).ok,false);
- assert.equal(encodeMemorySnapshot(repository.read()),fullWire);
- const loadedFull=openStore(policy()).loadCommittedAccountState();
- assert.equal(loadedFull.generation,fullGeneration);assert.equal(encodeMemorySnapshot(loadedFull.world),fullWire);
- assert.deepEqual(loadedFull.ownerCredentials,credentials);assert.deepEqual(loadedFull.ownerDirectory,records);
  // Real save adapter and HMAC are exercised above; this test is controlled
  // core/private-planner publication, not the still-guarded account publisher.
 });
