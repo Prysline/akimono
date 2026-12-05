@@ -126,12 +126,14 @@
 <div data-account-page="lord"><h3 class="section-title">● 領主邸</h3><button id="account-owner-lord-open" type="button" disabled>領主情報</button>
 <section id="account-owner-lord-panel" hidden aria-live="polite"></section></div>
 <div data-account-page="procedures"><h3 class="section-title">● 各種手續</h3>
+<div class="account-procedure-native"><h4>密碼修改</h4>
 <form id="account-password" method="post" class="inline-form">
 <label>新密碼 <input name="password" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
 <label>再次輸入新密碼 <input name="confirmation" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
 <button type="submit" disabled>變更密碼</button>
 </form>
-<p class="muted">變更成功後須重新登入。其他手續尚未接線。</p></div>
+<p class="muted">變更成功後須重新登入。</p></div>
+<div class="account-procedure-unavailable" aria-label="未開放手續"><p class="muted">以下原版手續尚未接線：</p><p>評論修改</p><p>店長頭像修改</p><p>店鋪名稱修改</p><p>店長名稱修改</p><p>重新開店</p><p>關閉店鋪（刪除帳號）</p></div></div>
 <div data-account-page="sweep"><section id="account-sweep-section" hidden>
 <h3>● 掃除</h3>
 <p id="account-sweep-advice"></p>

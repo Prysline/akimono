@@ -120,7 +120,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);}
+ if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
  paintAccountNavigation();
 }).catch(()=>{});
 let sceneCommerce=null;
@@ -1045,7 +1045,7 @@ function renderWarehouseCommerce(commerce){
  if(commerce.showcase)renderAccountShelves(shelves,commerce);
  renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
- if(b)renderAccountBalance(balance,b);
+ if(b){if(approvedScene)renderNativeAccountBalance(balance,commerce);else renderAccountBalance(balance,b);}
  renderAccountScene(commerce);
 }
 function renderAccountShelves(parent,commerce){
@@ -1107,6 +1107,40 @@ function renderAccountBalance(parent,b){
   if(b.guildFee!==null)rows.push(['公會會費（決算時徵收）',moneyText(b.guildFee.amount)+'／銷售額 '+b.guildFee.ratePercent+'%']);
  }
  tableRows(parent,['項目','資料'],rows);
+}
+
+ // Source balance.html, original compact identity and paired ledger table.
+ // Render only the already validated commerce projection; no local ledger or graph calculation.
+function renderNativeAccountBalance(parent,commerce){
+ const b=commerce.balance,full=b.source==='r4-frozen-inc-info-owner.v1';
+ const table=element('table');table.className='account-native-balance';table.setAttribute('aria-label','店舖情報');
+ const title=element('tr'),name=element('th',(full?'RANK '+b.rankPosition+' ： ':'')+commerce.shop.shopName);
+ name.colSpan=4;name.className='account-balance-name';title.append(name);table.append(title);
+ const pair=(left,right=null)=>{
+  const row=element('tr');
+  const add=([key,value])=>{const label=element('th',key);label.setAttribute('scope','row');row.append(label,element('td',value));};
+  add(left);if(right)add(right);else row.lastChild.colSpan=3;
+  table.append(row);
+ };
+ const fee=['本期維持費',moneyText(b.accruedMaintenance)+' + '+moneyText(b.shelfMaintenance)];
+ const job=['職業',b.jobName],dignity=['爵位',b.dignityName+'（'+b.dignity+' pt）'];
+ pair(dignity,job);
+ if(full)pair(['點數',String(b.point)],['資金',moneyText(commerce.shop.money)]);
+ else pair(['資金',moneyText(commerce.shop.money)]);
+ pair(['擁有時間',commerce.ownerClock.label],['創業',b.foundedLabel]);
+ if(full){
+  pair(['人氣（來源數值）',String(b.rank)],['垃圾（來源數值）',String(b.garbage)]);
+  if(b.mobile){pair(['本期銷售額',moneyText(b.salesToday)],['本期支出',moneyText(b.payToday)]);pair(fee);parent.append(table);return;}
+  pair(['本期銷售額',moneyText(b.salesToday)],['前期銷售額',moneyText(b.salesYesterday)]);
+  pair(['本期支出',moneyText(b.payToday)],['前期支出',moneyText(b.payYesterday)]);
+ }
+ pair(fee,['前期維持費',moneyText(b.previousMaintenance)]);
+ if(full)pair(['本期販售稅',moneyText(b.taxToday)],['前期販售稅',moneyText(b.previousTax)]);
+ else pair(['前期販售稅',moneyText(b.previousTax)]);
+ pair(['基本販售稅率',b.baseTaxRate+'%'+b.taxModeLabel],['熟練度合計',b.totalExperiencePercent+'%']);
+ pair(['優勝次數',b.rankingCount+' 次']);
+ if(full&&b.guildFee!==null)pair(['公會會費（決算時徵收）',moneyText(b.guildFee.amount)+'／銷售額 '+b.guildFee.ratePercent+'%']);
+ parent.append(table);
 }
 
 function ownerView(shop,offer,clock){

@@ -410,6 +410,38 @@ try{
   await ownerNav(page,'self','account-shelves');assert.equal(await page.locator('#account-shelves').isVisible(),true);assert.equal(await page.locator('#account-warehouse').isVisible(),false);
   await ownerNav(page,'self','account-balance');assert.equal(await page.locator('#account-balance').isVisible(),true);assert.equal(await page.locator('#account-shelves').isVisible(),false);
   assert.ok((await page.locator('#account-balance-rows').innerText()).includes(state.balance.jobName));
+  const balanceTable=page.locator('.account-native-balance');
+  assert.equal(await balanceTable.count(),1);
+  assert.ok((await balanceTable.locator('.account-balance-name').innerText()).includes(state.shop.shopName));
+  const balanceValue=async label=>await balanceTable.getByRole('rowheader',{name:label,exact:true}).locator('xpath=following-sibling::td[1]').innerText();
+  assert.equal(await balanceValue('資金'),state.shop.money.toLocaleString('zh-TW')+' G');
+  assert.equal(await balanceValue('擁有時間'),state.ownerClock.label);
+  assert.equal(await balanceValue('職業'),state.balance.jobName);
+  assert.equal(await balanceValue('本期維持費'),state.balance.accruedMaintenance.toLocaleString('zh-TW')+' G + '+state.balance.shelfMaintenance.toLocaleString('zh-TW')+' G');
+  if(ownerInformation){assert.equal(await balanceValue('點數'),String(state.balance.point));assert.equal(await balanceValue('本期銷售額'),state.balance.salesToday.toLocaleString('zh-TW')+' G');}
+  else{assert.equal(await balanceTable.getByRole('rowheader',{name:'點數',exact:true}).count(),0);assert.equal(await balanceTable.getByRole('rowheader',{name:'本期銷售額',exact:true}).count(),0);}
+  for(const img of await page.locator('#account-balance-art img').all())await img.evaluate(x=>x.decode());
+  const captureSelfPage=async name=>{
+   if(!process.env.F122_VISUAL_DIR)return;
+   await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});
+   const original=page.viewportSize(),prefix=ownerInformation?'owner-info':publicMarket?'public-market':'default';
+   for(const [kind,width,height] of [['desktop',1280,900],['mobile',390,844]]){
+    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:join(process.env.F122_VISUAL_DIR,prefix+'-'+kind+'-'+name+'.png'),fullPage:true});
+   }
+   if(original)await page.setViewportSize(original);
+  };
+  await captureSelfPage('balance');
+  const procedurePosts=posts.length;
+  await ownerNav(page,'self','account-password');
+  assert.equal(await page.locator('#account-password').isVisible(),true);
+  assert.equal(await page.locator('#account-balance').isVisible(),false);
+  assert.equal(await page.locator('[data-account-page="procedures"] form').count(),1);
+  assert.equal(await page.locator('.account-procedure-unavailable input,.account-procedure-unavailable button,.account-procedure-unavailable form').count(),0);
+  assert.equal(await page.locator('#account-password input[type="password"]').count(),2);
+  await captureSelfPage('procedures');
+  assert.equal(await status(origin),state.revision);assert.equal(posts.length,procedurePosts);
   assert.equal(await itemRow('禮物卷').count(),1);
   await ownerNav(page,'self','account-warehouse');
   // F45 real category controls on the actually served renderer.

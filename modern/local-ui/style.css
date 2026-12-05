@@ -789,3 +789,19 @@ body[data-account-native="1"] #account-market.account-market-focused>.section-ti
 .account-trade-item{display:inline-flex;align-items:center;gap:4px}
 .account-trade-item img,.account-trade-categories img{flex:none;object-fit:contain;image-rendering:pixelated}
 @media(max-width:600px){.account-trade-controls button,.account-trade-controls select,.account-trade-categories button,.account-trade-item button{min-height:44px}}
+
+/* F153 — source balance/other composition, no simulated ledger or procedures. */
+body[data-account-native="1"] #account-balance,body[data-account-native="1"] [data-account-page="procedures"]{text-align:center}
+body[data-account-native="1"] #account-balance>.section-title,body[data-account-native="1"] [data-account-page="procedures"]>.section-title{background:none;border:0;text-align:center;font-weight:400;margin:10px auto 14px}
+body[data-account-native="1"] #account-balance>.section-title::before,body[data-account-native="1"] [data-account-page="procedures"]>.section-title::before{content:none}
+body[data-account-native="1"] #account-balance-art{justify-content:space-between;width:min(100%,470px);margin:0 auto;padding:0 4px}
+.account-native-balance{width:min(100%,470px);border-spacing:2px;background:#b8ad9d;font-size:14px;margin:0 auto 18px;text-align:left}
+.account-native-balance th,.account-native-balance td{padding:4px 6px;white-space:normal;overflow-wrap:anywhere}
+.account-native-balance th{background:#4D5B42;color:#f2eadd;font-weight:400}
+.account-native-balance td{background:#F0E9DB}
+.account-native-balance .account-balance-name{background:#F0E9DB;color:#302D28;text-align:center;font-weight:600}
+.account-procedure-native,.account-procedure-unavailable{width:min(100%,500px);margin:0 auto}
+.account-procedure-native h4{font-weight:400;margin:10px auto}
+body[data-account-native="1"] .account-procedure-native .inline-form{justify-content:center;flex-wrap:wrap;gap:8px}
+.account-procedure-unavailable p{margin:0;padding:9px 4px;border-top:1px solid #a99d8e}
+@media(max-width:640px){.account-native-balance{font-size:13px;display:block}.account-native-balance tbody{display:block}.account-native-balance tr{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:2px;margin:2px}.account-native-balance .account-balance-name{grid-column:1/-1}.account-procedure-native .inline-form{flex-direction:column}.account-procedure-native input,.account-procedure-native button{min-height:44px;max-width:100%}}
