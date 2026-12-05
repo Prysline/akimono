@@ -1,0 +1,62 @@
+{
+  "sourceHead": "5720198f3eebc65199d31e00dd19653e6e95bcf3",
+  "sourceTree": "c39b507ee4a81116325e452474fd378e3718175e",
+  "previousDetail": "653b56e0fbf549ccd47db9b183d3e7b59407517b",
+  "files": [
+    {
+      "path": "modern/src/original-r4-dragon-owner-detail-view.mjs",
+      "sha": "a44266dcc5683f7dd407329ee303048c977e13e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b47-dragon-owner-detail-identity.test.mjs",
+      "sha": "5fcddf2fdbb82d2e15f76195987619c0d32daa1c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-owner-detail-source.test.mjs",
+      "sha": "ada7266aa6bc2429acbac26e3613ff96254f17a3",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-detail.cgi",
+      "sha": "9a551012de3a3f380288010fe402a14e6ce096c0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-pr.cgi",
+      "sha": "6dd166a653715e3aa24bb303dff399b0299012b1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-owner-detail-probe.pl",
+      "sha": "89002acae03fa7f50e1ecd7943713ab3a5340032",
+      "mode": "100644"
+    }
+  ]
+}
