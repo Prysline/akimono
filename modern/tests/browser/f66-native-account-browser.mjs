@@ -442,6 +442,24 @@ try{
   assert.equal(await page.locator('#account-password input[type="password"]').count(),2);
   await captureSelfPage('procedures');
   assert.equal(await status(origin),state.revision);assert.equal(posts.length,procedurePosts);
+  const inspectSweep=async label=>{
+   assert.ok(state.sweep,'reviewed owner sweep projection');
+   const readOnlyPosts=posts.length;
+   await ownerNav(page,'self','account-sweep-section');
+   assert.equal(await page.locator('#account-sweep-section').isVisible(),true);
+   assert.equal(await page.locator('#account-balance').isVisible(),false);
+   const art=page.locator('#account-sweep-art img');
+   assert.equal(await art.getAttribute('src'),'/assets/image/kao/kaosweep.png');await art.evaluate(x=>x.decode());
+   assert.equal(await page.locator('#account-sweep').isVisible(),state.sweep.canSweep);
+   const options=await page.locator('#account-sweep select[name="preset"] option').evaluateAll(xs=>xs.map(x=>[x.value,x.textContent]));
+   assert.deepEqual(options,[['0','請選擇'],...state.sweep.options.map(x=>[String(x.hours),x.label])]);
+   const advice=await page.locator('#account-sweep-advice').innerText();
+   if(state.sweep.garbageKg===0)assert.ok(advice.includes('沒有明顯的垃圾'));
+   else{assert.ok(advice.includes(String(state.sweep.garbageKg)+' kg'));assert.ok(advice.includes(String(state.sweep.estimatedHours)+' 小時'));}
+   await captureSelfPage(label);
+   assert.equal(await status(origin),state.revision);assert.equal(posts.length,readOnlyPosts);
+  };
+  await inspectSweep('sweep-initial');
   assert.equal(await itemRow('禮物卷').count(),1);
   await ownerNav(page,'self','account-warehouse');
   // F45 real category controls on the actually served renderer.
@@ -509,6 +527,7 @@ try{
   assert.equal(await page.locator('#account-item-detail').innerText(),'');
   assert.equal(result.details.discardedCount,1);assert.equal(result.details.stockAfter,0);
   state=await readCommerce();
+  await inspectSweep('sweep-after-discard');
   stage='live market quote and paid purchase';
   await ownerNav(page,'trade','account-market');
   const offer=state.marketOffers.find(x=>x.itemId===9);
@@ -948,7 +967,7 @@ try{
   assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
   assert.equal(await page.locator('#account-owner-header').isVisible(),false);
   assert.equal(await page.locator('#account-status-shop').textContent(),'');
-  assert.equal(await page.locator('#account-owner-art img,#account-balance-art img,#account-header-job img').count(),0);
+  assert.equal(await page.locator('#account-owner-art img,#account-balance-art img,#account-header-job img,#account-sweep-art img').count(),0);
   assert.equal(await page.locator('#account-shop-events').textContent(),'');
   assert.equal(await page.locator('#account-scene-bags img').count(),0);
   assert.equal(await page.locator('#account-street-lists-open').isVisible(),false);assert.equal(await page.locator('#account-street-lists-panel').isVisible(),false);

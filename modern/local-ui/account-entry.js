@@ -157,6 +157,12 @@ function openAccountSceneDetail(commerce,itemId){
 // Frozen inc-func.cgi GetTagImgKao / GetTagImgJob and inc-info.cgi:
 // these are the original portrait and job assets, not a guessed C-sprite ID.
 function renderAccountIdentityArtwork(commerce){
+ const sweepArt=$('account-sweep-art');
+ if(sweepArt){
+  const available=approvedScene&&mode==='owner'&&Boolean(commerce?.sweep);
+  sweepArt.replaceChildren();sweepArt.hidden=!available;
+  if(available){const img=element('img');img.src='/assets/image/kao/kaosweep.png';img.width=48;img.height=48;img.alt='清潔人員';sweepArt.append(img);}
+ }
  const art=commerce?.ownerArtwork;
  const known=approvedScene&&mode==='owner'&&art&&Number.isSafeInteger(art.icon)&&art.icon>=1&&art.icon<=25&&
   ['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(art.job);
