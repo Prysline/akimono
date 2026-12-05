@@ -137,3 +137,38 @@ test('R4 happy rejects missing source review, NOW order, bad time, missing draws
   }),/unsupported source span/);
   assert.equal(JSON.stringify(source),before);
 });
+
+
+// D86 stable identity only; no actual account asset, time, or disk commit.
+// Oracle executes the original 17-key callbacks; formatter remains its
+// explicit numeric GetMoneyString stub, not final localized source logging.
+import {reviewOriginalSupportEventCallbacks} from '../src/original-b57-support-event-callbacks.mjs';
+import {reviewOriginalInstantEventCallbacks} from '../src/original-instant-event-callbacks.mjs';
+import {reviewOriginalLotoStartfunc} from '../src/original-b58-loto-startfunc.mjs';
+import {reviewOriginalB60HappyEvent} from '../src/original-b60-happy-event-nowfunc.mjs';
+test('D86 stable ID100 ordinary EVENT callback source differential, legacy and external scope denied',()=>{
+ const options={stableSingleSource:true};
+ const source={itemDsl:src.itemDsl,turnSource:src.originalTurnSource,compilerSource:src.originalCompilerSource,
+   readSource:src.originalDataReadSource,compiledCatalog:street.reviewedEventCatalog};
+ const support=reviewOriginalSupportEventCallbacks(source,options);
+ const instant=reviewOriginalInstantEventCallbacks(source,options);
+ const loto=reviewOriginalLotoStartfunc({...source,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},options);
+ const happy=reviewOriginalB60HappyEvent(source,options);
+ const deps={compiledCatalog:street.reviewedEventCatalog,reviewedSeven:seven,turnSource:src.originalTurnSource,readSource:src.originalDataReadSource,
+   reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,reviewedLotoCallbacks:loto,reviewedHappyEvent:happy};
+ const stable=reviewOriginalR4MultiEventFixture(deps,options);
+ assert.throws(()=>reviewOriginalR4MultiEventFixture({...deps,reviewedSupportCallbacks:{...support}},options),/stable ordinary EVENT/);
+ const oracle=JSON.parse(execFileSync('perl',['original-r4-mixed-support-gate-probe.pl','--stable-ordinary'],{cwd:path.join(root,'modern/tests/original-perl'),encoding:'utf8'}));
+ assert.equal(oracle.happyCases.length,4);
+ for(const row of oracle.happyCases){
+   const original=JSON.stringify(row.input);
+   assert.equal(row.input.shop.id,100);assert.equal(row.output.shop.id,100);
+   const got=projectOriginalR4MultiEventFixture({reviewed:stable,...row.input});
+   assert.equal(got.committable,false);
+   for(const key of ['dataReadItems','activeUntilSeconds','shop','logs','randomDrawRanges','drawsUsed'])assert.deepEqual(got[key],row.output[key],row.name+' '+key);
+   assert.throws(()=>projectOriginalR4MultiEventFixture({reviewed,...row.input}),/one real source shop/);
+   assert.throws(()=>projectOriginalR4MultiEventFixture({reviewed:{...stable},...row.input}),/one real source shop/);
+   assert.throws(()=>projectOriginalR4MultiEventFixture({reviewed:stable,...row.input,shop:{...row.input.shop,id:1}}),/one real source shop/);
+   assert.equal(JSON.stringify(row.input),original);
+ }
+});

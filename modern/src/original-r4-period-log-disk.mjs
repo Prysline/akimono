@@ -6,9 +6,10 @@ import {readFile,writeFile,lstat,realpath,rename} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 const pins={log:'0f9143c49d1552233f27754e3937e1cdc2740f0a',period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',dsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
-const reviews=new WeakSet();
+const reviews=new WeakSet(),stableReviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 period log: '+m)};
-export function reviewPeriodLog(sources){
+export function reviewPeriodLog(sources,{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable source log identity');
   for(const [k,sha] of Object.entries(pins)){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
@@ -18,7 +19,7 @@ export function reviewPeriodLog(sources){
     const scale=block.match(/^\s*scale\s+([^\r\n#]+)/m)?.[1]?.trim();
     if(id&&scale)scales[id]=scale;
   }
-  const r=Object.freeze({scales:Object.freeze(scales),committable:false});reviews.add(r);return r;
+  const r=Object.freeze({scales:Object.freeze(scales),committable:false});reviews.add(r);if(stableSingleSource)stableReviews.add(r);return r;
 }
 function check(r){if(!reviews.has(r))fail('source review required')}
 function row(time,mode,id,msg){
@@ -30,7 +31,7 @@ function row(time,mode,id,msg){
  */
 export function projectB50PeriodLogRows({reviewed,shop,town,result,nowSeconds,independentPeriod=false}){
   check(reviewed);
-  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||shop.id!==1||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
+  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop?.id)||shop.id<100||result.shop?.id!==shop.id||!independentPeriod):shop?.id!==1)||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
      (independentPeriod&&(!Number.isSafeInteger(shop.taxtoday)||shop.taxtoday<0||result.town.in!==shop.taxtoday||result.actualCloseEffect||result.dragonLogs!==undefined)))fail('reviewed B50 state required');
   const count=shop.rankingcount+1,p=result.prize,head='本次優勝';
   const scale=reviewed.scales[p.itemId];if(!scale)fail('source prize scale missing');

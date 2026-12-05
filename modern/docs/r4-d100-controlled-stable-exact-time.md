@@ -1,0 +1,7 @@
+# D100 — controlled stable exact-second CAS, history and disk candidate
+
+D99 corrected only the private test directory fixture; exact D80 migration and current restart 1/1, source 39/39, EVENT 13/13, no skips. D96/97/98 full checkout trees confirmed, JS 1533/1533,1533/1533,1535/1535; Perl 2829/2829 each. D97/98 original migration red retained.
+
+Explicit internal opt-in `enableReviewedStableSourceTime` requires stable account and crossing review. Stable sort/EVENT/period reviews and disk log IDs reuse D87/D89; exactSeconds only in this mode; legacy minutes wire remains unchanged. No production entrypoint, HTTP route or server clock policy changed. The controlled registration-to-CAS test exercises 301s normal, 300+1s crossing, exact source replay, forged CAS and history rejection, beforePublish store save, readback and private log ID. Candidate until actual CI succeeds.
+
+Not the production clock admission: D91 request source/locked clock observation and private admission must be wired to the account publisher before enabling live. No rounding, no arbitrary player time/RNG, no multiple authority. Bound 1..3600 remains candidate capacity. No original source edits, no C101 authentication relaxation. D97 offline replays on changed runtime must pass again.
