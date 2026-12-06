@@ -73,3 +73,6 @@ export function projectStreetShopList({reviewed,mode,shops,catalog,viewerId,gues
   const info=ds?[0,index,index,0,0,0]:paginate(page,5,shops.length);
   return {pageInfo:info,itemOptions,shopOptions,groups:groups.slice(info[1],info[2]+1).filter(s=>s.status).map(({status,rows,...s})=>({...s,rows:rows.map(r=>withLink(r,info[0]))})),committable:false};
 }
+
+// Reuse the original pagination for the guild detail source projector.
+export {paginate as paginateStreetSource};

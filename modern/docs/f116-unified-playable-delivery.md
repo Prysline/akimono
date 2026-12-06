@@ -288,3 +288,6 @@ Complete D155 registration lineage, multi-shop replay/retained authenticated pre
 
 ### F159：拒絕登入後的明確安全復原提示
 C169 原始 47532495240/job145712574625 舊密碼 401 後第二次 fill 因表單隱藏/disabled 逾時。F157/F158 mutate 的明確拒絕分支刻意 mode=unknown、revision=null、hideOwner，保留原安全保護；既有 account-refresh 可重新讀取 status/commerce，只有真 guest 確認才重新啟用登入。F159 只補 OWNER_LOGIN_DENIED 提示指引；native F66 原十 POST 證據保留，追加真錯密碼 401、無狀態變更/秘密清除、顯式 refresh 無 POST、真正確密碼登入與資產保持、登出。新候選原始 CI 待核；不是 C169 重啟案例已通過，仍需 C/D 核對及獨立重驗。
+
+### F160：B52/B53/B55 經 D172 來源選收
+D172 exact e2fef417f65c26d43ef3ebd45e1d118522074c0f tree 08468e725aa87ca22077855fd4e84b75ae2d5578 原始 run47532295426/job145711964116 source 31/31＋street list 3/3，全非 pass 0；F159 actual tree 51 pins：15 same、35 absent、1 divergent（與 D 原 c85c71f… 完全一致，僅增加同一 paginate export）。F160 增量選收缺件與窄 alias、精確 manifest 及同一 focused job，F 自身 CI 待核。公會/街道選單、命令表單、明細、掲示板/WIS 來源可用；不增加正式 HTTP、共同資料 publisher 或 owner scope，不選 D171 V3 或 D96 遷移，不能將受控 source 視為已完成遊戲功能。
