@@ -30,8 +30,10 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
+ if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
+  fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
  let accounts,bindings,initializer,sessions,coordinator,resolver;
@@ -51,7 +53,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
   initializer=createReservedStreetInitializer({
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
-   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,
+   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,enableManagedMultiOwnerLifecycle,
    managedRegistration:{
     authorizeIntent:args=>coordinator.authorizeIntent(args),
     readClientContext:request=>{
