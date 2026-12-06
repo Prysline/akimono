@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {reviewDwarfDelivery,projectDwarfDelivery,parseDwarfDelivery} from '../src/original-r4-dwarf-delivery.mjs';
+import {reviewDwarfDelivery,projectDwarfDelivery,projectDwarfNoticeSend,parseDwarfDelivery} from '../src/original-r4-dwarf-delivery.mjs';
 import {parseLetterBox} from '../src/original-r4-letter-box.mjs';
 const cwd=new URL('./original-perl/',import.meta.url);
 const read=p=>readFileSync(new URL(p,cwd),'utf8');
@@ -25,7 +25,7 @@ sub GetTagImgKao {''}
 sub OutError {die "SOURCE_REFUSAL:$_[0]"}
 sub Lock {}
 sub CoLock {}
-sub CoDataCA {push @trace,'common-commit'}
+sub CoDataCA {push @trace,'common-commit'; rename GetPath($COTEMP_DIR,$BOX_FILE),GetPath($COMMON_DIR,$BOX_FILE) or die $!}
 sub CoUnLock {push @trace,'common-unlock'}
 sub DataRead {}
 sub CheckUserPass {}
@@ -44,8 +44,16 @@ if($mode eq 'new'){
 }else{
  %Q=(mode=>'plus',ng=>($mode eq 'reject'?1:0),map{('act_'.$_=>1)}@{$c->{numbers}});
 }
-my $ok=do './pinned-dwarf.cgi';die "source wrapper $@ $!" unless $ok;
-my $box=GetPath($COTEMP_DIR,$BOX_FILE);
+my $ok=do './pinned-dwarf.cgi';
+if(!$ok){
+ my $error=$@;
+ die "source wrapper $error $!" unless $error=~/SOURCE_REFUSAL:/;
+ print JSON::PP->new->utf8->encode({refused=>JSON::PP::true,error=>$error,
+   liveDwarf=>bytes(GetPath('dwarf')),liveLetter=>bytes(GetPath($COMMON_DIR,$BOX_FILE)),
+   dwarfStaged=>(-e GetPath($TEMP_DIR,'dwarf')?JSON::PP::true:JSON::PP::false),stages=>\@trace});
+ exit 0;
+}
+my $box=GetPath($COMMON_DIR,$BOX_FILE);
 print JSON::PP->new->utf8->encode({shops=>\@DT,dwarfBytes=>bytes(GetPath($TEMP_DIR,'dwarf')),letterBytes=>(-e $box?bytes($box):$in->{letterBytes}),stages=>\@trace});
 `;
 const oracle=input=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify(input),encoding:'utf8'}));
@@ -83,4 +91,30 @@ test('R4 original local parcel empty checkbox submissions preserve stock, write 
  assert.throws(()=>projectDwarfDelivery({reviewed,...base,actorId:101,command:{kind:'receive',numbers:[]}}),/normal mailbox selection/);
  assert.throws(()=>projectDwarfDelivery({reviewed,...current,actorId:100,command:{kind:'reject',numbers:[]}}),/normal mailbox selection/);
  assert.throws(()=>projectDwarfDelivery({reviewed,...current,actorId:101,command:{kind:'delete',numbers:[]}}),/normal mailbox selection/);
+});
+
+test('B58 frozen NoticeDwarf common file is actually published before tax refusal, without dwarf stage',()=>{
+ const x={...base,shops:base.shops.map(s=>({...s,money:s.id===100?99:s.money})),
+   letterBytes:'8,999999,other,100,other,101,old,body,1,other-shop\n',
+   dwarfBytes:'9,827199,100,101,40,1,1200,1,\n',
+   command:{kind:'new',toId:101,itemId:1,count:20,price:50,unit:true,notice:true}};
+ const before=structuredClone(x),o=oracle(x);
+ const a=projectDwarfNoticeSend({reviewed,...x,localize:(key,...args)=>key.replace(/%(\d+)/g,(_,n)=>args[n-1])});
+ assert.equal(o.refused,true);assert.match(o.error,/税金を払うことができません/);
+ assert.deepEqual(o.stages,['letter-stage','common-commit','common-unlock']);
+ assert.equal(o.dwarfStaged,false);assert.equal(o.liveDwarf,x.dwarfBytes);
+ assert.equal(a.refusal,'SOURCE_TAX_CASH');assert.equal(a.letterBytes,o.liveLetter);
+ assert.equal(a.dwarfBytes,o.liveDwarf);assert.deepEqual(a.shops,x.shops);assert.deepEqual(a.stages,o.stages);
+ assert.equal(parseLetterBox(a.letterBytes)[0].fromid,1);assert.equal(parseLetterBox(a.letterBytes)[0].no,9);
+ assert.deepEqual(x,before);
+});
+test('B58 pre-notice invalid stock/price refuses without common publication; exact tax cash succeeds',()=>{
+ const cmd={kind:'new',toId:101,itemId:1,count:20,price:50,unit:true,notice:true};
+ const x={...base,command:{...cmd,price:1}};
+ const o=oracle(x);assert.equal(o.refused,true);assert.deepEqual(o.stages,[]);assert.equal(o.liveLetter,'');
+ assert.throws(()=>projectDwarfNoticeSend({reviewed,...x,localize:k=>k}),/price range or stock/);
+ const y={...base,shops:base.shops.map(s=>({...s,money:s.id===100?100:s.money})),command:cmd};
+ const p=oracle(y),q=projectDwarfNoticeSend({reviewed,...y,localize:(key,...args)=>key.replace(/%(\d+)/g,(_,n)=>args[n-1])});
+ for(const k of ['shops','dwarfBytes','letterBytes','stages'])assert.deepEqual(q[k],p[k],k);
+ assert.equal(q.shops[0].money,0);assert.equal(q.refusal,undefined);
 });
