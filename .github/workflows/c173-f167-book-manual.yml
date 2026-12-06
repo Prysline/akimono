@@ -1,0 +1,53 @@
+name: C173 exact latest F public market book boundary and legal manual
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c173-f167-book-manual.yml'
+      - 'modern/tests/audit/c173-f167-book-manual.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: feabe16283ec813f9f1907bb86fd7ecb3563bf89
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run latest F independent book and manual
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = feabe16283ec813f9f1907bb86fd7ecb3563bf89
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = a7438d584e2dc2782d3e7e57fa21e00ecd5546a6
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c173" "$RUNNER_TEMP/c173-pw"
+          npm install --prefix "$RUNNER_TEMP/c173-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c173-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c173-f167-book-manual.mjs "$RUNNER_TEMP/c173-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c173-pw/player.mjs"
+          C173_TARGET="$PWD/target" C173_VISUAL="$RUNNER_TEMP/c173" node --test "$RUNNER_TEMP/c173-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c173/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c173/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c173-f167-book-manual
+          path: ${{ runner.temp }}/c173/
+          retention-days: 30
