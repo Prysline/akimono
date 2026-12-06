@@ -1218,7 +1218,7 @@ async function exclusive(fn){
 }
 function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
-   code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
+   code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
 async function mutate(call,label){
  const result=await call();clearSecrets();

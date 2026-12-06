@@ -998,6 +998,40 @@ try{
   assert.deepEqual(assetFailures,[],'native UI must not request missing approved artwork');
   for(const path of paths.keys())assert.ok(served.includes(path),path);
   log('ACTUAL_COMMERCE_HTTP',{revision:state.revision,posts:posts.length,positivePrice:offer.price,shelves:state.shop.showcaseCount,staticTransport:'actual-native-candidate-http',formalStaticServing:true,exactFRenderer:true,exactFClient:true,temporaryD98StaticIntake:false,A49OwnerProjectionLive:ownerInformation,committedStreetLists:true,formalPlayerAcceptance:false});
-  await context.close();
+  // F159: explicit fail-closed recovery after a genuinely rejected login.
+   // Retain the original ten-POST commerce proof above, then verify a distinct recovery sequence.
+   stage='F159 explicit recovery after denied login';
+   await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+   const deniedRevision=await status(origin);
+   const rejected=await login(page,origin,'wrong-f56pw',401);
+   assert.equal(rejected.code,'OWNER_LOGIN_DENIED');
+   assert.equal(await page.locator('#account-owner').isVisible(),false);
+   assert.equal(await page.locator('#account-guest').isVisible(),false);
+   assert.equal(await page.locator('#account-login input[name=password]').isDisabled(),true);
+   assert.ok((await page.locator('#account-notice').textContent()).includes('重新讀取帳號狀態'));
+   assert.equal(await status(origin),deniedRevision);
+   await secretFree(page);
+   const deniedPosts=posts.length;
+   await page.locator('#account-refresh').click();
+   await page.locator('#account-guest').waitFor({state:'visible'});
+   await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+   assert.equal(await page.locator('#account-login input[name=password]').isEnabled(),true);
+   assert.equal(posts.length,deniedPosts,'explicit state recovery must not reissue login');
+   assert.equal(await status(origin),deniedRevision);
+   assert.equal((await login(page,origin,'f56old',200)).revision,deniedRevision+1);
+   await page.locator('#account-owner').waitFor({state:'visible'});
+   const recovered=await readCommerce();
+   assert.deepEqual(recovered.shop,state.shop);
+   assert.deepEqual(recovered.warehouse,state.warehouse);
+   assert.deepEqual(recovered.showcase,state.showcase);
+   const recoveredLogout=page.waitForResponse(r=>r.url()===origin+'/api/account/logout'&&r.request().method()==='POST');
+   await page.locator('#account-logout').click();assert.equal((await recoveredLogout).status(),200);
+   await page.locator('#account-guest').waitFor({state:'visible'});
+   await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+   await secretFree(page);
+   assert.deepEqual(posts.slice(10),['login','login','logout'].map(x=>'/api/account/'+x));
+   assert.deepEqual(errors,[]);assert.deepEqual(assetFailures,[]);
+   log('F159_LOGIN_RECOVERY',{deniedRevision,recoveredRevision:recovered.revision,explicitRefresh:true,automaticRetry:false,formalPlayerAcceptance:false});
+   await context.close();
 }catch(e){console.error('F66 stage='+stage+' '+(e.stack??e.message));process.exitCode=1;}
 finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}

@@ -284,3 +284,7 @@ Complete D155 registration lineage, multi-shop replay/retained authenticated pre
 ### F158 — 圖書館原版整頁（施工候選）
 - 原設計 ZIP SHA-256 `7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0`，直接實讀 `library.html` / `library-guide.html`：48px 館員圖、相鄰兩行說明、八章垂直索引、章節內返回及左對齊 PRE。維持既有 `/api/account/library`、真實章節與文字，不帶入預覽 offline.js / 假資料，不新增操作或權威。
 - Native Chromium 既有八章文字、資產 bytes、revision / POST 不變斷言保留，新增桌機／手機索引幾何、圖解碼、章節返回位置與截圖。新 F158 CI、實際截圖目視待回讀，不宣告視覺驗收。街景真實人口／發展／NPC／共同資料仍須核心接線。
+
+
+### F159：拒絕登入後的明確安全復原提示
+C169 原始 47532495240/job145712574625 舊密碼 401 後第二次 fill 因表單隱藏/disabled 逾時。F157/F158 mutate 的明確拒絕分支刻意 mode=unknown、revision=null、hideOwner，保留原安全保護；既有 account-refresh 可重新讀取 status/commerce，只有真 guest 確認才重新啟用登入。F159 只補 OWNER_LOGIN_DENIED 提示指引；native F66 原十 POST 證據保留，追加真錯密碼 401、無狀態變更/秘密清除、顯式 refresh 無 POST、真正確密碼登入與資產保持、登出。新候選原始 CI 待核；不是 C169 重啟案例已通過，仍需 C/D 核對及獨立重驗。
