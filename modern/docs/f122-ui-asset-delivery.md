@@ -137,3 +137,6 @@ C169 原始 47532495240/job145712574625 舊密碼 401 後第二次 fill 因表�
 
 ### F161：訪客圖書館整頁排他與 F158 實物核對
 F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0d415e278647136bae37a61de760ce218ac7f0ae428，CRC clean，128 entries/123 PNG 全解碼。目視三模式 desktop/mobile library index/chapter 共12張：館員、垂直索引及正文可見，但首頁 logo/登入/TOP/其他入口堆疊於圖書館上方，偏離原稿獨立頁。實讀原 ZIP library.html、library-guide.html、library-guide-advanced.html、library-rules.html（原 ZIP 無獨立 library PNG）。F161 native guestPage=library 排他隱藏首頁與市場、保留頂部首頁/註冊導覽及既有安全狀態；離開清除 public library panel 並取消舊 request，返回呈現既有真資料。保留八章正文、真 GET、原斷言、零 POST/revision 變更；新增桌手機排他及首頁返回斷言。歷史窄配對及遊戲規則/資料權威不變。新 CI/截圖待核，不宣告視覺驗收。
+
+### F162：公開新聞及排名獨立頁
+原稿 log.html/log-public.html/log-market.html/log-shop.html 的獨立整頁構圖；native guestPage=news 排除首頁、登入、TOP、其他共享區域，新聞/入賞/排名/爵位/首頁榜單仍走原有真 GET/DTO，離開失效舊 request 並清除新聞 DOM。保留首頁詳細入口、返回首頁、公開/私人範圍、原搜尋/資料/安全文字/交易斷言。增加 native 桌手機排他、爵位截圖、首頁返回及 revision 不變回歸；歷史非 native 配對不要求排他。僅 UI 呈現，不新增資料或遊戲規則。原稿完整分類視覺仍需後續核對；F162 CI 待核。

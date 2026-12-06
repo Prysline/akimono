@@ -35,7 +35,7 @@ function paintOwnerPages(){
  const helper=$('account-shop-help');if(helper)helper.hidden=!separate;
  const guide=$('account-shop-guide');if(guide)guide.disabled=pending||mode!=='owner';
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
- for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&(guestPage==='register'||(guestPage==='library'&&pane.dataset.accountSharedPage!=='library')));
+ for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&(guestPage!=='home'&&!(guestPage==='library'&&pane.dataset.accountSharedPage==='library')));
  paintGuestPage();
  const location=$('account-page-location');
  if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
@@ -45,13 +45,14 @@ function paintGuestPage(){
  const native=approvedScene&&mode==='guest',heading=$('account-guest-heading'),fallback=$('account-default-heading'),home=$('account-guest-home'),newPage=$('account-guest-register'),footer=$('account-source-footer');
  if(heading)heading.hidden=!native;if(fallback)fallback.hidden=native;if(footer)footer.hidden=!native;
  if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
+ const newsPage=$('account-guest-news-page');if(newsPage)newsPage.hidden=approvedScene&&(!native||guestPage!=='news');
  for(const id of ['account-guest-top','account-register-open','account-register-back','account-new-library']){const button=$(id);if(button)button.disabled=pending||mode!=='guest';}
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register','library'].includes(page))return;
- clearSecrets();if(page!=='library')resetAccountLibrary();guestPage=page;paintAccountNavigation();
- const target=$(page==='home'?'account-street-brand':page==='register'?'account-guest-register':'account-library-open');
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news'].includes(page))return;
+ clearSecrets();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();guestPage=page;paintAccountNavigation();
+ const target=$(page==='home'?'account-street-brand':page==='register'?'account-guest-register':page==='news'?'account-guest-news-page':'account-library-open');
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -444,8 +445,17 @@ async function showAccountShopEvents(){
  }
  panel.append(rows);
 }
+// Native public newspaper is a separate page; leaving it invalidates pending reads.
+function resetGuestNews(){
+ if(mode!=='guest')return;
+ newsRequest++;const panel=$('account-guest-news-panel');if(panel){panel.hidden=true;panel.replaceChildren();}
+}
+function enterGuestNews(){
+ if(approvedScene&&mode==='guest'&&guestPage!=='news')selectGuestPage('news');
+}
 async function showNews(topic=false,filters={}){
  if(pending||mode==='unknown'||(topic&&mode!=='owner'))return;
+ enterGuestNews();
  const guest=mode==='guest',id=topic?'account-owner-topic':guest?'account-guest-news':'account-owner-news',panel=$(id+'-panel');
  const request=topic?++topicRequest:++newsRequest;panel.hidden=false;panel.replaceChildren(element('p','讀取新聞…'));
  const v=await api.news({guest,topic,filters});
@@ -481,6 +491,7 @@ async function showNews(topic=false,filters={}){
 }
 async function showNewsAwards(){
  if(pending||mode==='unknown')return;
+ enterGuestNews();
  const guest=mode==='guest',panel=$(guest?'account-guest-news-panel':'account-owner-news-panel'),request=++newsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取入賞榜…'));
  const v=await api.newsAwards({guest});
@@ -501,6 +512,7 @@ async function showNewsAwards(){
 }
 async function showNewsRanking(kind='ranking',page=0,home=false){
  if((pending&&!home)||mode==='unknown'||(home&&(mode!=='guest'||kind!=='top')))return;
+ if(!home)enterGuestNews();
  const guest=mode==='guest',panel=$(home?'account-guest-home-top-panel':guest?'account-guest-news-panel':'account-owner-news-panel'),request=home?++homeRankingRequest:++newsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取榜單…'));
  const v=await api.newsRanking({guest,kind,page});

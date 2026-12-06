@@ -191,6 +191,10 @@ try{
   await emptyRank.getByRole('button',{name:'爵位列表',exact:true}).click();
   await emptyRank.getByRole('heading',{name:dignity.ranking.title,exact:true}).waitFor();
   assert.equal(await emptyRank.locator('tr').count(),7);
+  assert.equal(await page.locator('#account-guest-home').isVisible(),false);
+  assert.equal(await page.locator('#account-street-brand').isVisible(),false);
+  assert.equal(await page.locator('#account-public-market-open').isVisible(),false);
+  await captureGuest('news-dignity-page');
   const dignityImages=await emptyRank.locator('table img').all();
   assert.equal(dignityImages.length,6);
   for(const [i,badge] of dignityImages.entries()){
@@ -201,6 +205,9 @@ try{
     await badge.evaluate(x=>x.decode());
   }
   assert.equal(await status(origin),1);assert.equal(posts.length,0);
+  await page.locator('#account-guest-top').click();
+  assert.equal(await page.locator('#account-guest-news-panel').isVisible(),false);
+  assert.equal(await page.locator('#account-login').isVisible(),true);
   stage='original library guest navigation';
   const libraryStart=await status(origin);
   const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
@@ -804,12 +811,20 @@ try{
    assert.equal(await status(origin),state.revision);
    stage='F92 native guest newspaper no private log';
    const publicNews=await (await fetch(origin+'/api/account/news/public')).json();
-   await visitor.locator('#account-guest-news-open').click();
+   await visitor.locator('#account-guest-heading [data-guest-shortcut="account-guest-news-open"]').click();
    const np=visitor.locator('#account-guest-news-panel');
    await np.getByRole('heading',{name:publicNews.news.title,exact:true}).waitFor();
    assert.equal(await np.locator('.account-news-private').count(),0);
    assert.equal(await np.locator('.account-news-row').count(),publicNews.news.rows.length||1);
    await assertSafeNewsRows(np,publicNews.news);
+    assert.equal(await visitor.locator('#account-guest-home').isVisible(),false);
+    assert.equal(await visitor.locator('#account-login').isVisible(),false);
+    assert.equal(await visitor.locator('#account-guest-home-top-panel').isVisible(),false);
+    assert.equal(await visitor.locator('#account-public-market-open').isVisible(),false);
+    assert.equal(await visitor.locator('#account-guest-top').isVisible(),true);
+    const originalNewsViewport=visitor.viewportSize();
+    for(const [width,height] of [[1280,900],[390,844]]){await visitor.setViewportSize({width,height});assert.equal(await np.isVisible(),true);assert.equal(await visitor.locator('#account-guest-home').isVisible(),false);assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+    if(originalNewsViewport)await visitor.setViewportSize(originalNewsViewport);
    assert.ok(!(await np.innerText()).includes('陳列在展示架'));
    stage='F98 native guest awards';
    const awardResponse=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-awards/public'&&r.request().method()==='GET');
@@ -835,7 +850,11 @@ try{
       for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
       assert.equal(await status(origin),state.revision);
     }
-   stage='F94 native guest lord fiscal and military read';
+   await visitor.locator('#account-guest-top').click();
+    assert.equal(await np.isVisible(),false);assert.equal(await np.locator('.account-news-row').count(),0);
+    assert.equal(await visitor.locator('#account-login').isVisible(),true);
+    assert.equal(await status(origin),state.revision);
+    stage='F94 native guest lord fiscal and military read';
    const guestLord=await (await fetch(origin+'/api/account/lord/public')).json();
    assert.equal(guestLord.revision,state.revision);assert.equal(guestLord.officeAvailable,false);
    await visitor.locator('#account-guest-lord-open').click();
