@@ -12,6 +12,10 @@ import {createPlatformService} from '../../src/platform/platform-service.mjs';
 import {startPlatformHttp} from '../../src/platform/platform-http.mjs';
 
 const publicOrigin='https://platform.example.test';
+// Test-only explicit pairing selection. The existing D173 workflow keeps
+// every original assertion; the independently pinned D176 job requires WIS.
+const wisPairing=process.env.E_TEST_V3_WIS==='d176';
+if(process.env.E_TEST_V3_WIS!==undefined&&!wisPairing)throw Error('unknown E V3 WIS pairing');
 const streets=[{operatingStreetId:'street-a'},{operatingStreetId:'street-b'}];
 const namespaces=root=>Object.fromEntries(['master','binding','metadata','worldRoot'].map((k,i)=>[
  k==='worldRoot'?k:k+'Directory',join(root,['masters','bindings','streets','worlds'][i])
@@ -133,6 +137,42 @@ if(process.argv[2]==='--worker'){
   const read=await owner(i,'/commerce');assert.equal(read.status,200);assert.equal(read.body.shop.id,100+i);assert.equal(read.body.mutationsReviewed,false);
  }
  assert.equal((await owner(0,'/commerce',undefined,1)).status,401);
+ let otherCookie;
+ async function wisMenu(i,street=0,cookie=ownerCookies[i]){
+  const before=await schedule(streets[street]);
+  return owner(i,'/wis/menu',{expectedRevision:before.worldRevision},street,cookie);
+ }
+ async function expectEmpty(i,street=0,cookie=ownerCookies[i]){
+  const before=await schedule(streets[street]),empty=await wisMenu(i,street,cookie);
+  assert.equal(empty.status,200,JSON.stringify(empty.body));assert.equal(empty.body.code,'WIS_EMPTY');
+  assert.equal(empty.body.details.mailboxPresent,false);sameSchedule(await schedule(streets[street]),before);
+ }
+ async function sendWis(recipientId,message){
+  const before=await schedule(a),sent=await owner(0,'/wis/send',{expectedRevision:before.worldRevision,command:{kind:'send-wis',recipientId,message}});
+  assert.equal(sent.status,200,JSON.stringify(sent.body));assert.equal(sent.body.code,'COMMITTED');
+  assert.equal(sent.body.details.suppressMenu,true);
+  const after=await schedule(a);assert.equal(after.worldRevision,before.worldRevision+1);assert.equal(after.generation,before.generation+1);
+ }
+ if(wisPairing){
+  const form=await owner(0,'/wis/form');assert.equal(form.status,200);assert.equal(form.body.submissionAvailable,true);
+  assert.deepEqual(form.body.form.recipientOptions.map(x=>x.value),[-1,100,101,102]);
+  const loginB=await owner(0,'/login',{ownerName:'owner0',password:'pw_0'},1,'');
+  assert.equal(loginB.status,200,JSON.stringify(loginB.body));assert.ok(loginB.cookie);otherCookie=loginB.cookie;
+  const bForm=await owner(0,'/wis/form',undefined,1,otherCookie);assert.equal(bForm.status,200);
+  assert.deepEqual(bForm.body.form.recipientOptions.map(x=>x.value),[-1,100]);
+  const beforeB=await schedule(b);
+  await sendWis(100,'same numeric id stays in street A');
+  await sendWis(101,'first unread');
+  await sendWis(101,'<木> & latest unread');
+  const stableA=await schedule(a);
+  assert.equal((await owner(0,'/wis/form',undefined,0,masterCookies[0])).status,401);
+  assert.equal((await owner(0,'/wis/form',undefined,1,ownerCookies[0])).status,401);
+  assert.equal((await owner(0,'/wis/menu',{expectedRevision:stableA.worldRevision,shopId:101})).status,400);
+  assert.equal((await owner(0,'/wis/send',{expectedRevision:stableA.worldRevision-1,command:{kind:'send-wis',recipientId:101,message:'stale'}})).status,409);
+  sameSchedule(await schedule(a),stableA);
+  await expectEmpty(2);await expectEmpty(0,1,otherCookie);
+  sameSchedule(await schedule(b),beforeB);
+ }
  const beforeRestart=await Promise.all(streets.map(schedule));
  const masterBytes=await readFile(join(root,'masters','master-accounts.json')),bindingBytes=await readFile(join(root,'bindings','shop-bindings.json'));
  const firstPid=p.pid;await p.close();p=await start('open');
@@ -150,6 +190,28 @@ if(process.argv[2]==='--worker'){
   assert.equal((await owner(i,'/commerce')).body.shop.id,100+i);
  }
  assert.deepEqual((await master(0,'/shop/reconcile',b)).body,rb.body);
+ if(wisPairing){
+  assert.equal((await owner(0,'/wis/form',undefined,1,otherCookie)).status,401);
+  const freshB=await owner(0,'/login',{ownerName:'owner0',password:'pw_0'},1,'');
+  assert.equal(freshB.status,200);assert.ok(freshB.cookie);otherCookie=freshB.cookie;
+  await expectEmpty(0,1,otherCookie);await expectEmpty(2);
+  const beforeA=await schedule(a),beforeB=await schedule(b);
+  const peer=await wisMenu(1);
+  assert.equal(peer.status,200,JSON.stringify(peer.body));
+  assert.deepEqual(peer.body.details,{shopId:101,mailboxPresent:true,display:{kind:'wis',sender:'owner0',text:'<木> & latest unread'}});
+  await expectEmpty(1);
+  const own=await wisMenu(0);
+  assert.equal(own.status,200,JSON.stringify(own.body));
+  assert.deepEqual(own.body.details,{shopId:100,mailboxPresent:true,display:{kind:'wis',sender:'owner0',text:'same numeric id stays in street A'}});
+  await expectEmpty(0);
+  const cleared=await schedule(a);assert.equal(cleared.worldRevision,beforeA.worldRevision+2);assert.equal(cleared.generation,beforeA.generation+2);
+  sameSchedule(await schedule(b),beforeB);
+  for(let i=0;i<3;i++)assert.deepEqual((await master(i,'/shop/reconcile',a)).body,bindings[i]);
+  assert.deepEqual((await master(0,'/shop/reconcile',b)).body,rb.body);
+  assert.deepEqual(await readFile(join(root,'masters','master-accounts.json')),masterBytes);
+  assert.deepEqual(await readFile(join(root,'bindings','shop-bindings.json')),bindingBytes);
+  t.diagnostic('E_D176_WIS_PAIRING: actual E master admission, D owner sessions, same-id cross-street isolation, unread overwrite and consumption after fresh OS process, unchanged E ledgers');
+ }
  await p.close();
  t.diagnostic('E master HTTP, actual distinct loopback socket IPs, D V3 owner HTTP, two worlds, three same-street shops, committed binding/reconciliation and OS restart; controlled native CI, not production TLS or human acceptance');
 });

@@ -1,0 +1,59 @@
+name: E managed V3 WIS controlled process pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-v3-process.mjs'
+      - '.github/workflows/e-managed-v3-wis-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  d176-e-v3-wis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 303c6812078c78d12abe44c109d92333a15a55c2
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact E and D176 pairing and overlay only E platform
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 303c6812078c78d12abe44c109d92333a15a55c2
+          test "$(git -C d-core rev-parse HEAD^{tree})" = c274d978c0024da164c88c87e9900792dcdc37c4
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 3a37fe8a5bbd0d5b4eb282a75279338c512473d8
+          test "$(git -C d-core hash-object modern/src/r4-account-world-publisher.mjs)" = 67c0e72f409b9a079017d55d587810ea4e011a6a
+          test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test "$(git -C d-core hash-object modern/src/r4-reviewed-wis-subdata.mjs)" = d164b2ddf71854d6e133f1fb8f44888613d4b829
+          test "$(git -C d-core hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3fba2fcd0e9054cd5b00d75a665cbf66cd9dd627
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v3-process.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D V3 and WIS plus E actual process integration
+        env:
+          E_TEST_V3_WIS: d176
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d171-managed-multi-owner.test.mjs modern/tests/d176-native-wis-subdata.test.mjs modern/tests/platform/e-managed-v3-process.mjs | tee "$RUNNER_TEMP/e-v3.tap"
+          for summary in '# tests 3' '# pass 3' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-v3.tap")" = 1
+          done
+          test "$(grep -c '^# E_D176_WIS_PAIRING:' "$RUNNER_TEMP/e-v3.tap")" = 1
+          git diff --exit-code HEAD --
