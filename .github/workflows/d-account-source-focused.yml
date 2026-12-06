@@ -861,3 +861,34 @@ jobs:
       - name: Preserve native street list behavior with the new export
         working-directory: modern
         run: node --test tests/r4-street-shop-list-source.test.mjs
+
+  lord-dragon-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and B43 B47 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/d174-lord-dragon-source-closure.json','utf8'));
+          if(m.files.length!==24)throw Error('24 unique pins required');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          NODE
+      - name: Original B43 full-street lord effects and B47 private dragon identity differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b43-account-lord-office-effect.test.mjs tests/b47-dragon-owner-detail-identity.test.mjs tests/r4-dragon-owner-detail-source.test.mjs | tee "$RUNNER_TEMP/lord-dragon.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/lord-dragon.tap")" = 1
+          done
