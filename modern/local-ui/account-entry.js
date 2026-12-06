@@ -9,7 +9,9 @@ const $=id=>document.getElementById(id);
 const login=$('account-login'),registration=$('account-register'),password=$('account-password');
 const sweep=$('account-sweep');
 let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
-const notice=message=>$('account-notice').textContent=message;
+let recoveryNeeded=false;
+const notice=(message,quiet=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';};
+function requestAccountRecovery(){recoveryNeeded=true;const b=$('account-refresh');if(b)b.hidden=false;}
 function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
@@ -35,7 +37,7 @@ function paintOwnerPages(){
  const helper=$('account-shop-help');if(helper)helper.hidden=!separate;
  const guide=$('account-shop-guide');if(guide)guide.disabled=pending||mode!=='owner';
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
- for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&(guestPage!=='home'&&!(guestPage==='library'&&pane.dataset.accountSharedPage==='library')));
+ for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&pane.dataset.accountSharedPage!==guestPage);
  paintGuestPage();
  const location=$('account-page-location');
  if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
@@ -45,14 +47,20 @@ function paintGuestPage(){
  const native=approvedScene&&mode==='guest',heading=$('account-guest-heading'),fallback=$('account-default-heading'),home=$('account-guest-home'),newPage=$('account-guest-register'),footer=$('account-source-footer');
  if(heading)heading.hidden=!native;if(fallback)fallback.hidden=native;if(footer)footer.hidden=!native;
  if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
- const newsPage=$('account-guest-news-page');if(newsPage)newsPage.hidden=approvedScene&&(!native||guestPage!=='news');
+ for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
+ const streetMenu=$('account-guest-directory-open');if(streetMenu)streetMenu.disabled=!native||pending;
+ const marketLink=$('account-guest-market-open');if(marketLink){marketLink.hidden=!native;marketLink.disabled=!native||pending||$('account-public-market-open').disabled;}
  for(const id of ['account-guest-top','account-register-open','account-register-back','account-new-library']){const button=$(id);if(button)button.disabled=pending||mode!=='guest';}
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news'].includes(page))return;
- clearSecrets();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();guestPage=page;paintAccountNavigation();
- const target=$(page==='home'?'account-street-brand':page==='register'?'account-guest-register':page==='news'?'account-guest-news-page':'account-library-open');
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','market'].includes(page))return;
+ clearSecrets();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
+ if(page!=='streets'){streetListsRequest++;const p=$('account-guest-street-lists-panel');p.hidden=true;p.replaceChildren();}
+ if(page!=='lord'){lordRequest++;const p=$('account-guest-lord-panel');p.hidden=true;p.replaceChildren();}
+ if(page!=='market'){publicMarketRequest++;const p=$('account-public-market-panel');p.hidden=true;p.replaceChildren();}
+ guestPage=page;paintAccountNavigation();
+ const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',market:'account-public-market-panel'})[page]);
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -100,10 +108,12 @@ $('account-submenu')?.addEventListener('click',e=>{
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
 $('account-shop-guide')?.addEventListener('click',()=>goAccountTarget('account-library-open'));
 $('account-guest-top')?.addEventListener('click',()=>selectGuestPage('home'));
+$('account-guest-directory-open')?.addEventListener('click',()=>selectGuestPage('directory'));
+$('account-guest-market-open')?.addEventListener('click',()=>goAccountTarget('account-public-market-open'));
 $('account-register-open')?.addEventListener('click',()=>selectGuestPage('register'));
 $('account-register-back')?.addEventListener('click',()=>selectGuestPage('home'));
 $('account-new-library')?.addEventListener('click',()=>{selectGuestPage('home');goAccountTarget('account-library-open');});
-$('account-guest-heading')?.addEventListener('click',event=>{const button=event.target.closest('[data-guest-shortcut]');if(!button||button.disabled)return;selectGuestPage('home');goAccountTarget(button.dataset.guestShortcut);});
+$('account-guest-heading')?.addEventListener('click',event=>{const button=event.target.closest('[data-guest-shortcut]');if(!button||button.disabled)return;goAccountTarget(button.dataset.guestShortcut);});
 $('account-scene-stock')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
 $('account-use-open')?.addEventListener('click',()=>goAccountTarget('account-use'));
 $('account-use-back')?.addEventListener('click',()=>goAccountTarget('account-warehouse'));
@@ -226,7 +236,7 @@ function paint(){
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
- $('account-refresh').disabled=pending;
+ $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
  for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
@@ -276,12 +286,13 @@ async function showAccountLibrary(id=null){
 let publicMarketRequest=0;
 async function showPublicMarket(page=0){
  if(pending||mode==='unknown')return;
+ if(approvedScene&&mode==='guest'&&guestPage!=='market')selectGuestPage('market');
  const panel=$('account-public-market-panel'),request=++publicMarketRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取市場…'));
  const v=await api.wholesaleMarket(page);
  if(request!==publicMarketRequest)return;
  panel.replaceChildren(element('h3','● 市場'));
- if(v.kind!=='ok'||v.revision!==revision||v.guest!==(mode==='guest')){panel.append(element('p','市場狀態未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision||v.guest!==(mode==='guest')){panel.append(element('p','市場狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const nav=()=>{const n=element('div');const link=(text,index,disabled=false)=>{if(disabled){n.append(element('span',text+' '));return;}const b=element('button',text);b.type='button';b.addEventListener('click',()=>void showPublicMarket(index));n.append(b);};
   link('≪',0);link('＜',v.page-1,v.page===0);for(const index of v.pageNumbers)link(index===v.page?'['+(index+1)+']':String(index+1),index,index===v.page);link('＞',v.page+1,v.page===v.pageMax);link('≫',v.pageMax);return n;};
  if(v.pageNumbers.length)panel.append(nav());
@@ -299,13 +310,14 @@ let streetListsRequest=0,palaceRequest=0,armyRequest=0,newsRequest=0,topicReques
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
+ if(mode==='guest'&&approvedScene&&guestPage!=='streets')selectGuestPage('streets');
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取商店街…'));
  const v=await api.streetLists({guest,filters});
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
- if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.shopId!==ownerId)){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.shopId!==ownerId)){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const native=!guest&&approvedScene;
  const controls=native?element('div'):panel;
  if(native){controls.className='account-trade-controls';panel.append(controls);}
@@ -355,13 +367,14 @@ async function showStreetLists(byShop=false,filters={}){
 async function showMarketSurvey(filters={}){
  if(pending||mode==='unknown')return;
  const guest=mode==='guest',separate=!guest&&approvedScene;
+ if(guest&&approvedScene&&guestPage!=='streets')selectGuestPage('streets');
  const panel=$(guest?'account-guest-street-lists-panel':separate?'account-survey-panel':'account-street-lists-panel');if(!panel)return;
  if(separate)selectOwnerPage('survey');
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取市場相場…'));
  const v=await api.marketSurvey({guest,filters});
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
- if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','相場狀態未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','相場狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3','●'+v.title));
  const controls=separate?element('div'):panel;
  if(separate){controls.className='account-trade-controls';panel.append(controls);}
@@ -460,7 +473,7 @@ async function showNews(topic=false,filters={}){
  const request=topic?++topicRequest:++newsRequest;panel.hidden=false;panel.replaceChildren(element('p','讀取新聞…'));
  const v=await api.news({guest,topic,filters});
  if(request!==(topic?topicRequest:newsRequest)||mode!==(guest?'guest':'owner'))return;
- if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','新聞狀態未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','新聞狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3',v.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
  if(!topic){button(panel,'入賞列表',()=>void showNewsAwards());button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
@@ -496,7 +509,7 @@ async function showNewsAwards(){
  panel.hidden=false;panel.replaceChildren(element('p','讀取入賞榜…'));
  const v=await api.newsAwards({guest});
  if(request!==newsRequest||mode!==(guest?'guest':'owner'))return;
- if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','入賞榜未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','入賞榜未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3',v.title));
  const back=element('button','新聞');back.type='button';back.addEventListener('click',()=>void showNews());panel.append(back);
  const rows=v.rows.map(r=>{
@@ -517,7 +530,7 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
  panel.hidden=false;panel.replaceChildren(element('p','讀取榜單…'));
  const v=await api.newsRanking({guest,kind,page});
  if(request!==(home?homeRankingRequest:newsRequest)||mode!==(guest?'guest':'owner'))return;
- if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.ownerInfo.shopId!==ownerId)){panel.replaceChildren(element('p','榜單未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.ownerInfo.shopId!==ownerId)){panel.replaceChildren(element('p','榜單未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const a=v.ranking;
  panel.replaceChildren(element('h3',a.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);};
@@ -570,15 +583,19 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
   }else wealth.textContent=r.wealth.text;
   return [score,portrait,job,shop,r.salesTodayText,wealth,r.experiencePercent+'%',products];
  }));
- if(a.detailLink)button(panel,'詳細',()=>void showNewsRanking('ranking'));
+ if(a.detailLink){
+  if(home&&approvedScene){const heading=panel.querySelector('h3'),detail=element('button','詳細');detail.type='button';detail.className='text-link account-home-ranking-detail';detail.addEventListener('click',()=>void showNewsRanking('ranking'));const line=element('div');line.className='account-home-ranking-title';heading.before(line);line.append(heading,document.createTextNode('：'),detail);}
+  else button(panel,'詳細',()=>void showNewsRanking('ranking'));
+ }
  paint();
 }
 async function showLord(){
  if(pending||mode==='unknown')return;
+ if(approvedScene&&mode==='guest'&&guestPage!=='lord')selectGuestPage('lord');
  const guest=mode==='guest',panel=$(guest?'account-guest-lord-panel':'account-owner-lord-panel'),request=++lordRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取領主情報…'));
  const v=await api.lord({guest});if(request!==lordRequest||mode!==(guest?'guest':'owner'))return;
- if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','領主情報未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','領主情報未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3','●領主情報'));
  const l=v.leader,f=v.fiscal,m=v.military;
  const portrait=element('img');portrait.src='/assets/image/kao/kaobal.png';portrait.width=48;portrait.height=48;portrait.alt=l.name;
@@ -600,7 +617,7 @@ async function showArmy(){
  if(request!==armyRequest||mode!=='owner'||revision!==expectedRevision||ownerId!==expectedOwner)return;
  panel.replaceChildren(element('h3','●傭兵所'));
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){
-  panel.append(element('p','傭兵所狀態未能確認，請重新讀取。'));return;
+  panel.append(element('p','傭兵所狀態未能確認，請重新讀取。'));requestAccountRecovery();return;
  }
  const guide=element('p'),portrait=element('img');
  portrait.src='/assets/image/kao/kaoarmy.png';portrait.width=48;portrait.height=48;portrait.alt='嚮導';
@@ -621,7 +638,7 @@ async function showPalace(){
  const v=await api.palace();
  if(request!==palaceRequest||mode!=='owner')return;
  panel.replaceChildren(element('h3','●宮殿'));
- if(v.kind!=='ok'||v.revision!==revision){panel.append(element('p','宮殿狀態未能確認，請重新讀取。'));return;}
+ if(v.kind!=='ok'||v.revision!==revision){panel.append(element('p','宮殿狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  if(!v.canMeet){panel.append(element('p',v.shopName+'的'+v.ownerName+'，國王陛下目前無法接見您。請再提升經營能力後前來。'));return;}
  panel.append(element('p',v.mission.message),element('p',v.mission.item.name+' '+v.mission.count+v.mission.item.scale),element('p','持有：'+v.mission.owned+v.mission.item.scale),element('p','使命提交尚未開放。'));
 }
@@ -676,7 +693,7 @@ function marketReturn(text,action){
  const button=element('button',text);button.type='button';button.className='text-link';button.addEventListener('click',action);return button;
 }
 function marketBuyForm(row,o,native=false){
- if(o.formInvalid){row.append(element('p','進貨表單來源無法確認，請重新讀取。'));return;}
+ if(o.formInvalid){row.append(element('p','進貨表單來源無法確認，請重新讀取。'));requestAccountRecovery();return;}
  if(!o.canBuy||o.price===null||o.shelf===null||o.form?.available===false){
   row.append(element('p',o.form?.reason??o.reason??'目前無法購買'));return;
  }
@@ -1213,7 +1230,7 @@ function hideOwner(){
 }
 async function refresh(message=''){
  const previousOwner=ownerId,previousPage=accountPage;
- mode='unknown';revision=null;hideOwner();resetAccountLibrary();paint();
+ recoveryNeeded=false;mode='unknown';revision=null;hideOwner();resetAccountLibrary();paint();
  if(unconfirmed)message=unconfirmed+' '+message;
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
@@ -1226,7 +1243,7 @@ async function refresh(message=''){
   if(guestStatus.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
   revision=guestStatus.revision;mode='guest';accountPage='shop';accountGroup='self';guestPage='home';await showNewsRanking('top',0,true);
  }
- notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'));
+ notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'),!message&&mode!=='unknown');
 }
 async function exclusive(fn){
  if(pending)return;pending=true;paint();

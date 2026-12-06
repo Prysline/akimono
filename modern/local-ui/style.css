@@ -819,3 +819,33 @@ body[data-account-native="1"] .account-sweep-attendant p{margin:0;min-width:0;ov
 #account-sweep-art img{display:block;object-fit:contain;image-rendering:pixelated}
 body[data-account-native="1"] #account-sweep{justify-content:center;flex-wrap:wrap;gap:6px;margin:16px auto;width:min(100%,500px)}
 @media(max-width:640px){body[data-account-native="1"] #account-sweep label{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;max-width:100%}body[data-account-native="1"] #account-sweep input,body[data-account-native="1"] #account-sweep select,body[data-account-native="1"] #account-sweep button{min-height:44px;max-width:100%}.account-procedure-native .inline-form label{display:grid;justify-items:center;gap:4px;width:100%;text-align:center}}
+
+/* F165 — native account pages: the confirmed index.html and market/theme.css
+ * palette and compact original geometry. Keep image-based scene hit targets and
+ * navigation links distinct from ordinary form actions. No legacy dev:local changes. */
+body[data-account-native="1"]{background:#E3DBCD;color:#302D28;font:11pt/120% "MS UI Gothic","Microsoft JhengHei",sans-serif}
+body[data-account-native="1"] :is(td,th){line-height:1.2}
+body[data-account-native="1"] :is(a,.text-link){color:#4D5B42;font-weight:bold;text-decoration:none}
+body[data-account-native="1"] :is(a,.text-link):hover:not(:disabled){text-decoration:underline;color:#4D5B42}
+body[data-account-native="1"] :is(input,select,textarea){color:#302D28;background:#f0eadf;border:1px solid #93897b;border-radius:0;font:inherit}
+body[data-account-native="1"] :is(button,input[type=submit],input[type=button],input[type=reset],input.button):not(.text-link,.shop-c-fixture,.shop-c-bags,.account-scene-item-link,.menu-main button,.menu-sub button,.shop-c-stock button,.account-trade-categories button,.account-trade-item button){color:#f2eadd;background:#4D5B42;border:1px solid #3D4835;border-radius:0;font:inherit}
+body[data-account-native="1"] button:disabled{background-color:#E3DBCD;color:#665d50!important}
+body[data-account-native="1"] :is(button,input,select,textarea,a):focus-visible{outline:2px solid #4D5B42;outline-offset:2px}
+body[data-account-native="1"] #account-notice[data-quiet="1"],body[data-account-native="1"] .account-login-technical,body[data-account-native="1"] .account-owner-technical{display:none}
+body[data-account-native="1"] #account-guest-news-open,body[data-account-native="1"] #account-library-open,body[data-account-native="1"]:has(#account-guest:not([hidden])) #account-public-market-open{display:none}
+body[data-account-native="1"] #account-guest-heading nav{gap:2px}
+body[data-account-native="1"] #account-guest-heading .text-link{padding:0 2px;min-height:0}
+body[data-account-native="1"] #account-guest-home .account-home-login{margin:3pt auto}
+body[data-account-native="1"] #account-guest-home .account-home-login .inline-form{gap:4px;margin:3pt auto}
+body[data-account-native="1"] #account-guest-home .account-home-login input{min-height:0;height:23px;padding:2px 4px}
+body[data-account-native="1"] #account-guest-home .account-home-login button{min-height:23px;padding:2px 6px}
+body[data-account-native="1"] .account-home-ranking-title{display:flex;justify-content:center;align-items:baseline;gap:2px;margin:6px auto 14px}
+body[data-account-native="1"] #account-guest-home-top-panel .account-home-ranking-title h3{margin:0}
+body[data-account-native="1"] .account-home-ranking-title h3::before{content:"●";font-size:12px;margin-inline-end:3px}
+body[data-account-native="1"] .account-home-ranking-detail::before{content:"["}body[data-account-native="1"] .account-home-ranking-detail::after{content:"]"}
+body[data-account-native="1"] #account-guest-home-top-panel tr:nth-child(even) td{background:#ECE3D4}
+body[data-account-native="1"] #account-guest-directory .account-public-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px auto}
+body[data-account-native="1"] #account-guest-directory .account-public-links button{font:inherit}
+body[data-account-native="1"] #account-guest-street-lists-panel,body[data-account-native="1"] #account-guest-lord-panel{max-width:100%;overflow-x:auto}
+body[data-account-native="1"] #account-source-footer{font-size:12px;text-align:center}
+@media(max-width:640px){body[data-account-native="1"] #account-guest-heading .text-link,body[data-account-native="1"] #account-guest-home .account-home-login input,body[data-account-native="1"] #account-guest-home .account-home-login button,body[data-account-native="1"] #account-guest-directory button,body[data-account-native="1"] .account-home-ranking-detail{min-height:44px;height:auto}body[data-account-native="1"] .account-home-ranking-title{align-items:center}body[data-account-native="1"] #account-guest-heading nav{row-gap:0}}

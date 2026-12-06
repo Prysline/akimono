@@ -306,3 +306,7 @@ B57 exact 1c99f59bec2a5ac7f0c59ae54a906588b8c6f291 tree 1afee017a35a496a5050c11b
 
 ### F164：E3.7.14 成熟開店版本介面與平台閉包
 E14 994e6a8c48a51555af0386bafe75dde30efb3ccd/tree b0fed1b29f892b3adbaf8c6bbb961ff73f70120e；原始 V3 Push146147383859/PR146147401664 各2/2（D173 exact 歷史配對）、unit146147383577 79/79、full146147402831 1893/1893 + 2935 Perl PASS。F163 六路徑5 exact predecessor/1 absent、14 platform module 11同3更新，選收 E 唯一權威。既有 F128 job 更新來源 pins，保留79+2+1全部原斷言與F129 HTTPS；另加固定D173的歷史overlay專項，不冒充F native V3。新POST registration-revision 僅真master scope下讀取現有開店所需revision，不是admission/receipt/owner session；不啟用F V3，不換runtime/migration pin、不更改平台UI。D176/WIS實際核心與F相容閉包、E最新配對及正式接線仍待選收。F164 CI待核。
+
+
+### F165：P 原稿全域樣式與首頁工程 UI 清理
+實讀原 ZIP index.html、theme.css、home.png；截圖示範角色下拉與 HTML 真名稱／密碼表單不同，正式保留原帳號真登入，不造角色、倒數或容量。native 普通按鈕 #4D5B42／#f2eadd、輸入 #f0eadf、連結、focus、字級及手機；正常首頁移除常駐refresh/一般技術提示、重複新聞/圖書館/市場/商店街/行情/領主按鈕；原排名詳細置表格上方同列。真公開功能改由頂部街道文字入口至獨立公開資訊頁，風景本身仍未有完整真權威，不以假地圖代替；離頁失效真讀取請求。保留 fail-closed、未知結果及讀取失敗顯式恢復、真交易及權限，非native歷史配對保留。原 F66 實際瀏覽器定位器改正式導航，增加樣式/首頁排他/恢復可見性斷言，不減原真資料及交易斷言。新 CI／桌機手機實物待核，非64頁完成。

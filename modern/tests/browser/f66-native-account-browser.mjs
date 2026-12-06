@@ -182,6 +182,12 @@ try{
   const home=page.locator('#account-guest-home-top-panel');
   const top=(await (await fetch(origin+'/api/account/news-top/public')).json());assert.equal(top.revision,1);assert.equal(top.ownerInfo,null);
   await home.getByRole('heading',{name:top.ranking.title,exact:true}).waitFor();assert.equal(await home.locator('tr').count(),1);
+  assert.equal(await page.locator('#account-refresh').isVisible(),false);
+  assert.equal(await page.locator('#account-notice').isVisible(),false);
+  for(const id of ['account-guest-street-lists-open','account-guest-survey-open','account-guest-news-open','account-guest-lord-open','account-library-open','account-public-market-open'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+  assert.equal(await page.locator('#account-login button[type=submit]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(77, 91, 66)');
+  assert.equal(await page.locator('#account-login input[name=ownerName]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 234, 223)');
+  assert.ok(await home.locator('.account-home-ranking-title').evaluate(el=>el.getBoundingClientRect().bottom<=el.parentElement.querySelector('table').getBoundingClientRect().top));
   await captureGuest('street-home');
   await home.getByRole('button',{name:'詳細',exact:true}).click();
   const emptyRank=page.locator('#account-guest-news-panel');await emptyRank.locator('table').waitFor();assert.equal(await emptyRank.locator('tr').count(),1);assert.equal(await status(origin),1);
@@ -211,7 +217,7 @@ try{
   stage='original library guest navigation';
   const libraryStart=await status(origin);
   const libraryIndex=await (await fetch(origin+'/api/account/library')).json();assert.equal(libraryIndex.chapters.length,8);
-  await page.locator('#account-library-open').click();
+  await page.locator('#account-guest-heading [data-guest-shortcut="account-library-open"]').click();
   const panel=page.locator('#account-library-panel');await panel.getByRole('button',{name:'●'+libraryIndex.chapters[0].title,exact:true}).waitFor();
   const librarian=panel.getByRole('img',{name:'圖書館員',exact:true});
   await librarian.evaluate(img=>img.decode());
@@ -258,7 +264,9 @@ try{
   assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
   if(publicMarket){
    stage='F77 guest blank wholesale';
-   await page.locator('#account-public-market-open').click();
+   await page.locator('#account-guest-directory-open').click();
+   await page.locator('#account-guest-market-open').click();
+   assert.equal(await page.locator('#account-guest-home').isVisible(),false);
    const m=page.locator('#account-public-market-panel');
    await m.locator('table').waitFor({state:'attached'});
    assert.equal(await m.locator('tr').count(),0);
@@ -775,7 +783,9 @@ try{
   const visitorContext=await browser.newContext();
   try{
    const visitor=await pageFor(origin,visitorContext),vp=visitor.locator('#account-guest-street-lists-panel');
+   await visitor.locator('#account-guest-directory-open').click();
    await visitor.locator('#account-guest-street-lists-open').click();
+   assert.equal(await visitor.locator('#account-guest-home').isVisible(),false);
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    assert.equal(await vp.locator('a,form').count(),0);
    await vp.getByLabel('商品分類',{exact:true}).selectOption(String(listed.itemType));
@@ -798,6 +808,7 @@ try{
    assert.equal(survey.revision,state.revision);assert.equal(survey.survey.rows[0].marketPrice,listed.price);
    await vp.getByRole('button',{name:'市場調查',exact:true}).click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
+   await visitor.locator('#account-guest-directory-open').click();
    await visitor.locator('#account-guest-survey-open').click();
    await vp.getByRole('heading',{name:'●'+survey.survey.title}).waitFor();
    const sr=vp.locator('tr').filter({hasText:listed.name});
@@ -857,7 +868,9 @@ try{
     stage='F94 native guest lord fiscal and military read';
    const guestLord=await (await fetch(origin+'/api/account/lord/public')).json();
    assert.equal(guestLord.revision,state.revision);assert.equal(guestLord.officeAvailable,false);
+   await visitor.locator('#account-guest-directory-open').click();
    await visitor.locator('#account-guest-lord-open').click();
+   assert.equal(await visitor.locator('#account-guest-home').isVisible(),false);
    const lp=visitor.locator('#account-guest-lord-panel');await lp.getByRole('heading',{name:'●領主情報'}).waitFor();
    assert.ok((await lp.innerText()).includes(String(guestLord.fiscal.people)+'人'));
    assert.ok((await lp.innerText()).includes(guestLord.military.guard.label));
@@ -1043,11 +1056,13 @@ try{
    assert.equal(await status(origin),deniedRevision);
    await secretFree(page);
    const deniedPosts=posts.length;
+   assert.equal(await page.locator('#account-refresh').isVisible(),true);
    await page.locator('#account-refresh').click();
    await page.locator('#account-guest').waitFor({state:'visible'});
    await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
    assert.equal(await page.locator('#account-login input[name=password]').isEnabled(),true);
    assert.equal(posts.length,deniedPosts,'explicit state recovery must not reissue login');
+   assert.equal(await page.locator('#account-refresh').isVisible(),false);
    assert.equal(await status(origin),deniedRevision);
    assert.equal((await login(page,origin,'f56old',200)).revision,deniedRevision+1);
    await page.locator('#account-owner').waitFor({state:'visible'});
