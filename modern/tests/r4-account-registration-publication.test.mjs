@@ -184,8 +184,13 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      for(const offer of careers){assert.equal(offer.canUse,false);assert.equal(await useRow(offer).count(),1);assert.equal(await useRow(offer).getByRole('button',{name:'使用',exact:true}).count(),0);}
      // Advance only this test's private observed clock: the real source PLUS supplies the guide.
      observedNow=1003600;
-     await page.locator('#account-refresh').click();await settled();
-     await page.locator('#account-owner').waitFor({state:'visible'});
+     // Healthy sessions no longer show the failure-recovery control. Re-enter
+     // through the actual native page, retaining the source Turn and all assertions.
+     assert.equal(await page.locator('#account-refresh').isVisible(),false);
+     const beforeRefreshPosts=posts.length;
+     await page.reload({waitUntil:'domcontentloaded'});
+     await page.locator('#account-owner').waitFor({state:'visible'});await settled();
+     assert.equal(posts.length,beforeRefreshPosts);
      const supplied=await dto();assert.equal(supplied.status,200);assert.equal(supplied.body.revision,4);
      const offer=supplied.body.marketOffers.find(o=>o.itemId===78);assert.ok(offer?.canBuy&&offer.price>0);
      await page.locator('[data-account-group="trade"]').click();await page.locator('[data-account-owner-target="account-market"]').click();

@@ -61,7 +61,7 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal((await post('#account-register','register',200)).revision,2);
  await homepage(2);assert.ok((await home.innerText()).includes('f166 source shop'));await capture('home-registered');
  async function login(pw,http){await page.locator('#account-login input[name=ownerName]').fill('f166owner');await page.locator('#account-login input[name=password]').fill(pw);return post('#account-login','login',http);}
- const denied=await login('wrong-password',401);assert.equal(denied.code,'OWNER_LOGIN_DENIED');assert.equal(await status(),2);
+ const denied=await login('wrong-f166',401);assert.equal(denied.code,'OWNER_LOGIN_DENIED');assert.equal(await status(),2);
  assert.equal(await page.locator('#account-refresh').isVisible(),true);assert.equal(await page.locator('#account-login').isVisible(),false);assert.equal(await page.locator('#account-login input[name=password]').inputValue(),'');await capture('login-denied');
  const count=posts.length;await page.locator('#account-refresh').click();await homepage(2);assert.equal(posts.length,count);
  assert.equal((await login('f166old',200)).revision,3);await page.locator('#account-owner').waitFor();await capture('owner-home');assert.equal(await status(),3);
