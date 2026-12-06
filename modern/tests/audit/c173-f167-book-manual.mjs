@@ -108,9 +108,9 @@ test('C173 exact F public market, lawful new shop manual and unowned PLUS book a
  }
  await open();const initial=await hashes(dir);
  await click(page.locator('#account-guest-directory-open'));assert.equal(await page.locator('#account-guest-directory').isVisible(),true);
- const marketResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/market'&&r.request().method()==='GET');
+ const marketResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/market?pg=0'&&r.request().method()==='GET');
  await click(page.locator('#account-guest-market-open'));const market=await marketResponse;assert.equal(market.status(),200);
- const panel=page.locator('#account-public-market-panel');await panel.locator('table').waitFor({state:'visible'});assert.equal(await panel.locator('form').count(),0);assert.equal(await page.locator('#account-guest-home').isVisible(),false);
+ const panel=page.locator('#account-public-market-panel');await panel.getByRole('heading',{name:'● 市場',exact:true}).waitFor({state:'visible'});await panel.locator('table').waitFor({state:'attached'});assert.equal(await panel.locator('tr').count(),0);assert.equal(await panel.locator('form').count(),0);assert.equal(await page.locator('#account-guest-home').isVisible(),false);
  await page.screenshot({path:join(visual,'guest-market.png'),fullPage:true});assert.deepEqual(await hashes(dir),initial);assert.equal(posts.length,0);
  await click(page.locator('#account-register-open'));const reg=page.locator('#account-register');
  await reg.locator('[name=ownerName]').fill('c173owner');await reg.locator('[name=shopName]').fill('C173 source shop');await reg.locator('[name=icon]').selectOption('25');await reg.locator('[name=password]').fill('c173-test-pw');await reg.locator('[name=confirmation]').fill('c173-test-pw');
