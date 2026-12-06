@@ -298,3 +298,7 @@ F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0
 
 ### F162：公開新聞及排名獨立頁
 原稿 log.html/log-public.html/log-market.html/log-shop.html 的獨立整頁構圖；native guestPage=news 排除首頁、登入、TOP、其他共享區域，新聞/入賞/排名/爵位/首頁榜單仍走原有真 GET/DTO，離開失效舊 request 並清除新聞 DOM。保留首頁詳細入口、返回首頁、公開/私人範圍、原搜尋/資料/安全文字/交易斷言。增加 native 桌手機排他、爵位截圖、首頁返回及 revision 不變回歸；歷史非 native 配對不要求排他。僅 UI 呈現，不新增資料或遊戲規則。原稿完整分類視覺仍需後續核對；F162 CI 待核。
+
+
+### F163：B56/B57 公告板成熟來源選收
+B57 exact 1c99f59bec2a5ac7f0c59ae54a906588b8c6f291 tree 1afee017a35a496a5050c11bb65cd8e3ba7d9d9b, 原始 47670109525/job146147012936 15/15，fail/cancel/skip/todo 全0。17 pins，F162 13 same/4 absent/0 divergent；精確選收B56/B57兩個source effect與兩個測試、原manifest，F專項保持同17pins和15/15要求。此為源效果與safe scoped row DTO，非正式公告板HTTP/共同權威/提交，不向玩家顯示虛構資料；D/E真共同版本、鎖、CAS/history/recovery與F原稿真接線仍缺。F163自身CI待核。
