@@ -1,0 +1,48 @@
+name: B57 guild board scope and safe board reads
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b57-account-board-scope.yml'
+      - 'modern/src/b-account-board-scope.mjs'
+      - 'modern/tests/b57-account-board-scope.test.mjs'
+      - 'modern/docs/b-integration-candidates/b57-account-board-scope-closure.json'
+permissions:
+  contents: read
+jobs:
+  account-board-scope:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b57-account-board-scope-closure.json','utf8'));
+          if(m.files.length!==17)throw Error('17 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original bulletin board differential, B56 regression and B57 scope
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-bulletin-boards-source.test.mjs tests/b56-account-street-board.test.mjs tests/b57-account-board-scope.test.mjs | tee "$RUNNER_TEMP/b57.tap"
+          for summary in '# tests 15' '# pass 15' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b57.tap")" = 1
+          done
