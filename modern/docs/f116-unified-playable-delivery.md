@@ -291,3 +291,7 @@ C169 原始 47532495240/job145712574625 舊密碼 401 後第二次 fill 因表�
 
 ### F160：B52/B53/B55 經 D172 來源選收
 D172 exact e2fef417f65c26d43ef3ebd45e1d118522074c0f tree 08468e725aa87ca22077855fd4e84b75ae2d5578 原始 run47532295426/job145711964116 source 31/31＋street list 3/3，全非 pass 0；F159 actual tree 51 pins：15 same、35 absent、1 divergent（與 D 原 c85c71f… 完全一致，僅增加同一 paginate export）。F160 增量選收缺件與窄 alias、精確 manifest 及同一 focused job，F 自身 CI 待核。公會/街道選單、命令表單、明細、掲示板/WIS 來源可用；不增加正式 HTTP、共同資料 publisher 或 owner scope，不選 D171 V3 或 D96 遷移，不能將受控 source 視為已完成遊戲功能。
+
+
+### F161：訪客圖書館整頁排他與 F158 實物核對
+F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0d415e278647136bae37a61de760ce218ac7f0ae428，CRC clean，128 entries/123 PNG 全解碼。目視三模式 desktop/mobile library index/chapter 共12張：館員、垂直索引及正文可見，但首頁 logo/登入/TOP/其他入口堆疊於圖書館上方，偏離原稿獨立頁。實讀原 ZIP library.html、library-guide.html、library-guide-advanced.html、library-rules.html（原 ZIP 無獨立 library PNG）。F161 native guestPage=library 排他隱藏首頁與市場、保留頂部首頁/註冊導覽及既有安全狀態；離開清除 public library panel 並取消舊 request，返回呈現既有真資料。保留八章正文、真 GET、原斷言、零 POST/revision 變更；新增桌手機排他及首頁返回斷言。歷史窄配對及遊戲規則/資料權威不變。新 CI/截圖待核，不宣告視覺驗收。

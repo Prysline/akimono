@@ -211,12 +211,18 @@ try{
   assert.equal(await librarian.evaluate(img=>img.naturalWidth>0&&img.naturalHeight>0),true);
   assert.deepEqual(await panel.locator('.account-library-index button').allTextContents(),libraryIndex.chapters.map(c=>'●'+c.title));
   assert.equal(await panel.locator('.account-library-copy br').count(),1);
+  assert.equal(await page.locator('#account-street-brand').isVisible(),false);
+  assert.equal(await page.locator('#account-login').isVisible(),false);
+  assert.equal(await page.locator('#account-guest-home-top-panel').isVisible(),false);
+  assert.equal(await page.locator('#account-public-market-open').isVisible(),false);
+  assert.equal(await page.locator('#account-guest-top').isVisible(),true);
   const libraryViewport=page.viewportSize();
   for(const [width,height] of [[1280,900],[390,844]]){
    await page.setViewportSize({width,height});
    assert.equal(await panel.locator('.account-library-index').evaluate(el=>getComputedStyle(el).flexDirection),'column');
    const bounds=await panel.locator('.account-library-index button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
    assert.ok(bounds.every((y,i)=>i===0||y>bounds[i-1]));
+   assert.equal(await page.locator('#account-guest-home').isVisible(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   if(libraryViewport)await page.setViewportSize(libraryViewport);
@@ -236,6 +242,12 @@ try{
   const libAsset='assets/image/kao/kaolib.png',libBytes=await readFile(join(sourceRoot,libAsset));
   const libResponse=await fetch(origin+'/'+libAsset);assert.equal(libResponse.status,200);assert.deepEqual(Buffer.from(await libResponse.arrayBuffer()),libBytes);
   assert.equal(createHash('sha256').update(libBytes).digest('hex'),manifest.assets[libAsset.slice(7)].sha256);
+  assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
+  await page.locator('#account-guest-top').click();
+  assert.equal(await page.locator('#account-login').isVisible(),true);
+  assert.equal(await page.locator('#account-street-brand').isVisible(),true);
+  assert.equal(await home.isVisible(),true);
+  assert.equal(await panel.isVisible(),false);
   assert.equal(await status(origin),libraryStart);assert.equal(posts.length,0);
   if(publicMarket){
    stage='F77 guest blank wholesale';

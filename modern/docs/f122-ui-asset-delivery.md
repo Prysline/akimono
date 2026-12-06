@@ -134,3 +134,6 @@ UI scope: no new layout or assets in this core intake; preserve F's existing tru
 
 ### F159：拒絕登入後的明確安全復原提示
 C169 原始 47532495240/job145712574625 舊密碼 401 後第二次 fill 因表單隱藏/disabled 逾時。F157/F158 mutate 的明確拒絕分支刻意 mode=unknown、revision=null、hideOwner，保留原安全保護；既有 account-refresh 可重新讀取 status/commerce，只有真 guest 確認才重新啟用登入。F159 只補 OWNER_LOGIN_DENIED 提示指引；native F66 原十 POST 證據保留，追加真錯密碼 401、無狀態變更/秘密清除、顯式 refresh 無 POST、真正確密碼登入與資產保持、登出。新候選原始 CI 待核；不是 C169 重啟案例已通過，仍需 C/D 核對及獨立重驗。
+
+### F161：訪客圖書館整頁排他與 F158 實物核對
+F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0d415e278647136bae37a61de760ce218ac7f0ae428，CRC clean，128 entries/123 PNG 全解碼。目視三模式 desktop/mobile library index/chapter 共12張：館員、垂直索引及正文可見，但首頁 logo/登入/TOP/其他入口堆疊於圖書館上方，偏離原稿獨立頁。實讀原 ZIP library.html、library-guide.html、library-guide-advanced.html、library-rules.html（原 ZIP 無獨立 library PNG）。F161 native guestPage=library 排他隱藏首頁與市場、保留頂部首頁/註冊導覽及既有安全狀態；離開清除 public library panel 並取消舊 request，返回呈現既有真資料。保留八章正文、真 GET、原斷言、零 POST/revision 變更；新增桌手機排他及首頁返回斷言。歷史窄配對及遊戲規則/資料權威不變。新 CI/截圖待核，不宣告視覺驗收。

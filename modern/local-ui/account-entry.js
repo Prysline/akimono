@@ -29,13 +29,13 @@ function selectOwnerPage(page){
 }
 function paintOwnerPages(){
  const separate=approvedScene&&mode==='owner';
- const brand=$('account-street-brand');if(brand)brand.hidden=separate||(approvedScene&&mode==='guest'&&guestPage==='register');
+ const brand=$('account-street-brand');if(brand)brand.hidden=separate||(approvedScene&&mode==='guest'&&guestPage!=='home');
  const shopHost=$('account-shop-shelf-host'),shelfHome=$('account-shelves-home'),rows=$('account-shelves-rows');
  if(shopHost&&shelfHome&&rows){const inShop=separate&&accountPage==='shop'&&!$('account-shelves').hidden;shopHost.hidden=!inShop;const host=inShop?shopHost:shelfHome;if(rows.parentNode!==host)host.append(rows);}
  const helper=$('account-shop-help');if(helper)helper.hidden=!separate;
  const guide=$('account-shop-guide');if(guide)guide.disabled=pending||mode!=='owner';
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
- for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&guestPage==='register');
+ for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&(guestPage==='register'||(guestPage==='library'&&pane.dataset.accountSharedPage!=='library')));
  paintGuestPage();
  const location=$('account-page-location');
  if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
@@ -44,14 +44,14 @@ function paintOwnerPages(){
 function paintGuestPage(){
  const native=approvedScene&&mode==='guest',heading=$('account-guest-heading'),fallback=$('account-default-heading'),home=$('account-guest-home'),newPage=$('account-guest-register'),footer=$('account-source-footer');
  if(heading)heading.hidden=!native;if(fallback)fallback.hidden=native;if(footer)footer.hidden=!native;
- if(home)home.hidden=native&&guestPage==='register';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
+ if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
  for(const id of ['account-guest-top','account-register-open','account-register-back','account-new-library']){const button=$(id);if(button)button.disabled=pending||mode!=='guest';}
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register'].includes(page))return;
- clearSecrets();guestPage=page;paintAccountNavigation();
- const target=$(page==='home'?'account-street-brand':'account-guest-register');
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library'].includes(page))return;
+ clearSecrets();if(page!=='library')resetAccountLibrary();guestPage=page;paintAccountNavigation();
+ const target=$(page==='home'?'account-street-brand':page==='register'?'account-guest-register':'account-library-open');
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -240,7 +240,11 @@ function element(tag,text){
 }
 // Frozen local zh_TW locale 0504de7384a45b3fcf11003e0c5b984e638846b4.
 let libraryRequest=0;
+function resetAccountLibrary(){
+ libraryRequest++;const section=$('account-library-panel');if(section){section.hidden=true;section.replaceChildren();}
+}
 async function showAccountLibrary(id=null){
+ if(approvedScene&&mode==='guest'&&guestPage!=='library'){if(pending)return;selectGuestPage('library');}
  const section=$('account-library-panel'),request=++libraryRequest;
  section.hidden=false;section.replaceChildren(element('h3','● 圖書館'),element('p','讀取原版說明…'));
  const view=await api.library(id);
@@ -1197,7 +1201,7 @@ function hideOwner(){
 }
 async function refresh(message=''){
  const previousOwner=ownerId,previousPage=accountPage;
- mode='unknown';revision=null;hideOwner();paint();
+ mode='unknown';revision=null;hideOwner();resetAccountLibrary();paint();
  if(unconfirmed)message=unconfirmed+' '+message;
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
