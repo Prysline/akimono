@@ -1,0 +1,65 @@
+name: F164 E14 source on exact historical D173 V3 controlled process
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  d173-e-v3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 4085ca7029bcc8bee03560a5e433319ba3462386
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact F source closure and historical D173 pairing (not native F V3)
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 4085ca7029bcc8bee03560a5e433319ba3462386
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 87d109ed026f137052bbbc0cd62f6efe12c9f158
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = c63dd72310fe916222e66b2902bf445fa4dc7439
+          test "$(git -C d-core hash-object modern/src/r4-account-world-publisher.mjs)" = b3aae573a8c34438707bb0641c74e842473221fc
+          test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test "$(git -C e-candidate hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
+          test "$(git -C e-candidate hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
+          test "$(git -C e-candidate hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
+          test "$(git -C e-candidate hash-object modern/src/platform/file-street-intent-store.mjs)" = 4e6e2a957eb61c62d34ceb371efbc02f813a4332
+          test "$(git -C e-candidate hash-object modern/src/platform/managed-registration-coordinator.mjs)" = edb2b636a00ebbc23791a43df0783e934c337f25
+          test "$(git -C e-candidate hash-object modern/src/platform/master-sessions.mjs)" = 9733e4055ae0189269dc3090d47ae435acfb6b73
+          test "$(git -C e-candidate hash-object modern/src/platform/owner-binding-resolver.mjs)" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa
+          test "$(git -C e-candidate hash-object modern/src/platform/owner-scope.mjs)" = a017a13a5cdd3f28b2b1e8a388a5ec87a3375484
+          test "$(git -C e-candidate hash-object modern/src/platform/platform-http.mjs)" = dcd75dc53a3f7a54c1d02a0ecb62a1e87b562cc3
+          test "$(git -C e-candidate hash-object modern/src/platform/platform-service.mjs)" = 265832ef36e7465912b61235949e090c80cc13db
+          test "$(git -C e-candidate hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
+          test "$(git -C e-candidate hash-object modern/src/platform/reserved-street-initializer.mjs)" = 85ac25b13e4debe5f70e76edbbfa9c75415fe2c1
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = e4679f56c7babc3f9c0221af651f968550975e67
+          test "$(git -C e-candidate hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
+          test "$(git -C e-candidate hash-object modern/tests/platform/e-managed-v3-process.mjs)" = 6b14c6822bf041eeb063e2f18b7a3e7806c4173e
+          echo 'HISTORICAL D173 OVERLAY ONLY; not native F V3 or formal player acceptance'
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v3-process.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D V3 source login gate and E actual process integration
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d171-managed-multi-owner.test.mjs modern/tests/platform/e-managed-v3-process.mjs | tee "$RUNNER_TEMP/e-v3.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-v3.tap")" = 1
+          done
+          git diff --exit-code HEAD --

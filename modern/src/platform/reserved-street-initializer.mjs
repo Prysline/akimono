@@ -42,9 +42,13 @@ function requireManagedFactory(){
 // All constructor arguments are trusted deployment configuration. In particular,
 // the pin is supplied from a reviewed fixed settings release, not auto-adopted
 // from the running code on every request or selected by the client.
-export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false}={}){
+export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false}={}){
  if(typeof enableManagedTime!=='boolean'||(enableManagedTime&&managedRegistration===null))fail('PLATFORM_MANAGED_TIME_REQUIRED');
- if(enableManagedTime&&typeof accountRuntime.startManagedReservedAccountServerV2!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
+ if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&!enableManagedTime))
+  fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
+ if(enableManagedMultiOwnerLifecycle&&typeof accountRuntime.startManagedReservedAccountServerV3!=='function')
+  fail('D_MANAGED_MULTI_OWNER_UNAVAILABLE');
+ if(enableManagedTime&&!enableManagedMultiOwnerLifecycle&&typeof accountRuntime.startManagedReservedAccountServerV2!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
  if(managedRegistration!==null&&(!exact(managedRegistration,['authorizeIntent','readClientContext'])||
     typeof managedRegistration.authorizeIntent!=='function'||typeof managedRegistration.readClientContext!=='function'))fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
  const managed=managedRegistration===null?null:Object.freeze({...managedRegistration});
@@ -128,7 +132,10 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  async function serveVerifiedStreet(context,request){
   registry.listStreets(context);
   if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SERVE_REQUEST');
-  const factory=enableManagedTime?accountRuntime.startManagedReservedAccountServerV2:managed===null?accountRuntime.startReservedAccountServer:requireManagedFactory();
+  // V3 is an explicit trusted composition option only; never infer it
+  // from export presence, request data, or silently fall back to V2.
+  const factory=enableManagedMultiOwnerLifecycle?accountRuntime.startManagedReservedAccountServerV3:
+   enableManagedTime?accountRuntime.startManagedReservedAccountServerV2:managed===null?accountRuntime.startReservedAccountServer:requireManagedFactory();
   if(typeof factory!=='function')fail('D_RESERVED_SERVER_UNAVAILABLE');
   const id=request.operatingStreetId;
   return intentStore.withStreetLease(id,async()=>{

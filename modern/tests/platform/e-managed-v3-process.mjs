@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtemp,mkdir,realpath,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {request as httpRequest} from 'node:http';
+import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
+import {createPlatformService} from '../../src/platform/platform-service.mjs';
+import {startPlatformHttp} from '../../src/platform/platform-http.mjs';
+
+const publicOrigin='https://platform.example.test';
+const streets=[{operatingStreetId:'street-a'},{operatingStreetId:'street-b'}];
+const namespaces=root=>Object.fromEntries(['master','binding','metadata','worldRoot'].map((k,i)=>[
+ k==='worldRoot'?k:k+'Directory',join(root,['masters','bindings','streets','worlds'][i])
+]));
+
+// This worker exists only in the controlled CI harness. It runs the actual
+// E service, HTTP endpoint and D V3 startup, not a mocked publisher.
+async function worker(root,mode){
+ const admin=Object.freeze({}),runtimePin=await getAccountWorldRuntimePin();
+ const platform=createPlatformService({...namespaces(root),masterMode:mode,bindingMode:mode,metadataMode:mode,
+  authorizeAdministrator:c=>c===admin,runtimePin,enableManagedTime:true,enableManagedMultiOwnerLifecycle:true});
+ const handles=[];
+ for(const street of streets){
+  if(mode==='create')await platform.openStreet(admin,{...street,settingsVersionId:'standard-street-source-v1'});
+  handles.push(await platform.serveStreet(admin,street));
+  if(mode==='create')await platform.activateStreet(admin,street);
+ }
+ const transport=await startPlatformHttp({platform,publicOrigin});
+ process.on('message',async msg=>{
+  try{
+   let value;
+   if(msg.action==='revision')value=platform.readShopRegistrationRevision(msg.token,msg.street);
+   else if(msg.action==='schedule')value=platform.readLiveSchedule(admin,msg.street);
+   else if(msg.action==='close'){
+    await transport.close();for(const h of handles)await h.close();platform.close();
+    process.send({id:msg.id,ok:true},()=>process.disconnect());return;
+   }else throw Error('unknown harness action');
+   process.send({id:msg.id,ok:true,value});
+  }catch(error){process.send({id:msg.id,ok:false,code:error.code??'HARNESS_OPERATION_FAILED'});}
+ });
+ process.send({type:'ready',origin:transport.origin,ownerOrigins:handles.map(h=>h.origin),pid:process.pid});
+}
+
+function request(origin,path,{data,cookie,ip='127.0.0.1',ua='E V3 controlled client',headers={}}={}){
+ const payload=data===undefined?null:JSON.stringify(data);
+ return new Promise((resolve,reject)=>{
+  const req=httpRequest(origin+path,{method:payload===null?'GET':'POST',localAddress:ip,headers:{
+   Host:'platform.example.test',Origin:publicOrigin,'X-Akimono-Csrf':'1','User-Agent':ua,
+   ...(cookie?{Cookie:cookie}:{}),...(payload===null?{}:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(payload)}),...headers
+  }},res=>{
+   const chunks=[];res.on('data',c=>chunks.push(c));res.on('error',reject);res.on('aborted',()=>reject(Error('aborted HTTP response')));
+   res.on('end',()=>{try{resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks)),cookie:res.headers['set-cookie']?.[0]?.split(';')[0]});}catch(e){reject(e);}});
+  });
+  req.on('error',reject);req.setTimeout(20000,()=>req.destroy(Error('HTTP timeout')));req.end(payload);
+ });
+}
+const token=cookie=>cookie.slice(cookie.indexOf('=')+1);
+const sameSchedule=(a,b)=>assert.deepEqual(a,b);
+const creds=i=>({loginName:'master-v3-'+i,password:'controlled master v3 password '+i});
+const reg=(i,expectedRevision)=>({expectedRevision,ownerName:'owner'+i,shopName:'source shop '+i,icon:3,password:'pw_'+i,confirmation:'pw_'+i});
+
+if(process.argv[2]==='--worker'){
+ await worker(process.argv[3],process.argv[4]);
+}else test('E V3 actual HTTP master admission, same-street three owners, isolated world and fresh OS process', {timeout:240000},async t=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-e-v3-process-')));
+ for(const dir of Object.values(namespaces(root)))await mkdir(dir,{mode:0o700});
+ const children=[];
+ t.after(async()=>{for(const c of children)if(c.exitCode===null&&c.signalCode===null){const exited=once(c,'exit');c.kill();await exited;}await rm(root,{recursive:true,force:true});});
+ async function start(mode){
+  const child=fork(fileURLToPath(import.meta.url),['--worker',root,mode],{execArgv:[],stdio:['ignore','inherit','inherit','ipc']});children.push(child);
+  const ready=await Promise.race([once(child,'message').then(([m])=>m),once(child,'exit').then(([code,signal])=>{throw Error('worker exited '+code+'/'+signal);})]);
+  assert.equal(ready.type,'ready');let id=0;
+  function invoke(action,fields={}){
+   return new Promise((resolve,reject)=>{
+    const seq=++id;
+    const cleanup=()=>{child.off('message',reply);child.off('exit',exited);};
+    const reply=m=>{if(m.id!==seq)return;cleanup();m.ok?resolve(m.value):reject(Object.assign(Error(m.code),{code:m.code}));};
+    const exited=()=>{cleanup();reject(Error('worker exited during '+action));};
+    child.on('message',reply);child.once('exit',exited);
+    child.send({id:seq,action,...fields},error=>{if(error){cleanup();reject(error);}});
+   });
+  }
+  async function close(){const exited=once(child,'exit');await invoke('close');assert.deepEqual(await exited,[0,null]);}
+  return {...ready,invoke,close};
+ }
+ let p=await start('create');
+ const masterCookies=[],ownerCookies=[],bindings=[],ids=[];
+ const master=(i,path,data,extra={})=>request(p.origin,'/api/platform'+path,{data,cookie:masterCookies[i],ip:'127.0.0.'+(i+1),ua:'E V3 master '+i,...extra});
+ const owner=(i,path,data,street=0,cookie=ownerCookies[i])=>request(p.ownerOrigins[street],'/api/account'+path,{data,cookie,ua:'E V3 owner '+i,headers:{Host:new URL(p.ownerOrigins[street]).host,Origin:p.ownerOrigins[street]}});
+ const schedule=street=>p.invoke('schedule',{street});
+ const revision=(i,street)=>p.invoke('revision',{token:token(masterCookies[i]),street});
+ const a=streets[0],b=streets[1],initialB=await schedule(b);
+ for(let i=0;i<3;i++){
+  const created=await master(i,'/master/register',creds(i));assert.equal(created.status,201);ids.push(created.body.accountId);
+  const login=await master(i,'/master/login',creds(i));assert.equal(login.status,200);assert.equal(login.body.accountId,ids[i]);assert.ok(login.cookie);masterCookies[i]=login.cookie;
+  const before=await schedule(a),observed=await revision(i,a);
+  assert.deepEqual(observed,{...a,worldId:before.worldId,expectedRevision:before.worldRevision});
+  const preflight=await master(i,'/shop/registration-revision',a);
+  assert.equal(preflight.status,200);assert.deepEqual(preflight.body,observed);
+  sameSchedule(await schedule(a),before);
+  const registration=reg(i,preflight.body.expectedRevision);
+  if(i===1){
+   const denied=await master(i,'/shop/register',{...a,registration},{ip:'127.0.0.1',headers:{'X-Forwarded-For':'127.0.0.2'}});
+   assert.equal(denied.status,200);assert.equal(denied.body.state,'denied');assert.equal(denied.body.code,'REGISTRATION_IP_DENIED');
+   sameSchedule(await schedule(a),before);
+  }
+  const admitted=await master(i,'/shop/register',{...a,registration});
+  assert.equal(admitted.status,200);assert.equal(admitted.body.state,'committed',JSON.stringify(admitted.body));bindings.push(admitted.body);
+  assert.equal(admitted.body.receipt.shopId,100+i);assert.equal(admitted.body.receipt.revision,before.worldRevision+1);
+  assert.equal(admitted.body.receipt.generation,before.generation+1);
+  assert.equal((await master(i,'/street/select',a)).body.binding.shopId,100+i);
+  assert.deepEqual((await master(i,'/shop/reconcile',a)).body,admitted.body);
+  assert.deepEqual((await master(i,'/shop/register',{...a,registration})).body,admitted.body);
+  await assert.rejects(revision(i,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+  const bound=await master(i,'/shop/registration-revision',a);
+  assert.equal(bound.status,409);assert.deepEqual(bound.body,{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+ }
+ sameSchedule(await schedule(b),initialB);
+ const observedB=await revision(0,b),preflightB=await master(0,'/shop/registration-revision',b);
+ assert.equal(preflightB.status,200);assert.deepEqual(preflightB.body,observedB);
+ const rb=await master(0,'/shop/register',{...b,registration:reg(0,preflightB.body.expectedRevision)});
+ assert.equal(rb.status,200);assert.equal(rb.body.state,'committed');assert.equal(rb.body.receipt.shopId,100);assert.notEqual(rb.body.worldId,bindings[0].worldId);
+ assert.equal((await master(1,'/street/select',b)).body.binding,null);
+ for(let i=0;i<3;i++){
+  const selected=(await master(i,'/street/select',a)).body;
+  assert.equal(selected.binding.accountId,ids[i]);assert.equal(selected.binding.shopId,100+i);assert.equal(selected.lifecycleRevision,1);
+  const login=await owner(i,'/login',{ownerName:'owner'+i,password:'pw_'+i});
+  assert.equal(login.status,200,JSON.stringify(login.body));assert.ok(login.cookie);ownerCookies[i]=login.cookie;
+  const read=await owner(i,'/commerce');assert.equal(read.status,200);assert.equal(read.body.shop.id,100+i);assert.equal(read.body.mutationsReviewed,false);
+ }
+ assert.equal((await owner(0,'/commerce',undefined,1)).status,401);
+ const beforeRestart=await Promise.all(streets.map(schedule));
+ const masterBytes=await readFile(join(root,'masters','master-accounts.json')),bindingBytes=await readFile(join(root,'bindings','shop-bindings.json'));
+ const firstPid=p.pid;await p.close();p=await start('open');
+ assert.notEqual(p.pid,firstPid);
+ assert.deepEqual(await Promise.all(streets.map(schedule)),beforeRestart);
+ assert.deepEqual(await readFile(join(root,'masters','master-accounts.json')),masterBytes);
+ assert.deepEqual(await readFile(join(root,'bindings','shop-bindings.json')),bindingBytes);
+ for(let i=0;i<3;i++){
+  assert.equal((await master(i,'/master')).status,401);assert.equal((await owner(i,'/commerce')).status,401);
+  masterCookies[i]=undefined;ownerCookies[i]=undefined;
+  const login=await master(i,'/master/login',creds(i));assert.equal(login.status,200);assert.equal(login.body.accountId,ids[i]);masterCookies[i]=login.cookie;
+  assert.deepEqual((await master(i,'/shop/reconcile',a)).body,bindings[i]);
+  assert.equal((await master(i,'/street/select',a)).body.binding.shopId,100+i);
+  const fresh=await owner(i,'/login',{ownerName:'owner'+i,password:'pw_'+i});assert.equal(fresh.status,200,JSON.stringify(fresh.body));ownerCookies[i]=fresh.cookie;
+  assert.equal((await owner(i,'/commerce')).body.shop.id,100+i);
+ }
+ assert.deepEqual((await master(0,'/shop/reconcile',b)).body,rb.body);
+ await p.close();
+ t.diagnostic('E master HTTP, actual distinct loopback socket IPs, D V3 owner HTTP, two worlds, three same-street shops, committed binding/reconciliation and OS restart; controlled native CI, not production TLS or human acceptance');
+});

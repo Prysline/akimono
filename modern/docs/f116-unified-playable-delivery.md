@@ -302,3 +302,7 @@ F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0
 
 ### F163：B56/B57 公告板成熟來源選收
 B57 exact 1c99f59bec2a5ac7f0c59ae54a906588b8c6f291 tree 1afee017a35a496a5050c11bb65cd8e3ba7d9d9b, 原始 47670109525/job146147012936 15/15，fail/cancel/skip/todo 全0。17 pins，F162 13 same/4 absent/0 divergent；精確選收B56/B57兩個source effect與兩個測試、原manifest，F專項保持同17pins和15/15要求。此為源效果與safe scoped row DTO，非正式公告板HTTP/共同權威/提交，不向玩家顯示虛構資料；D/E真共同版本、鎖、CAS/history/recovery與F原稿真接線仍缺。F163自身CI待核。
+
+
+### F164：E3.7.14 成熟開店版本介面與平台閉包
+E14 994e6a8c48a51555af0386bafe75dde30efb3ccd/tree b0fed1b29f892b3adbaf8c6bbb961ff73f70120e；原始 V3 Push146147383859/PR146147401664 各2/2（D173 exact 歷史配對）、unit146147383577 79/79、full146147402831 1893/1893 + 2935 Perl PASS。F163 六路徑5 exact predecessor/1 absent、14 platform module 11同3更新，選收 E 唯一權威。既有 F128 job 更新來源 pins，保留79+2+1全部原斷言與F129 HTTPS；另加固定D173的歷史overlay專項，不冒充F native V3。新POST registration-revision 僅真master scope下讀取現有開店所需revision，不是admission/receipt/owner session；不啟用F V3，不換runtime/migration pin、不更改平台UI。D176/WIS實際核心與F相容閉包、E最新配對及正式接線仍待選收。F164 CI待核。

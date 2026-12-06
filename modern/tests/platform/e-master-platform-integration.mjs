@@ -36,6 +36,16 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }
  assert.equal(platform.listStreets(login.token).length,2);
  assert.equal(platform.selectStreet(login.token,a).registrationState,'unbound');
+ // The read is scoped to a live street and an authenticated master, not an
+ // admin token, arbitrary world selection or a fabricated lifecycle revision.
+ for(const selection of [a,b]){
+  const chosen=platform.selectStreet(login.token,selection);
+  assert.deepEqual(platform.readShopRegistrationRevision(login.token,selection),
+   {operatingStreetId:selection.operatingStreetId,worldId:chosen.worldId,expectedRevision:1});
+ }
+ assert.throws(()=>platform.readShopRegistrationRevision(account.accountId,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(admin,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,{...a,worldId:platform.selectStreet(login.token,b).worldId}),{code:'INVALID_STREET_SELECTION'});
  assert.throws(()=>platform.selectStreet(login.token,{...a,accountId:peer.accountId}),{code:'INVALID_STREET_SELECTION'});
  const [ra,rb]=await Promise.all([a,b].map(s=>platform.registerShop(login.token,s,body,client)));
  assert.equal(ra.state,'committed');assert.equal(rb.state,'committed');assert.notEqual(ra.worldId,rb.worldId);
@@ -48,10 +58,16 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(platform.selectStreet(peerLogin.token,s).binding,null);
  }
  assert.deepEqual(await Promise.all([a,b,a,b].map(s=>platform.registerShop(login.token,s,body,client))),[ra,rb,ra,rb]);
- const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:2,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+ const observed=platform.readShopRegistrationRevision(peerLogin.token,a);
+ assert.deepEqual(observed,{...a,worldId:ra.worldId,expectedRevision:2});
+ assert.equal(platform.selectStreet(peerLogin.token,a).lifecycleRevision,1);
+ assert.equal(platform.readShopRegistrationRevision(peerLogin.token,b).expectedRevision,2);
+ const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:observed.expectedRevision,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
  assert.equal(denied.state,'denied');assert.equal(denied.code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
  assert.equal(platform.selectStreet(peerLogin.token,a).registrationState,'pending');
  assert.equal(platform.selectStreet(peerLogin.token,b).registrationState,'unbound');
+ assert.deepEqual(platform.readShopRegistrationRevision(peerLogin.token,a),observed);
  const plan=platform.planDueStreets(admin);assert.equal(plan.due.length+plan.deferred.length,2);
  assert.equal(platform.readLiveSchedule(admin,a).generation,2);
  const rawMaster=await readFile(join(masterDirectory,'master-accounts.json'),'utf8');
@@ -79,7 +95,10 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(platform.readMaster(login.token),null);assert.equal(platform.readMaster(peerLogin.token),null);
  const fresh=await platform.loginMaster(credentials),freshPeer=await platform.loginMaster(other);
  assert.equal(fresh.accountId,account.accountId);assert.equal(freshPeer.accountId,peer.accountId);
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(freshPeer.token,a),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
  for(const s of [a,b])handles.push(await platform.serveStreet(admin,s));
+ assert.deepEqual(platform.readShopRegistrationRevision(freshPeer.token,a),observed);
  assert.deepEqual(await platform.reconcileShop(fresh.token,a),ra);
  assert.deepEqual(await platform.reconcileShop(fresh.token,b),rb);
  assert.deepEqual(await platform.reconcileShop(freshPeer.token,a),{state:'pending',operationId:denied.operationId});
@@ -102,7 +121,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
      const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:JSON.parse(Buffer.concat(chunks))}));res.on('error',reject);
    });req.on('error',reject);req.end(payload);
   });
-  const loginRoute='/api/platform/master/login',selectRoute='/api/platform/street/select';
+  const loginRoute='/api/platform/master/login',selectRoute='/api/platform/street/select',revisionRoute='/api/platform/shop/registration-revision';
+  assert.equal((await call('POST',revisionRoute,{data:a})).status,401);
   assert.equal((await call('GET','/api/platform/streets')).status,401);
   assert.equal((await call('POST',loginRoute,{data:credentials,origin:'https://evil.example'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,csrf:'0'})).status,403);
@@ -122,6 +142,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(loginHttp.headers['cache-control'],'no-store');
   assert.deepEqual((await call('POST',selectRoute,{session,data:a})).body.binding,{accountId:account.accountId,operatingStreetId:a.operatingStreetId,worldId:ra.worldId,shopId:100,bindingRevision:1});
   assert.equal((await call('POST',selectRoute,{session,data:{...a,accountId:peer.accountId}})).status,400);
+  const boundRevision=await call('POST',revisionRoute,{session,data:a});
+  assert.equal(boundRevision.status,409);assert.deepEqual(boundRevision.body,{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+  assert.equal((await call('POST',revisionRoute,{session,data:{...a,accountId:peer.accountId}})).status,400);
+  assert.equal((await call('POST',revisionRoute,{session,data:a,csrf:'0'})).status,403);
+  assert.equal((await call('POST',revisionRoute,{session,data:a,origin:'https://evil.example'})).status,403);
   assert.equal((await call('GET','/api/platform/streets',{session:session+'; '+session})).status,401);
   assert.equal((await call('GET','/api/platform/admin/streets',{session})).status,403);
   assert.equal((await call('POST','/api/platform/admin/street/open',{session,data:{operatingStreetId:'street-c',settingsVersionId:'standard-street-source-v1'}})).status,403);
@@ -133,16 +158,25 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(serving.status,200);assert.deepEqual(serving.body,{...c,serving:true});
   const activation=await call('POST','/api/platform/admin/street/activate',{session:adminSession,data:c});
   assert.equal(activation.status,200);assert.equal(activation.body.state,'active');
-  const reg=await call('POST','/api/platform/shop/register',{session,data:{...c,registration:body}});
+  const firstRevision=await call('POST',revisionRoute,{session,data:c});
+  const chosenC=(await call('POST',selectRoute,{session,data:c})).body;
+  assert.equal(firstRevision.status,200);assert.equal(firstRevision.headers['cache-control'],'no-store');
+  assert.deepEqual(firstRevision.body,{...c,worldId:chosenC.worldId,expectedRevision:1});
+  const reg=await call('POST','/api/platform/shop/register',{session,data:{...c,registration:{...body,expectedRevision:firstRevision.body.expectedRevision}}});
   assert.equal(reg.status,200);assert.equal(reg.body.state,'committed');assert.equal(reg.body.receipt.shopId,100);
   thirdBinding=reg.body;
   assert.deepEqual((await call('POST','/api/platform/shop/reconcile',{session,data:c})).body,reg.body);
   assert.equal((await call('POST',selectRoute,{session:adminSession,data:c})).body.binding,null);
   assert.equal((await call('GET','/api/platform/admin/due',{session:adminSession})).status,200);
+  const peerRevision=await call('POST',revisionRoute,{session:adminSession,data:c});
+  assert.equal(peerRevision.status,200);assert.deepEqual(peerRevision.body,{...c,worldId:chosenC.worldId,expectedRevision:2});
   assert.equal((await call('POST','/api/platform/admin/street/stop',{session:adminSession,data:c})).body.serving,false);
+  const stoppedRevision=await call('POST',revisionRoute,{session:adminSession,data:c});
+  assert.equal(stoppedRevision.status,503);assert.deepEqual(stoppedRevision.body,{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
   const logout=await call('POST','/api/platform/master/logout',{session,data:{}});
   assert.equal(logout.status,200);assert.match(logout.headers['set-cookie'][0],/Max-Age=0$/);
   assert.equal((await call('GET','/api/platform/master',{session})).status,401);
+  assert.equal((await call('POST',revisionRoute,{session,data:c})).status,401);
   // Global auth admission remains bounded even across changing forwarded IPs.
   let limited=false;
   for(let i=0;i<25;i++){
@@ -238,6 +272,9 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.deepEqual(live.find(row=>row.operatingStreetId===c.operatingStreetId),
    {...c,state:'active',lifecycleRevision:1,runtimeState:'serving',sourceTimeAvailable:false,ownedByEndpoint:true});
   assert.deepEqual(live.filter(row=>row.operatingStreetId!==c.operatingStreetId),initial.filter(row=>row.operatingStreetId!==c.operatingStreetId));
+  const verifiedRevision=await tlsCall('POST','/api/platform/shop/registration-revision',{session:adminSession,data:c});
+  assert.equal(verifiedRevision.authorized,true);assert.equal(verifiedRevision.status,200);
+  assert.deepEqual(verifiedRevision.body,{...c,worldId:thirdBinding.worldId,expectedRevision:2});
   const repeats=await Promise.all([0,1].map(()=>tlsCall('POST','/api/platform/shop/register',{session,data:{...c,registration:body}})));
   for(const repeat of repeats){assert.equal(repeat.status,200);assert.deepEqual(repeat.body,thirdBinding)}
   assert.equal((await tlsCall('POST','/api/platform/street/select',{session:adminSession,data:c})).body.binding,null);

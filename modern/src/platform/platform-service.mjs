@@ -30,8 +30,10 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
+ if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
+  fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
  validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
  let accounts,bindings,initializer,sessions,coordinator,resolver;
@@ -51,7 +53,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
   initializer=createReservedStreetInitializer({
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
-   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,
+   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,enableManagedMultiOwnerLifecycle,
    managedRegistration:{
     authorizeIntent:args=>coordinator.authorizeIntent(args),
     readClientContext:request=>{
@@ -97,6 +99,20 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    settingsVersionId:scope.settingsVersionId,lifecycleRevision:scope.lifecycleRevision,
    registrationState:row?.state??'unbound',binding});
  }
+ // Server-private observation for the existing registration operation. A
+ // lifecycle revision is not a game revision, and a stopped active street
+ // must not yield a usable registration preflight. This is not admission.
+ function readShopRegistrationRevision(token,input){
+  const handle=request(token),selected=selection(input);
+  const before=describe(handle,selected);
+  if(before.registrationState==='committed')fail('PLATFORM_SHOP_ALREADY_BOUND');
+  const schedule=initializer.readVerifiedLiveSchedule(catalogReader,selected);
+  const after=describe(handle,selected);
+  if(before.worldId!==after.worldId||before.settingsVersionId!==after.settingsVersionId||
+     before.lifecycleRevision!==after.lifecycleRevision||before.registrationState!==after.registrationState||
+     schedule.worldId!==after.worldId)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
+  return Object.freeze({operatingStreetId:after.operatingStreetId,worldId:after.worldId,expectedRevision:schedule.worldRevision});
+ }
  function close(){
   if(closed){if(closeError)throw closeError;return}
   if(inflight)fail('PLATFORM_SERVICE_BUSY');
@@ -121,6 +137,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
   },
   selectStreet:(token,input)=>describe(request(token),input),
+  readShopRegistrationRevision,
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));
    return coordinator.register({request:handle,selection:selection(input),body});
