@@ -97,6 +97,20 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    settingsVersionId:scope.settingsVersionId,lifecycleRevision:scope.lifecycleRevision,
    registrationState:row?.state??'unbound',binding});
  }
+ // Server-private observation for the existing registration operation. A
+ // lifecycle revision is not a game revision, and a stopped active street
+ // must not yield a usable registration preflight. This is not admission.
+ function readShopRegistrationRevision(token,input){
+  const handle=request(token),selected=selection(input);
+  const before=describe(handle,selected);
+  if(before.registrationState==='committed')fail('PLATFORM_SHOP_ALREADY_BOUND');
+  const schedule=initializer.readVerifiedLiveSchedule(catalogReader,selected);
+  const after=describe(handle,selected);
+  if(before.worldId!==after.worldId||before.settingsVersionId!==after.settingsVersionId||
+     before.lifecycleRevision!==after.lifecycleRevision||before.registrationState!==after.registrationState||
+     schedule.worldId!==after.worldId)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
+  return Object.freeze({operatingStreetId:after.operatingStreetId,worldId:after.worldId,expectedRevision:schedule.worldRevision});
+ }
  function close(){
   if(closed){if(closeError)throw closeError;return}
   if(inflight)fail('PLATFORM_SERVICE_BUSY');
@@ -121,6 +135,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
   },
   selectStreet:(token,input)=>describe(request(token),input),
+  readShopRegistrationRevision,
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));
    return coordinator.register({request:handle,selection:selection(input),body});

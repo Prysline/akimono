@@ -36,6 +36,16 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }
  assert.equal(platform.listStreets(login.token).length,2);
  assert.equal(platform.selectStreet(login.token,a).registrationState,'unbound');
+ // The read is scoped to a live street and an authenticated master, not an
+ // admin token, arbitrary world selection or a fabricated lifecycle revision.
+ for(const selection of [a,b]){
+  const chosen=platform.selectStreet(login.token,selection);
+  assert.deepEqual(platform.readShopRegistrationRevision(login.token,selection),
+   {operatingStreetId:selection.operatingStreetId,worldId:chosen.worldId,expectedRevision:1});
+ }
+ assert.throws(()=>platform.readShopRegistrationRevision(account.accountId,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(admin,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,{...a,worldId:platform.selectStreet(login.token,b).worldId}),{code:'INVALID_STREET_SELECTION'});
  assert.throws(()=>platform.selectStreet(login.token,{...a,accountId:peer.accountId}),{code:'INVALID_STREET_SELECTION'});
  const [ra,rb]=await Promise.all([a,b].map(s=>platform.registerShop(login.token,s,body,client)));
  assert.equal(ra.state,'committed');assert.equal(rb.state,'committed');assert.notEqual(ra.worldId,rb.worldId);
@@ -48,10 +58,16 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(platform.selectStreet(peerLogin.token,s).binding,null);
  }
  assert.deepEqual(await Promise.all([a,b,a,b].map(s=>platform.registerShop(login.token,s,body,client))),[ra,rb,ra,rb]);
- const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:2,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+ const observed=platform.readShopRegistrationRevision(peerLogin.token,a);
+ assert.deepEqual(observed,{...a,worldId:ra.worldId,expectedRevision:2});
+ assert.equal(platform.selectStreet(peerLogin.token,a).lifecycleRevision,1);
+ assert.equal(platform.readShopRegistrationRevision(peerLogin.token,b).expectedRevision,2);
+ const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:observed.expectedRevision,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
  assert.equal(denied.state,'denied');assert.equal(denied.code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
  assert.equal(platform.selectStreet(peerLogin.token,a).registrationState,'pending');
  assert.equal(platform.selectStreet(peerLogin.token,b).registrationState,'unbound');
+ assert.deepEqual(platform.readShopRegistrationRevision(peerLogin.token,a),observed);
  const plan=platform.planDueStreets(admin);assert.equal(plan.due.length+plan.deferred.length,2);
  assert.equal(platform.readLiveSchedule(admin,a).generation,2);
  const rawMaster=await readFile(join(masterDirectory,'master-accounts.json'),'utf8');
@@ -79,7 +95,10 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(platform.readMaster(login.token),null);assert.equal(platform.readMaster(peerLogin.token),null);
  const fresh=await platform.loginMaster(credentials),freshPeer=await platform.loginMaster(other);
  assert.equal(fresh.accountId,account.accountId);assert.equal(freshPeer.accountId,peer.accountId);
+ assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ assert.throws(()=>platform.readShopRegistrationRevision(freshPeer.token,a),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
  for(const s of [a,b])handles.push(await platform.serveStreet(admin,s));
+ assert.deepEqual(platform.readShopRegistrationRevision(freshPeer.token,a),observed);
  assert.deepEqual(await platform.reconcileShop(fresh.token,a),ra);
  assert.deepEqual(await platform.reconcileShop(fresh.token,b),rb);
  assert.deepEqual(await platform.reconcileShop(freshPeer.token,a),{state:'pending',operationId:denied.operationId});
