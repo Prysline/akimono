@@ -99,7 +99,10 @@ if(process.argv[2]==='--worker'){
   const login=await master(i,'/master/login',creds(i));assert.equal(login.status,200);assert.equal(login.body.accountId,ids[i]);assert.ok(login.cookie);masterCookies[i]=login.cookie;
   const before=await schedule(a),observed=await revision(i,a);
   assert.deepEqual(observed,{...a,worldId:before.worldId,expectedRevision:before.worldRevision});
-  const registration=reg(i,observed.expectedRevision);
+  const preflight=await master(i,'/shop/registration-revision',a);
+  assert.equal(preflight.status,200);assert.deepEqual(preflight.body,observed);
+  sameSchedule(await schedule(a),before);
+  const registration=reg(i,preflight.body.expectedRevision);
   if(i===1){
    const denied=await master(i,'/shop/register',{...a,registration},{ip:'127.0.0.1',headers:{'X-Forwarded-For':'127.0.0.2'}});
    assert.equal(denied.status,200);assert.equal(denied.body.state,'denied');assert.equal(denied.body.code,'REGISTRATION_IP_DENIED');
@@ -113,9 +116,13 @@ if(process.argv[2]==='--worker'){
   assert.deepEqual((await master(i,'/shop/reconcile',a)).body,admitted.body);
   assert.deepEqual((await master(i,'/shop/register',{...a,registration})).body,admitted.body);
   await assert.rejects(revision(i,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+  const bound=await master(i,'/shop/registration-revision',a);
+  assert.equal(bound.status,409);assert.deepEqual(bound.body,{code:'PLATFORM_SHOP_ALREADY_BOUND'});
  }
  sameSchedule(await schedule(b),initialB);
- const observedB=await revision(0,b),rb=await master(0,'/shop/register',{...b,registration:reg(0,observedB.expectedRevision)});
+ const observedB=await revision(0,b),preflightB=await master(0,'/shop/registration-revision',b);
+ assert.equal(preflightB.status,200);assert.deepEqual(preflightB.body,observedB);
+ const rb=await master(0,'/shop/register',{...b,registration:reg(0,preflightB.body.expectedRevision)});
  assert.equal(rb.status,200);assert.equal(rb.body.state,'committed');assert.equal(rb.body.receipt.shopId,100);assert.notEqual(rb.body.worldId,bindings[0].worldId);
  assert.equal((await master(1,'/street/select',b)).body.binding,null);
  for(let i=0;i<3;i++){

@@ -19,7 +19,7 @@ function readCookie(req){
 const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
 const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
 const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE']);
-const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE']);
+const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE','PLATFORM_SHOP_ALREADY_BOUND','PLATFORM_REGISTRATION_SCOPE_CHANGED']);
 const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
 const dRecovery=new Set(['ACCOUNT_PUBLICATION_UNCERTAIN','ACCOUNT_RECOVERY_REQUIRED']);
 function safeError(error){
@@ -91,6 +91,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],
   ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
   ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
+  ['POST /api/platform/shop/registration-revision','registration-revision'],
   ['GET /api/platform/admin/streets','intents'],['GET /api/platform/admin/runtime','runtime'],['POST /api/platform/admin/street/open','open'],
   ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
   ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
@@ -133,6 +134,9 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }
   if(route==='select')return [200,platform.selectStreet(token,selection(body))];
   if(route==='reconcile')return [200,await platform.reconcileShop(token,selection(body))];
+  // Existing registration preflight: authenticated observation only, never
+  // a receipt, admission or a substitute for D's eventual CAS.
+  if(route==='registration-revision')return [200,platform.readShopRegistrationRevision(token,selection(body))];
   if(route==='shop'){
    if(!exact(body,['operatingStreetId','registration']))fail(400,'INVALID_BODY');
    const userAgent=req.headers['user-agent']??'';
