@@ -252,7 +252,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     if(historyReplay?.periodDiskStore){
       // A multi-shop preflight must not stage clocks before the same exact
       // source replay used on save/load; legacy single-shop behavior stays.
-      const staged=world.shops.length>1?verifiedCheckpoint(world,historyReplay,careerProof,expectedGeneration+1):world;
+      const staged=world.shops.length>1||Object.hasOwn(world.period?.disk??{},'subdata')?verifiedCheckpoint(world,historyReplay,careerProof,expectedGeneration+1):world;
       historyReplay.periodDiskStore.stage(staged);
     }
     return true;

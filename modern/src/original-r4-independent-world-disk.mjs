@@ -3,6 +3,7 @@
  * No original account/session, dragon or guild membership is manufactured.
  */
 import {createHash} from 'node:crypto';
+import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
 import {passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
@@ -54,7 +55,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||
       !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
   };
-  if(!exact(old,'source,live,backup,generations')||old.source!==R4_INDEPENDENT_DISK||
+  if(!exact(old,Object.hasOwn(old??{},'subdata')?'source,live,backup,generations,subdata':'source,live,backup,generations')||old.source!==R4_INDEPENDENT_DISK||
     !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
   checkedFiles(old.live,[...backups,'guild.cgi','lasttime.cgi']);
   checkedFiles(old.backup,backups);
@@ -94,10 +95,10 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   // Preserve the canonical key order of the existing live envelope, even
   // when the source temporarily removed log0 before committing the stage.
   const orderedLive=Object.fromEntries(Object.keys(old.live).map(n=>[n,live[n]]));
-  return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations};
+  return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations,...(Object.hasOwn(old,'subdata')?{subdata:old.subdata}:{})};
 }
 
-export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null}){
+export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null,enableReviewedWisSubdata=false}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
@@ -148,8 +149,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const fileClock=registrationProjection?.observedAtSeconds??world.nowSeconds;
     const readCodec=registrationProjection===null?codec:multiCodec;
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
-    if(!exact(d,'source,live,backup,generations')||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
+    if(!exact(d,enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?'source,live,backup,generations,subdata':'source,live,backup,generations')||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
     validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],fileClock);
+    if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
     parsePeriodPlay({...readCodec,bytes:d.live['play.cgi'].bytes});
     for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...readCodec,bytes:f['play.cgi'].bytes});}

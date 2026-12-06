@@ -922,3 +922,23 @@ jobs:
           for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/street-board.tap")" = 1
           done
+
+  wis-subdata-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact WIS runtime candidate
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+      - name: Native scoped WIS publication and signed restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d176-native-wis-subdata.test.mjs | tee "$RUNNER_TEMP/wis-native.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/wis-native.tap")" = 1
+          done

@@ -3,6 +3,8 @@
  * save/replay authority. Not an HTTP service. Only the opt-in reviewed
  * repass command may change a private credential through this publisher.
  * The owning server must exclusively own this store and publisher. */
+import {isWisKind} from './r4-reviewed-wis-subdata.mjs';
+import {parseAccountWisCommand} from './b-account-wis.mjs';
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
 import {REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
@@ -48,6 +50,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
      enableReviewedMultiOwnerLifecycle&&(!registrationReview||!loginReview||!passwordChange||
        !registrationClock||streetModule.reviewedCrossPeriod!==true||
        typeof streetModule.readReviewedLifecycleHeader!=='function'))fail();
+  const wisEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedWisSubdata===true;
+  if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
   if(streetListSources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
@@ -130,6 +134,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       if(streetModule.reviewedAccountRegistration===true&&command?.kind===REVIEWED_WORLD_TIME_COMMAND&&
         (!sourceTurnReview||transition?.sourceTurn!==sourceTurnReview))
         return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+      if(isWisKind(command?.kind)&&(!wisEnabled||transition?.wis!==true))return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
           (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy','edit-showcase','use-item'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
@@ -311,6 +316,50 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   // Narrow stable-ID gameplay entrance. No client identity, world, draws or
   // generic command forwarding. Replay uses the same source command, not a session token.
+  function resolveWisActor(request,world){
+    try{
+      const actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});
+      if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
+        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return null;
+      return actor;
+    }catch{return null;}
+  }
+  function readOwnerWisForm({request}={}){
+    if(!wisEnabled)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const world=read(),actor=resolveWisActor(request,world);
+    if(!actor)return deny('OWNER_SESSION_DENIED');
+    reloadCommittedAuthority(world);
+    try{
+      const dto=streetModule.describeReviewedWisForm({world,actor,observedAtSeconds:registrationClock()});
+      return Object.freeze({...dto,submissionAvailable:true});
+    }catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+  }
+  function mutateWis({request,body,consume}={}){
+    if(!wisEnabled)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    let parsed;
+    try{
+      if(consume){
+        if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).join(',')!=='expectedRevision'||
+          !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0)return deny('BAD_REQUEST');
+        parsed={expectedRevision:body.expectedRevision};
+      }else parsed=parseAccountWisCommand(body);
+    }catch{return deny('BAD_REQUEST');}
+    const world=read(),actor=resolveWisActor(request,world);
+    if(!actor)return deny('OWNER_SESSION_DENIED');
+    if(parsed.expectedRevision!==world.revision)return deny('REVISION_CONFLICT');
+    reloadCommittedAuthority(world);
+    let command,preview;
+    try{
+      command={kind:consume?'consume-wis':'send-wis',expectedRevision:world.revision,shopId:actor.shopId,
+        observedAtSeconds:registrationClock(),...(consume?{}:{recipientId:parsed.command.recipientId,message:parsed.command.message})};
+      preview=streetModule.previewReviewedWisCommand(world,command);
+    }catch{return deny('BAD_REQUEST');}
+    // Confirmed absence is a read-only result. No synthetic deletion or history.
+    if(!preview.changed)return Object.freeze({ok:true,code:'WIS_EMPTY',world:{revision:world.revision},details:preview.applied.receipt});
+    return commitInternal(command,{wis:true});
+  }
+  const sendOwnerWis=({request,body}={})=>mutateWis({request,body,consume:false});
+  const consumeOwnerWis=({request,body}={})=>mutateWis({request,body,consume:true});
   function discardOwnerItem({request,body}={}){
     assertAvailable();
     if(!registrationReview||streetModule.reviewedDiscard!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -691,5 +740,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(newsReview?{readStreetNews}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(newsReview?{readStreetNews}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
 }

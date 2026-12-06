@@ -94,6 +94,7 @@ const sourcePaths={
  originalDiscardSubmitSource:'modern/tests/original-perl/core-item-t.cgi',
  originalSweepFormSource:'modern/tests/original-perl/core-sweep.cgi',
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
+ originalWisSource:'modern/tests/original-perl/pinned-wis.cgi',originalWisMenuSource:'custom/inc-menu.cgi',
 };
 const SETTINGS_VERSION='standard-street-source-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -115,7 +116,8 @@ const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).m
 const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
- enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
+ enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
+ wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
  throw Error('account source capabilities missing');
