@@ -22,7 +22,7 @@ const localize=(key,...args)=>key.replace(/%(\d+)/g,(_,n)=>args[n-1]);
 function fixture(money=100){
  const w={...structuredClone(world),schema:'akimono.memory-world.v2'};
  w.shops=w.shops.map(s=>({...s,money:s.id===100?money:10000,paytoday:0,saletoday:0,taxtoday:0,item:s.item.map((v,i)=>i===0?100:v)}));
- return {...base,world:w,streetFiles:{...streetFiles,dwarf:{status:'present',bytes:'',mtime:now}},
+ return {...base,world:w,actor:structuredClone(actor),streetFiles:{...streetFiles,dwarf:{status:'present',bytes:'',mtime:now}},
    common:{worldId:'w',streetId:'standard-street',revision:7,nowSeconds:now,sourceStreetCode:'street_a',namespace:'shared',version:'v7',sourceName:'box',box:{status:'absent'}},
    body:{expectedRevision:7,command:{kind:'new',toId:101,itemId:1,count:20,price:50,unit:true,notice:true}},localize};
 }

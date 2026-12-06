@@ -1,7 +1,7 @@
 {
-  "batch": "B58",
-  "parent": "1c99f59bec2a5ac7f0c59ae54a906588b8c6f291",
-  "parentTree": "1afee017a35a496a5050c11bb65cd8e3ba7d9d9b",
+  "batch": "B58.1",
+  "parent": "0b36d32a68a55dd37eb0bc00050090288c6615d4",
+  "parentTree": "b685de364184e0178700b99bdc8414781966b1e9",
   "scope": "Source-equivalent ordered NoticeDwarf common publish before tax refusal, private D intake; existing local-only API unchanged",
   "files": [
     {
@@ -171,7 +171,7 @@
     },
     {
       "path": "modern/tests/b58-account-dwarf-notice.test.mjs",
-      "sha": "e41993f58cbb35ab60f12540d7e3d92ca57b7b07",
+      "sha": "ccbb712d56d610d6c18a0dba4015fb94b008a40e",
       "mode": "100644"
     }
   ],
@@ -188,5 +188,18 @@
     "No UI/HTTP/authority wiring here; legacy projectDwarfDelivery success-only API and no-notice route remain distinct",
     "Failure result after confirmed common publish is not a parcel success; original tax refusal leaves live dwarf and shop data untouched; cleanup/recovery owned by D",
     "Perl differential calls frozen wrapper and actually renames isolated common stage on CoDataCA; does not claim actual D/E durable commit"
-  ]
+  ],
+  "previousEvidence": {
+    "head": "0b36d32a68a55dd37eb0bc00050090288c6615d4",
+    "tree": "b685de364184e0178700b99bdc8414781966b1e9",
+    "run": 47674214395,
+    "job": 146160111399,
+    "tests": 16,
+    "pass": 15,
+    "fail": 1,
+    "rootCause": "Test fixture actor shared between invalid owner test and legacy adapter test; copy actor per fixture",
+    "b29Run": 47674214329,
+    "b29Job": 146160111021,
+    "b29RootCause": "Exact predecessor producer/test pins no longer match deliberately modified modern source; frozen source pins unchanged"
+  }
 }

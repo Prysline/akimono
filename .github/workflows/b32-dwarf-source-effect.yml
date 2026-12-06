@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Actual checkout and unchanged original 33 pins
+      - name: Actual checkout and current exact B58.1 closure pins
         run: |
           set -euo pipefail
           git rev-parse HEAD
@@ -31,8 +31,8 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import {execFileSync} from 'node:child_process';
-          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b30-postal-dwarf-intake.json','utf8'));
-          if(m.files.length!==33)throw Error('33 pins required');
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b58-dwarf-notice-effect-closure.json','utf8'));
+          if(m.files.length!==34)throw Error('34 pins required');
           for(const f of m.files){
             const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
             if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
