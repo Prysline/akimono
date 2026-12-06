@@ -892,3 +892,33 @@ jobs:
           for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/lord-dragon.tap")" = 1
           done
+
+  street-board-effect-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B56 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/d175-b56-street-board-closure.json','utf8'));
+          if(m.files.length!==14)throw Error('14 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          NODE
+      - name: B56 scoped board source and Perl differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b56-account-street-board.test.mjs tests/r4-bulletin-boards-source.test.mjs | tee "$RUNNER_TEMP/street-board.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/street-board.tap")" = 1
+          done

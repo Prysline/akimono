@@ -1,0 +1,110 @@
+{
+  "batch": "D175",
+  "parent": "94563ec1a2c679adb98d66ce0e2f2e01b1853397",
+  "donor": {
+    "head": "b1f67097e0653b04da080f573c352636edb450f6",
+    "tree": "c5b28c449b5d468c72b13363e4ecd37e99f812cc",
+    "run": 47615554665,
+    "job": 145974766138,
+    "tests": 8
+  },
+  "scope": "Source intake only",
+  "files": [
+    {
+      "path": "modern/src/original-r4-bulletin-boards.mjs",
+      "sha": "accaff9f7cbcbe9e45703e6fdf807e503473e6ca",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/r4-bulletin-boards-source.test.mjs",
+      "sha": "d0bc9dabef7c17b5edba12e800acf148c5d4c628",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-gd-bbs.cgi",
+      "sha": "976e620a6370d752d98502d64eeb11273e4a1ada",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-gd-bbs.cgi",
+      "sha": "739f18dc9ca645d3f53da9555496b71c5e95575a",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-treebbs.cgi",
+      "sha": "aec953b1c482972d8c524999f3d3043bb87dcb4b",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs.cgi",
+      "sha": "6fa25ce01d7ada4f9b7135780c52bcd67733d90b",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-edit.cgi",
+      "sha": "406b388c0c2f9a45b2d68dfbdfbe0a660dc9603c",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-view.cgi",
+      "sha": "5b76a9fed1ea370c8873ca7747580e8cf5266563",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dec.cgi",
+      "sha": "af3f9ef6bd7123d9667675843b68678c181cabee",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-sub.cgi",
+      "sha": "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/src/b-account-street-board-effect.mjs",
+      "sha": "3008555dec9bfa45fcb3f2dbc5493ee277d7f56c",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/b56-account-street-board.test.mjs",
+      "sha": "cdabbff4df4a7c6f1e51d8b8ccce42822b26ec96",
+      "mode": "100644",
+      "status": "absent"
+    }
+  ],
+  "recipientRequirements": [
+    "D authenticated current world and source-equivalent common lock before read; current common version and expected exact bytes/mtime/status rechecked before publication",
+    "E trusted common namespace/version; no per-street revision substitution",
+    "D measured actual transport bytes and trusted server metadata; never client-supplied",
+    "D publication/history/recovery and response only after committed result; no automatic retry after uncertainty",
+    "F uses only committed response; no private board wire or host/address in UI"
+  ],
+  "unimplemented": [
+    "actual D common publisher/HTTP",
+    "guild board scope and publication",
+    "public safe view and full player validation"
+  ]
+}
