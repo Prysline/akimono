@@ -314,3 +314,7 @@ E14 994e6a8c48a51555af0386bafe75dde30efb3ccd/tree b0fed1b29f892b3adbaf8c6bbb961f
 
 ### F167：正式 UI 與原職業時間重讀契約
 F81 controlled 的健康登入時間推進改用真原生 page.reload（不是工程恢復按鈕），保留原 source PLUS、revision4、商品78正價購買、後續職業／資產／原始POST各斷言，追加健康狀態不顯示refresh與重讀無POST。F166專項錯密碼使用原登入長度限制內的合法錯誤密碼，仍必須 HTTP401 OWNER_LOGIN_DENIED。無產品安全／遊戲規則更動，兩套新原始CI待核。
+
+
+### F168：F167 原始紅燈與 F51 等價修正（共同制度 v1.1）
+F167 exact feabe16283ec813f9f1907bb86fd7ecb3563bf89 / a7438d584e2dc2782d3e7e57fa21e00ecd5546a6，full47686973530 Node146200586620 1945/1946 fail1，F51 隔離 renderer 擷取未包含新增 requestAccountRecovery helper。F168 只修測試擷取真 helper 與真 recovery state、保留既有 malformed/denied/presets/custom-only 斷言並追加錯誤顯示恢復、正常拒絕不顯示。未變產品規則。F167 focused47686973532/job146200586595 raw1/1；native146200586925 HTTP3/3、三真 Chromium 模式含10POST/錯密碼復原、F81 1/1；source47686973472/job146200586690 31+3 全零；E14/D173歷史配對47686973600/job146200586699 2/2 全零；D80/D101 146200586878/146200587353 0/1 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT保留。F167 artifact16002969768、16003317608 已確認 metadata 存在，實物仍待讀；不以metadata升格。F168新CI待核。

@@ -24,14 +24,16 @@ test('F51 frozen buy form preserves exact source options; malformed present form
 test('F51 actual renderCommerce refuses malformed or denied form, keeps valid source presets and D94 custom-only',()=>{
  const start=ui.indexOf('function renderCommerce('),end=ui.indexOf('function tableRows(',start);
  assert.ok(start>=0&&end>start);
- const host={};const forms=[];
+ const host={'account-refresh':{hidden:true}};const forms=[];
+ const recovery=ui.match(/function requestAccountRecovery\(\)\{[^\n]+\}/)?.[0];assert.ok(recovery,'actual renderer recovery helper');
  const node=(tag,textContent='')=>({tag,textContent,children:[],attributes:{},setAttribute(k,v){this.attributes[k]=String(v)},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
- const render=new Function('$','element','commerceForm','api','let approvedScene=false,accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();'+ui.slice(start,end)+';return renderCommerce')(
+ const render=new Function('$','element','commerceForm','api','let approvedScene=false,accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap(),recoveryNeeded=false;'+recovery+';'+ui.slice(start,end)+';return renderCommerce')(
   id=>host[id]??(host[id]=node('div')),node,(_row,label,_submit,opts)=>forms.push({label,opts}),{});
  const base={itemId:9,name:'地圖',price:10000,marketStock:3,shelf:0,owned:0,canBuy:true,form:null};
  const view=o=>render({marketOffers:[o],useOffers:[]});
- view({...base,formInvalid:true});assert.equal(forms.length,0);
- view({...base,form:{available:false,reason:'倉庫已滿',options:[]}});assert.equal(forms.length,0);
+ view({...base,formInvalid:true});assert.equal(forms.length,0);assert.equal(host['account-refresh'].hidden,false,'malformed source form exposes recovery, never purchase');
+ host['account-refresh'].hidden=true;
+ view({...base,form:{available:false,reason:'倉庫已滿',options:[]}});assert.equal(forms.length,0);assert.equal(host['account-refresh'].hidden,true,'ordinary source denial does not expose recovery');
  view(base);assert.deepEqual(forms.pop().opts,{options:[]});
  assert.equal(host['account-market-rows'].children[0].children[0].attributes['data-account-item-id'],'9');
  const options=[{count:1,label:'1'},{count:3,label:'3（倉庫最多）'}];
