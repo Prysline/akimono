@@ -4,7 +4,8 @@
  * reads files, publishes, advances time, or infers missing files as empty.
  */
 import {reviewDwarfViews,projectDwarfView} from './original-r4-dwarf-views.mjs';
-import {projectDwarfDelivery} from './original-r4-dwarf-delivery.mjs';
+import {projectDwarfDelivery,projectDwarfNoticeSend} from './original-r4-dwarf-delivery.mjs';
+import {isDeepStrictEqual} from 'node:util';
 
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account dwarf: trusted committed scope required');};
@@ -93,4 +94,60 @@ export function planAccountDwarfLocalMutation(input){
       dataWrite:result.stages.includes('data-write'),shops:result.shops,stages:result.stages},
     commonWrite:null,responseAfterCommit:{code:'DWARF_LIST_VIEW',shopId:actor.shopId,
       submissionAvailable:false,parcels}};
+}
+
+/** B58: private ordered NoticeDwarf effect. NOT an atomic combined write
+ * or a publication receipt. D owns the source street->common lock order,
+ * two publication boundaries and recovery; never retry after the first
+ * publication without D's durable operation lineage. */
+export function planAccountDwarfNoticeSend(input){
+ const {world,actor,body,common,localize,townTaxRate}=input??{};
+ if(!exact(body,'expectedRevision','command')||!nat(body.expectedRevision)||
+    body.expectedRevision!==world?.revision||world?.schema!=='akimono.memory-world.v2')fail();
+ const command=body.command;
+ if(!exact(command,'kind','toId','itemId','count','price','unit','notice')||
+    command.kind!=='new'||command.notice!==true||typeof command.unit!=='boolean'||
+    ![command.toId,command.itemId,command.count,command.price].every(nat))fail();
+ const c=context(input);
+ if(c.ok===false)return c;
+ if(world.shops.some(s=>!s||!Number.isSafeInteger(s.id)||s.id<100||!nat(s.status))||
+    new Set(world.shops.map(s=>s.id)).size!==world.shops.length)fail();
+ parcelList(c,input);
+ if(!common)return deny();
+ if(!exact(common,'worldId','streetId','revision','nowSeconds','sourceStreetCode','namespace','version','sourceName','box')||
+    common.worldId!==world.worldId||common.streetId!==world.streetId||
+    common.revision!==world.revision||common.nowSeconds!==world.nowSeconds||
+    typeof common.sourceStreetCode!=='string'||!/^[A-Za-z0-9_]+$/.test(common.sourceStreetCode)||
+    typeof common.namespace!=='string'||!common.namespace||
+    !(nat(common.version)||typeof common.version==='string'&&common.version.length>0)||
+    common.sourceName!=='box'||typeof localize!=='function')fail();
+ const f=common.box;
+ if(!f||f.status==='unknown')return deny();
+ let letterBytes;
+ if(exact(f,'status')&&f.status==='absent')letterBytes='';
+ else if(exact(f,'status','bytes','mtime')&&f.status==='present'&&typeof f.bytes==='string'&&nat(f.mtime)&&f.mtime<=world.nowSeconds)letterBytes=f.bytes;
+ else fail();
+ const e=projectDwarfNoticeSend({reviewed:c.source.transactionReview,shops:c.active,
+   actorId:actor.shopId,street:common.sourceStreetCode,dwarfBytes:c.dwarfBytes,letterBytes,
+   nowSeconds:world.nowSeconds,townTaxRate,command,localize});
+ const expected=structuredClone({worldId:world.worldId,streetId:world.streetId,revision:world.revision,
+   nowSeconds:world.nowSeconds,actor,shops:world.shops,dwarf:c.file,items:input.items,terms:input.terms,townTaxRate,common});
+ const first={sourceName:'box',bytes:e.letterBytes,noticeNo:e.receipt.noticeNo,
+   stages:['letter-stage','common-commit','common-unlock']};
+ const stages=['source-street-lock','source-common-lock','source-data-read','source-check-user','source-dwarf-read',...e.stages];
+ if(e.refusal){
+   if(e.refusal!=='SOURCE_TAX_CASH'||e.dwarfBytes!==c.dwarfBytes||!isDeepStrictEqual(e.shops,c.active))fail();
+   return {ok:true,code:'DWARF_NOTICE_ORDERED_SOURCE_EFFECT',committable:false,expected,
+     commonWriteFirst:first,streetWriteAfterCommon:null,stages,
+     responseAfterRequiredPublications:{ok:false,code:'SOURCE_TAX_CASH',noticePublished:true,shopId:actor.shopId}};
+ }
+ const byId=new Map(e.shops.map(s=>[s.id,s]));
+ if(byId.size!==c.active.length||c.active.some(s=>!byId.has(s.id)))fail();
+ const shops=structuredClone(world.shops.map(s=>byId.get(s.id)??s));
+ const parcels=parcelList({...c,active:e.shops,dwarfBytes:e.dwarfBytes},input);
+ return {ok:true,code:'DWARF_NOTICE_ORDERED_SOURCE_EFFECT',committable:false,expected,
+   commonWriteFirst:first,streetWriteAfterCommon:{shops,dwarfBytes:e.dwarfBytes,dataWrite:true,
+     stages:['data-write','dwarf-stage','commit-request','unlock']},stages,
+   responseAfterRequiredPublications:{ok:true,code:'DWARF_LIST_VIEW',shopId:actor.shopId,
+     submissionAvailable:false,parcels}};
 }

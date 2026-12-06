@@ -36,7 +36,15 @@ export function serializeDwarfDelivery(rows){
  if(!Array.isArray(rows)||rows.some(r=>!valid(r))||new Set(rows.map(r=>r.no)).size!==rows.length)fail('local parcel rows');
  return rows.map(r=>fields.map(k=>r[k]).join(',')+'\n').join('');
 }
-export function projectDwarfDelivery({reviewed,shops,actorId,street,dwarfBytes,letterBytes,nowSeconds,townTaxRate,command,localize}){
+// Legacy success-only source API retains its refusal exception. Production
+// notice callers MUST use the ordered effect API, not infer that an exception
+// means neither source file has been published.
+export function projectDwarfDelivery(input){return projectDelivery(input,false);}
+export function projectDwarfNoticeSend(input){
+ if(input?.command?.kind!=='new'||input.command.notice!==true)fail('notice send required');
+ return projectDelivery(input,true);
+}
+function projectDelivery({reviewed,shops,actorId,street,dwarfBytes,letterBytes,nowSeconds,townTaxRate,command,localize},orderedNotice){
  const review=reviews.get(reviewed);
  if(!review||!Array.isArray(shops)||!pos(actorId)||typeof street!=='string'||!street||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||!record(command)||!['new','receive','reject','delete'].includes(command.kind)||typeof letterBytes!=='string')fail('reviewed current context');
  if(shops.some(s=>!record(s)||!pos(s.id)||s.id===99||s.status!==1||typeof s.shopname!=='string'||!signed(s.money)||!nat(s.paytoday)||!nat(s.saletoday)||!nat(s.taxtoday)||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))||new Set(shops.map(s=>s.id)).size!==shops.length)fail('active shop rows');
@@ -55,11 +63,17 @@ export function projectDwarfDelivery({reviewed,shops,actorId,street,dwarfBytes,l
    const value=item.price*num;
    if(![num,price,value].every(pos)||price>value*2||value>price*2)fail('source price range or stock');
    const tax=Math.trunc(price*townTaxRate/100);
-   if(tax>actor.money)fail('source tax cash');
+   if(tax>actor.money&&!orderedNotice)fail('source tax cash');
    if(notice){
      const p=projectDwarfNotice({reviewed:review.letter,letterBytes,nowSeconds,street,actor,toId,localize});
      letterAfter=p.letterBytes;noticeNo=p.letterNo;
      stages.push('letter-stage','common-commit','common-unlock');
+   }
+   // NoticeDwarf publishes and releases the common lock BEFORE the
+   // street tax refusal. No DataWrite/WriteDwarf on this refusal.
+   if(tax>actor.money){
+     return {shops:structuredClone(shops),dwarfBytes,letterBytes:letterAfter,
+       receipt:{kind:'notice-only',noticeNo},stages,refusal:'SOURCE_TAX_CASH',committable:false};
    }
    const row={no:(rows[0]?.no??0)+1,tm:nowSeconds,from:actorId,to:toId,item:itemId,num,price,mode:1,trade:''};
    rows.unshift(row);actor.item[itemId-1]-=num;actor.taxtoday+=tax;actor.money-=tax;
