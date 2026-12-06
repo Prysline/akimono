@@ -53,13 +53,27 @@ test('D171 native V3 managed three-owner lifecycle and signed restart, V2 defaul
  assert.deepEqual(schedule(),beforeLogin);
  const cookies=['','',''];
  async function call(i,path,body,extra={}){
-  const response=await fetch(h.origin+'/api/account'+path,{method:body===undefined?'GET':'POST',headers:{...(cookies[i]?{cookie:cookies[i]}:{}),...(body===undefined?{}:{origin:h.origin,'content-type':'application/json'}),...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const response=await fetch(h.origin+'/api/account'+path,{method:body===undefined?'GET':'POST',headers:{'user-agent':'D173 controlled native owner '+i,...(cookies[i]?{cookie:cookies[i]}:{}),...(body===undefined?{}:{origin:h.origin,'content-type':'application/json'}),...extra},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const cookie=response.headers.get('set-cookie');if(cookie)cookies[i]=cookie.includes('Max-Age=0')?'':cookie.split(';')[0];
   return {status:response.status,json:await response.json()};
  }
+ // Original CheckLogin rejects the same IP AND User-Agent, not IP alone.
+ // All requests remain real loopback; separate controlled browser identities
+ // exercise the source rule without forwarded IP or a production guard change.
  for(let i=0;i<3;i++){
+  if(i===1){
+   const prior=schedule();
+   const overlap=await call(i,'/login',{ownerName:'owner1',password:'pw_1'},
+    {'user-agent':'D173 controlled native owner 0','x-forwarded-for':'192.0.2.11'});
+   assert.equal(overlap.status,401,JSON.stringify(overlap.json));
+   assert.equal(overlap.json.code,'OWNER_LOGIN_DENIED');assert.equal(cookies[i],'');
+   assert.deepEqual(schedule(),prior);
+   const badPassword=await call(i,'/login',{ownerName:'owner1',password:'wrong_pw'});
+   assert.equal(badPassword.status,401);assert.equal(cookies[i],'');
+   assert.deepEqual(schedule(),prior);
+  }
   const login=await call(i,'/login',{ownerName:'owner'+i,password:'pw_'+i});
-  assert.equal(login.status,200,JSON.stringify(login.json));assert.ok(cookies[i]);
+  assert.equal(login.status,200,'owner '+i+': '+JSON.stringify(login.json));assert.ok(cookies[i]);
   const commerce=await call(i,'/commerce');assert.equal(commerce.status,200,JSON.stringify(commerce.json));
   assert.equal(commerce.json.shop.id,100+i);assert.equal(commerce.json.mutationsReviewed,false);
  }
