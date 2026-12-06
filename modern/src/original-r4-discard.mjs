@@ -40,15 +40,28 @@ export function listOriginalDiscardOffers({reviewed,world,ownerId=null}){
     return {itemId:item.id,owned,human,options};
   });
 }
+/** Clocked multi-owner command is an internal source-history shape, never an HTTP body. */
+export function isReviewedMultiDiscardCommand(c){
+  return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
+    Object.keys(c).sort().join(',')==='count,expectedRevision,itemId,kind,observedAtSeconds,shopId'&&
+    c.kind==='discard-item'&&safe(c.expectedRevision)&&safe(c.observedAtSeconds)&&
+    safe(c.shopId)&&c.shopId>=100&&safe(c.itemId)&&c.itemId>=1&&c.itemId<=79&&safe(c.count)&&c.count>0;
+}
 export function projectOriginalDiscard({reviewed,world,command}){
-  if(!reviews.has(reviewed)||command.kind!=='discard-item'||!validShopId(reviewed,command.shopId)||world.shops?.length!==1||
+  const multi=world.shops?.length>1;
+  if(!reviews.has(reviewed)||command.kind!=='discard-item'||!validShopId(reviewed,command.shopId)||(multi?(!reviewed.stableSingleSource||!isReviewedMultiDiscardCommand(command)||command.expectedRevision!==world.revision||
+       world.events!==null||!world.period?.eventState||Object.keys(world.period.eventState).length!==0):
+       (world.shops?.length!==1||Object.hasOwn(command,'observedAtSeconds')))||
      !Number.isSafeInteger(command.itemId)||command.itemId<1||command.itemId>79||!safe(command.count)||!command.count||
      !validateSourceSparseMarket(world.market))fail('independent source discard command');
-  const shop=world.shops[0],i=command.itemId-1,item=reviewed.items[i];
+  const shop=multi?selectOriginalOwnerReadShop({world,ownerId:command.shopId}):world.shops[0],i=command.itemId-1,item=reviewed.items[i];
+  const observedAtSeconds=multi?command.observedAtSeconds:world.nowSeconds;
+  if(!shop||(multi&&(observedAtSeconds<world.nowSeconds||observedAtSeconds<shop.foundation||
+     observedAtSeconds<shop.lastlogin)))fail('trusted multi-owner discard clock or actor');
   if(shop.id!==command.shopId||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild)||item.flag.includes('t')||
      !safe(shop.item?.[i])||shop.item[i]===0||!safe(shop.trush??0))fail('source discard gate');
   const count=Math.min(command.count,shop.item[i]),human=item.flag.includes('h');
-  const next={...shop,item:[...shop.item],lastlogin:world.nowSeconds};
+  const next={...shop,item:[...shop.item],lastlogin:observedAtSeconds};
   next.item[i]-=count;
   let market=world.market,waste=0;
   if(!human){
@@ -58,7 +71,14 @@ export function projectOriginalDiscard({reviewed,world,command}){
     // item-t.cgi uses int(wslimit * shop count), NOT CheckWholeStore's +.99.
     const cap=item.wslimit<0?-item.wslimit:Math.trunc(item.wslimit*world.shops.length);
     const wholesale=[...market.wholesale];
-    wholesale[i]=Math.max(0,Math.min(wholesale[i]+count,cap-next.item[i]));
+    // Frozen item-t.cgi sums the remaining holding of EVERY store, including
+    // the actor's successor. Do not use the old one-shop remaining stock.
+    const held=world.shops.reduce((total,row)=>{
+      const n=row.id===shop.id?next.item[i]:row.item?.[i];
+      if(!safe(n)||!safe(total+n))fail('street stock bound');
+      return total+n;
+    },0);
+    wholesale[i]=Math.max(0,Math.min(wholesale[i]+count,cap-held));
     const positions=[...new Set([...market.sparseWrittenSlots,i])].sort((a,b)=>a-b);
     const present=new Set(positions);
     const last=market.sourceWriteShape==='whole-store-79'?78:positions.at(-1);
@@ -68,7 +88,7 @@ export function projectOriginalDiscard({reviewed,world,command}){
   }
   // Frozen upstream locale/zh_TW.po: %1%2%3被丟棄了 / 被解雇了.
   const originalMessage=item.name+count+item.scale+(human?'被解雇了':'被丟棄了');
-  return {shops:[next],market,receipt:{action:'discard-item',source:'r4-frozen-item-t-no-guild.v1',
+  return {shops:world.shops.map(row=>row.id===shop.id?next:row),market,receipt:{action:'discard-item',source:'r4-frozen-item-t-no-guild.v1',
     shopId:shop.id,itemId:item.id,requestedCount:command.count,discardedCount:count,stockAfter:next.item[i],
     timeSpentSeconds:0,garbageAdded:waste,garbageAfter:next.trush??0,wholesaleAfter:market.wholesale[i],originalMessage}};
 }

@@ -28,7 +28,7 @@ const oracle=[
  'sub DataWrite {push @calls,"DataWrite"} sub DataCommitOrAbort {push @calls,"DataCommitOrAbort"}',
  'sub UnLock {push @calls,"UnLock"} sub OutSkin {push @calls,"OutSkin"}',
  'eval $in->{check};die $@ if $@;eval $in->{item};die $@ if $@;',
- '$MAX_ITEM=79;$NOW_TIME=$in->{now};$DT=$in->{shop};@DT=($DT);',
+ '$MAX_ITEM=79;$NOW_TIME=$in->{now};$DT=$in->{shop};@DT=($DT);if(exists $in->{shops}){@DT=@{$in->{shops}};$DT=$DT[$in->{actorIndex}];}',
  '@DTwholestore=split(/,/,$in->{wire},$MAX_ITEM);$ITEM[$in->{id}]=$in->{meta};',
  '%Q=(item=>$in->{id},cnt1=>$in->{count},cnt2=>0);',
  'my $ok=eval $in->{submit};my $error=$@;',
@@ -72,5 +72,45 @@ test('R4 discard/cleaning source blobs and actual no-guild item-t.cgi versus Gam
    assert.equal(after.revision,before.revision+1);assert.equal(after.nowSeconds,before.nowSeconds);
    const stale=executeMemoryCommand({repository:trial,streetModule:street,command:{kind:'discard-item',shopId:1,itemId:id,count:1,expectedRevision:before.revision}});
    assert.equal(stale.code,'REVISION_CONFLICT');assert.deepEqual(trial.read(),after);
+ }
+});
+
+import {reviewOriginalDiscard,projectOriginalDiscard} from '../src/original-r4-discard.mjs';
+test('D177 frozen item-t.cgi three-store holding cap and non-first actor source differential',async()=>{
+ const input=await loadNormalCommerceAuditSources();
+ const street=createStandardStreetModule({...input,enableReviewedNormalTime:true,enableReviewedDiscard:true});
+ const review=reviewOriginalDiscard({
+  itemDsl:input.itemDsl,compilerSource:input.originalCompilerSource,showcaseSource:input.originalShowcaseSource,turnSource:input.originalTurnSource,
+  formSource:input.originalDiscardFormSource,submitSource:input.originalDiscardSubmitSource,calcSource:input.originalBuyCalcSource,
+  readSource:input.originalDataReadSource,writeSource:input.originalDataWriteSource,logSource:input.originalLogSource,
+  catalog:street.catalog,limits:street.reviewedGiftMapUse.limits
+ },{stableSingleSource:true});
+ const period=createOriginalPeriodSeed(reviewOriginalPeriodBootstrap({periodSource:input.originalPeriodSource,adminSource:input.originalAdminInitSource,readSource:input.originalDataReadSource,writeSource:input.originalDataWriteSource,reviewedB41:street.reviewedB41}));
+ const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:createPeriodMemoryWorld({worldId:'controlled-discard-multi',streetId:street.id,nowSeconds:1000000,period}),streetModule:street});
+ const run=(kind,fields={})=>executeMemoryCommand({repository:repo,streetModule:street,command:{kind,expectedRevision:repo.read().revision,...fields}});
+ assert.equal(run('initialize-source-market').ok,true);
+ assert.equal(run('open-shop',{shopId:1,ownerName:'owner',shopName:'source shop'}).ok,true);
+ const numeric=JSON.parse(execFileSync('perl',['original-normal-commerce-item-compiler.pl'],{cwd:root,encoding:'utf8'}));
+ const blocks=parseDsl(input.itemDsl,'custom/inc-item-data.cgi').blocks.filter(b=>b.kind==='ITEM');
+ for(const [id,held,requested,initialWholesale] of [[9,[3,2,3],1,3],[63,[1,1,1],99,1],[79,[5,3,5],1,0]]){
+  const world=structuredClone(repo.read()),base=world.shops[0],i=id-1;
+  world.shops=held.map((n,k)=>({...structuredClone(base),id:100+k,name:'owner'+k,shopname:'shop'+k,pass:'',guild:'',item:base.item.map((v,j)=>j===i?n:v)}));
+  world.events=null;world.period.eventState={};
+  const market=world.market;market.wholesale[i]=initialWholesale;
+  const positions=new Set([...market.sparseWrittenSlots,i]);market.sparseWrittenSlots=[...positions].sort((a,b)=>a-b);
+  const last=market.sourceWriteShape==='whole-store-79'?78:market.sparseWrittenSlots.at(-1);
+  market.originalWholesaleCsv=Array.from({length:last+1},(_,j)=>positions.has(j)?String(market.wholesale[j]):'').join(',');
+  const b=blocks.find(x=>Number(x.fields.no[0].value)===id),raw=b.fields.limit[0].value.split('/');
+  const meta={...numeric[i],name:b.fields.name[0].value,scale:b.fields.scale[0].value,wslimit:Number(raw[1]??raw[0])};
+  const observed=world.nowSeconds+120;
+  const original=JSON.parse(execFileSync('perl',['-e',oracle],{encoding:'utf8',input:JSON.stringify({now:observed,shop:world.shops[1],shops:world.shops,actorIndex:1,id,count:requested,wire:market.originalWholesaleCsv,meta,check:sourceSub(input.originalBuyCalcSource,'CheckCount'),item:sourceSub(input.originalBuyItemSource,'CheckItemNo'),submit:input.originalDiscardSubmitSource})}));
+  assert.equal(original.ok,1,original.error);
+  const before=structuredClone(world),command={kind:'discard-item',expectedRevision:world.revision,shopId:101,itemId:id,count:requested,observedAtSeconds:observed};
+  const effect=projectOriginalDiscard({reviewed:review,world,command}),next=effect.shops[1];
+  assert.deepEqual(original.calls,['Lock','DataRead','CheckUserPass','PushLog','RenewLog','DataWrite','DataCommitOrAbort','UnLock','OutSkin']);
+  assert.deepEqual([next.item[i],next.trush,next.lastlogin,effect.market.originalWholesaleCsv],[original.stock,original.trush,original.lastlogin,original.wire]);
+  assert.deepEqual(original.log.slice(0,2),[0,101]);
+  assert.deepEqual(effect.shops[0],world.shops[0]);assert.deepEqual(effect.shops[2],world.shops[2]);assert.deepEqual(world,before);
+  assert.throws(()=>projectOriginalDiscard({reviewed:review,world,command:{...command,observedAtSeconds:world.nowSeconds-1}}));
  }
 });

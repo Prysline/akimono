@@ -1170,7 +1170,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         return projectOriginalSweep({reviewed:sweepReview,world,command});
       }
       if(command.kind==='discard-item'){
-        ownKeysExact(command,['shopId','itemId','count']);
+        ownKeysExact(command,['shopId','itemId','count'],reviewedDiscard?['observedAtSeconds']:[]);
         integer(command.shopId,'shopId',1);
         integer(command.itemId,'itemId',1);
         integer(command.count,'count',1);

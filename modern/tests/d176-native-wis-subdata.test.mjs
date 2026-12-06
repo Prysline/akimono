@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,realpath,rm,readFile,stat,readdir,writeFile} from 'node:fs/promises';
+import {mkdtemp,realpath,rm,readFile,stat,readdir,writeFile,utimes,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
@@ -90,8 +90,27 @@ test('D176 V3 native scoped WIS overwrite, own menu consumption and signed gener
  const prior=await saved(),ownRead=await call(0,'/wis/menu',{expectedRevision:schedule().worldRevision});assert.equal(ownRead.status,200);assert.equal(ownRead.json.details.display.text,'own unread');
  const cleared=await saved();unchangedSource(prior,cleared);assert.equal(Object.hasOwn(cleared.world.period.disk,'subdata'),false);
  assert.ok(!(await readdir(join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(cleared.world)))).includes('subdata'));
- const tamper=await send(0,101,'tamper check');await writeFile(filePath(tamper,101),'corrupt');
- const denied=await call(1,'/wis/menu',{expectedRevision:tamper.world.revision});assert.equal(denied.status,503);assert.equal(denied.json.code,'ACCOUNT_RECOVERY_REQUIRED');assert.equal(denied.json.retryable,false);
+ const tamper=await send(0,101,'tamper check');
+ const file=filePath(tamper,101),row=tamper.world.period.disk.subdata['101-wis.cgi'];
+ // Exact bytes with a changed timestamp are still corrupt, never empty.
+ await utimes(file,row.mtime+1,row.mtime+1);
+ const clockDenied=await call(1,'/wis/menu',{expectedRevision:tamper.world.revision});
+ assert.equal(clockDenied.status,503);assert.equal(clockDenied.json.code,'ACCOUNT_RECOVERY_REQUIRED');
  assert.deepEqual(await saved(),tamper);
+ await h.close();await assert.rejects(startManagedReservedAccountServerV3(options));
+ // Test-only restoration of the original physical member, not re-signing.
+ await utimes(file,row.mtime,row.mtime);h=await start(startManagedReservedAccountServerV3);
+ await checkFile(await saved(),101,row.bytes);
+ await login(0);await login(1);
+ const missing=await saved();await unlink(filePath(missing,101));
+ const missingDenied=await call(1,'/wis/menu',{expectedRevision:missing.world.revision});
+ assert.equal(missingDenied.status,503);assert.equal(missingDenied.json.code,'ACCOUNT_RECOVERY_REQUIRED');
+ assert.deepEqual(await saved(),missing);
+ await h.close();await assert.rejects(startManagedReservedAccountServerV3(options));
+ await writeFile(filePath(missing,101),row.bytes,{mode:0o600});await utimes(filePath(missing,101),row.mtime,row.mtime);
+ h=await start(startManagedReservedAccountServerV3);await login(0);await login(1);
+ const byteTamper=await saved();await writeFile(filePath(byteTamper,101),'corrupt');
+ const denied=await call(1,'/wis/menu',{expectedRevision:byteTamper.world.revision});assert.equal(denied.status,503);assert.equal(denied.json.code,'ACCOUNT_RECOVERY_REQUIRED');assert.equal(denied.json.retryable,false);
+ assert.deepEqual(await saved(),byteTamper);
  await h.close();await assert.rejects(startManagedReservedAccountServerV3(options));
 });

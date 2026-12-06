@@ -942,3 +942,22 @@ jobs:
           for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/wis-native.tap")" = 1
           done
+
+  multi-discard-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multiplayer discard runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Source differential, file order and actual managed HTTP publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-normal-commerce-discard.test.mjs tests/r4-registration-file-order.test.mjs tests/d177-native-multi-discard.test.mjs | tee "$RUNNER_TEMP/multi-discard.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-discard.tap")" = 1
+          done

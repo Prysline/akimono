@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
+import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
 import {passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
@@ -42,7 +43,7 @@ export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
 // D112: the deterministic file-generation projection is shared by the
 // existing publisher and a future distinct request-clock transition.
 // This does not authorize a command, change the persisted schema or do IO.
-// Frozen new.cgi renews logs BEFORE DataWrite; other reviewed paths retain
+// Frozen new.cgi and item-t.cgi renew logs BEFORE DataWrite; other reviewed paths retain
 // their existing order. Source file mtimes use the observed write instant,
 // except lasttime.cgi which write.cgi explicitly touches to DTlasttime.
 export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind}){
@@ -78,17 +79,18 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     live['log1.cgi']=old.live['log0.cgi'];
     delete live['log0.cgi']; // original rename removes live log0 until commit
   }
-  if(commandKind==='register-owner'&&rotates)rotateLiveLogs();
+  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item';
+  if(renewBeforeWrite&&rotates)rotateLiveLogs();
   // Source DataFilesBackup reads live paths (not staged log0/play).
   // In registration+rotation, log0 has been moved, so source writes an
   // empty backup log0. Never substitute the staged announcement.
   const copy=old.backup['play.cgi'].mtime<now-3600;
-  const backup=copy?captureCopy(live,commandKind==='register-owner'&&rotates):old.backup;
+  const backup=copy?captureCopy(live,renewBeforeWrite&&rotates):old.backup;
   if(crossings){live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);}
   live['play.cgi']=entry(play,now);live['lasttime.cgi']=entry('',lasttimeSeconds);
   if(logRows.length){
     if(rotates){
-      if(commandKind!=='register-owner')rotateLiveLogs();
+      if(!renewBeforeWrite)rotateLiveLogs();
       live['log0.cgi']=entry(logRows.join(''),now);
     }else live['log0.cgi']=entry(logRows.join('')+old.live['log0.cgi'].bytes,now);
   }
@@ -160,9 +162,10 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   }
   function validate(world){return validateDisk(world);}
   function finalize({before,command,applied,logRows=[]}){
+    const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
-       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')))fail('multi-shop ordinary disk command not reviewed');
+       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiDiscard))fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
@@ -180,7 +183,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiRepass=before.shops.length>1&&command.kind==='change-owner-password';
     const repassClock=multiRepass?passwordChangeCommandClock({world:before,command}):null;
     const now=registrationClock?.lasttimeSeconds??repassClock?.lasttimeSeconds??(applied.nowSeconds??before.nowSeconds);
-    const observedAtSeconds=registrationClock?.observedAtSeconds??repassClock?.observedAtSeconds??now;
+    const observedAtSeconds=registrationClock?.observedAtSeconds??repassClock?.observedAtSeconds??(multiDiscard?command.observedAtSeconds:now);
     const laterRegistration=registration&&before.shops.length>0;
     if(multiRepass&&((applied.nowSeconds!==undefined&&applied.nowSeconds!==now)||
        (applied.market!==undefined&&!same(applied.market,before.market))||
@@ -193,11 +196,17 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
        applied.shops.length!==before.shops.length+1||!same(applied.shops.slice(0,-1),before.shops)))
       fail('registration must preserve prior world and shops');
+    if(multiDiscard&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
+       applied.shops.length!==before.shops.length||!same(applied.period??before.period,before.period)||logRows.length||
+       before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
+         row.id!==command.shopId&&!same(row,applied.shops[i]))||
+       applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
+      fail('multi-shop discard must preserve other source state');
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
     const shops=applied.shops.map((s,i)=>{
-      if(laterRegistration&&i<before.shops.length)return s;
+      if(laterRegistration&&i<before.shops.length||multiDiscard&&s.id!==command.shopId)return s;
       let next={...s};
       if(command.kind==='open-shop'){
         // Local single account has no original login/password/IP/session.
@@ -232,8 +241,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(registration)newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds,shopName:registeredShop.shopname}));
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
-      if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
-      newRows.unshift([now,0,applied.receipt.shopId,applied.receipt.originalMessage].join('\t')+'\n');
+      if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||!before.shops.some(s=>s.id===applied.receipt.shopId)||!shops.some(s=>s.id===applied.receipt.shopId)||
+         (!multiDiscard&&(applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id))||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
+      newRows.unshift([observedAtSeconds,0,applied.receipt.shopId,applied.receipt.originalMessage].join('\t')+'\n');
     }
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
@@ -269,7 +279,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validateDisk({...after,period:next.period},laterRegistration||multiRepass?{disk:d,observedAtSeconds}:null);
+    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiDiscard?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,
