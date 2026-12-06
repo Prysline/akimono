@@ -132,7 +132,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
  if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
- paintAccountNavigation();
+ paint();
 }).catch(()=>{});
 let sceneCommerce=null;
 function mountAccountItemArt(){
@@ -584,7 +584,7 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
   return [score,portrait,job,shop,r.salesTodayText,wealth,r.experiencePercent+'%',products];
  }));
  if(a.detailLink){
-  if(home&&approvedScene){const heading=panel.querySelector('h3'),detail=element('button','詳細');detail.type='button';detail.className='text-link account-home-ranking-detail';detail.addEventListener('click',()=>void showNewsRanking('ranking'));const line=element('div');line.className='account-home-ranking-title';heading.before(line);line.append(heading,document.createTextNode('：'),detail);}
+  if(home){const heading=panel.querySelector('h3'),detail=element('button','詳細');detail.type='button';detail.className='text-link account-home-ranking-detail';detail.setAttribute('aria-label','詳細');detail.addEventListener('click',()=>void showNewsRanking('ranking'));const line=element('div');line.className='account-home-ranking-title';const dot=element('span','●');dot.setAttribute('aria-hidden','true');dot.className='account-home-ranking-dot';heading.before(line);line.append(dot,heading,document.createTextNode('：'),detail);}
   else button(panel,'詳細',()=>void showNewsRanking('ranking'));
  }
  paint();

@@ -1,0 +1,38 @@
+name: F166 exact native original home evidence
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  native-original-home:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual native HTTP and desktop/mobile screenshots
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test -z "$(git status --porcelain)"
+          npm install --prefix "$RUNNER_TEMP/f166-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/f166-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp modern/tests/browser/f166-original-home.mjs "$RUNNER_TEMP/f166-pw/home.mjs"
+          F166_VISUAL_DIR="$RUNNER_TEMP/f166-visual" node --test "$RUNNER_TEMP/f166-pw/home.mjs" 2>&1 | tee "$RUNNER_TEMP/f166-home.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f166-home.log"; done
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f166-native-original-home
+          path: |
+            ${{ runner.temp }}/f166-home.log
+            ${{ runner.temp }}/f166-visual/*.png
+          retention-days: 30
