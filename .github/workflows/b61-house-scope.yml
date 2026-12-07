@@ -1,0 +1,48 @@
+name: B61 street-local shared house scope
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b61-house-scope.yml'
+      - 'modern/src/b-account-shared-house-scope.mjs'
+      - 'modern/tests/b61-account-shared-house-scope.test.mjs'
+      - 'modern/docs/b-integration-candidates/b61-house-scope-closure.json'
+permissions:
+  contents: read
+jobs:
+  house-scope:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b61-house-scope-closure.json','utf8'));
+          if(m.files.length!==28)throw Error('28 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original shared house differential and local scope
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs tests/b61-account-shared-house-scope.test.mjs | tee "$RUNNER_TEMP/b61.tap"
+          for summary in '# tests 18' '# pass 18' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b61.tap")" = 1
+          done
