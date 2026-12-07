@@ -140,7 +140,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce){ownerView(sceneCommerce.shop,sceneCommerce.sweep,sceneCommerce.ownerClock);renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);const shelves=$('account-shelves-rows');if(shelves&&sceneCommerce.showcase){shelves.replaceChildren();renderAccountShelves(shelves,sceneCommerce,true);}const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
+ if(mode==='owner'&&sceneCommerce){ownerView(sceneCommerce.shop,sceneCommerce.sweep,sceneCommerce.ownerClock);renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);renderWarehouseRows(sceneCommerce,$('account-warehouse-rows'),sceneCommerce.showcase?.rows??[]);const shelves=$('account-shelves-rows');if(shelves&&sceneCommerce.showcase){shelves.replaceChildren();renderAccountShelves(shelves,sceneCommerce,true);}const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
  paint();
 }).catch(()=>{});
 let sceneCommerce=null;
@@ -999,25 +999,28 @@ function renderWarehouseRows(commerce,wh,shelfRows){
  if(warehouse?.blocked){
   wh.append(element('p','商品埋在垃圾裡，找不到了。請先掃除。'));
  }else if(warehouse){
+  if(!warehouse.types.some(t=>t.id===warehouseType))warehouseType=0;
   for(const storage of [true,false]){
-   if(native&&!storage){const rule=element('hr');rule.className='account-source-rule';wh.append(rule);}
+   const rows=warehouse.rows.filter(r=>r.storage===storage&&(storage||warehouseType===0||r.typeId===warehouseType));
+   if(native&&storage&&!rows.length)continue;
+   if(native&&!storage&&wh.childElementCount){const rule=element('hr');rule.className='account-source-rule';wh.append(rule);}
    const heading=element('h4',(native?'● ':'')+(storage?'保管倉庫':'販賣倉庫'));if(native)heading.className='account-stock-title';wh.append(heading);
    if(!storage){
-    if(!warehouse.types.some(t=>t.id===warehouseType))warehouseType=0;
     const nav=element('nav');nav.className='warehouse-categories';nav.setAttribute('aria-label','販售商品分類');
     for(const t of [{id:0,name:'全'},...warehouse.types]){
      const button=element('button',warehouseType===t.id?'［'+t.name+'］':t.name);button.type='button';button.className='text-link';
-     button.setAttribute('aria-pressed',String(warehouseType===t.id));
+     button.setAttribute('aria-pressed',String(warehouseType===t.id));button.dataset.stockType=String(t.id);
      if(native&&t.id){const icon=element('img');icon.src='/assets/image/item-type'+t.id+'.png';icon.alt='';icon.width=16;icon.height=16;button.prepend(icon);}
      button.addEventListener('click',()=>{
       if(mode!=='owner'||pending||revision===null)return;
       warehouseType=t.id;renderWarehouseRows(commerce,wh,shelfRows);paint();
+      if(native)wh.querySelector('[data-stock-type="'+t.id+'"]')?.focus({preventScroll:true});
      });nav.append(button);
     }
     wh.append(nav);
+    if(native){const rule=element('hr');rule.className='account-source-rule';wh.append(rule);}
    }
-   const rows=warehouse.rows.filter(r=>r.storage===storage&&(storage||warehouseType===0||r.typeId===warehouseType));
-   if(!rows.length){wh.append(element('p','沒有庫存紀錄'));continue;}
+   if(!rows.length){const empty=element('p',native?'沒有庫存':'沒有庫存紀錄');if(native){empty.className='account-stock-empty';empty.setAttribute('role','status');}wh.append(empty);continue;}
    const headers=native?(storage?['名稱','標準價格','維護費','數量／最多','熟練']:['名稱','標準價格','維護費','數量／最大','銷售數／前期','熟練','展示','市價','供需平衡']):['名稱','標準價格','維持費','數量／最大','熟練'];
    if(!native){if(!storage)headers.push('本期／前期銷售數','陳列','相場','需求供給');headers.push('操作');}
    const cells=rows.map(r=>{
@@ -1079,7 +1082,7 @@ function renderWarehouseRows(commerce,wh,shelfRows){
     }
     return native?result:[...result,actions];
    });
-   if(native){const wrap=element('div');wrap.className='account-stock-table-scroll';tableRows(wrap,headers,cells);wh.append(wrap);}
+   if(native){const wrap=element('div');wrap.className='account-stock-table-scroll';wrap.setAttribute('role','region');wrap.setAttribute('aria-label',storage?'保管倉庫表格':'販賣倉庫表格');wrap.tabIndex=0;tableRows(wrap,headers,cells);wh.append(wrap);}
    else tableRows(wh,headers,cells);
   }
  }
@@ -1221,11 +1224,14 @@ function ownerView(shop,offer,clock){
  $('account-status-time').textContent=clock.label;
  sweepOffer=offer??null;
  $('account-sweep-section').hidden=!sweepOffer;
+ $('account-sweep-title').textContent=approvedScene?'● 打掃':'● 掃除';
+ $('account-sweep-preset-label').textContent=approvedScene?'●指定時間：':'時間指定 ';
+ $('account-sweep-custom-label').textContent=approvedScene?'或者是 ':'或 ';
+ sweep.querySelector('button[type=submit]').textContent=approvedScene?'進行清掃':'掃除';
  sweep.hidden=!sweepOffer?.canSweep;
  if(sweepOffer){
   const s=sweepOffer;
-  $('account-sweep-advice').textContent=s.garbageKg===0?'掃除顧問：目前店內沒有明顯的垃圾。':
-   '掃除顧問：目前約有 '+s.garbageKg+' kg 垃圾，全部清理估計 '+s.estimatedHours+' 小時。'+(s.canSweep?'':' 時間不足或掃除尚不可用。');
+  $('account-sweep-advice').textContent=approvedScene?(s.garbageKg===0?'清潔人員：目前店內沒有明顯的垃圾。':'清潔人員：目前有相當於 '+s.garbageKg+' kg 的垃圾。\n大概需要 '+s.estimatedHours+' 小時才可以全部打掃完。'+(s.canSweep?'':'\n時間不足或掃除尚不可用。')):(s.garbageKg===0?'掃除顧問：目前店內沒有明顯的垃圾。':'掃除顧問：目前約有 '+s.garbageKg+' kg 垃圾，全部清理估計 '+s.estimatedHours+' 小時。'+(s.canSweep?'':' 時間不足或掃除尚不可用。'));
   const select=sweep.elements.preset;
   select.replaceChildren();
   for(const o of [{hours:0,label:'請選擇'},...s.options]){

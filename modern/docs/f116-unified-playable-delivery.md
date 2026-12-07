@@ -323,3 +323,8 @@ F167 exact feabe16283ec813f9f1907bb86fd7ecb3563bf89 / a7438d584e2dc2782d3e7e57fa
 ### F169–F170 delivery increment (2026-12-08)
 
 F169 exact HEAD 749f91d231ef1b16fffd5be929f52da9741e4e15 / tree 2e323331a19ae372593d88882eb26da618d0d856: native shelf/owner presentation implemented; original-focused native artifact 16046397771 visually reviewed; Node 1946/1946, Perl 88 files/2829 PASS; native HTTP 3/3 and F81 controlled 1/1; D80/D101 D96 remain red. F170 native navigation/presentation only, existing authenticated target and mutation authority preserved, focused assertions added, candidate original CI and screenshots not yet obtained. R5 UI partial; no changes to D/E intake, gameplay, save, migration pins, independent acceptance or formal release. R0–R7 and outstanding nine-layer scope remain open; PR #28 carries exact recovery evidence.
+
+
+### F171 original stock/sweep increment (2026-12-08)
+
+F170 native exact artifact 16080521494 (SHA-256 b47e730b79d25d29e933ec7c147bfaed840985681649d0092e3907ee191b9243), 16 PNG decoded; owner mobile five categories and closed desktop directly reviewed, focused 1/1, Perl 2829 PASS, native HTTP 3/3 + F81 1/1, source 31+3 and historical pair 2/2. F171 native stock-empty/stock/sweep presentation: omit empty storage section only in native, retain sale filter and real rows/actions, source empty text, focus-restoring category selection and named focusable table regions, late native capability warehouse repaint, source cleaning attendant/form labels while retaining true availability/options and existing CAS. New exact browser coverage/screenshots pending. No 64-page or R0–R7 closure claim.

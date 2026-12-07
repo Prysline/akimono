@@ -874,3 +874,11 @@ body[data-account-native="1"] #account-owner-header .account-owner-toolbar{paddi
 body[data-account-native="1"]:has([data-account-page="shop"]:not([hidden])) #account-page-location{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body[data-account-native="1"] :is(#account-shop-shelf-host,#account-shelves-home):focus-visible{outline:2px solid #4D5B42;outline-offset:-2px}
 @media(max-width:640px){body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-menu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;width:100%;justify-content:stretch}body[data-account-native="1"] #account-menu button{font-size:13px;padding:0 1px;min-width:0;min-height:44px;white-space:nowrap}body[data-account-native="1"] #account-submenu button{min-height:44px}}
+
+/* F171 — stock-empty/stock/sweep source presentation; no changes to source DTO. */
+body[data-account-native="1"] #account-warehouse-rows .account-stock-empty{margin:12px auto 24px;text-align:center}
+body[data-account-native="1"] .account-stock-table-scroll:focus-visible,body[data-account-native="1"] #account-warehouse-rows .warehouse-categories button:focus-visible{outline:2px solid #4D5B42;outline-offset:-2px}
+body[data-account-native="1"] #account-warehouse-rows .warehouse-categories{max-width:640px}
+body[data-account-native="1"] #account-sweep-advice{white-space:pre-line}
+body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
+@media(max-width:640px){body[data-account-native="1"] #account-warehouse-rows .warehouse-categories{gap:2px 4px}body[data-account-native="1"] #account-sweep{gap:10px 6px}body[data-account-native="1"] #account-sweep input[name=hours]{width:8ch}}

@@ -153,3 +153,8 @@ F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0
 ### F169–F170 owner original UI increment (2026-12-08)
 
 F169 exact native artifact 16046397771 (SHA-256 9ca3287b919db1ff9db6130aaefd8234e14ce77b1c818ff7e70af2736f751b96), CRC clean, 14 decoded PNGs; owner desktop/mobile directly reviewed. Empty native shelf has actual one row, no invented eight shelves; price/time labels and scene overlay corrected. F169 exact native focused and full Node/Perl/browser evidence recorded in PR #28. F170 source menu.html: five categories, real subgroup caption, explicit close/focus return, retained existing available targets and unavailable controls, keyboard-focusable shelf scroll regions, narrow five-column category layout. New F170 exact screenshots and CI pending; no full 64-page acceptance claim. No mock countdown, music, customer, ranking, review, or authority added.
+
+
+### F171 stock-empty/stock/sweep original UI increment (2026-12-08)
+
+F170 actual owner mobile/closed desktop directly reviewed, artifact 16080521494, CRC clean and 16 PNGs decoded. F171 native stock storage visibility and source empty text, real filter focus and table scroll, source sweep attendant/form labels and layout. Existing storage/sale data, actual category IDs, details/discard/listing, sweep offer/options/availability and mutation remain authoritative; no invented stock/sweep. Exact F171 UI and browser evidence pending; no new core intake or formal release. Original 64-page and nine-layer scope unchanged.

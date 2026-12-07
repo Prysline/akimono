@@ -500,7 +500,9 @@ try{
    assert.equal(await page.locator('#account-sweep').isVisible(),state.sweep.canSweep);
    const options=await page.locator('#account-sweep select[name="preset"] option').evaluateAll(xs=>xs.map(x=>[x.value,x.textContent]));
    assert.deepEqual(options,[['0','請選擇'],...state.sweep.options.map(x=>[String(x.hours),x.label])]);
-   const advice=await page.locator('#account-sweep-advice').innerText();
+   assert.equal(await page.locator('#account-sweep-title').innerText(),'● 打掃');
+   assert.equal(await page.locator('#account-sweep button[type=submit]').textContent(),'進行清掃');
+   const advice=await page.locator('#account-sweep-advice').innerText();assert.ok(advice.startsWith('清潔人員：'));
    if(state.sweep.garbageKg===0)assert.ok(advice.includes('沒有明顯的垃圾'));
    else{assert.ok(advice.includes(String(state.sweep.garbageKg)+' kg'));assert.ok(advice.includes(String(state.sweep.estimatedHours)+' 小時'));}
    await captureSelfPage(label);
@@ -535,6 +537,7 @@ try{
   }
   const other=state.warehouse.types.find(x=>x.id!==voucher.typeId);
   await categories.nth(other.id).click();
+  assert.equal(await categories.nth(other.id).evaluate(el=>el===document.activeElement),true);
   assert.equal(await itemRow('禮物卷').count(),0);
   await categories.first().click();assert.equal(await itemRow('禮物卷').count(),1);
   assert.equal(state.balance.source,ownerInformation?'r4-frozen-inc-info-owner.v1':'r4-frozen-inc-info-independent.v1');
