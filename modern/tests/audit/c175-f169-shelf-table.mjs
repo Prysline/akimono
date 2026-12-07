@@ -88,7 +88,7 @@ test('C175 exact F169 native shelf table with legal listing and removal',{timeou
   const headers=['架No.','商品名','售價','標準價格','販售稅'+j.showcase.taxModeLabel,'庫存數量','本期銷售數','前期銷售數','操作'];
   assert.deepEqual(await host.locator('th').allTextContents(),headers);
   assert.equal(await host.locator('tr').count(),2);
-  const expectedCells=listed?['架1','禮物卷',money(shelf.price),Number.isSafeInteger(warehouse.standardPrice)?money(warehouse.standardPrice):'',shelf.tax===null?'':money(shelf.tax)+(shelf.taxRate===null?'':'（稅率 '+shelf.taxRate+'%）'),...['count','soldToday','soldYesterday'].map(k=>Number.isSafeInteger(warehouse[k])?String(warehouse[k]):''),'停止陳列']:['架1','無','','','','','','',''];
+  const expectedCells=listed?['架1','禮物卷',money(j.shop.prices[shelf.shelf]),Number.isSafeInteger(warehouse.standardPrice)?money(warehouse.standardPrice):'',shelf.tax===null?'':money(shelf.tax)+(shelf.taxRate===null?'':'（稅率 '+shelf.taxRate+'%）'),...['count','soldToday','soldYesterday'].map(k=>Number.isSafeInteger(warehouse[k])?String(warehouse[k]):''),'停止陳列']:['架1','無','','','','','','',''];
   assert.deepEqual(await host.locator('tr').nth(1).locator('td').allTextContents(),expectedCells);
   assert.equal(await page.locator('#account-money').innerText(),money(j.shop.money));assert.equal(await page.locator('#account-time').innerText(),j.ownerClock.label);
   assert.equal(await page.locator('#account-scene-empty').isVisible(),false);
