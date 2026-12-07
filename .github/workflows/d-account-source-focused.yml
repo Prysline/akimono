@@ -1053,3 +1053,82 @@ jobs:
           for summary in '# tests 25' '# pass 25' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b59-closure.tap")" = 1
           done
+
+  b62-house-read-intake:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b62-house-read-closure.json','utf8'));
+          if(m.files.length!==32)throw Error('32 pins required');
+          for(const f of m.files){
+            // The donor manifest is immutable; D already has a later, reviewed score module.
+            const adapted=f.path==='modern/src/original-period-solo-sort.mjs'&&f.sha==='979e39482d6e058f333c18a72febe36fe466c0b0';
+            const expected=adapted?'f492f0ca00b8acf63028afcfab02be61269259b5':f.sha;
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+expected+'\t'+f.path)throw Error('pin drift '+f.path);
+            if(adapted)console.log('D COMPATIBILITY PIN',f.path,f.sha,expected);
+            console.log('PIN',f.path,expected,f.mode);
+          }
+          JS
+      - name: Original shared house differential and committed read
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs tests/b61-account-shared-house-scope.test.mjs tests/b62-account-shared-house-read.test.mjs | tee "$RUNNER_TEMP/b62.tap"
+          for summary in '# tests 22' '# pass 22' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b62.tap")" = 1
+          done
+
+  b63-request-scope-intake:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b63-request-scope-closure.json','utf8'));
+          if(m.files.length!==27||new Set(m.files.map(x=>x.path)).size!==27)throw Error('27 pins required');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original handler, view differential and full-row effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs tests/b35-account-request-http.test.mjs tests/b63-account-request-scope.test.mjs | tee "$RUNNER_TEMP/b63.tap"
+          for summary in '# tests 19' '# pass 19' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b63.tap")" = 1
+          done

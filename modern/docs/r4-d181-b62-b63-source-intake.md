@@ -1,0 +1,11 @@
+# D181: B62 / B63 selected source closure
+
+D parent 285dde01c902f5d3a44eecce2dad3f465cfc4c96 / 84b9a3fd2e4ea6403b8b70b1cd953f2cf04d1982. B62 fea38be91f37bae0471ff72ce8fbbc5e09568097 / 5ed843f9a3a27ad8abd204ca544f5a345a4660d3 and B63 61182e5748a694fb3213c30dec845e3574832e16 / c456d610a220dc6d3e84c726bb058a266e3dce13.
+
+B62 focused run 47865008289 job 146788875411, actual exact donor head/tree, 32 source pins, 22/22 and zero fail/cancel/skip/todo; B63 run 47869033177 job 146803103456, exact donor head/tree, 27 pins, 19/19 and zero fail/cancel/skip/todo. D verifies both exact closures in its own focused workflow; donor evidence is not D execution.
+
+B62 donor manifest 0c693a1f386874d428b5ad7b20e7b2027c47a658 is preserved byte-for-byte. Its only existing difference is modern/src/original-period-solo-sort.mjs: donor 979e39482d6e058f333c18a72febe36fe466c0b0, D f492f0ca00b8acf63028afcfab02be61269259b5. The exported calculateSourceShopPoint function was directly compared and is identical. Keep D's newer module and explicitly check the exact D blob in the D workflow; no source or migration pin replaced. 29 same, two absent/new, one reviewed compatibility difference. B63 manifest 0021b1c36b6032d154197f4dc64f3164ce56a5dc: 25 same, two absent/new, zero differing. Both source adapters/tests selected byte-for-byte; no independent rule implementation.
+
+B62 reads street-local bride.cgi at a trusted committed generation; B63 reads/effects use street-local request.cgi and trusted play.cgi tax header. Preserve unknown vs absent, actual owner/session, source score and DataWrite-only lastlogin. Both direct read DTOs explicitly disable submission; historical HTTP adapters do not propagate the added flag, so no mutation route or public capability is enabled by this intake. Both effects are noncommittable. No global common publisher, disk generation, history, lock, replay, CAS, or recovery authority is claimed by this source intake. D must implement actual local file persistence/history before enabling these interfaces. B61 is not global common data.
+
+Preserve existing full and focused assertions. The D96 migration and C140 historical time defects remain separate, and F is sole final assembly/merge owner.
