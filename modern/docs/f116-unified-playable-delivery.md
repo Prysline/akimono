@@ -318,3 +318,8 @@ F81 controlled 的健康登入時間推進改用真原生 page.reload（不是�
 
 ### F168：F167 原始紅燈與 F51 等價修正（共同制度 v1.1）
 F167 exact feabe16283ec813f9f1907bb86fd7ecb3563bf89 / a7438d584e2dc2782d3e7e57fa21e00ecd5546a6，full47686973530 Node146200586620 1945/1946 fail1，F51 隔離 renderer 擷取未包含新增 requestAccountRecovery helper。F168 只修測試擷取真 helper 與真 recovery state、保留既有 malformed/denied/presets/custom-only 斷言並追加錯誤顯示恢復、正常拒絕不顯示。未變產品規則。F167 focused47686973532/job146200586595 raw1/1；native146200586925 HTTP3/3、三真 Chromium 模式含10POST/錯密碼復原、F81 1/1；source47686973472/job146200586690 31+3 全零；E14/D173歷史配對47686973600/job146200586699 2/2 全零；D80/D101 146200586878/146200587353 0/1 D96 UNREVIEWED_ACCOUNT_ENTRYPOINT保留。F167 artifact16002969768、16003317608 已確認 metadata 存在，實物仍待讀；不以metadata升格。F168新CI待核。
+
+
+### F169–F170 delivery increment (2026-12-08)
+
+F169 exact HEAD 749f91d231ef1b16fffd5be929f52da9741e4e15 / tree 2e323331a19ae372593d88882eb26da618d0d856: native shelf/owner presentation implemented; original-focused native artifact 16046397771 visually reviewed; Node 1946/1946, Perl 88 files/2829 PASS; native HTTP 3/3 and F81 controlled 1/1; D80/D101 D96 remain red. F170 native navigation/presentation only, existing authenticated target and mutation authority preserved, focused assertions added, candidate original CI and screenshots not yet obtained. R5 UI partial; no changes to D/E intake, gameplay, save, migration pins, independent acceptance or formal release. R0–R7 and outstanding nine-layer scope remain open; PR #28 carries exact recovery evidence.

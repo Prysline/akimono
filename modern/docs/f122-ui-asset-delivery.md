@@ -148,3 +148,8 @@ F158 artifact15937859417 實下載13258638 bytes、SHA256 3028288ca8f8dd05d077e0
 
 ### F166：原稿首頁獨立實物核證入口
 補 native capability 非同步 repaint 與標題的無障礙名稱，detail 文字及真路由保留。獨立原生帳號 HTTP 真新世界、空榜／真登記後榜單、註冊、圖書館、排名、錯密碼與顯式復原、店主首頁桌手機截圖專項；不代替原全量 F66 三模式或 C 獨立驗證，不改產品資料權威。待 exact CI/artifact 實際核對。
+
+
+### F169–F170 owner original UI increment (2026-12-08)
+
+F169 exact native artifact 16046397771 (SHA-256 9ca3287b919db1ff9db6130aaefd8234e14ce77b1c818ff7e70af2736f751b96), CRC clean, 14 decoded PNGs; owner desktop/mobile directly reviewed. Empty native shelf has actual one row, no invented eight shelves; price/time labels and scene overlay corrected. F169 exact native focused and full Node/Perl/browser evidence recorded in PR #28. F170 source menu.html: five categories, real subgroup caption, explicit close/focus return, retained existing available targets and unavailable controls, keyboard-focusable shelf scroll regions, narrow five-column category layout. New F170 exact screenshots and CI pending; no full 64-page acceptance claim. No mock countdown, music, customer, ranking, review, or authority added.

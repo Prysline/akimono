@@ -16,9 +16,10 @@ function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
 // Presentation only: reuse the authenticated renderer and existing actions.
+const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情報',facility:'設施',social:'交流'});
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
- shop:['self','店內'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','掃除'],balance:['self','收支'],procedures:['self','手續'],
+ shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
  market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
 });
 function ownerPageFor(target){
@@ -40,7 +41,7 @@ function paintOwnerPages(){
  for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&pane.dataset.accountSharedPage!==guestPage);
  paintGuestPage();
  const location=$('account-page-location');
- if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'設施',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
+ if(location)location.textContent=accountGroupLabels[accountPages[accountPage][0]]+' > '+accountPages[accountPage][1];
  const home=$('account-owner-home');if(home)home.disabled=pending||mode!=='owner';
 }
 function paintGuestPage(){
@@ -69,8 +70,11 @@ function paintAccountNavigation(){
  menu.hidden=sub.hidden=mode==='unknown'||(approvedScene&&mode==='guest');
  for(const button of menu.querySelectorAll('[data-account-group]')){
   const selected=button.dataset.accountGroup===accountGroup;
-  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));
+  button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-expanded',String(selected));button.setAttribute('aria-controls','account-submenu');button.disabled=pending;
  }
+ const groupCaption=$('account-submenu-caption'),close=$('account-submenu-close');
+ if(groupCaption){groupCaption.hidden=!approvedScene||mode!=='owner';groupCaption.textContent=accountGroup?('標準街 > '+accountGroupLabels[accountGroup]+' >'):('標準街 > '+accountPages[accountPage][1]);}
+ if(close){close.hidden=!approvedScene||mode!=='owner'||accountGroup===null;close.disabled=pending;}
  for(const group of sub.querySelectorAll('[data-account-subgroup]')){
   group.hidden=group.dataset.accountSubgroup!==accountGroup;
   for(const button of group.querySelectorAll('button')){
@@ -98,11 +102,16 @@ function goAccountTarget(id){
  target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});
 }
 $('account-menu')?.addEventListener('click',e=>{
- const button=e.target.closest('[data-account-group]');if(!button)return;
+ const button=e.target.closest('[data-account-group]');if(!button||pending||mode==='unknown'||!Object.hasOwn(accountGroupLabels,button.dataset.accountGroup))return;
  accountGroup=button.dataset.accountGroup;paintAccountNavigation();
 });
 $('account-submenu')?.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button||button.disabled)return;
+ if(button.id==='account-submenu-close'){
+  if(!approvedScene||mode!=='owner'||pending||accountGroup===null)return;
+  const active=$('account-menu').querySelector('[data-account-group="'+accountGroup+'"]');
+  accountGroup=null;paintAccountNavigation();active?.focus();return;
+ }
  goAccountTarget(accountNavTarget(button));
 });
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
@@ -1252,7 +1261,7 @@ async function refresh(message=''){
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
- if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market'].includes(previousPage)?previousPage:'shop';accountGroup=accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
+ if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market'].includes(previousPage)?previousPage:'shop';accountGroup=previousOwner===commerce.shop.id&&accountGroup===null?null:accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
  else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){
   // The native main/commerce entry can commit a source Turn before denying
   // a guest. Use a subsequent read-only status, never the pre-Turn revision.

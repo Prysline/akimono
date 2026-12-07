@@ -77,6 +77,30 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(await page.locator('#account-notice').isVisible(),false);
  assert.deepEqual(await page.locator('#account-menu button').allTextContents(),['【自店】','【交易】','【情報】','【設施】','【交流】']);
  await capture('owner-home');assert.equal(await status(),3);
+ for(const [group,label] of [['trade','交易'],['info','情報'],['facility','設施'],['social','交流'],['self','自店']]){
+  const top=page.locator('[data-account-group="'+group+'"]');await top.click();
+  assert.equal(await top.getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#account-submenu-caption').innerText(),'標準街 > '+label+' >');
+  assert.equal(await page.locator('[data-account-subgroup]:visible').count(),1);
+  assert.equal(await page.locator('[data-account-subgroup="'+group+'"]').isVisible(),true);
+  assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
+ }
+ await page.locator('#account-submenu-close').click();
+ assert.equal(await page.locator('[data-account-subgroup]:visible').count(),0);
+ assert.equal(await page.locator('#account-submenu-close').isVisible(),false);
+ assert.equal(await page.locator('[data-account-group="self"]').evaluate(el=>document.activeElement===el),true);
+ assert.equal(await page.locator('#account-logout').isEnabled(),true);
+ await capture('owner-menu-closed');
+ await page.locator('[data-account-group="self"]').click();
+ await page.locator('[data-account-owner-target="account-warehouse"]').click();
+ assert.equal(await page.locator('[data-account-page=stock]').isVisible(),true);
+ assert.equal(await page.locator('[data-account-page=shop]').isVisible(),false);
+ await page.locator('#account-owner-home').click();
+ assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('#account-menu button').evaluateAll(xs=>new Set(xs.map(x=>Math.round(x.getBoundingClientRect().top))).size),1);
+ await page.setViewportSize({width:1280,height:900});
+ assert.equal(await status(),3);
  assert.deepEqual(posts,['/api/account/register','/api/account/login','/api/account/login']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
  console.log('F166_NATIVE_HOME '+JSON.stringify({revision:3,posts,desktopMobile:true,sourcePalette:true,normalRefreshHidden:true,denialRecovery:true,formalPlayerAcceptance:false}));
 });

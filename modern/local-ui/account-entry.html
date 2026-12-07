@@ -11,20 +11,22 @@
 <button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【設施】</button><button type="button" data-account-group="social">【交流】</button>
 </nav>
 <nav id="account-submenu" class="menu-sub" aria-label="原版次選單" hidden>
+<span id="account-submenu-caption" class="sub-caption" hidden></span>
 <span class="subgroup" data-account-subgroup="self">
 <button type="button" data-account-owner-target="account-shop-scene" data-account-guest-target="account-login">［店鋪］</button>
 <button type="button" data-account-owner-target="account-warehouse">［倉庫］</button><button type="button" data-account-owner-target="account-use">［物品使用］</button><button type="button" data-account-owner-target="account-shelves">［展示架］</button><button type="button" data-account-owner-target="account-sweep-section">［打掃］</button><button type="button" data-account-owner-target="account-balance">［收支］</button><button type="button" data-account-owner-target="account-password">［手續］</button>
 </span>
 <span class="subgroup" data-account-subgroup="trade" hidden>
-<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" data-account-owner-target="account-survey-open" data-account-guest-target="account-guest-survey-open">［行情調查］</button><button type="button" disabled>［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［宮殿］</button>
+<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" data-account-owner-target="account-survey-open" data-account-guest-target="account-guest-survey-open">［行情調查］</button><button type="button" disabled>［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［皇宮］</button>
 </span>
 <span class="subgroup" data-account-subgroup="info" hidden>
 <button type="button" disabled>［風景］</button><button type="button" data-account-owner-target="account-owner-news-open" data-account-guest-target="account-guest-news-open">［新聞］</button><button type="button" data-account-owner-target="account-library-open" data-account-guest-target="account-library-open">［圖書館］</button>
 </span>
 <span class="subgroup" data-account-subgroup="facility" hidden>
-<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" disabled>［公會］</button><button type="button" disabled>［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" disabled>［住宅地］</button><button type="button" disabled>［教會］</button>
+<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" disabled>［商會］</button><button type="button" disabled>［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" disabled>［住宅區］</button><button type="button" disabled>［教會］</button>
 </span>
-<span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅配］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［私訊］</button></span>
+<span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅急便］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［密語］</button></span>
+<button id="account-submenu-close" type="button" aria-label="收合次選單" hidden>【×】</button>
 </nav>
 <div id="account-owner-header" hidden>
 <div class="status-scroll"><table class="status-table" aria-label="店家簡要資訊"><tbody><tr><th id="account-status-rank-label" scope="row" hidden>RANK</th><td id="account-status-rank" hidden></td><th scope="row">店名</th><td id="account-status-shop"></td><th id="account-status-point-label" scope="row" hidden>點數</th><td id="account-status-point" hidden></td><th scope="row">資金</th><td id="account-status-money"></td><th scope="row">行動時間</th><td id="account-status-time"></td></tr></tbody></table></div>
@@ -109,7 +111,7 @@
 <tr><th scope="row">評論</th><td class="muted">修改評論尚未開放</td></tr>
 </tbody></table></div>
 </div>
-<section id="account-shop-shelf-host" class="account-shop-shelf-host" hidden><h3 id="account-shop-shelf-title" class="account-shop-section-title">● 展示架</h3></section>
+<section id="account-shop-shelf-host" class="account-shop-shelf-host" role="region" aria-labelledby="account-shop-shelf-title" tabindex="0" hidden><h3 id="account-shop-shelf-title" class="account-shop-section-title">● 展示架</h3></section>
 <section id="account-shop-events" class="account-shop-events" hidden aria-live="polite"></section>
 </div>
 <div data-account-page="streets"><h3 class="section-title">● 商店街</h3><button id="account-street-lists-open" type="button" disabled>商店街</button>
@@ -149,7 +151,7 @@
 <div data-account-page="use"><section id="account-use-result" hidden aria-live="polite"></section>
 <section id="account-use" hidden><h3 class="section-title">● 物品使用</h3><button id="account-use-back" type="button" hidden>返回倉庫</button><div id="account-use-rows"></div></section></div>
 <div data-account-page="item"><section id="account-item-detail" class="account-full-item-detail" hidden></section></div>
-<div data-account-page="shelves"><section id="account-shelves" hidden><h3 class="section-title">● 展示架</h3><div id="account-shelves-home"><div id="account-shelves-rows"></div></div></section></div>
+<div data-account-page="shelves"><section id="account-shelves" hidden><h3 class="section-title">● 展示架</h3><div id="account-shelves-home" role="region" aria-label="展示架表格" tabindex="0"><div id="account-shelves-rows"></div></div></section></div>
 <div data-account-page="balance"><section id="account-balance" hidden><h3 class="section-title">● 收支／店舖情報</h3><div id="account-balance-art" class="account-identity-art" hidden></div><div id="account-balance-rows"></div></section></div>
 <p class="muted account-owner-technical">其餘外部設施及完整經營介面尚未開放。</p>
 </div>
