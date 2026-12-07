@@ -26,6 +26,7 @@ test('D112 original registration file order: NOW_TIME backup/log gates, DTlastti
    lasttimeSeconds:c.lasttimeSeconds,crossings:0,logRows:c.logRows,commandKind:'register-owner'};
   const got=projectIndependentSourceFileWrite(args);
   assert.deepEqual(projectIndependentSourceFileWrite({...args,commandKind:'discard-item'}),got,'item-t RenewLog before DataWrite, including rotated backup');
+  assert.deepEqual(projectIndependentSourceFileWrite({...args,commandKind:'market-buy'}),got,'buy-s RenewLog before DataWrite, including rotated backup');
   const rotate=c.logAge>129600,copy=c.backupAge>3600;
   assert.equal(c.logRows[0],c.observedAtSeconds+'\t1\t0\tnew shop announcement\n');
   assert.equal(got.live['lasttime.cgi'].mtime,c.lasttimeSeconds);

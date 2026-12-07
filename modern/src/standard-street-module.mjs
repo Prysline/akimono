@@ -397,6 +397,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const marketBuy=Object.freeze({
     ...(reviewedVoucher?{reviewedVoucher,runBuyCallback:args=>runReviewedWholesaleVoucher({...args,review:reviewedVoucher})}:{}),
     reviewedSignedCash:enableReviewedMarketCommerce,
+    reviewedMultiMarketBuy:Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod),
     globalBuyCallback:reviewedGlobalBuyCallback,
     order:buyRegistry?.order??Object.freeze([]),
     getRule(itemId){return buyRegistry?.getRule(itemId)??null;},
@@ -417,6 +418,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const guild=world?.shops?.[0]?.guild;
       const noGuild=guild===undefined||guild===null||guild===0||
         guild===''||guild===false;
+      const multi=world?.shops?.length>1;
+      if(multi)return Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod&&eventState&&Object.keys(eventState).length===0&&world.events===null&&selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id})&&validateSourceSparseMarket(world.market));
       return reviewedEvents&&noGuild&&
         world?.events===null&&world.shops?.length===1&&
         validateSourceSparseMarket(world.market);
@@ -1012,7 +1015,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         .filter(row=>world.market.wholesale[row.wholesaleIndex]>0).length:null;
       const quote=rule&&marketStock>0?
         buyRegistry.quote({rule,marketStock,shop}):null;
-      const canBuy=Boolean(quote&&marketBuy.validateWorld(world)&&
+      const canBuy=Boolean(quote&&(!multi||quote.price>0)&&marketBuy.validateWorld(world)&&
         (registrationReview&&reviewedVoucher?Number.isSafeInteger(shop?.id)&&shop.id>=100:shop?.id===1)&&shop.status===1&&
         shop.item[entry.shopIndex]<entry.stockLimit);
       const offer={

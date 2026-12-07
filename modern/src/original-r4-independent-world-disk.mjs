@@ -1,3 +1,4 @@
+import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Reviewed independent local world file projection.
  * B43 publishes a complete immutable file generation, not four live renames.
  * No original account/session, dragon or guild membership is manufactured.
@@ -43,7 +44,7 @@ export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
 // D112: the deterministic file-generation projection is shared by the
 // existing publisher and a future distinct request-clock transition.
 // This does not authorize a command, change the persisted schema or do IO.
-// Frozen new.cgi and item-t.cgi renew logs BEFORE DataWrite; other reviewed paths retain
+// Frozen new.cgi, item-t.cgi and buy-s.cgi renew logs BEFORE DataWrite; other reviewed paths retain
 // their existing order. Source file mtimes use the observed write instant,
 // except lasttime.cgi which write.cgi explicitly touches to DTlasttime.
 export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind}){
@@ -79,7 +80,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     live['log1.cgi']=old.live['log0.cgi'];
     delete live['log0.cgi']; // original rename removes live log0 until commit
   }
-  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item';
+  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind==='market-buy';
   if(renewBeforeWrite&&rotates)rotateLiveLogs();
   // Source DataFilesBackup reads live paths (not staged log0/play).
   // In registration+rotation, log0 has been moved, so source writes an
@@ -163,9 +164,11 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   function validate(world){return validateDisk(world);}
   function finalize({before,command,applied,logRows=[]}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
+    const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
+    const multiTrade=multiDiscard||multiBuy;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
-       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiDiscard))fail('multi-shop ordinary disk command not reviewed');
+       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade))fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
@@ -183,7 +186,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiRepass=before.shops.length>1&&command.kind==='change-owner-password';
     const repassClock=multiRepass?passwordChangeCommandClock({world:before,command}):null;
     const now=registrationClock?.lasttimeSeconds??repassClock?.lasttimeSeconds??(applied.nowSeconds??before.nowSeconds);
-    const observedAtSeconds=registrationClock?.observedAtSeconds??repassClock?.observedAtSeconds??(multiDiscard?command.observedAtSeconds:now);
+    const observedAtSeconds=registrationClock?.observedAtSeconds??repassClock?.observedAtSeconds??(multiTrade?command.observedAtSeconds:now);
     const laterRegistration=registration&&before.shops.length>0;
     if(multiRepass&&((applied.nowSeconds!==undefined&&applied.nowSeconds!==now)||
        (applied.market!==undefined&&!same(applied.market,before.market))||
@@ -196,7 +199,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
        applied.shops.length!==before.shops.length+1||!same(applied.shops.slice(0,-1),before.shops)))
       fail('registration must preserve prior world and shops');
-    if(multiDiscard&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
+    if(multiTrade&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
        applied.shops.length!==before.shops.length||!same(applied.period??before.period,before.period)||logRows.length||
        before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
          row.id!==command.shopId&&!same(row,applied.shops[i]))||
@@ -206,7 +209,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
     const shops=applied.shops.map((s,i)=>{
-      if(laterRegistration&&i<before.shops.length||multiDiscard&&s.id!==command.shopId)return s;
+      if(laterRegistration&&i<before.shops.length||multiTrade&&s.id!==command.shopId)return s;
       let next={...s};
       if(command.kind==='open-shop'){
         // Local single account has no original login/password/IP/session.
@@ -214,7 +217,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
         next={pass:'',comment:'',remoteaddr:'',guild:'',blocklogin:'',nocheckip:'',job:'',
           rankingcount:0,dignity:0,profitstock:0,taxmode:0,drmoney:0,trush:0,exp:{},user:{},...next};
       }
-      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=now;
+      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=multiBuy?observedAtSeconds:now;
       return projectOriginalSoloSort({shop:next,reviewed:sort}).shop;
     });
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
@@ -248,7 +251,10 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
     if(sourceShowcase)newRows.unshift(projectOriginalShowcaseLog({reviewed:showcaseLog,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
-    if(sourceBuy)newRows.unshift(projectOriginalWholesaleBuyLog({reviewed:buyLog,before:before.shops[0],command,receipt:applied.receipt,nowSeconds:now}));
+    const buyBefore=multiBuy?before.shops.find(s=>s.id===command.shopId):before.shops[0];
+    const buyAfter=multiBuy?shops.find(s=>s.id===command.shopId):shops[0];
+    if(multiBuy&&!sourceBuy)fail('multi-owner source buy log required');
+    if(sourceBuy)newRows.unshift(projectOriginalWholesaleBuyLog({reviewed:buyLog,before:buyBefore,command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
     // Frozen item-s.cgi has no generic USE PushLog; the exact first gift
     // recipes have no callbacks. Retain old local fixture logs in ID1 mode.
     const sourceGift=stableAccount&&command.kind==='use-item'&&command.itemId===79;
@@ -262,7 +268,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(!sourceShowcase&&!sourceBuy&&!sourceGift&&!sourceResize&&!sourceWork&&['edit-showcase','market-buy','use-item'].includes(command.kind))
       newRows.unshift([now,0,1,'local '+command.kind].join('\t')+'\n');
     if(command.kind==='market-buy'&&street.marketBuy?.reviewedVoucher)newRows.unshift(...projectReviewedWholesaleVoucherLogRows({
-      review:street.marketBuy.reviewedVoucher,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
+      review:street.marketBuy.reviewedVoucher,before:buyBefore,after:buyAfter,command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
     if(newRows.some(s=>typeof s!=='string'||!/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/.test(s)))fail('bounded log rows');
     // Mode 3 is allowed only through source-pinned callback projectors.
     if(sourceWork)newRows.unshift(...projectStableBookWorkLogRows({street,command,receipt:applied.receipt,before:before.shops[0],after:shops[0],nowSeconds:now}));
@@ -279,7 +285,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiDiscard?{disk:d,observedAtSeconds}:null);
+    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,

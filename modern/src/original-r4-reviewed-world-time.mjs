@@ -1,3 +1,4 @@
+import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
 import {reviewAccountWis,describeAccountWisForm} from './b-account-wis.mjs';
 import {isWisKind,projectReviewedWisCommand,validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
@@ -82,11 +83,13 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   // never through a caller-selected upper bound for disk mtimes.
   const multiRegistration=world=>world.shops.length>1;
   const multiDiscard=stableAccount&&disk!==null&&street.reviewedDiscard===true;
+  const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
-    (multiDiscard&&isReviewedMultiDiscardCommand(command));
+    (multiDiscard&&isReviewedMultiDiscardCommand(command))||
+    (multiBuy&&isReviewedMultiMarketBuyCommand(command));
   function requireReviewedMultiCommand(world,command){
     if(multiRegistration(world)&&!reviewedMultiCommand(command))
       fail('multi-shop ordinary command not reviewed');
@@ -204,6 +207,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       previewReviewedWisCommand(world,command){validate(world);requireProvenance(world);return projectReviewedWisCommand({review:wisReview,world,command});}
     }:{}),
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
+    ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),

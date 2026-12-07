@@ -1,3 +1,4 @@
+import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
 import {isReviewedWisCommand,isWisKind} from './r4-reviewed-wis-subdata.mjs';
@@ -9,7 +10,7 @@ const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 function reviewedBuy(c,street){
   const rule=int(c.itemId,1,79)?street.marketBuyRegistry?.getRule(c.itemId):null;
-  return exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice')&&
+  return (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c):exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice'))&&
     Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,79)&&
     (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
 }
