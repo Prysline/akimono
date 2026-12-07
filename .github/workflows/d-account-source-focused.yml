@@ -981,6 +981,25 @@ jobs:
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-buy.tap")" = 1
           done
 
+  multi-zero-buy-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact reviewed multi-owner zero-price runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Managed three-store zero-price buy and reload
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d179-native-zero-buy.test.mjs | tee "$RUNNER_TEMP/multi-zero-buy.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-zero-buy.tap")" = 1
+          done
+
   common-source-effect-closure:
     runs-on: ubuntu-latest
     steps:

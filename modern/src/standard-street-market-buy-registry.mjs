@@ -24,7 +24,7 @@ function positive(raw,label){
      !Number.isSafeInteger(Number(raw)))fail('unsupported '+label);
   return Number(raw);
 }
-export function quoteCompiledWholesaleRule(rule,marketStock,shop=null){
+export function quoteCompiledWholesaleRule(rule,marketStock,shop=null,shopCount=1){
   if(!rule||!['common-static','common-dynamic'].includes(rule.classification))
     fail('unsupported rule cannot be quoted');
   if(!Number.isSafeInteger(marketStock)||marketStock<=0)
@@ -34,7 +34,8 @@ export function quoteCompiledWholesaleRule(rule,marketStock,shop=null){
   const policy=rule.pricePolicy;
   if(zero&&(rule.basePrice!==0||policy?.kind!=='fixed'||
       !Number.isSafeInteger(rule.wholesaleLimit)||rule.wholesaleLimit<1||
-      marketStock>rule.wholesaleLimit))fail('invalid reviewed zero-price source rule or stock');
+      !Number.isSafeInteger(shopCount)||shopCount<1||shopCount>50||
+      !Number.isSafeInteger(rule.wholesaleLimit*shopCount)||marketStock>rule.wholesaleLimit*shopCount))fail('invalid reviewed zero-price source rule or stock');
   if(!policy||!['fixed','original-pricehalf'].includes(policy.kind))
     fail('unsupported source PRICE policy');
   let price=base;
@@ -211,8 +212,8 @@ export function compileStandardStreetMarketBuyRegistry({
     entries:Object.freeze(entries),
     order,
     describe(itemId){return byId.get(itemId)??null;},
-    quote({rule,marketStock,shop=null}){
-      return quoteCompiledWholesaleRule(rule,marketStock,shop);
+    quote({rule,marketStock,shop=null,shopCount=1}){
+      return quoteCompiledWholesaleRule(rule,marketStock,shop,shopCount);
     },
     getRule(itemId){
       const e=byId.get(itemId);

@@ -402,8 +402,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     order:buyRegistry?.order??Object.freeze([]),
     getRule(itemId){return buyRegistry?.getRule(itemId)??null;},
     describe(itemId){return buyRegistry?.describe(itemId)??null;},
-    quote({rule,marketStock,shop=null}){
-      return buyRegistry?.quote({rule,marketStock,shop})??null;
+    quote({rule,marketStock,shop=null,shopCount=1}){
+      return buyRegistry?.quote({rule,marketStock,shop,shopCount})??null;
     },
     validateWorld(world){
       // Original DataRead may load EVENT overlays and guild effects before
@@ -1014,8 +1014,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const shelf=marketStock>0?buyRegistry.order.slice(0,entry.sort)
         .filter(row=>world.market.wholesale[row.wholesaleIndex]>0).length:null;
       const quote=rule&&marketStock>0?
-        buyRegistry.quote({rule,marketStock,shop}):null;
-      const canBuy=Boolean(quote&&(!multi||quote.price>0)&&marketBuy.validateWorld(world)&&
+        buyRegistry.quote({rule,marketStock,shop,shopCount:multi?world.shops.length:1}):null;
+      const validZeroStock=rule?.zeroPriceReviewed!==true||world.shops.reduce((sum,s)=>sum+s.item[entry.shopIndex],0)+marketStock<=rule.wholesaleLimit*world.shops.length;
+      const canBuy=Boolean(quote&&validZeroStock&&marketBuy.validateWorld(world)&&
         (registrationReview&&reviewedVoucher?Number.isSafeInteger(shop?.id)&&shop.id>=100:shop?.id===1)&&shop.status===1&&
         shop.item[entry.shopIndex]<entry.stockLimit);
       const offer={

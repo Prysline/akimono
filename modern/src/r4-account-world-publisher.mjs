@@ -417,7 +417,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
       requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice};
     if(world.shops.length>1){
-      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0||body.expectedPrice===0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }

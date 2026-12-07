@@ -19,13 +19,13 @@ export function isReviewedMultiMarketBuyCommand(c){
   return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
     Object.keys(c).sort().join(',')==='expectedPrice,expectedRevision,itemId,kind,marketShelf,observedAtSeconds,requestedCount,shopId'&&
     c.kind===MARKET_BUY_COMMAND&&['expectedPrice','expectedRevision','itemId','marketShelf','observedAtSeconds','requestedCount','shopId'].every(k=>Number.isSafeInteger(c[k])&&c[k]>=0)&&
-    c.expectedPrice>0&&c.itemId>=1&&c.itemId<=79&&c.marketShelf<=79&&c.requestedCount>=1&&c.shopId>=100;
+    c.itemId>=1&&c.itemId<=79&&c.marketShelf<=79&&c.requestedCount>=1&&c.shopId>=100;
 }
 function exactFields(command,multi){
   const required=['kind','expectedRevision','shopId','itemId',
     'requestedCount','marketShelf','expectedPrice'];
   if(multi)required.push('observedAtSeconds');
-  if(multi&&!isReviewedMultiMarketBuyCommand(command))fail('reviewed positive multi-owner buy command');
+  if(multi&&!isReviewedMultiMarketBuyCommand(command))fail('reviewed multi-owner buy command');
   if(Object.keys(command).length!==required.length ||
      required.some(key=>!Object.hasOwn(command,key)))
     fail('market-buy command fields');
@@ -80,7 +80,7 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
     fail('original purchase boundary');
   const shop=multi?world.shops.find(s=>s.id===command.shopId):world.shops[0];
   const now=multi?command.observedAtSeconds:world.nowSeconds;
-  if(multi&&(!shop||zero||command.expectedRevision!==world.revision||now<world.nowSeconds||now<shop.foundation||now<shop.lastlogin))fail('trusted positive multi-owner purchase actor or clock');
+  if(multi&&(!shop||command.expectedRevision!==world.revision||now<world.nowSeconds||now<shop.foundation||now<shop.lastlogin))fail('trusted multi-owner purchase actor or clock');
   if(!shop||shop.id!==command.shopId||shop.status!==1||
      !Array.isArray(shop.item)||shopIndex>=shop.item.length)
     fail('active original shop required');
@@ -92,10 +92,19 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
     'wholesale stock');
   if(owned>stockLimit)fail('original item holding limit already exceeded');
   if(inMarket===0)fail('original wholesale item sold out');
-  if(zero&&checkedSum(owned,inMarket,'zero-price street stock')>
-      safe(rule.wholesaleLimit,'reviewed zero-price wholesale limit',1))
-    fail('original zero-price total street stock cap');
-  const quote=marketBuy.quote({rule,marketStock:inMarket,shop});
+  if(zero){
+    const limit=safe(rule.wholesaleLimit,'reviewed zero-price wholesale limit',1);
+    const shopCount=world.shops.length;
+    // The reviewed zero-price rules have literal LIMIT 1/1. Frozen
+    // CheckWholeStore counts every street shop, never just the buyer.
+    // Keep the single-shop bound and reject impossible stock, not synthesize supply.
+    const held=world.shops.reduce((sum,row)=>checkedSum(sum,
+      safe(row.item?.[shopIndex],'street holding'),'zero-price street holdings'),0);
+    if(checkedSum(held,inMarket,'zero-price street stock')>
+       checkedProduct(limit,shopCount,'zero-price street cap'))
+      fail('original zero-price total street stock cap');
+  }
+  const quote=marketBuy.quote({rule,marketStock:inMarket,shop,...(multi?{shopCount:world.shops.length}:{})});
   if(inMarket>0&&(!quote||typeof quote!=='object'))
     fail('missing source-reviewed market quote');
   const price=inMarket>0?
