@@ -853,3 +853,13 @@ body[data-account-native="1"] #account-source-footer{font-size:12px;text-align:c
 /* F166 — keep original compact ranking title independent of accessible name. */
 body:not([data-account-native="1"]) .account-home-ranking-title{display:flex;align-items:baseline;justify-content:center;gap:3px}
 body[data-account-native="1"] #account-guest-heading .text-link:disabled{background:transparent}
+
+/* F169: source main-empty/main-full shelf layout; real rows only. */
+body[data-account-native="1"] .account-shop-shelf-host #account-shelves-rows>p{display:none}
+body[data-account-native="1"] #account-shelves-home{max-width:100%;overflow-x:auto}
+body[data-account-native="1"] #account-shelves-rows table{width:max-content;min-width:min(100%,340px);margin-inline:auto;white-space:nowrap;border-spacing:2px;font-size:14px}
+body[data-account-native="1"] #account-shelves-rows th{background:#4D5B42;color:#f2eadd;font-weight:400;padding:4px 7px}
+body[data-account-native="1"] #account-shelves-rows td{padding:3px 6px}
+body[data-account-native="1"] #account-shelves-rows .account-item-art{width:16px;height:16px;vertical-align:middle;object-fit:contain}
+body[data-account-native="1"]:has([data-account-page="shop"]:not([hidden])) #account-owner-home{visibility:hidden}
+@media(max-width:640px){body[data-account-native="1"] #account-shelves-rows table{font-size:13px}body[data-account-native="1"] #account-shelves-rows table button{min-height:44px}}

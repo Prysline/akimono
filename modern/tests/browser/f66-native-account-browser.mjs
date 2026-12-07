@@ -338,7 +338,7 @@ try{
   assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
   assert.equal(await page.locator('[data-account-page=stock]').isVisible(),false);
   assert.equal(await page.locator('#account-owner-name').innerText(),'店主：f56owner');
-  assert.equal(await page.locator('#account-shop-name').innerText(),'店名：f56 source shop');
+  assert.equal(await page.locator('#account-shop-name').innerText(),'f56 source shop');
   const oldCookie=(await context.cookies()).find(c=>c.name==='akimono_owner');
   assert.ok(oldCookie?.httpOnly);assert.equal(oldCookie.path,'/api/account');assert.equal(oldCookie.sameSite,'Strict');
   await secretFree(page);
@@ -378,7 +378,8 @@ try{
       const body=await page.locator('#account-balance-rows').innerText();assert.ok(body.includes('本期銷售額'));assert.ok(body.includes('前期支出'));assert.ok(body.includes(String(balance.point)));
       for(const row of showcase.rows){assert.equal(row.itemId,shop.showcase[row.shelf]);if(row.itemId){assert.equal(row.price,shop.prices[row.shelf]);assert.equal(row.removeLink.no,row.shelf);assert.equal(Boolean(row.itemLink),row.stock>0);}else{assert.equal(row.removeLink,null);assert.equal(row.itemLink,null);}}
     }
-    assert.equal(await page.locator('#account-time').innerText(),'行動時間：'+d.json.ownerClock.label+(d.json.sweep?'（掃除可用 '+d.json.sweep.availableHours+' 小時）':''));
+    assert.equal(await page.locator('#account-time').innerText(),d.json.ownerClock.label);
+    assert.equal(await page.locator('#account-money').innerText(),d.json.shop.money.toLocaleString('zh-TW')+' G');
     return d.json;
   };
   const itemRow=name=>page.locator('#account-warehouse-rows tr').filter({has:page.getByText(name,{exact:true})});
@@ -997,7 +998,7 @@ try{
   state=await readCommerce();
   assert.equal(state.shop.showcaseCount,2);
   if(ownerInformation){assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.ok((await page.locator('#account-shelves-rows').innerText()).includes('前期銷售數'));}
-  else assert.equal(await page.locator('#account-shelves-rows .postal-field').count(),2);
+  else {assert.equal(await page.locator('#account-shelves-rows tr').count(),3);assert.equal(await page.locator('#account-shelves-rows th').count(),9);assert.equal(await page.locator('#account-shelves-rows tr').nth(1).locator('td').count(),9);}
   await ownerNav(page,'self','account-shelves');
   assert.equal(await page.locator('#account-shelves').isVisible(),true);
   const armyBeforeRestart=await assertArmyOwner(page,origin,state.revision);

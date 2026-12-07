@@ -40,7 +40,7 @@ function paintOwnerPages(){
  for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&pane.dataset.accountSharedPage!==guestPage);
  paintGuestPage();
  const location=$('account-page-location');
- if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'施設',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
+ if(location)location.textContent=({self:'自店',trade:'交易',info:'情報',facility:'設施',social:'交流'}[accountPages[accountPage][0]])+' > '+accountPages[accountPage][1];
  const home=$('account-owner-home');if(home)home.disabled=pending||mode!=='owner';
 }
 function paintGuestPage(){
@@ -131,7 +131,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  $('account-shop-art').hidden=false;
- if(mode==='owner'&&sceneCommerce){renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
+ if(mode==='owner'&&sceneCommerce){ownerView(sceneCommerce.shop,sceneCommerce.sweep,sceneCommerce.ownerClock);renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);const shelves=$('account-shelves-rows');if(shelves&&sceneCommerce.showcase){shelves.replaceChildren();renderAccountShelves(shelves,sceneCommerce,true);}const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
  paint();
 }).catch(()=>{});
 let sceneCommerce=null;
@@ -217,7 +217,7 @@ function renderAccountScene(commerce){
  }
  const empty=$('account-scene-empty');
  empty.textContent=unknownStock?'部分展示商品庫存尚未確認':'目前沒有展示商品';
- empty.hidden=!commerce.showcase||items.children.length>0;
+ empty.hidden=!commerce.showcase||!unknownStock;
  const money=commerce.shop.money;
  const count=Number.isSafeInteger(money)?Math.max(0,Math.min(6,Math.trunc(money/5000000))):0;
  for(let i=0;i<count;i++){const img=element('img');img.src='/assets/preview-assets/shop-c/props/gold.png';img.alt='';img.className='shop-c-gold-image';gold.append(img);}
@@ -1082,13 +1082,13 @@ function renderWarehouseCommerce(commerce){
  $('account-shelves').hidden=!commerce.showcase;
  $('account-balance').hidden=!commerce.balance;
  const warehouse=commerce.warehouse,shelfRows=commerce.showcase?.rows??[];
- if(commerce.showcase)renderAccountShelves(shelves,commerce);
+ if(commerce.showcase)renderAccountShelves(shelves,commerce,approvedScene);
  renderWarehouseRows(commerce,wh,shelfRows);
  const b=commerce.balance;
  if(b){if(approvedScene)renderNativeAccountBalance(balance,commerce);else renderAccountBalance(balance,b);}
  renderAccountScene(commerce);
 }
-function renderAccountShelves(parent,commerce){
+function renderAccountShelves(parent,commerce,native=false){
  const view=commerce.showcase,full=view.source==='r4-frozen-inc-sc-owner.v1',rows=view.rows;
  const mobile=full&&view.mobile===true;
  if(commerce.balance)parent.append(element('p','目前 '+rows.length+' 架，維持費 '+moneyText(commerce.balance.shelfMaintenance)));
@@ -1100,6 +1100,23 @@ function renderAccountShelves(parent,commerce){
    void exclusive(()=>mutate(()=>api.showcase({expectedRevision,shelf:r.shelf,itemId:0,per:100,priceOverride:0}),'陳列'));
   });return button;
  };
+ if(!full&&native){
+  // The compact native DTO has only price and tax. Other cells may use
+  // the validated same-response warehouse projection; absent data stays blank.
+  const cells=rows.map(r=>{
+   const name=element('span',r.itemId?sourceItemName(r.itemId):'無'),actions=element('div');
+   if(!r.itemId)return ['架'+(r.shelf+1),name,'','','','','','',actions];
+   name.setAttribute('data-account-item-id',String(r.itemId));
+   const stock=commerce.warehouse?.blocked===false?commerce.warehouse.rows.find(w=>w.itemId===r.itemId):undefined;
+   const count=field=>Number.isSafeInteger(stock?.[field])?String(stock[field]):'';
+   const standard=Number.isSafeInteger(stock?.standardPrice)?moneyText(stock.standardPrice):'';
+   const tax=r.tax===null?'':moneyText(r.tax)+(r.taxRate===null?'':'（稅率 '+r.taxRate+'%）');
+   actions.append(remove(r));
+   return ['架'+(r.shelf+1),name,moneyText(r.price),standard,tax,count('count'),count('soldToday'),count('soldYesterday'),actions];
+  });
+  tableRows(parent,['架No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數量','本期銷售數','前期銷售數','操作'],cells);
+  return;
+ }
  if(!full){
   for(const r of rows){
    const row=element('div');row.className='postal-field';
@@ -1110,7 +1127,7 @@ function renderAccountShelves(parent,commerce){
   return;
  }
  const cells=rows.map(r=>{
-  const name=sourceItemName(r.itemId),nameCell=element('span',name),actions=element('div');
+  const name=native&&r.itemId===0?'無':sourceItemName(r.itemId),nameCell=element('span',name),actions=element('div');
   if(r.itemId===0)return ['架'+(r.shelf+1),nameCell,'','','','','','',actions];
   nameCell.setAttribute('data-account-item-id',String(r.itemId));
   // A49 permits item navigation only while in stock. A real source detail must also be present.
@@ -1127,7 +1144,7 @@ function renderAccountShelves(parent,commerce){
   const labels=['售價:','標準:','稅額:','庫存:','本售:','昨售:'];
   return ['架'+(r.shelf+1),nameCell,...(mobile?values.map((v,i)=>labels[i]+v):values),actions];
  });
- tableRows(parent,mobile?[]:['棚No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數','本期銷售數','前期銷售數','操作'],cells);
+ tableRows(parent,mobile?[]:[native?'架No.':'棚No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,native?'庫存數量':'庫存數','本期銷售數','前期銷售數','操作'],cells);
 }
 function renderAccountBalance(parent,b){
  const full=b.source==='r4-frozen-inc-info-owner.v1';
@@ -1186,10 +1203,10 @@ function renderNativeAccountBalance(parent,commerce){
 function ownerView(shop,offer,clock){
  ownerId=shop.id;
  $('account-owner-name').textContent='店主：'+shop.ownerName;
- $('account-shop-name').textContent='店名：'+shop.shopName;
- $('account-money').textContent='資金：'+shop.money.toLocaleString('zh-TW')+' G';
+ $('account-shop-name').textContent=approvedScene?shop.shopName:'店名：'+shop.shopName;
+ $('account-money').textContent=(approvedScene?'':'資金：')+shop.money.toLocaleString('zh-TW')+' G';
  // shop.time is an absolute consumed-time marker, not an available duration.
- $('account-time').textContent='行動時間：'+clock.label+(offer?'（掃除可用 '+offer.availableHours+' 小時）':'');
+ $('account-time').textContent=approvedScene?clock.label:'行動時間：'+clock.label+(offer?'（掃除可用 '+offer.availableHours+' 小時）':'');
  $('account-status-shop').textContent=shop.shopName;
  $('account-status-money').textContent=shop.money.toLocaleString('zh-TW')+' G';
  $('account-status-time').textContent=clock.label;
@@ -1243,7 +1260,7 @@ async function refresh(message=''){
   if(guestStatus.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
   revision=guestStatus.revision;mode='guest';accountPage='shop';accountGroup='self';guestPage='home';await showNewsRanking('top',0,true);
  }
- notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'),!message&&mode!=='unknown');
+ notice(message+(mode==='unknown'?'未能確認登入狀態，操作已停用。':mode==='owner'?'已讀取伺服器店舖資料。':'請登入或登記店舖。'),(!message&&mode!=='unknown')||(approvedScene&&mode==='owner'&&message==='登入已由伺服器確認。'));
 }
 async function exclusive(fn){
  if(pending)return;pending=true;paint();
