@@ -196,7 +196,15 @@ if(process.argv[2]==='--worker'){
    assert.equal((await owner(1,'/discard',{...input,shopId:100})).status,400);
    assert.equal((await owner(0,'/discard',{...input,expectedRevision:before.worldRevision-1})).status,409);
    assert.equal((await owner(0,'/discard',input,0,masterCookies[0])).status,401);
-   assert.equal((await owner(0,'/discard',input,1,ownerCookies[0])).status,401);
+   // Revision is checked before actor resolution by the D discard publisher.
+   // Test stale and current target-world revisions independently; neither may commit.
+   assert.notEqual(before.worldRevision,beforeB.worldRevision);
+   const crossStale=await owner(0,'/discard',input,1,ownerCookies[0]);
+   assert.equal(crossStale.status,409,JSON.stringify(crossStale.body));
+   assert.equal(crossStale.body.code,'REVISION_CONFLICT');
+   const crossCurrent=await owner(0,'/discard',{...input,expectedRevision:beforeB.worldRevision},1,ownerCookies[0]);
+   assert.equal(crossCurrent.status,401,JSON.stringify(crossCurrent.body));
+   assert.equal(crossCurrent.body.code,'OWNER_SESSION_DENIED');
    sameSchedule(await schedule(a),before);sameSchedule(await schedule(b),beforeB);
    const discarded=await owner(0,'/discard',input);
    assert.equal(discarded.status,200,JSON.stringify(discarded.body));assert.equal(discarded.body.code,'COMMITTED');
