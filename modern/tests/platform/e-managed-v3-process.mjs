@@ -14,7 +14,8 @@ import {startPlatformHttp} from '../../src/platform/platform-http.mjs';
 const publicOrigin='https://platform.example.test';
 // Test-only explicit pairing selection. The existing D173 workflow keeps
 // every original assertion; the independently pinned D176 job requires WIS.
-const wisPairing=process.env.E_TEST_V3_WIS==='d176';
+const discardPairing=process.env.E_TEST_V3_WIS==='d1771';
+const wisPairing=process.env.E_TEST_V3_WIS==='d176'||discardPairing;
 if(process.env.E_TEST_V3_WIS!==undefined&&!wisPairing)throw Error('unknown E V3 WIS pairing');
 const streets=[{operatingStreetId:'street-a'},{operatingStreetId:'street-b'}];
 const namespaces=root=>Object.fromEntries(['master','binding','metadata','worldRoot'].map((k,i)=>[
@@ -122,6 +123,17 @@ if(process.argv[2]==='--worker'){
   await assert.rejects(revision(i,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
   const bound=await master(i,'/shop/registration-revision',a);
   assert.equal(bound.status,409);assert.deepEqual(bound.body,{code:'PLATFORM_SHOP_ALREADY_BOUND'});
+  if(discardPairing&&i===0){
+   // D177 retains the lawful single-owner gift route; acquire #9 before later stores open.
+   const loginOwner=await owner(0,'/login',{ownerName:'owner0',password:'pw_0'});
+   assert.equal(loginOwner.status,200,JSON.stringify(loginOwner.body));assert.ok(loginOwner.cookie);ownerCookies[0]=loginOwner.cookie;
+   const beforeGift=await schedule(a);
+   const gift=await owner(0,'/gift',{expectedRevision:beforeGift.worldRevision,itemId:79,useId:0,requestedCount:1});
+   assert.equal(gift.status,200,JSON.stringify(gift.body));
+   const afterGift=await schedule(a);
+   assert.equal(afterGift.worldRevision,beforeGift.worldRevision+1);
+   assert.equal(afterGift.generation,beforeGift.generation+1);
+  }
  }
  sameSchedule(await schedule(b),initialB);
  const observedB=await revision(0,b),preflightB=await master(0,'/shop/registration-revision',b);
@@ -172,6 +184,33 @@ if(process.argv[2]==='--worker'){
   sameSchedule(await schedule(a),stableA);
   await expectEmpty(2);await expectEmpty(0,1,otherCookie);
   sameSchedule(await schedule(b),beforeB);
+  if(discardPairing){
+   const before=await schedule(a),peerBefore=await owner(1,'/commerce'),thirdBefore=await owner(2,'/commerce');
+   for(let i=0;i<3;i++){
+    const view=await owner(i,'/commerce');assert.equal(view.status,200);
+    assert.equal(view.body.shop.id,100+i);assert.equal(view.body.mutationsReviewed,false);
+    assert.equal(view.body.discardMutationReviewed,true);
+   }
+   const input={expectedRevision:before.worldRevision,itemId:9,count:99};
+   assert.equal((await owner(1,'/discard',input)).status,409);
+   assert.equal((await owner(1,'/discard',{...input,shopId:100})).status,400);
+   assert.equal((await owner(0,'/discard',{...input,expectedRevision:before.worldRevision-1})).status,409);
+   assert.equal((await owner(0,'/discard',input,0,masterCookies[0])).status,401);
+   assert.equal((await owner(0,'/discard',input,1,ownerCookies[0])).status,401);
+   sameSchedule(await schedule(a),before);sameSchedule(await schedule(b),beforeB);
+   const discarded=await owner(0,'/discard',input);
+   assert.equal(discarded.status,200,JSON.stringify(discarded.body));assert.equal(discarded.body.code,'COMMITTED');
+   assert.equal(discarded.body.details.shopId,100);assert.equal(discarded.body.details.discardedCount,1);
+   assert.equal(discarded.body.details.stockAfter,0);assert.equal(discarded.body.details.garbageAdded,2000);
+   assert.equal(discarded.body.details.timeSpentSeconds,0);
+   const after=await schedule(a);
+   assert.equal(after.worldRevision,before.worldRevision+1);assert.equal(after.generation,before.generation+1);
+   assert.deepEqual((await owner(1,'/commerce')).body.shop,peerBefore.body.shop);
+   assert.deepEqual((await owner(2,'/commerce')).body.shop,thirdBefore.body.shop);
+   sameSchedule(await schedule(b),beforeB);
+   assert.equal((await owner(0,'/discard',{...input,expectedRevision:after.worldRevision})).status,409);
+   sameSchedule(await schedule(a),after);
+  }
  }
  const beforeRestart=await Promise.all(streets.map(schedule));
  const masterBytes=await readFile(join(root,'masters','master-accounts.json')),bindingBytes=await readFile(join(root,'bindings','shop-bindings.json'));
@@ -196,6 +235,11 @@ if(process.argv[2]==='--worker'){
   assert.equal(freshB.status,200);assert.ok(freshB.cookie);otherCookie=freshB.cookie;
   await expectEmpty(0,1,otherCookie);await expectEmpty(2);
   const beforeA=await schedule(a),beforeB=await schedule(b);
+  if(discardPairing){
+   const view=await owner(0,'/commerce');assert.equal(view.status,200);assert.equal(view.body.discardMutationReviewed,true);
+   assert.equal((await owner(0,'/discard',{expectedRevision:beforeA.worldRevision,itemId:9,count:1})).status,409);
+   sameSchedule(await schedule(a),beforeA);sameSchedule(await schedule(b),beforeB);
+  }
   const peer=await wisMenu(1);
   assert.equal(peer.status,200,JSON.stringify(peer.body));
   assert.deepEqual(peer.body.details,{shopId:101,mailboxPresent:true,display:{kind:'wis',sender:'owner0',text:'<木> & latest unread'}});
@@ -210,7 +254,8 @@ if(process.argv[2]==='--worker'){
   assert.deepEqual((await master(0,'/shop/reconcile',b)).body,rb.body);
   assert.deepEqual(await readFile(join(root,'masters','master-accounts.json')),masterBytes);
   assert.deepEqual(await readFile(join(root,'bindings','shop-bindings.json')),bindingBytes);
-  t.diagnostic('E_D176_WIS_PAIRING: actual E master admission, D owner sessions, same-id cross-street isolation, unread overwrite and consumption after fresh OS process, unchanged E ledgers');
+  if(discardPairing)t.diagnostic('E_D1771_DISCARD_WIS_PAIRING: actual E master admission, lawful single-owner gift, three same-street owners, narrow authenticated discard, same-id cross-street isolation, fresh OS process and WIS consumption, unchanged E ledgers');
+  else t.diagnostic('E_D176_WIS_PAIRING: actual E master admission, D owner sessions, same-id cross-street isolation, unread overwrite and consumption after fresh OS process, unchanged E ledgers');
  }
  await p.close();
  t.diagnostic('E master HTTP, actual distinct loopback socket IPs, D V3 owner HTTP, two worlds, three same-street shops, committed binding/reconciliation and OS restart; controlled native CI, not production TLS or human acceptance');

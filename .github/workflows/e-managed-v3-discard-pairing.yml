@@ -1,0 +1,60 @@
+name: E managed V3 discard and WIS controlled process pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-v3-process.mjs'
+      - '.github/workflows/e-managed-v3-discard-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  d1771-e-v3-discard-wis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 3f422bbb8d4882d8eb13b6f54b646b69dc664cb7
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact E and D177.1 pairing and overlay only E platform
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 3f422bbb8d4882d8eb13b6f54b646b69dc664cb7
+          test "$(git -C d-core rev-parse HEAD^{tree})" = a78a3303f0392fa29dd0c45f50b9341728d9cd89
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 3a37fe8a5bbd0d5b4eb282a75279338c512473d8
+          test "$(git -C d-core hash-object modern/src/r4-account-world-publisher.mjs)" = d72f1465f739202ccb4d1e268cbf35a219bc3bf4
+          test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test "$(git -C d-core hash-object modern/src/r4-reviewed-wis-subdata.mjs)" = d164b2ddf71854d6e133f1fb8f44888613d4b829
+          test "$(git -C d-core hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3d8f3505b86a88703efde880c63576e43d7a77fa
+          test "$(git -C d-core hash-object modern/tests/d177-native-multi-discard.test.mjs)" = e20f9a2be361220397d8be74e1a0aa55a7b04f44
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v3-process.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D V3, WIS and discard plus E actual process integration
+        env:
+          E_TEST_V3_WIS: d1771
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d171-managed-multi-owner.test.mjs modern/tests/d176-native-wis-subdata.test.mjs modern/tests/d177-native-multi-discard.test.mjs modern/tests/platform/e-managed-v3-process.mjs | tee "$RUNNER_TEMP/e-v3.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-v3.tap")" = 1
+          done
+          test "$(grep -c '^# E_D1771_DISCARD_WIS_PAIRING:' "$RUNNER_TEMP/e-v3.tap")" = 1
+          git diff --exit-code HEAD --
