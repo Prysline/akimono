@@ -328,3 +328,8 @@ F169 exact HEAD 749f91d231ef1b16fffd5be929f52da9741e4e15 / tree 2e323331a19ae372
 ### F171 original stock/sweep increment (2026-12-08)
 
 F170 native exact artifact 16080521494 (SHA-256 b47e730b79d25d29e933ec7c147bfaed840985681649d0092e3907ee191b9243), 16 PNG decoded; owner mobile five categories and closed desktop directly reviewed, focused 1/1, Perl 2829 PASS, native HTTP 3/3 + F81 1/1, source 31+3 and historical pair 2/2. F171 native stock-empty/stock/sweep presentation: omit empty storage section only in native, retain sale filter and real rows/actions, source empty text, focus-restoring category selection and named focusable table regions, late native capability warehouse repaint, source cleaning attendant/form labels while retaining true availability/options and existing CAS. New exact browser coverage/screenshots pending. No 64-page or R0–R7 closure claim.
+
+
+### F172 exact regression repair (2026-12-08)
+
+F170 Node 1946/1946 all nonpass zero. F171 native original UI 1/1, HTTP 3/3 + F81 1/1, Perl 2829 PASS, source 31+3 and historical pair 2/2; full Node 1943/1946 (2 failures and one bounded cow mortality skip), F71 last group 28/30. Both failures are the isolated F45/F132 renderer harness lacking DOM dataset support, not a native browser failure. F172 preserves the existing assertions, extends the minimal DOM fixture and adds a real native renderer branch test of storage, empty filter, blocked view and focus restoration; no product rule/implementation change. New exact CI pending. Independent rare-event acceptance remains open.

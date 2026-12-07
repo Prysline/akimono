@@ -158,3 +158,8 @@ F169 exact native artifact 16046397771 (SHA-256 9ca3287b919db1ff9db6130aaefd8234
 ### F171 stock-empty/stock/sweep original UI increment (2026-12-08)
 
 F170 actual owner mobile/closed desktop directly reviewed, artifact 16080521494, CRC clean and 16 PNGs decoded. F171 native stock storage visibility and source empty text, real filter focus and table scroll, source sweep attendant/form labels and layout. Existing storage/sale data, actual category IDs, details/discard/listing, sweep offer/options/availability and mutation remain authoritative; no invented stock/sweep. Exact F171 UI and browser evidence pending; no new core intake or formal release. Original 64-page and nine-layer scope unchanged.
+
+
+### F172 original UI evidence and isolated harness repair (2026-12-08)
+
+F171 exact artifact 16081752865, SHA-256 b1d27dff61ccf3b8b8da5de1a05c120605cb4503e2ea981230b219b6f3c43c42, CRC clean, 20 PNG decoded. Actual mobile stock and sweep viewed: real starting tool and vouchers, storage and sale sections, local table scroll, zero garbage attendant and no fabricated cleaning offer. F171 real browser positive; two isolated F45/F132 failures retained in history. F172 fixture DOM compatibility and additional native branch regression only; product UI unchanged, new exact CI pending. Full 64 pages and acceptance remain open.

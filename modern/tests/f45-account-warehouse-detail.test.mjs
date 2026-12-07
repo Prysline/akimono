@@ -24,7 +24,7 @@ test('F45 source USE material count, holding, shortfall and proficiency are pres
  let o=(await api.commerce()).useOffers[0];assert.deepEqual(o.materials,offer.materialRoutes);assert.equal(o.proficiency,20);assert.equal(o.maxUseCountReason,'材料最大');
  offer.materialRoutes[0].required=2;assert.equal((await api.commerce()).useOffers[0].materials,null);
 });
-function node(tag){return {tag,textContent:'',children:[],events:{},append(...n){this.children.push(...n)},replaceChildren(...n){this.children=n},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.events[k]=f}};}
+function node(tag){return {tag,textContent:'',children:[],events:{},dataset:{},focused:false,get childElementCount(){return this.children.length},append(...n){this.children.push(...n)},prepend(...n){this.children.unshift(...n)},replaceChildren(...n){this.children=n},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.events[k]=f},focus(){this.focused=true},querySelector(selector){const match=/^\[data-stock-type="(\d+)"\]$/.exec(selector);assert.ok(match,'supported stock selector');return flat(this).find(n=>n.dataset.stockType===match[1])??null}};}
 const flat=n=>[n,...n.children.flatMap(flat)];
 const sourceItemDetails=JSON.parse(ui.match(/^const sourceItemDetails=Object.freeze\((.*)\);$/m)[1]);
 test('F114 all 79 static ITEM descriptions and units match pinned source without executing HTML',()=>{
@@ -68,4 +68,33 @@ test('F132 native full detail passes exact owner row and preserves category and 
  const actions=flat(root).filter(n=>n.className==='account-full-item-link');assert.equal(actions.length,2);assert.ok(actions.every(n=>n.hidden===false));
  actions[1].events.click();assert.equal(calls.length,1);assert.equal(calls[0][0],commerce);assert.equal(calls[0][1],row);assert.equal(calls[0][2],detail);assert.equal(calls[0][3].tag,'details');assert.equal(typeof calls[0][4],'function');
  flat(root).filter(n=>n.className==='text-link')[1].events.click();assert.equal(flat(root).filter(n=>n.className==='account-full-item-link').length,1);
+});
+
+test('F172 original native stock renderer keeps real storage, category focus and empty state separate',()=>{
+ const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
+ const table=(host,headers,rows)=>{const t=node('table');t.headers=headers;for(const cells of rows){const tr=node('tr');for(const cell of cells)tr.append(typeof cell==='string'?Object.assign(node('td'),{textContent:cell}):cell);t.append(tr);}host.append(t);};
+ const render=new Function('$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint','openAccountItemPage',
+ 'let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
+ id=>id==='account-warehouse-layout'?node('h3'):null,String,sourceItemDetails,table,String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{},()=>{});
+ const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10};
+ const commerce={warehouse:{blocked:false,types,rows:[row,storage],marketItems:[marketItems[8],{...marketItems[62],storage:true}]}};
+ const headings=()=>flat(root).filter(n=>n.tag==='h4').map(n=>n.textContent);
+ const region=name=>flat(root).find(n=>n['aria-label']===name);
+ render(commerce,root,[]);
+ assert.deepEqual(headings(),['● 保管倉庫','● 販賣倉庫']);
+ assert.equal(region('保管倉庫表格').tabIndex,0);assert.equal(region('販賣倉庫表格').role,'region');
+ assert.equal(flat(root).filter(n=>n.tag==='img').length,10);
+ const category=()=>flat(root).find(n=>n.dataset.stockType==='1');
+ category().events.click();
+ assert.equal(category().focused,true);assert.equal(category()['aria-pressed'],'true');
+ assert.deepEqual(headings(),['● 保管倉庫','● 販賣倉庫']);
+ assert.ok(region('保管倉庫表格'));assert.equal(region('販賣倉庫表格'),undefined);
+ assert.equal(flat(root).find(n=>n.className==='account-stock-empty').textContent,'沒有庫存');
+ render({warehouse:{blocked:false,types,rows:[],marketItems:[]}},root,[]);
+ assert.deepEqual(headings(),['● 販賣倉庫']);
+ assert.equal(flat(root).filter(n=>n.className==='account-stock-empty').length,1);
+ assert.equal(flat(root).filter(n=>n.dataset.stockType!==undefined).length,11);
+ render({warehouse:{blocked:true}},root,[]);
+ assert.deepEqual(headings(),[]);assert.equal(flat(root).filter(n=>n.tag==='button').length,0);
+ assert.equal(root.children[0].textContent,'商品埋在垃圾裡，找不到了。請先掃除。');
 });
