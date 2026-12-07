@@ -1,0 +1,51 @@
+name: C174 exact latest F legal source tool economy and restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c174-f168-tool-economy.yml'
+      - 'modern/tests/audit/c174-f168-tool-economy.mjs'
+permissions:
+  contents: read
+jobs:
+  native-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 75d640d889ba452993b84b893926c19fa9ac21df
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run latest F independent source tool economy
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 75d640d889ba452993b84b893926c19fa9ac21df
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 9b4903b38468387490e0acb40ff656cb7a1c1ea6
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c174" "$RUNNER_TEMP/c174-pw"
+          cp audit/modern/tests/audit/c174-f168-tool-economy.mjs "$RUNNER_TEMP/c174-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c174-pw/player.mjs"
+          C174_TARGET="$PWD/target" node --test "$RUNNER_TEMP/c174-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c174/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c174/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c174-f168-tool-economy
+          path: ${{ runner.temp }}/c174/
+          retention-days: 30
