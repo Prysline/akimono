@@ -155,7 +155,7 @@ if(process.argv[2]==='--worker'){
  async function saved(street){
   const sc=await schedule(street),base=join(root,'worlds'),rows=[];
   for(const n of await readdir(base,{recursive:true})){
-   if(!/(^|\\/)(world-a|world-b)\\.json$/.test(n))continue;
+   if(!['world-a.json','world-b.json'].includes(n.split('/').at(-1)))continue;
    const path=join(base,n),bytes=await readFile(path,'utf8'),env=JSON.parse(bytes),world=JSON.parse(env.world);
    if(world.worldId!==sc.worldId)continue;
    assert.equal(env.format,'akimono.local-world-save.v2');assert.match(env.checkpointAuth,/^[a-f0-9]{64}$/);
