@@ -1,6 +1,8 @@
+import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
 import {isReviewedWisCommand,isWisKind} from './r4-reviewed-wis-subdata.mjs';
+import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
 import {isPasswordChangeCommand} from './original-r4-account-password-command.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
@@ -8,7 +10,7 @@ const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 function reviewedBuy(c,street){
   const rule=int(c.itemId,1,79)?street.marketBuyRegistry?.getRule(c.itemId):null;
-  return exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice')&&
+  return (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c):exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice'))&&
     Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,79)&&
     (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
 }
@@ -24,7 +26,8 @@ export function isReviewedOrdinaryCommand(c,street){
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&
       exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1);
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
-      exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1);
+      (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c):
+       exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1));
     if(c.kind==='change-owner-password')return street.reviewedAccountPasswordChange===true&&int(c.shopId,100)&&isPasswordChangeCommand(c);
     return c.kind==='owner-login'&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&street.reviewedOwnerLogin===true;
   }

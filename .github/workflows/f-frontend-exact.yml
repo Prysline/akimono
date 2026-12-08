@@ -738,7 +738,29 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD 'HEAD^{tree}'
-          test "$(git hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3fba2fcd0e9054cd5b00d75a665cbf66cd9dd627
+          test "$(git hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3d8f3505b86a88703efde880c63576e43d7a77fa
           test "$(git hash-object modern/src/r4-reviewed-wis-subdata.mjs)" = d164b2ddf71854d6e133f1fb8f44888613d4b829
           node --test modern/tests/d176-native-wis-subdata.test.mjs | tee "$RUNNER_TEMP/f173-wis.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f173-wis.log"; done
+
+  f174-d171-d178-native-multi-commerce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F native managed lifecycle, discard and positive wholesale
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test "$(git hash-object modern/tests/d177-native-multi-discard.test.mjs)" = e20f9a2be361220397d8be74e1a0aa55a7b04f44
+          test "$(git hash-object modern/tests/d178-native-multi-buy.test.mjs)" = e29182149e16abe15b40131c142061ad2aa17752
+          node --test modern/tests/d171-managed-multi-owner.test.mjs modern/tests/d177-native-multi-discard.test.mjs modern/tests/d178-native-multi-buy.test.mjs modern/tests/r4-normal-commerce-discard.test.mjs modern/tests/r4-registration-file-order.test.mjs | tee "$RUNNER_TEMP/f174-commerce.log"
+          for line in '# tests 6' '# pass 6' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f174-commerce.log"; done

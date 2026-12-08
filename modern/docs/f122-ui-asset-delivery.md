@@ -166,3 +166,6 @@ F171 exact artifact 16081752865, SHA-256 b1d27dff61ccf3b8b8da5de1a05c120605cb450
 
 ### F173 WIS core intake (2026-12-08)
 F172 native stock/sweep renderer regression and F45/F132 passed on exact Node 1947/1947; focused browser 1/1, native HTTP 3/3 + F81 1/1. F173 D176 core candidate does not change UI or 64-page progress. WIS player form and explicit menu consumption/LoginMember, text-only rendering and real platform pairing still need wiring and evidence.
+
+### F174 multi-commerce backend candidate (2026-12-08)
+F173 exact original home and native browser regression pass, native WIS core 1/1. F174 selects actor-scoped commerce read and narrowly reviewed discard/positive wholesale backend; no UI change. Player-side narrow flags, WIS explicit menu/LoginMember and safe text, actual E20 HTTPS pair, complete original pages and remaining nine layers remain open. New exact F CI pending.

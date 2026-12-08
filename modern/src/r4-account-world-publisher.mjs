@@ -53,6 +53,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !registrationClock||streetModule.reviewedCrossPeriod!==true||
        typeof streetModule.readReviewedLifecycleHeader!=='function'))fail();
   const wisEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedWisSubdata===true;
+  const multiDiscardEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiDiscard===true;
+  const multiBuyEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiMarketBuy===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   if(wholesaleMarketSources!==null&&!registrationReview)fail();
@@ -379,7 +381,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    return commitInternal({kind:'discard-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,count:body.count},{});
+    const command={kind:'discard-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,count:body.count};
+    if(world.shops.length>1){
+      if(!multiDiscardEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
+         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=registrationClock();
+    }
+    return commitInternal(command,{});
   }
   function sweepOwnerShop({request,body}={}){
     assertAvailable();
@@ -410,8 +419,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    return commitInternal({kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
-      requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice},{});
+    const command={kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
+      requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice};
+    if(world.shops.length>1){
+      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0||body.expectedPrice===0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=registrationClock();
+    }
+    return commitInternal(command,{});
   }
   function editOwnerShowcase({request,body}={}){
     assertAvailable();
@@ -593,28 +608,39 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    if(world.shops.length>1)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const multi=world.shops.length>1;
+    if(multi&&!reviewedMultiLifecycle(world))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!s)return deny('OWNER_SESSION_DENIED');
+    let observedAtSeconds;
+    if(multi){
+      if(!registrationClock||selectOriginalOwnerReadShop({world,ownerId:actor.shopId})!==s)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{observedAtSeconds=originalOwnerReadNow({world,shop:s,observedAtSeconds:registrationClock()});}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    // Multi-store projections are read-only except independently reviewed
+    // discard/buy routes. Form availability never admits other mutations or advances DTlasttime.
+    const scope=multi?{ownerId:actor.shopId,observedAtSeconds}:undefined;
     // F67 candidate: derive both projections from this authenticated committed world only.
-    const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId}):null;
-    const information=clock?streetModule.describeOwnerInformation?.(world,s):null;
+    const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId,observedAtSeconds}):null;
+    const information=clock&&!multi?streetModule.describeOwnerInformation?.(world,s):null;
     if(information&&(!information.balance?.clock||!['source','remainingSeconds','displaySeconds','label'].every(k=>information.balance.clock[k]===clock[k])||information.balance.shopId!==s.id||information.showcase?.shopId!==s.id))fail();
     // Explicit DTO, never return world, private index, credentials, disk or raw shop.
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
       ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(s.job)?
         {ownerArtwork:Object.freeze({shopId:s.id,icon:s.icon,job:s.job})}:{}),
-      marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world):[],
-      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world):[],
-      discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world):[],
-      sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world):null,
+      marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
+      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],
+      discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world,scope):[],
+      sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world,scope):null,
       warehouse:streetModule.describeWarehouse?.(world,{ownerId:actor.shopId})??null,
-      balance:information?.balance??streetModule.describeBalance?.(world,{ownerId:actor.shopId})??null,
+      balance:information?.balance??streetModule.describeBalance?.(world,{ownerId:actor.shopId,observedAtSeconds})??null,
       showcase:information?.showcase??streetModule.describeShowcase?.(world,{ownerId:actor.shopId})??null});
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}

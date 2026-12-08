@@ -1,0 +1,9 @@
+# D177 — managed multi-owner discard candidate
+
+Parent D176 303c6812078c78d12abe44c109d92333a15a55c2, tree c274d978c0024da164c88c87e9900792dcdc37c4. Source: frozen core-item-t.cgi, CheckCount, CheckItemNo, CheckUserPass, PushLog, RenewLog, DataWrite. The original discard sums remaining inventory across every store and uses the street-wide wholesale cap, not a single-store cap. The authenticated actor is the only changed shop; lastlogin uses trusted request NOW_TIME, without advancing the source world clock. No guild branch or active EVENT overlay is admitted. Only managed V3 admits this narrow command through the existing publisher, GameCore, CAS and signed history; the client cannot supply actor or observed time. Other multi-commerce mutation guards remain in place. Owner DTO advertises only discardMutationReviewed; mutationsReviewed remains false.
+
+Correct source ordering: item-t renews log before DataWrite, including backup copy/rotation interaction. Existing registration ordering is preserved. Old histories involving simultaneous rotation and backup may diverge; this is not an authorized migration, pin update or re-signing.
+
+Tests: three-store original Perl discard differential, two-owner actual managed HTTP discard and save/replay, cross-owner WIS preservation, wrong actor/clock/revision/empty stock and CSRF refusal; original native file-order probe extended; WIS missing-file and mtime-only corruption added, retaining byte corruption and exact restoration checks. Focused job expects four tests; full and WIS jobs remain required. These are candidate assertions, not executed evidence at commit time. No local checkout/test, formal merge, deployment, or migration changes.
+
+D176 WIS core delivery: #28 comment 7462669884, #29 comment 7462670427. D96 migration rejection remains. Cross-street common publication, multi-owner ordinary buy/sale, Turn/EVENT/36h remain open.
