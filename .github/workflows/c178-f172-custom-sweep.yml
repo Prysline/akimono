@@ -1,0 +1,53 @@
+name: C178 exact F172 custom sweep precedence and process restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c178-f172-custom-sweep.yml'
+      - 'modern/tests/audit/c178-f172-custom-sweep.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2dc339f1ee33fdbb0e0253a19bb0e193a0717d3e
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run independent legal sweep and process restart
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 2dc339f1ee33fdbb0e0253a19bb0e193a0717d3e
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = c0d87f0a02dbf2e59c123083188521a6249a6d41
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c178" "$RUNNER_TEMP/c178-pw"
+          npm install --prefix "$RUNNER_TEMP/c178-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c178-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c178-f172-custom-sweep.mjs "$RUNNER_TEMP/c178-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c178-pw/player.mjs"
+          C178_TARGET="$PWD/target" C178_VISUAL="$RUNNER_TEMP/c178" node --test "$RUNNER_TEMP/c178-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c178/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c178/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c178-f172-custom-sweep
+          path: ${{ runner.temp }}/c178/
+          retention-days: 30
