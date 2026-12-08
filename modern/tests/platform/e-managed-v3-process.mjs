@@ -19,7 +19,8 @@ const sweepPairing=process.env.E_TEST_V3_WIS==='d182';
 const showcasePairing=process.env.E_TEST_V3_WIS==='d183';
 const buyPairing=process.env.E_TEST_V3_WIS==='d178'||zeroPairing||sweepPairing||showcasePairing;
 const discardPairing=process.env.E_TEST_V3_WIS==='d1771'||buyPairing;
-const wisPairing=process.env.E_TEST_V3_WIS==='d176'||discardPairing;
+const giftPairing=process.env.E_TEST_V3_WIS==='d184';
+const wisPairing=process.env.E_TEST_V3_WIS==='d176'||discardPairing||giftPairing;
 if(process.env.E_TEST_V3_WIS!==undefined&&!wisPairing)throw Error('unknown E V3 WIS pairing');
 const streets=[{operatingStreetId:'street-a'},{operatingStreetId:'street-b'}];
 const namespaces=root=>Object.fromEntries(['master','binding','metadata','worldRoot'].map((k,i)=>[
@@ -153,7 +154,9 @@ if(process.argv[2]==='--worker'){
   const read=await owner(i,'/commerce');assert.equal(read.status,200);assert.equal(read.body.shop.id,100+i);assert.equal(read.body.mutationsReviewed,false);
  }
  assert.equal((await owner(0,'/commerce',undefined,1)).status,401);
- let otherCookie,sweptShop,listedShop;
+ let otherCookie,sweptShop,listedShop,giftStocks,giftShop;
+ const giftIds=[79,12,9,14];
+ const giftStock=v=>giftIds.map(id=>v.discardOffers.find(o=>o.itemId===id)?.owned??0);
  async function wisMenu(i,street=0,cookie=ownerCookies[i]){
   const before=await schedule(streets[street]);
   return owner(i,'/wis/menu',{expectedRevision:before.worldRevision},street,cookie);
@@ -188,6 +191,51 @@ if(process.argv[2]==='--worker'){
   sameSchedule(await schedule(a),stableA);
   await expectEmpty(2);await expectEmpty(0,1,otherCookie);
   sameSchedule(await schedule(b),beforeB);
+  if(giftPairing){
+   const readOwner=async(i,street=0,cookie=ownerCookies[i])=>{
+    const r=await owner(i,'/commerce',undefined,street,cookie);
+    assert.equal(r.status,200,JSON.stringify(r.body));return r.body;
+   };
+   const actor=await readOwner(1),peer0=await readOwner(0),peer2=await readOwner(2),other=await readOwner(0,1,otherCookie);
+   const before=await schedule(a),stock=giftStock(actor);
+   const ledger=await Promise.all(['masters/master-accounts.json','bindings/shop-bindings.json'].map(n=>readFile(join(root,n))));
+   assert.equal(actor.shop.id,101);assert.equal(actor.mutationsReviewed,false);assert.equal(actor.giftMapMutationReviewed,true);
+   assert.ok(stock[0]>=2);
+   const input={expectedRevision:before.worldRevision,itemId:79,useId:0,requestedCount:1};
+   for(const [payload,status] of [
+    [{...input,expectedRevision:before.worldRevision-1},409],
+    [{...input,shopId:100},400],
+    [{...input,observedAtSeconds:1},400],
+    [{...input,randomDraws:[]},400],
+    [{...input,requestedCount:0},400],
+    [{...input,useId:1},404]
+   ]){const denied=await owner(1,'/gift',payload);assert.equal(denied.status,status,JSON.stringify(denied.body));}
+   assert.equal((await owner(1,'/gift',input,0,masterCookies[1])).status,401);
+   const cross=await owner(0,'/gift',{...input,expectedRevision:beforeB.worldRevision},1,ownerCookies[0]);
+   assert.equal(cross.status,401,JSON.stringify(cross.body));assert.equal(cross.body.code,'OWNER_SESSION_DENIED');
+   sameSchedule(await schedule(a),before);sameSchedule(await schedule(b),beforeB);
+   assert.deepEqual((await readOwner(1)).shop,actor.shop);assert.deepEqual(giftStock(await readOwner(1)),stock);
+   const result=await owner(1,'/gift',input);assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.code,'COMMITTED');
+   const {originalAddItem,originalUseItem,...receipt}=result.body.details;
+   assert.deepEqual(receipt,{shopId:101,itemId:79,useId:0,effectiveCount:1,moneySpent:0,timeSpentSeconds:1800});
+   assert.deepEqual(originalUseItem,[[79,2]]);
+   assert.deepEqual([...originalAddItem].sort((a,b)=>a[0]-b[0]),[[9,1],[12,1],[14,1]]);
+   const after=await schedule(a),updated=await readOwner(1);
+   assert.equal(after.worldRevision,before.worldRevision+1);assert.equal(after.generation,before.generation+1);
+   giftStocks=[stock[0]-2,stock[1]+1,stock[2]+1,stock[3]+1];giftShop=updated.shop;
+   assert.deepEqual(giftStock(updated),giftStocks);
+   assert.equal(updated.nowSeconds,actor.nowSeconds);assert.equal(updated.shop.money,actor.shop.money);
+   assert.ok(updated.shop.time>=actor.shop.time+1800);
+   assert.deepEqual(updated.shop.showcase,actor.shop.showcase);assert.deepEqual(updated.shop.prices,actor.shop.prices);
+   assert.equal(updated.shop.garbage,actor.shop.garbage);
+   assert.deepEqual(updated.marketOffers.map(o=>[o.itemId,o.marketStock]),actor.marketOffers.map(o=>[o.itemId,o.marketStock]));
+   for(const [current,old] of [[await readOwner(0),peer0],[await readOwner(2),peer2],[await readOwner(0,1,otherCookie),other]]){
+    assert.deepEqual(current.shop,old.shop);assert.deepEqual(giftStock(current),giftStock(old));
+   }
+   assert.equal((await owner(1,'/gift',input)).status,409);
+   sameSchedule(await schedule(a),after);sameSchedule(await schedule(b),beforeB);
+   assert.deepEqual(await Promise.all(['masters/master-accounts.json','bindings/shop-bindings.json'].map(n=>readFile(join(root,n)))),ledger);
+  }
   if(discardPairing){
    const before=await schedule(a),peerBefore=await owner(1,'/commerce'),thirdBefore=await owner(2,'/commerce');
    for(let i=0;i<3;i++){
@@ -476,6 +524,12 @@ if(process.argv[2]==='--worker'){
     sameSchedule(await schedule(a),beforeA);sameSchedule(await schedule(b),beforeB);
    }
   }
+  if(giftPairing){
+   const v=await owner(1,'/commerce');assert.equal(v.status,200);assert.equal(v.body.giftMapMutationReviewed,true);
+   assert.equal(v.body.mutationsReviewed,false);assert.deepEqual(giftStock(v.body),giftStocks);
+   assert.equal(v.body.shop.money,giftShop.money);assert.deepEqual(v.body.shop.showcase,giftShop.showcase);
+   sameSchedule(await schedule(a),beforeA);sameSchedule(await schedule(b),beforeB);
+  }
   const peer=await wisMenu(1);
   assert.equal(peer.status,200,JSON.stringify(peer.body));
   assert.deepEqual(peer.body.details,{shopId:101,mailboxPresent:true,display:{kind:'wis',sender:'owner0',text:'<木> & latest unread'}});
@@ -490,7 +544,8 @@ if(process.argv[2]==='--worker'){
   assert.deepEqual((await master(0,'/shop/reconcile',b)).body,rb.body);
   assert.deepEqual(await readFile(join(root,'masters','master-accounts.json')),masterBytes);
   assert.deepEqual(await readFile(join(root,'bindings','shop-bindings.json')),bindingBytes);
-  if(showcasePairing)t.diagnostic('E_D183_SHOWCASE_PAIRING: actual E master admission, lawful initial stock, percentage/fixed listing, removal and relisting, stale/forged/master/cross-world denial, peer/market isolation, fresh OS restart and WIS consumption, unchanged E ledgers');
+  if(giftPairing)t.diagnostic('E_D184_GIFT_PAIRING: actual E master admission, lawful multi-owner first gift, two vouchers and three original maps, narrow owner authorization and cross-world denial, peer/market isolation, fresh OS restart and WIS consumption, unchanged E ledgers');
+  else if(showcasePairing)t.diagnostic('E_D183_SHOWCASE_PAIRING: actual E master admission, lawful initial stock, percentage/fixed listing, removal and relisting, stale/forged/master/cross-world denial, peer/market isolation, fresh OS restart and WIS consumption, unchanged E ledgers');
   else if(sweepPairing)t.diagnostic('E_D182_SWEEP_PAIRING: actual E master admission, lawful positive buy/discard garbage, narrow owner sweep, stale/forged/master/cross-world denial, peer/market isolation, fresh OS restart and WIS consumption, unchanged E ledgers');
   else if(zeroPairing)t.diagnostic('E_D179_ZERO_BUY_PAIRING: actual E master admission, positive predecessor, two lawful zero-price tool discards and clipped repurchases, full-owner denial, target-world session isolation, fresh OS process and WIS consumption, unchanged E ledgers');
   else if(buyPairing)t.diagnostic('E_D178_BUY_DISCARD_WIS_PAIRING: actual E master admission, lawful gift and discard supply, three-owner positive wholesale purchase, target-world session denial, fresh OS process and WIS consumption, unchanged E ledgers');
