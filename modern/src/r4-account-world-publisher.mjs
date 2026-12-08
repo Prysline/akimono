@@ -56,6 +56,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const multiDiscardEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiDiscard===true;
   const multiBuyEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiMarketBuy===true;
   const multiSweepEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiSweep===true;
+  const multiShowcaseEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiShowcase===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   if(wholesaleMarketSources!==null&&!registrationReview)fail();
@@ -450,8 +451,15 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
-      itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
+    const command={kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
+      itemId:body.itemId,per:body.per,priceOverride:body.priceOverride};
+    if(world.shops.length>1){
+      if(!multiShowcaseEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
+         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=registrationClock();
+    }
+    return commitInternal(command,{});
   }
   // One committed snapshot, no Turn, no guest access to the private quote DTO.
   function readWholesaleMarket({request,page=0}={}){
@@ -637,7 +645,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.

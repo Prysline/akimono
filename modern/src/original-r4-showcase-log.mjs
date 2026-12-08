@@ -6,6 +6,14 @@ const pins={showcaseSource:'0bada620cff769bed782707d61b87e48cce0a58c',logSource:
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 source showcase log: '+m)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
+/** Private clocked source command shape, not a client submission DTO. */
+export function isReviewedMultiShowcaseCommand(c){
+ return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
+   Object.keys(c).sort().join(',')==='expectedRevision,itemId,kind,observedAtSeconds,per,priceOverride,shelf,shopId'&&
+   c.kind==='edit-showcase'&&safe(c.expectedRevision)&&safe(c.observedAtSeconds)&&safe(c.shopId)&&c.shopId>=100&&
+   safe(c.shelf)&&c.shelf<=7&&safe(c.itemId)&&c.itemId<=79&&safe(c.per)&&c.per>=1&&c.per<=200&&
+   safe(c.priceOverride)&&c.priceOverride<=999999999;
+}
 export function reviewOriginalShowcaseLog(sources,{stableSingleSource=false}={}){
  if(typeof stableSingleSource!=='boolean')fail('explicit stable shop review');
  if(!isReviewedCommerceLocale(sources.reviewedLocale))fail('frozen layered locale review required');

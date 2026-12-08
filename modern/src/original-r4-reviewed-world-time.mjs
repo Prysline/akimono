@@ -1,3 +1,4 @@
+import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
@@ -86,13 +87,15 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const multiDiscard=stableAccount&&disk!==null&&street.reviewedDiscard===true;
   const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
   const multiSweep=stableAccount&&disk!==null&&street.reviewedSweep===true;
+  const multiShowcase=stableAccount&&disk!==null&&street.reviewedStableShowcase===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
     (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
-    (multiSweep&&isReviewedMultiSweepCommand(command));
+    (multiSweep&&isReviewedMultiSweepCommand(command))||
+    (multiShowcase&&isReviewedMultiShowcaseCommand(command));
   function requireReviewedMultiCommand(world,command){
     if(multiRegistration(world)&&!reviewedMultiCommand(command))
       fail('multi-shop ordinary command not reviewed');
@@ -212,6 +215,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),
+    ...(multiShowcase?{reviewedMultiShowcase:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),

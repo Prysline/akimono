@@ -786,3 +786,24 @@ jobs:
           test "$(git hash-object modern/tests/r4-normal-commerce-sweep.test.mjs)" = 92cba4e9518ec914a324bb7aeacc41a66fdf6b27
           node --test modern/tests/d179-native-zero-buy.test.mjs modern/tests/d182-native-multi-sweep.test.mjs modern/tests/r4-normal-commerce-sweep.test.mjs | tee "$RUNNER_TEMP/f175-zero-sweep.log"
           for line in '# tests 3' '# pass 3' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f175-zero-sweep.log"; done
+
+  f176-d183-native-multi-showcase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F multi-owner showcase and frozen source logs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d183-native-multi-showcase.test.mjs)" = 9edc7aff2e1c5afbac16edf876a96ccd4a5db160
+          test "$(git hash-object modern/tests/r4-unified-commerce-log-source.test.mjs)" = bf8689836efe978efdcd629e4b9a6cfc3391bad9
+          node --test modern/tests/d183-native-multi-showcase.test.mjs modern/tests/r4-unified-commerce-log-source.test.mjs | tee "$RUNNER_TEMP/f176-showcase.log"
+          for line in '# tests 4' '# pass 4' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f176-showcase.log"; done

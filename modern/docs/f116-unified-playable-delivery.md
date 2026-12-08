@@ -342,3 +342,6 @@ F173 exact native WIS 1/1, Node 1948/1948 all nonpass zero, Perl 88/2829 PASS, n
 
 ### F175 D179/D182 core intake (2026-12-09)
 F174 exact native multi-commerce 6/6, WIS 1/1, Perl 88/2829, native HTTP 3/3 + F81 1/1, home 1/1. Full Node canceled at the 20-minute job ceiling after 919 reported passes; no final statistics. D96 historical migration denials remain. F175 selects D179 reviewed zero-price wholesale and D182 scoped multi-owner sweep, same publisher/history/disk, 9 core paths with F adaptations, exact native tests and source contracts; manifest f175-d182-zero-sweep-intake.json. Node job ceiling 40 minutes only; no test budget or gameplay change. F175 CI pending, no formal merge or player acceptance.
+
+### F176 D183 showcase core intake (2026-12-09)
+F175 exact Node 1954/1954, Perl 88/2829, zero/sweep 3/3, commerce 6/6, WIS 1/1, HTTP 3/3 + F81 1/1 and HTTPS 1/1; D96 historical migration denials remain. F176 selects D183 clocked multi-owner showcase with same authority and historical single-owner wire, exact native and source log differential; manifest f176-d183-showcase-intake.json. New CI pending. No UI, formal merge or real-player acceptance claim.

@@ -1,0 +1,136 @@
+{
+  "parent": "3f86b567277532bfa79973d7f46ae31ff796e115",
+  "parentTree": "a7a4a4fc24bbe218c57a4685c704de951f9f907f",
+  "donor": "f8168018e8f30da7c9cf0747739335074e9c16b8",
+  "donorTree": "dbf02436df09e7c2ab3683f9feae31f11fe03b8d",
+  "scope": "D183 reviewed clocked multi-owner showcase, original price/time/source log and RenewLog-before-DataWrite only for new multi path; preserve prior single-owner history and F wholesale, career, A49, art, use-result, price helper. No UI activation: F client must separately validate observedAtSeconds and individual flags, reject unreviewed operations. No formal merge or player acceptance.",
+  "changes": [
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "prior": "5264cfa0f55a54c627b0c8b5f1f65aa73d94e29c",
+      "result": "60018af699bec6a4042f8ab559f9efd18399c501",
+      "donor": "e0ceae922243f0b53dda8082591d6e51941f9506",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "prior": "804c4ea1fa9f7593a1e7d850368151ee3d85a7a0",
+      "result": "e744d2ca11a24c2c171c44ecf63352b3104482c9",
+      "donor": "1f614bb46f14ce8f728c39f5e6a3086a4fb100ad",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-showcase-log.mjs",
+      "prior": "a8dd9de52943a3f2bf32080851be10a0e40fb1bd",
+      "result": "01cc4ae8e7b019659af85feae8494eb8381ce94f",
+      "donor": "01cc4ae8e7b019659af85feae8494eb8381ce94f",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "38b2558fad9cda109c1b1f3a1e561a7dc2bf69fe",
+      "result": "0ba5f056cdf58a48b280d24107676e2476850c25",
+      "donor": "12d6b3bbc0c59d46ee4e41ff0ed5529b52d30e6f",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "prior": "11be2a6a0adfacdaf102f72f1c7b748734fd810b",
+      "result": "064d638cbbb74770393f084c848fcb3d6ccfddcb",
+      "donor": "064d638cbbb74770393f084c848fcb3d6ccfddcb",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "prior": "403eda65bc66e17fc44ac2add28ba3a8d778931d",
+      "result": "276e8280e29caeda1d177ae119cf0333b7cf979d",
+      "donor": "276e8280e29caeda1d177ae119cf0333b7cf979d",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "4727c704e315538aa9b2e40649c6a3c19b222069",
+      "result": "d8aa39fcfeb11f14e7081a8e074d50807e541e44",
+      "donor": "530b6e0b661d14aedefb45d60ac5826f34e7e695",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/tests/d183-native-multi-showcase.test.mjs",
+      "prior": null,
+      "result": "9edc7aff2e1c5afbac16edf876a96ccd4a5db160",
+      "donor": "9edc7aff2e1c5afbac16edf876a96ccd4a5db160",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/docs/r4-d183-multi-showcase.md",
+      "prior": null,
+      "result": "2a19ca7e4b4dbf1ac72da6e41bc67e493b6f81bf",
+      "donor": "2a19ca7e4b4dbf1ac72da6e41bc67e493b6f81bf",
+      "mode": "100644",
+      "method": "exact"
+    }
+  ],
+  "exactDependencies": [
+    {
+      "path": "modern/tests/r4-unified-commerce-log-source.test.mjs",
+      "sha": "bf8689836efe978efdcd629e4b9a6cfc3391bad9",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/sc-s.cgi",
+      "sha": "0bada620cff769bed782707d61b87e48cce0a58c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-reviewed-wis-subdata.mjs",
+      "sha": "d164b2ddf71854d6e133f1fb8f44888613d4b829",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "sha": "ea859cd5dd65eb3a2fa916c90669f4f09f661e7b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "sha": "3ee319fc3bff4ee61b7e1a51587f48024e539fe1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d179-native-zero-buy.test.mjs",
+      "sha": "a34fd67532636442d905c56d60ea63201457730d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d182-native-multi-sweep.test.mjs",
+      "sha": "6216dfcc5d31505fe7e1fe1b050b936e517614a0",
+      "mode": "100644"
+    }
+  ],
+  "priorEvidence": {
+    "run": 48120389690,
+    "node": 147669060099,
+    "zeroSweep": 147669060440,
+    "commerce": 147669060492,
+    "wis": 147669060108,
+    "perl": 147669060013
+  }
+}

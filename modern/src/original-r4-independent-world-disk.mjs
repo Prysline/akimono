@@ -21,7 +21,7 @@ import {reviewPeriodLog,projectCrossPeriodLogRows,projectReviewedEventLogRows} f
 import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
 import {reviewOriginalCommerceLocale} from './original-r4-commerce-locale.mjs';
 import {reviewOriginalWholesaleBuyLog,projectOriginalWholesaleBuyLog} from './original-r4-buy-log.mjs';
-import {reviewOriginalShowcaseLog,projectOriginalShowcaseLog} from './original-r4-showcase-log.mjs';
+import {isReviewedMultiShowcaseCommand,reviewOriginalShowcaseLog,projectOriginalShowcaseLog} from './original-r4-showcase-log.mjs';
 import {projectReviewedWholesaleVoucherLogRows} from './original-r4-wholesale-voucher.mjs';
 export const R4_INDEPENDENT_DISK='r4-independent-source-disk.v1';
 export const R4_SETTLED_STATE='source-reviewed-independent-settlement.v1';
@@ -82,7 +82,9 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     live['log1.cgi']=old.live['log0.cgi'];
     delete live['log0.cgi']; // original rename removes live log0 until commit
   }
-  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind==='market-buy';
+  // Clocked multi-showcase follows frozen sc-s.cgi RenewLog before DataWrite.
+  // Keep the prior single-owner disk projection for historical replay.
+  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind==='market-buy'||commandKind==='multi-edit-showcase';
   if(renewBeforeWrite&&rotates)rotateLiveLogs();
   // Source DataFilesBackup reads live paths (not staged log0/play).
   // In registration+rotation, log0 has been moved, so source writes an
@@ -168,7 +170,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
-    const multiTrade=multiDiscard||multiBuy||multiSweep;
+    const multiShowcase=before.shops.length>1&&stableAccount&&street.reviewedStableShowcase===true&&isReviewedMultiShowcaseCommand(command);
+    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
        !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade))fail('multi-shop ordinary disk command not reviewed');
@@ -210,6 +213,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       fail('multi-shop ordinary command must preserve other source state');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
+    if(multiShowcase&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='edit-showcase'||
+       applied.receipt.shopId!==command.shopId))fail('source showcase market or receipt');
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
@@ -222,7 +227,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
         next={pass:'',comment:'',remoteaddr:'',guild:'',blocklogin:'',nocheckip:'',job:'',
           rankingcount:0,dignity:0,profitstock:0,taxmode:0,drmoney:0,trush:0,exp:{},user:{},...next};
       }
-      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=multiBuy?observedAtSeconds:now;
+      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=multiBuy||multiShowcase?observedAtSeconds:now;
       return projectOriginalSoloSort({shop:next,reviewed:sort}).shop;
     });
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
@@ -255,7 +260,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
-    if(sourceShowcase)newRows.unshift(projectOriginalShowcaseLog({reviewed:showcaseLog,before:before.shops[0],after:shops[0],command,receipt:applied.receipt,nowSeconds:now}));
+    if(multiShowcase&&!sourceShowcase)fail('multi-owner source showcase log required');
+    if(sourceShowcase)newRows.unshift(projectOriginalShowcaseLog({reviewed:showcaseLog,before:multiShowcase?before.shops.find(s=>s.id===command.shopId):before.shops[0],after:multiShowcase?shops.find(s=>s.id===command.shopId):shops[0],command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
     const buyBefore=multiBuy?before.shops.find(s=>s.id===command.shopId):before.shops[0];
     const buyAfter=multiBuy?shops.find(s=>s.id===command.shopId):shops[0];
     if(multiBuy&&!sourceBuy)fail('multi-owner source buy log required');
@@ -289,7 +295,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(![0,1].includes(crossings))fail('one source boundary per command');
-      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:command.kind});
+      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
     validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade?{disk:d,observedAtSeconds}:null);

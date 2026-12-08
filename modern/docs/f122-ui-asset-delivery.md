@@ -172,3 +172,6 @@ F173 exact original home and native browser regression pass, native WIS core 1/1
 
 ### F175 additional backend capability (2026-12-09)
 D179 reviewed zero-price wholesale and D182 managed multi-owner sweep backend candidates selected. F174 native commerce 6/6 and WIS 1/1, native browser and home pass. F175 exact CI pending. No UI changes: WIS explicit menu, individual multi-owner mutation flags, C178 mobile header clipping and actual E/F master pair remain pending. Original page inventory and nine-layer commitments unchanged.
+
+### F176 showcase backend (2026-12-09)
+F175 full native regression passed; F176 D183 showcase backend candidate selected. Existing F client compares owner clock to DTlasttime and does not yet interpret narrow multi-owner mutation flags. Do not activate multi-owner UI until trusted request-clock validation and per-action admission are implemented together. WIS explicit menu, C178 mobile header clipping and actual E/F master pair remain open. Original page inventory and nine layers unchanged.
