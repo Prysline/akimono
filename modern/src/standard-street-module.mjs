@@ -1,3 +1,4 @@
+import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
@@ -1203,20 +1204,28 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       }
       if(command.kind==='edit-showcase'){
         ownKeysExact(command,['shopId','shelf','itemId'],
-          ['per','priceOverride']);
+          ['per','priceOverride','observedAtSeconds']);
         integer(command.shopId,'shopId',1);
         integer(command.shelf,'shelf');
         integer(command.itemId,'itemId');
         const idx=world.shops.findIndex(s=>s.id===command.shopId);
         if(idx<0)bad('unknown shop');
-        const before=world.shops[idx];
+        const before=world.shops[idx],multi=world.shops.length>1;
+        let now=world.nowSeconds;
+        if(multi){
+          if(!registrationReview||!reviewedVoucher||!enableReviewedCrossPeriod||!isReviewedMultiShowcaseCommand(command)||
+             command.expectedRevision!==world.revision||world.events!==null||!world.period?.eventState||
+             Object.keys(world.period.eventState).length!==0||selectOriginalOwnerReadShop({world,ownerId:command.shopId})!==before||
+             !Number.isSafeInteger(before.lastlogin)||command.observedAtSeconds<before.lastlogin)bad('independent multi-owner showcase scope');
+          now=originalOwnerReadNow({world,shop:before,observedAtSeconds:command.observedAtSeconds});
+        }else if(Object.hasOwn(command,'observedAtSeconds'))bad('single-owner showcase clock');
         const edited=editShowcase(model,before,{
-          now:world.nowSeconds,shelf:command.shelf,
+          now,shelf:command.shelf,
           itemId:command.itemId,per:command.per,
           priceOverride:command.priceOverride,
         });
         const shops=[...world.shops];
-        shops[idx]=edited;
+        shops[idx]=multi?{...edited,lastlogin:now}:edited;
         return {
           shops,
           receipt:{

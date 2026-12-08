@@ -1,3 +1,4 @@
+import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
@@ -23,7 +24,8 @@ export function isReviewedOrdinaryCommand(c,street){
     if(isWisKind(c.kind))return street.reviewedWisSubdata===true&&isReviewedWisCommand(c);
     if(c.kind==='use-item')return isStableOwnerUseCommand(c,street);
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
-    if(c.kind==='edit-showcase')return street.reviewedStableShowcase===true&&int(c.shopId,100)&&reviewedShowcase(c);
+    if(c.kind==='edit-showcase')return street.reviewedStableShowcase===true&&int(c.shopId,100)&&
+      (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c):reviewedShowcase(c));
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c):
        exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1));
