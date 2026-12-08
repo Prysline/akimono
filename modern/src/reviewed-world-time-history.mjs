@@ -1,3 +1,4 @@
+import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Shared bounded world-time history for B-43 / P3.
  * Ordinary command/recipe policy is injected by its owning street, never
@@ -119,12 +120,12 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
        JSON.stringify(after.shops)!==JSON.stringify(before.shops.map(s=>s.id===command.shopId?{...s,lastlogin:clock.observedAtSeconds}:s)))fail('multi-shop repass must preserve other shops');
     return clock.lasttimeSeconds;
   }
-  if(['discard-item','market-buy'].includes(command.kind)&&before.shops.length>1){
+  if(['discard-item','market-buy','sweep-shop'].includes(command.kind)&&before.shops.length>1){
     const actor=after.shops.find(row=>row.id===command.shopId);
-    if(!(command.kind==='market-buy'?streetModule?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command):streetModule?.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(command))||
+    if(!(command.kind==='market-buy'?streetModule?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command):command.kind==='sweep-shop'?streetModule?.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(command):streetModule?.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(command))||
        command.observedAtSeconds<before.nowSeconds||actor?.lastlogin!==command.observedAtSeconds||
        before.shops.length!==after.shops.length||before.shops.some((row,i)=>row.id!==after.shops[i]?.id||
-          row.id!==command.shopId&&JSON.stringify(row)!==JSON.stringify(after.shops[i])))fail('multi-shop discard actor or source clock');
+          row.id!==command.shopId&&JSON.stringify(row)!==JSON.stringify(after.shops[i])))fail('multi-shop ordinary actor or source clock');
     return before.nowSeconds;
   }
   if(command.kind!=='register-owner'||before.shops.length===0)return firstRegistrationClock({world:before,command});
@@ -180,7 +181,8 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
        !(streetModule.reviewedAccountPasswordChange===true&&isPasswordChangeCommand(entry)&&Object.hasOwn(entry,'observedAtSeconds')&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedWisSubdata===true&&isReviewedWisCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)&&(entry.kind!=='send-wis'||activeIds.has(entry.recipientId)))&&
        !(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
-       !(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)))
+       !(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
+       !(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)))
       fail('multi-shop ordinary history not reviewed');
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
@@ -233,7 +235,7 @@ function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isO
     if(prefix.anchorKind==='checkpoint'&&prefix.checkpoint?.generation>cursor.checkpoint.generation)fail('retained checkpoint generation order');
     const prior=decodeMemorySnapshot(prefix.anchor);
     if(prior.shops.length>target.shops.length||
-       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c)))))fail('unreviewed multi-shop checkpoint lineage');
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c)))))fail('unreviewed multi-shop checkpoint lineage');
     segments.push({world:target,proof:prefix});
     cursor=prefix;target=prior;ceiling=null;
   }

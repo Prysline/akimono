@@ -1,3 +1,4 @@
+import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Reviewed independent local world file projection.
  * B43 publishes a complete immutable file generation, not four live renames.
@@ -165,7 +166,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   function finalize({before,command,applied,logRows=[]}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
-    const multiTrade=multiDiscard||multiBuy;
+    const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
+    const multiTrade=multiDiscard||multiBuy||multiSweep;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
        !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade))fail('multi-shop ordinary disk command not reviewed');
@@ -204,7 +206,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
          row.id!==command.shopId&&!same(row,applied.shops[i]))||
        applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
-      fail('multi-shop discard must preserve other source state');
+      fail('multi-shop ordinary command must preserve other source state');
+    if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
+       applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;

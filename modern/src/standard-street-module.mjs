@@ -1170,7 +1170,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         };
       }
       if(command.kind==='sweep-shop'&&sweepReview){
-        ownKeysExact(command,['shopId','requestedHours']);
+        ownKeysExact(command,['shopId','requestedHours'],['observedAtSeconds']);
         return projectOriginalSweep({reviewed:sweepReview,world,command});
       }
       if(command.kind==='discard-item'){

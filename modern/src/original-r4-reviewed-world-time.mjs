@@ -1,3 +1,4 @@
+import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
 import {reviewAccountWis,describeAccountWisForm} from './b-account-wis.mjs';
@@ -84,12 +85,14 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const multiRegistration=world=>world.shops.length>1;
   const multiDiscard=stableAccount&&disk!==null&&street.reviewedDiscard===true;
   const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
+  const multiSweep=stableAccount&&disk!==null&&street.reviewedSweep===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
-    (multiBuy&&isReviewedMultiMarketBuyCommand(command));
+    (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
+    (multiSweep&&isReviewedMultiSweepCommand(command));
   function requireReviewedMultiCommand(world,command){
     if(multiRegistration(world)&&!reviewedMultiCommand(command))
       fail('multi-shop ordinary command not reviewed');
@@ -208,6 +211,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }:{}),
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
+    ...(multiSweep?{reviewedMultiSweep:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),

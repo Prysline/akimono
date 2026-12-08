@@ -59,13 +59,33 @@ export function describeOriginalSweep({reviewed,world,ownerId=null,observedAtSec
  return {garbage,garbageKg:Math.trunc(garbage/10000),estimatedSeconds:garbage>=10000?estimatedSeconds:0,estimatedHours:garbage>=10000?cleanHours:0,availableHours:Math.max(0,availableHours),canSweep,options,stockBlocked:garbage>5000000,cleanPercent,
    cleanLabel:cleanPercent>=80?'垃圾屋':cleanPercent>=60?'髒亂':cleanPercent>=40?'普通':cleanPercent>=20?'乾淨':'漂亮'};
 }
+/** Internal clocked multi-owner history command; the browser never supplies the clock or actor. */
+export function isReviewedMultiSweepCommand(c){
+ return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
+   Object.keys(c).sort().join(',')==='expectedRevision,kind,observedAtSeconds,requestedHours,shopId'&&
+   c.kind==='sweep-shop'&&safe(c.expectedRevision)&&safe(c.observedAtSeconds)&&safe(c.shopId)&&c.shopId>=100&&
+   safe(c.requestedHours)&&c.requestedHours>0;
+}
 export function projectOriginalSweep({reviewed,world,command}){
- const c=context(reviewed,world);
+ const multi=world.shops?.length>1;
+ let c,now=world.nowSeconds;
+ if(multi){
+   if(!reviews.has(reviewed)||reviewed.stableSingleSource!==true||!isReviewedMultiSweepCommand(command)||
+      command.expectedRevision!==world.revision||world.events!==null||!world.period?.eventState||
+      Object.keys(world.period.eventState).length!==0)fail('independent multi-owner sweep command');
+   const s=selectOriginalOwnerReadShop({world,ownerId:command.shopId});
+   if(!s||!safe(s.trush??0)||!safe(s.time)||!safe(s.lastlogin)||command.observedAtSeconds<s.lastlogin)fail('trusted sweep actor or clock');
+   now=originalOwnerReadNow({world,shop:s,observedAtSeconds:command.observedAtSeconds});
+   c=sweepContext(reviewed,s,now);
+ }else{
+   if(Object.hasOwn(command,'observedAtSeconds'))fail('single-owner sweep clock');
+   c=context(reviewed,world);
+ }
  if(c===null||command.kind!=='sweep-shop'||command.shopId!==c.s.id||!safe(command.requestedHours)||command.requestedHours<1)fail('source sweep command');
  const {s,garbage,availableHours,dealSeconds}=c;
  const count=Math.min(command.requestedHours,availableHours);
  if(count<1)fail('source sweep needs stored hour');
  const spent=Math.min(dealSeconds,count*3600),removed=Math.min(garbage,count*3600/reviewed.base*reviewed.plus);
- const next={...s,trush:garbage-removed,time:Math.max(s.time,world.nowSeconds-reviewed.maxStockSeconds)+spent,lastlogin:world.nowSeconds};
- return {shops:[next],receipt:{action:'sweep-shop',source:'r4-frozen-sweep-s.v1',shopId:s.id,requestedHours:command.requestedHours,effectiveHours:count,timeSpentSeconds:spent,garbageBefore:garbage,garbageRemoved:removed,garbageAfter:next.trush,garbageBeforeKg:Math.trunc(garbage/10000),garbageRemovedKg:Math.trunc(removed/10000),garbageAfterKg:Math.trunc(next.trush/10000)}};
+ const next={...s,trush:garbage-removed,time:Math.max(s.time,now-reviewed.maxStockSeconds)+spent,lastlogin:now};
+ return {shops:multi?world.shops.map(row=>row.id===s.id?next:row):[next],receipt:{action:'sweep-shop',source:'r4-frozen-sweep-s.v1',shopId:s.id,requestedHours:command.requestedHours,effectiveHours:count,timeSpentSeconds:spent,garbageBefore:garbage,garbageRemoved:removed,garbageAfter:next.trush,garbageBeforeKg:Math.trunc(garbage/10000),garbageRemovedKg:Math.trunc(removed/10000),garbageAfterKg:Math.trunc(next.trush/10000)}};
 }

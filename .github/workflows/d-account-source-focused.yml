@@ -1132,3 +1132,22 @@ jobs:
           for summary in '# tests 19' '# pass 19' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b63.tap")" = 1
           done
+
+  multi-sweep-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner source sweep runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Original differential and managed HTTP signed sweep restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-normal-commerce-sweep.test.mjs tests/d182-native-multi-sweep.test.mjs | tee "$RUNNER_TEMP/multi-sweep.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-sweep.tap")" = 1
+          done
