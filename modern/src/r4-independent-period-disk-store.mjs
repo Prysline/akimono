@@ -9,8 +9,8 @@ import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
-const independentDiskStores=new WeakSet();
-export const isIndependentPeriodDiskStore=store=>independentDiskStores.has(store);
+const independentDiskStores=new WeakMap();
+export const isIndependentPeriodDiskStore=(store,directory)=>typeof directory==='string'&&independentDiskStores.get(store)===path.resolve(directory);
 const fail=s=>{throw new RangeError('R4 source file generation: '+s)};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const baseNames=['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi'];
@@ -83,6 +83,6 @@ export function createIndependentPeriodDiskStore({directory}){
     }finally{if(fs.existsSync(temp))fs.rmSync(temp,{recursive:true,force:true})}
   }
   const api=Object.freeze({stage,verify});
-  independentDiskStores.add(api);
+  independentDiskStores.set(api,base);
   return api;
 }

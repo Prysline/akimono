@@ -215,11 +215,12 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     return Object.freeze({world:latest.world,ownerCredentials:latest.ownerCredentials,
       generation:latest.generation,careerProof:structuredClone(latest.proof),ownerDirectory:latest.ownerDirectory});
   }
-  // Only the real immutable source-generation store can attest this read.
+  // Only the real immutable source-generation store for this same save
+  // directory can attest this read, not a different world's file store.
   // loadCommittedAccountState scans both authenticated slots and verifies
   // the physical source bytes and mtimes through that same store.
   function loadCommittedSourceFileState(){
-    if(!isIndependentPeriodDiskStore(historyReplay.periodDiskStore))fail('verified local source file store required');
+    if(!isIndependentPeriodDiskStore(historyReplay.periodDiskStore,dir))fail('verified local source file store required');
     return loadCommittedAccountState();
   }
   function loadCommittedSnapshot(){
@@ -373,7 +374,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       generation:0,
     });
   }
-  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState,...(isIndependentPeriodDiskStore(historyReplay.periodDiskStore)?{loadCommittedSourceFileState}:{})}:{})});
+  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState,...(isIndependentPeriodDiskStore(historyReplay.periodDiskStore,dir)?{loadCommittedSourceFileState}:{})}:{})});
   if(accountMode)accountStores.add(api);
   return api;
 }

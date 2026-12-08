@@ -119,6 +119,14 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.deepEqual(publisher.status(),status);
    }
    checkLocalFiles(publisher.read(),observedNow);
+   for(const wrongDisk of [createIndependentPeriodDiskStore({directory:join(directory,'foreign-world')}),{verify:()=>true,stage:()=>true}]){
+     const unbound=createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore:wrongDisk,
+       verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...historyPolicy})}});
+     assert.equal(typeof unbound.loadCommittedSourceFileState,'undefined');
+   }
+   const clockBefore=observedNow;observedNow=publisher.read().nowSeconds-1;
+   assert.throws(()=>publisher.readCommittedStreetFileScope(fileScope),/trusted account authority/);
+   observedNow=clockBefore;
    assert.throws(()=>publisher.readCommittedStreetFileScope({...fileScope,worldId:'foreign-world'}),/trusted account authority/);
    assert.throws(()=>publisher.readCommittedStreetFileScope({...fileScope,ruleModuleId:'foreign-rule'}),/trusted account authority/);
    let handler;
@@ -146,6 +154,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const login=await call(i,'/login',{ownerName:'owner'+i,password:'pw_'+i});
      assert.equal(login.status,200,JSON.stringify(login.json));assert.ok(cookies[i]);
    }
+   assert.equal((await call(0,'/readCommittedStreetFileScope')).status,404);
+   assert.equal((await call(0,'/readCommittedStreetFileScope',fileScope)).status,404);
    const logged=openStore().loadCommittedAccountState();
    assert.deepEqual(logged.world.shops,JSON.parse(registered).shops);
    assert.deepEqual(logged.ownerDirectory.map(row=>row.shopId),[100,101,102]);
