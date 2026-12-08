@@ -25,7 +25,14 @@ export function projectDragonTrainingApprovedA(input){
   if(!record(input?.activeByStreet))fail('authoritative street directory required');
   return project(input,input.activeByStreet);
 }
-function project({street,activeShopIds,now,drTime,dragonText,stableText,ranchText,payoutByStreet,draws},directory){
+// Additive B69 trace API. Earlier projection exports keep their exact return contract.
+export function projectDragonTrainingApprovedAWithTrace(input){
+  if(!record(input?.activeByStreet))fail('authoritative street directory required');
+  const trace=[];
+  const effect=project(input,input.activeByStreet,trace);
+  return {...effect,sourceExecutionTrace:trace};
+}
+function project({street,activeShopIds,now,drTime,dragonText,stableText,ranchText,payoutByStreet,draws},directory,trace=null){
   if(!town(street)||!Array.isArray(activeShopIds)||activeShopIds.some(n=>!id(n))||new Set(activeShopIds).size!==activeShopIds.length||!id(now)||!Array.isArray(drTime)||drTime.length!==3||drTime.some(n=>!id(n))||now<=drTime[0]||!record(payoutByStreet)||!Array.isArray(draws)||draws.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>=1))fail('reviewed due training context required');
   const dragons=readRows(dragonText,fields,now),stables=readRows(stableText,stFields,now);readRows(ranchText,rcFields,now);
   // ReadStable keeps id2st even when clearing an invalid local owner. Refuse that unresolved source edge, rather than invent a beneficiary.
@@ -49,14 +56,14 @@ function project({street,activeShopIds,now,drTime,dragonText,stableText,ranchTex
     for(const line of text.split('\n').slice(0,-1)){const m=/^([1-9]\d*)\t(-?(?:0|[1-9]\d*))$/.exec(line);if(!m||!id(Number(m[1]))||!Number.isSafeInteger(Number(m[2])))fail('unreviewed prior payout');}nextPay[t]=text;
   }
   const payments=[],quarantinedPayments=[],sourcePayments=[],drawBounds=[],logs=[];let di=0,stableChanged=false;
-  const rand=bound=>{if(di>=draws.length)fail('insufficient RNG draws');drawBounds.push(bound);return draws[di++]*bound;};
+  const rand=bound=>{if(di>=draws.length)fail('insufficient RNG draws');drawBounds.push(bound);if(trace)trace.push({kind:'draw',ordinal:di,bound});return draws[di++]*bound;};
   const pay=(r,amount,sourceAction,sourceNo)=>{
     if(!Number.isSafeInteger(amount))fail('payment overflow');
     const bytes=r.owner+'\t'+amount+'\n',p={street:r.town,shopId:r.owner===''?null:Number(r.owner),sourceAction,sourceNo,amount,bytes};
     if(directory){
       const ordinal=sourcePayments.length;
       const reason=!r.town||!id(p.shopId)?'missing-source-recipient':!directory[r.town]?.includes(p.shopId)?'inactive-source-owner':null;
-      const event={...p,ordinal,disposition:reason?'quarantine':'settle'};sourcePayments.push(event);
+      const event={...p,ordinal,disposition:reason?'quarantine':'settle'};sourcePayments.push(event);if(trace)trace.push({kind:'payment',ordinal});
       if(reason){quarantinedPayments.push({...event,reason});return;}
     }
     payments.push(p);nextPay[r.town]=(nextPay[r.town]??'')+bytes;
