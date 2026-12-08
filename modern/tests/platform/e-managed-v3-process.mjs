@@ -292,12 +292,15 @@ if(process.argv[2]==='--worker'){
      assert.equal(swept.status,200,JSON.stringify(swept.body));assert.equal(swept.body.code,'COMMITTED');
      const receipt=swept.body.details;
      assert.equal(receipt.shopId,101);assert.equal(receipt.effectiveHours,1);
-     assert.equal(receipt.garbageBefore,10000);assert.equal(receipt.garbageRemoved,10000);
-     assert.equal(receipt.garbageAfter,0);assert.equal(receipt.timeSpentSeconds,1320);
+     // Public HTTP intentionally projects only four reviewed sweep receipt fields.
+     // Before/after garbage is asserted against authenticated commerce DTOs.
+     assert.deepEqual(receipt,{shopId:101,effectiveHours:1,garbageRemoved:10000,timeSpentSeconds:1320});
      const after=await schedule(a),updated=(await owner(1,'/commerce')).body;
      assert.equal(after.worldRevision,before.worldRevision+1);assert.equal(after.generation,before.generation+1);
      assert.equal(updated.nowSeconds,actor.nowSeconds);
-     assert.equal(updated.shop.garbage,0);assert.equal(updated.shop.money,actor.shop.money);
+     assert.equal(updated.shop.garbage,0);assert.equal(updated.sweep.garbage,0);
+     assert.equal(actor.shop.garbage-updated.shop.garbage,receipt.garbageRemoved);
+     assert.equal(updated.shop.money,actor.shop.money);
      assert.equal(updated.discardOffers.find(o=>o.itemId===9)?.owned??0,0);
      assert.equal(updated.marketOffers.find(o=>o.itemId===9)?.marketStock,actor.marketOffers.find(o=>o.itemId===9)?.marketStock);
      assert.deepEqual((await owner(0,'/commerce')).body.shop,peer0);
