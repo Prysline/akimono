@@ -107,6 +107,20 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    }
    assert.equal((await publisher.registerOwner({body:argsFor(3).body})).code,'PLATFORM_REGISTRATION_REQUIRED');
    const registered=encodeMemorySnapshot(publisher.read());
+   const fileScope={worldId:publisher.read().worldId,ruleModuleId:streetModule.id};
+   function checkLocalFiles(current,clock){
+     const status=publisher.status();
+     const scope={worldId:current.worldId,streetId:current.streetId,revision:status.revision,generation:status.generation,observedAtSeconds:clock};
+     const taxRate=Number(current.period.disk.live['play.cgi'].bytes.split('\n')[1].split(',')[3]);
+     assert.deepEqual(publisher.readCommittedStreetFileScope(fileScope),{
+       playHeader:{...scope,sourceName:'play.cgi',taxRate},
+       bride:{...scope,sourceName:'bride.cgi',file:{status:'unknown'}},
+       requestFile:{...scope,sourceName:'request.cgi',file:{status:'unknown'}}});
+     assert.deepEqual(publisher.status(),status);
+   }
+   checkLocalFiles(publisher.read(),observedNow);
+   assert.throws(()=>publisher.readCommittedStreetFileScope({...fileScope,worldId:'foreign-world'}),/trusted account authority/);
+   assert.throws(()=>publisher.readCommittedStreetFileScope({...fileScope,ruleModuleId:'foreign-rule'}),/trusted account authority/);
    let handler;
    const server=http.createServer((req,res)=>handler(req,res));
    server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -172,7 +186,14 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    for(let i=0;i<3;i++)assert.deepEqual(publisher.inspectPlatformRegistration(attempts[i]),receipts[i]);
    assert.equal((await call(1,'/login',{ownerName:'owner1',password:'changed_pw'})).status,200);
    assert.equal((await call(1,'/commerce')).json.shop.id,101);
-   assert.equal(freshStore.loadCommittedAccountState().world.shops.length,3);
+   const reloaded=freshStore.loadCommittedAccountState().world;
+   assert.equal(reloaded.shops.length,3);
+   checkLocalFiles(reloaded,observedNow);
+   const play=reloaded.period.disk.live['play.cgi'];
+   const playPath=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(reloaded),'play.cgi');
+   await utimes(playPath,play.mtime+1,play.mtime+1);
+   assert.throws(()=>publisher.readCommittedStreetFileScope(fileScope),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+   assert.throws(()=>publisher.read(),{code:'ACCOUNT_RECOVERY_REQUIRED'});
    return;
  }
  if(platformMode){

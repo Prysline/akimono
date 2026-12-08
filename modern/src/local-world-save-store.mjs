@@ -3,6 +3,7 @@ import {platformRegistrationLineageCompatible} from './r4-platform-registration-
 import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+import {isIndependentPeriodDiskStore} from './r4-independent-period-disk-store.mjs';
 /**
  * B-43 local-only WorldState durable saves.
  * Two independent, hashed and fsync'd generations. A failed/torn write never
@@ -214,6 +215,13 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     return Object.freeze({world:latest.world,ownerCredentials:latest.ownerCredentials,
       generation:latest.generation,careerProof:structuredClone(latest.proof),ownerDirectory:latest.ownerDirectory});
   }
+  // Only the real immutable source-generation store can attest this read.
+  // loadCommittedAccountState scans both authenticated slots and verifies
+  // the physical source bytes and mtimes through that same store.
+  function loadCommittedSourceFileState(){
+    if(!isIndependentPeriodDiskStore(historyReplay.periodDiskStore))fail('verified local source file store required');
+    return loadCommittedAccountState();
+  }
   function loadCommittedSnapshot(){
     const {world,ownerCredentials}=loadCommittedAccountState();
     return Object.freeze({world,ownerCredentials});
@@ -365,7 +373,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       generation:0,
     });
   }
-  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState}:{})});
+  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState,...(isIndependentPeriodDiskStore(historyReplay.periodDiskStore)?{loadCommittedSourceFileState}:{})}:{})});
   if(accountMode)accountStores.add(api);
   return api;
 }

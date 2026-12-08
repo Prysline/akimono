@@ -236,6 +236,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(disk?{readReviewedLifecycleHeader(world){
       validate(world);requireProvenance(world);
       return disk.readLifecycleHeader(world);
+    },readReviewedPlayTaxRate(world){
+      validate(world);requireProvenance(world);
+      return disk.readPlayTaxRate(world);
     }}:{}),
     ...(disk?{authorizeVerifiedCheckpoint({world,proof,checkpointStore,generation}){
       if(!isReviewedHistoryCheckpointStore(checkpointStore)||proof.anchor!==encodeMemorySnapshot(world))fail('authenticated checkpoint anchor required');

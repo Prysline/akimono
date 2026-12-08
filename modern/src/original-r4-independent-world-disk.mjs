@@ -314,6 +314,14 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       parsePeriodPlay({...codec,bytes:world.period.disk.live['play.cgi'].bytes});
     return Object.freeze({lasttime,nextid,blockip});
   }
-  return Object.freeze({validate,finalize,readLifecycleHeader,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
+  // Source tax is decoded by the existing reviewed play codec, not a new
+  // tax setting, caller field, or hard-coded replacement for the header.
+  function readPlayTaxRate(world){
+    readLifecycleHeader(world);
+    const {taxRate}=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
+    if(!safe(taxRate)||taxRate>40)fail('committed play tax rate');
+    return taxRate;
+  }
+  return Object.freeze({validate,finalize,readLifecycleHeader,readPlayTaxRate,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
     normalLogs:(logs,nowSeconds)=>projectReviewedEventLogRows({reviewed:log,logs,nowSeconds})});
 }

@@ -181,11 +181,11 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }finally{pending=null;busy=false;}
   }
   const deny=code=>Object.freeze({ok:false,code});
-  function reloadCommittedAuthority(before){
+  function reloadCommittedAuthority(before,{sourceFiles=false}={}){
     try{
       // Full authenticated disk reload (including period bytes/mtimes), not
       // a second world or a separate clock file outside the slot authority.
-      const saved=saveStore.loadCommittedAccountState(),status=saveStore.status();
+      const saved=sourceFiles?saveStore.loadCommittedSourceFileState():saveStore.loadCommittedAccountState(),status=saveStore.status();
       if(status.recoveryWarning||status.generation!==generation||saved.generation!==generation||
         encodeMemorySnapshot(saved.world)!==encodeMemorySnapshot(before)||
         JSON.stringify(saved.careerProof)!==JSON.stringify(proof)||
@@ -203,6 +203,27 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     // The exact source header is already checked by the single disk/replay
     // authority, including provenance of a multi-store predecessor.
     try{streetModule.readReviewedLifecycleHeader(world);return true;}catch{return false;}
+  }
+  // Private same-generation observation for the source-file adapters.
+  // The current signed envelope has no bride/request entry: missing
+  // representation is UNKNOWN, not evidence of source absence. No HTTP
+  // route, actor, new file authority or mutation is admitted here.
+  const localFileScopeEnabled=Boolean(platform&&enableReviewedMultiOwnerLifecycle&&
+    typeof saveStore.loadCommittedSourceFileState==='function'&&typeof streetModule.readReviewedPlayTaxRate==='function');
+  function readCommittedStreetFileScope({worldId,ruleModuleId}={}){
+    const before=read();
+    if(!localFileScopeEnabled||worldId!==before.worldId||ruleModuleId!==streetModule.id)fail();
+    const saved=reloadCommittedAuthority(before,{sourceFiles:true});
+    const observedAtSeconds=registrationClock();
+    if(!Number.isSafeInteger(observedAtSeconds)||observedAtSeconds<saved.world.nowSeconds)fail();
+    let taxRate;
+    try{taxRate=streetModule.readReviewedPlayTaxRate(saved.world);}
+    catch{recoveryBlocked=true;throw new AccountRecoveryRequiredError();}
+    const scope={worldId:saved.world.worldId,streetId:saved.world.streetId,revision:saved.world.revision,generation:saved.generation,observedAtSeconds};
+    return Object.freeze({
+      playHeader:Object.freeze({...scope,sourceName:'play.cgi',taxRate}),
+      bride:Object.freeze({...scope,sourceName:'bride.cgi',file:Object.freeze({status:'unknown'})}),
+      requestFile:Object.freeze({...scope,sourceName:'request.cgi',file:Object.freeze({status:'unknown'})})});
   }
   function readCommittedSchedule({worldId,ruleModuleId}={}){
     assertAvailable();
@@ -781,5 +802,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(newsReview?{readStreetNews}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(newsReview?{readStreetNews}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
 }
