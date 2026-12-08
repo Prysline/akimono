@@ -1170,3 +1170,22 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-showcase.tap")" = 1
           done
+
+  multi-gift-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner gift runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Managed HTTP signed gift restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d184-native-multi-gift.test.mjs | tee "$RUNNER_TEMP/multi-gift.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-gift.tap")" = 1
+          done

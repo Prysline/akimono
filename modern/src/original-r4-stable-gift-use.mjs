@@ -27,3 +27,12 @@ export function isStableGiftUseCommand(c,street){
     c.kind==='use-item'&&c.itemId===79&&(c.useId===0||(street.reviewedStableGiftVariants===true&&Number.isSafeInteger(c.useId)&&c.useId>=1&&c.useId<=4))&&Number.isSafeInteger(c.shopId)&&c.shopId>=100&&
     Number.isSafeInteger(c.expectedRevision)&&c.expectedRevision>=0&&Number.isSafeInteger(c.requestedCount)&&c.requestedCount>=1;
 }
+
+/** Narrow clocked first gift exchange. No callback, variant or RNG admission. */
+export function isReviewedMultiGiftCommand(c,street){
+ return street?.reviewedStableGiftUse===true&&c&&Object.getPrototypeOf(c)===Object.prototype&&
+  Object.keys(c).sort().join(',')==='expectedRevision,itemId,kind,observedAtSeconds,requestedCount,shopId,useId'&&
+  c.kind==='use-item'&&c.itemId===79&&c.useId===0&&Number.isSafeInteger(c.shopId)&&c.shopId>=100&&
+  Number.isSafeInteger(c.expectedRevision)&&c.expectedRevision>=0&&Number.isSafeInteger(c.observedAtSeconds)&&c.observedAtSeconds>=0&&
+  Number.isSafeInteger(c.requestedCount)&&c.requestedCount>=1;
+}
