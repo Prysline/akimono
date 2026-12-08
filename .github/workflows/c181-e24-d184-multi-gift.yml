@@ -47,6 +47,8 @@ jobs:
           test "$(git -C d-core hash-object 'modern/src/r4-account-world-publisher.mjs')" = 551671eabafbd6e579a0b3d2260436911123470e
           test "$(git -C d-core hash-object 'modern/src/r4-account-http.mjs')" = f0602d62f0208d36f9701aa5013942629ea6fd50
           test "$(git -C d-core hash-object 'modern/src/original-r4-stable-gift-use.mjs')" = 93bc7aaba2d7fa5ae347017907bb4315cafb3109
+          test "$(git -C d-core hash-object 'modern/src/original-admin-world-bootstrap.mjs')" = 2e852bc260e2c67bb081465377ffec2976c01a88
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/whole.cgi')" = 778badaf157326bcfd1f8fa1e310d94f94995eb3
           test "$(git -C d-core hash-object 'modern/src/shared-use-item-core.mjs')" = 3eabf09672a5c2a3a9afb9978ebea2d997ca0efc
           test "$(git -C d-core hash-object 'modern/src/reviewed-gift-map-use.mjs')" = c0cb84e0c45727d4a0f0129b5fc00734f7e733d0
           test "$(git -C d-core hash-object 'modern/src/local-world-save-store.mjs')" = 3ee319fc3bff4ee61b7e1a51587f48024e539fe1

@@ -181,7 +181,14 @@ if(process.argv[2]==='--worker'){
  assert.ok(cmd.observedAtSeconds>=w.nowSeconds);
  const items=[...actor.item];items[78]-=2;for(const id of [12,9,14])items[id-1]++;
  assert.equal(z.revision,w.revision+1);assert.equal(post.latest.generation,pre.latest.generation+1);
- assert.equal(z.nowSeconds,w.nowSeconds);assert.deepEqual(z.market,w.market);
+ assert.equal(z.nowSeconds,w.nowSeconds);
+ // Original whole.cgi::CheckWholeStore sums all shop stock. Gift #79 has
+ // wslimit 0, so even the remaining legal stock defines sparse slot 78 as 0.
+ // The numeric wholesale stays zero; do not mistake undef and defined 0.
+ assert.deepEqual(w.market.sparseWrittenSlots,[]);assert.equal(w.market.originalWholesaleCsv,'');
+ assert.ok(w.shops.reduce((n,row)=>n+row.item[78],0)-2>0);
+ assert.equal(w.market.wholesale[78],0);
+ assert.deepEqual(z.market,{...w.market,sparseWrittenSlots:[78],originalWholesaleCsv:','.repeat(78)+'0'});
  assert.deepEqual(z.shops,w.shops.map(x=>x.id===101?{...x,item:items,time:Math.max(actor.time,cmd.observedAtSeconds-259200)+1800,lastlogin:cmd.observedAtSeconds}:x));
  assert.deepEqual(z.period.disk.subdata,w.period.disk.subdata);
  for(const n of ['log0.cgi','log1.cgi','log2.cgi'])assert.deepEqual(z.period.disk.live[n],w.period.disk.live[n]);
