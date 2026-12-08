@@ -637,7 +637,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0,giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0,giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0,giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0}:{}),
       ...(ownerClock?{ownerClock:describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId,observedAtSeconds})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?streetModule.listUseOffers(world,scope):[],
@@ -668,7 +668,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
     if(world.shops.length>1){
       if(!multiGiftEnabled||world.shops.length>12||!reviewedMultiLifecycle(world)||!world.period?.eventState||
-        Object.keys(world.period.eventState).length!==0||command.itemId!==79||command.useId!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+        Object.keys(world.period.eventState).length!==0||command.itemId!==79||
+        (command.useId!==0&&(!variants||streetModule.reviewedStableGiftVariants!==true||command.useId>4)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
       if(!isReviewedMultiGiftCommand(command,streetModule))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');

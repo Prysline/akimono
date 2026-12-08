@@ -543,7 +543,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewUseExpHash({useSource:originalUseSource,readSource:originalDataReadSource}):null;
   const useItem=Object.freeze({
     ...(stableGiftUse&&enableReviewedCrossPeriod?{reviewRequestClock({world,command,rule,shop}){
-      return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse})&&rule===giftUseRule&&
+      return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse,reviewedStableGiftVariants:enableReviewedStableGiftVariants})&&
+        (rule===giftUseRule||(enableReviewedStableGiftVariants&&giftUseVariants.includes(rule)&&rule.useId===command.useId))&&
         world.shops.length>1&&world.shops.length<=12&&command.expectedRevision===world.revision&&world.events===null&&
         world.period?.eventState&&Object.keys(world.period.eventState).length===0&&validateSourceSparseMarket(world.market)&&
         selectOriginalOwnerReadShop({world,ownerId:command.shopId})===shop&&Number.isSafeInteger(shop.lastlogin)&&
