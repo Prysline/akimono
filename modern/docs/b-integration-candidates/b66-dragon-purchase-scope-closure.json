@@ -1,0 +1,76 @@
+{
+  "sourceHead": "0ffa541bd6b8edb8dfabc0dcaf509c0f9506b022",
+  "sourceTree": "e1c814e184d321ac9784931f4fc7bb72f0885d1c",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-purchase.mjs",
+      "sha": "845311da634fbd3df751cbb8a2b64ca26b4cccb4",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime-s.cgi",
+      "sha": "458c594aebb933486531c6234e846cae9e98e29f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dras-dredit.cgi",
+      "sha": "3d995cc43a0c55c35903595ed2eb57805ece1578",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-name.cgi",
+      "sha": "ae3b3a862fc78b8775795ed88d5d1911861b3d80",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drlog.cgi",
+      "sha": "e60cda027c87de25585ee59bf64a4cb24b9d1476",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-purchase-source.test.mjs",
+      "sha": "dda2faccc41fd5ef1b83744e0d9eefe5f18e0736",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-dragon-purchase-scope.mjs",
+      "sha": "4e168c1cef13e74adbeb003e891513ec6b24eb73",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b66-account-dragon-purchase-scope.test.mjs",
+      "sha": "8be582740ce3b9dcf395718c7418bdbf0abd0a2f",
+      "mode": "100644"
+    }
+  ]
+}
