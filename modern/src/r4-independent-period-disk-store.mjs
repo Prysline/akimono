@@ -6,6 +6,7 @@ import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
+import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
 const fail=s=>{throw new RangeError('R4 source file generation: '+s)};
@@ -20,6 +21,7 @@ function layout(world){
   // NOW_TIME can exceed DTlasttime for later registration/repass. Only
   // complete source replay may establish the exact multi-shop file clocks.
   if(multi&&!hasReplayVerifiedMultiWorld(world))fail('verified multi-shop history required');
+  if(Object.hasOwn(d,'subdata')&&!hasReplayVerifiedMultiWorld(world))fail('verified WIS history required');
   const out={};
   function collect(prefix,entries,names){
     if(!entries||Object.keys(entries).sort().join(',')!==[...names].sort().join(','))fail('unexpected file layout');
@@ -28,6 +30,10 @@ function layout(world){
   const archive=Object.hasOwn(d.live??{},'log/delete.cgi'),oldArchive=Object.hasOwn(d.live??{},'log/delete-old.cgi');
   if((archive&&world.shops?.length!==0)||(oldArchive&&!archive))fail('closed archive layout');
   collect('',d.live,[...baseNames,'guild.cgi','lasttime.cgi',...(Object.hasOwn(d.live??{},'army.cgi')?['army.cgi']:[]),...(archive?['log/delete.cgi']:[]),...(oldArchive?['log/delete-old.cgi']:[])]);
+  if(Object.hasOwn(d,'subdata')){
+    const files=validateWisSubdata(d,world.shops);
+    for(const [n,f] of Object.entries(files))out['subdata/'+n]=f;
+  }
   collect('backup/',d.backup,baseNames);
   if(!Array.isArray(d.generations)||d.generations.length!==3)fail('three backup generations required');
   d.generations.forEach((g,i)=>{if(g!==null)collect('backup'+(i+1)+'/',g,baseNames)});

@@ -333,3 +333,6 @@ F170 native exact artifact 16080521494 (SHA-256 b47e730b79d25d29e933ec7c147bfaed
 ### F172 exact regression repair (2026-12-08)
 
 F170 Node 1946/1946 all nonpass zero. F171 native original UI 1/1, HTTP 3/3 + F81 1/1, Perl 2829 PASS, source 31+3 and historical pair 2/2; full Node 1943/1946 (2 failures and one bounded cow mortality skip), F71 last group 28/30. Both failures are the isolated F45/F132 renderer harness lacking DOM dataset support, not a native browser failure. F172 preserves the existing assertions, extends the minimal DOM fixture and adds a real native renderer branch test of storage, empty filter, blocked view and focus restoration; no product rule/implementation change. New exact CI pending. Independent rare-event acceptance remains open.
+
+### F173 D176 WIS native core candidate (2026-12-08)
+F172 exact Node 1947/1947 (all nonpass zero), F45/F132/F172 recovered, F71 focused last group 31/31, Perl 88 files/2829 PASS, native HTTP 3/3 + F81 1/1, focused native original home 1/1. D80/D101 D96 remain 0/1 each. F173 selects D176 source projector and signed history/disk/lifecycle/HTTP closure in the F branch, with exact native test and dedicated Actions job. See f173-d176-wis-intake.json. Not yet tested on F; broader D171 views, D177.1 discard, D178 buy, E pairing and player UI remain pending; no formal baseline merge or independent acceptance.

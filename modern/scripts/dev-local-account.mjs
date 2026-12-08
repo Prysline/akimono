@@ -94,6 +94,7 @@ const sourcePaths={
  originalDiscardSubmitSource:'modern/tests/original-perl/core-item-t.cgi',
  originalSweepFormSource:'modern/tests/original-perl/core-sweep.cgi',
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
+ originalWisSource:'modern/tests/original-perl/pinned-wis.cgi',originalWisMenuSource:'custom/inc-menu.cgi',
 };
 const SETTINGS_VERSION='standard-street-source-v1';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -116,7 +117,8 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
- enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true});
+ enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
+ wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||
  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
  throw Error('account source capabilities missing');
@@ -264,7 +266,7 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
 // E2.10 candidate lifecycle: share exactly one startup path with CLI.
 // The optional D106 platformRegistration is supplied only by the trusted
 // reserved-world supervisor, never read from env or player HTTP.
-async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,enableReviewedMultiOwnerLifecycle=false,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
 const env=process.env;
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -296,7 +298,7 @@ try{
    'sweep-s':sources.originalSweepSubmitSource,buy:sources.originalRequestBuyViewSource,'buy-s':sources.originalBuySource,
    'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
    'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
- publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,
+ publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
@@ -387,15 +389,26 @@ export async function startManagedReservedAccountServerV1({directory,worldId,run
 }
 // Versioned opt-in, server-private only. E still owns actual operating lease
 // and trigger decision. V1 and ordinary CLI do not acquire a time submit port.
-export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
- const platform=requireManagedRegistration(platformRegistration);
+function requireManagedTime(platformTime){
  const d=platformTime&&Object.getOwnPropertyDescriptor(platformTime,'authorizeLease');
  if(!platformTime||Object.getPrototypeOf(platformTime)!==Object.prototype||
     Reflect.ownKeys(platformTime).length!==1||!d?.enumerable||typeof d.value!=='function')
   throw Object.assign(Error('Explicit managed time lease configuration required'),{code:'PLATFORM_MANAGED_TIME_REQUIRED'});
+ return Object.freeze({authorizeLease:d.value});
+}
+export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+ const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
- return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,
-  platformTime:Object.freeze({authorizeLease:d.value})});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time});
+}
+// V3 is an explicit server-private lifecycle capability. V1/V2 and CLI
+// retain the original default gate. Multi-owner Turn and commerce remain
+// independently guarded; a valid managed registration is not a time grant.
+export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+ const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,
+  enableReviewedMultiOwnerLifecycle:true});
 }
 async function runAccountServer(){
  const env=process.env;

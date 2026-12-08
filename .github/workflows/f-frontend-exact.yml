@@ -721,3 +721,24 @@ jobs:
           name: f154-b47-dragon-detail-evidence
           path: ${{ runner.temp }}/f154-dragon-detail.log
           retention-days: 30
+
+  f173-d176-native-wis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F D176 WIS scoped publication candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3fba2fcd0e9054cd5b00d75a665cbf66cd9dd627
+          test "$(git hash-object modern/src/r4-reviewed-wis-subdata.mjs)" = d164b2ddf71854d6e133f1fb8f44888613d4b829
+          node --test modern/tests/d176-native-wis-subdata.test.mjs | tee "$RUNNER_TEMP/f173-wis.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f173-wis.log"; done

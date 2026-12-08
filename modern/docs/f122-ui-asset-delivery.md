@@ -163,3 +163,6 @@ F170 actual owner mobile/closed desktop directly reviewed, artifact 16080521494,
 ### F172 original UI evidence and isolated harness repair (2026-12-08)
 
 F171 exact artifact 16081752865, SHA-256 b1d27dff61ccf3b8b8da5de1a05c120605cb4503e2ea981230b219b6f3c43c42, CRC clean, 20 PNG decoded. Actual mobile stock and sweep viewed: real starting tool and vouchers, storage and sale sections, local table scroll, zero garbage attendant and no fabricated cleaning offer. F171 real browser positive; two isolated F45/F132 failures retained in history. F172 fixture DOM compatibility and additional native branch regression only; product UI unchanged, new exact CI pending. Full 64 pages and acceptance remain open.
+
+### F173 WIS core intake (2026-12-08)
+F172 native stock/sweep renderer regression and F45/F132 passed on exact Node 1947/1947; focused browser 1/1, native HTTP 3/3 + F81 1/1. F173 D176 core candidate does not change UI or 64-page progress. WIS player form and explicit menu consumption/LoginMember, text-only rendering and real platform pairing still need wiring and evidence.
