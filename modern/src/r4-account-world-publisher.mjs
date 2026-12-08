@@ -55,6 +55,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const wisEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedWisSubdata===true;
   const multiDiscardEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiDiscard===true;
   const multiBuyEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiMarketBuy===true;
+  const multiSweepEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiSweep===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   if(wholesaleMarketSources!==null&&!registrationReview)fail();
@@ -403,7 +404,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
-    return commitInternal({kind:'sweep-shop',expectedRevision:world.revision,shopId:actor.shopId,requestedHours:body.requestedHours},{});
+    const command={kind:'sweep-shop',expectedRevision:world.revision,shopId:actor.shopId,requestedHours:body.requestedHours};
+    if(world.shops.length>1){
+      if(!multiSweepEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
+         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=registrationClock();
+    }
+    return commitInternal(command,{});
   }
   function buyOwnerMarket({request,body}={}){
     assertAvailable();
@@ -422,7 +430,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
       requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice};
     if(world.shops.length>1){
-      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0||body.expectedPrice===0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }
@@ -618,8 +626,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       try{observedAtSeconds=originalOwnerReadNow({world,shop:s,observedAtSeconds:registrationClock()});}
       catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
     }
-    // Multi-store projections are read-only except independently reviewed
-    // discard/buy routes. Form availability never admits other mutations or advances DTlasttime.
+    // Multi-store mutations are individually reviewed; form visibility alone
+    // never authorizes a command or advances DTlasttime.
     const scope=multi?{ownerId:actor.shopId,observedAtSeconds}:undefined;
     // F67 candidate: derive both projections from this authenticated committed world only.
     const clock=ownerClock?describeOriginalOwnerClock({reviewed:ownerClock,world,ownerId:actor.shopId,observedAtSeconds}):null;
@@ -629,7 +637,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.

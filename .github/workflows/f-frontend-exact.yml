@@ -8,7 +8,7 @@ permissions:
 jobs:
   exact-f-node:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -764,3 +764,25 @@ jobs:
           test "$(git hash-object modern/tests/d178-native-multi-buy.test.mjs)" = e29182149e16abe15b40131c142061ad2aa17752
           node --test modern/tests/d171-managed-multi-owner.test.mjs modern/tests/d177-native-multi-discard.test.mjs modern/tests/d178-native-multi-buy.test.mjs modern/tests/r4-normal-commerce-discard.test.mjs modern/tests/r4-registration-file-order.test.mjs | tee "$RUNNER_TEMP/f174-commerce.log"
           for line in '# tests 6' '# pass 6' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f174-commerce.log"; done
+
+  f175-d179-d182-native-zero-sweep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F zero-price and multi-owner sweep regression
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d179-native-zero-buy.test.mjs)" = a34fd67532636442d905c56d60ea63201457730d
+          test "$(git hash-object modern/tests/d182-native-multi-sweep.test.mjs)" = 6216dfcc5d31505fe7e1fe1b050b936e517614a0
+          test "$(git hash-object modern/tests/r4-normal-commerce-sweep.test.mjs)" = 92cba4e9518ec914a324bb7aeacc41a66fdf6b27
+          node --test modern/tests/d179-native-zero-buy.test.mjs modern/tests/d182-native-multi-sweep.test.mjs modern/tests/r4-normal-commerce-sweep.test.mjs | tee "$RUNNER_TEMP/f175-zero-sweep.log"
+          for line in '# tests 3' '# pass 3' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f175-zero-sweep.log"; done

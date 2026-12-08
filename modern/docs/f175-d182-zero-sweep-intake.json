@@ -1,0 +1,190 @@
+{
+  "parent": "b3e0939ba809f39d34648c8b9ba9cc99c791c96c",
+  "parentTree": "b8c8a10087a9513eed45ff14cd0dc8f7c25dd618",
+  "donors": [
+    "50f1a31d5eb1430b7589ba6251df17e4bbc91680",
+    "ed5ff51878352075b186bc9c4f020ca582647bfe"
+  ],
+  "donorTree": "2a8c576d57086e0a33ed7ad2ca2a1da51b2d62c1",
+  "scope": "D179 registry-reviewed zero-price #13/#63, street cap counts all shops; #63 native proof, #13 multi acquisition not proven. D182 clocked managed-V3 sweep; preserve peer, market, DTlasttime, logs and WIS, no extra PushLog. Preserve F registry calculateSourceWholesalePrice and other F differences. Only CI job timeout 20→40 minutes, no per-test or gameplay budget change. UI gates/WIS/E pair not changed.",
+  "changes": [
+    {
+      "path": "modern/src/market-buy-core.mjs",
+      "prior": "08becf447e38b0903a5365efa3570c312da5e702",
+      "result": "c54874683532cf7eb2842c7fd810bc9246aeffeb",
+      "donor": "c54874683532cf7eb2842c7fd810bc9246aeffeb",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "prior": "fc69411565c6a9a4c2d5700529c78c2cf7fd2e90",
+      "result": "5264cfa0f55a54c627b0c8b5f1f65aa73d94e29c",
+      "donor": "4eec689c55b2f46e6735fc128dbb7b7d9db556b3",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "prior": "75db5a2db8c89ee96395252ef083af4466010a95",
+      "result": "804c4ea1fa9f7593a1e7d850368151ee3d85a7a0",
+      "donor": "e55cf8f8198569f722d464cfb30dc1a1ff90481e",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-sweep.mjs",
+      "prior": "69c02b9233864f82fd66583f10afd16cd904a349",
+      "result": "9e01e0205f2fa5cff9e262ffa1c5b3b808ea90ac",
+      "donor": "9e01e0205f2fa5cff9e262ffa1c5b3b808ea90ac",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "1ba402dda5259b27ac2f41b9d544513e7b097acb",
+      "result": "38b2558fad9cda109c1b1f3a1e561a7dc2bf69fe",
+      "donor": "44ac3c153fc7e160f23540ad781eb0d6720bc8c2",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "prior": "4e9116dd17ba6fa09c65aded893a5ab54de73cd3",
+      "result": "11be2a6a0adfacdaf102f72f1c7b748734fd810b",
+      "donor": "11be2a6a0adfacdaf102f72f1c7b748734fd810b",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "prior": "6d13b746ef4585354b471404dce18de48d393054",
+      "result": "403eda65bc66e17fc44ac2add28ba3a8d778931d",
+      "donor": "403eda65bc66e17fc44ac2add28ba3a8d778931d",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/standard-street-market-buy-registry.mjs",
+      "prior": "2d1ba28638f125c88b8f8cc77b5bc421ec4766ac",
+      "result": "abc0f28730c4702a1b04143249a0090c59e170c8",
+      "donor": "f843a25a97259cba14d6bb2aba2001a7b8a759ba",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "a97363d7ed981a8efb5af9ebb373e79e7df725be",
+      "result": "4727c704e315538aa9b2e40649c6a3c19b222069",
+      "donor": "6c19566482d87b74492591b1d41e42ddc3d35c4a",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/tests/d179-native-zero-buy.test.mjs",
+      "prior": null,
+      "result": "a34fd67532636442d905c56d60ea63201457730d",
+      "donor": "a34fd67532636442d905c56d60ea63201457730d",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/tests/d182-native-multi-sweep.test.mjs",
+      "prior": null,
+      "result": "6216dfcc5d31505fe7e1fe1b050b936e517614a0",
+      "donor": "6216dfcc5d31505fe7e1fe1b050b936e517614a0",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/docs/r4-d179-zero-buy.md",
+      "prior": null,
+      "result": "577f9f932b0b21ec36b2bcd4365f37e62aa4feca",
+      "donor": "577f9f932b0b21ec36b2bcd4365f37e62aa4feca",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/docs/r4-d182-multi-sweep.md",
+      "prior": null,
+      "result": "3bda81036f8e045ce67be39760e93fa420a40890",
+      "donor": "3bda81036f8e045ce67be39760e93fa420a40890",
+      "mode": "100644",
+      "method": "exact"
+    }
+  ],
+  "exactDependencies": [
+    {
+      "path": "modern/tests/r4-normal-commerce-sweep.test.mjs",
+      "sha": "92cba4e9518ec914a324bb7aeacc41a66fdf6b27",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-sweep-s.cgi",
+      "sha": "cecf6b31bfb231ca4b98b37082076171b1e9577c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/buy-s.cgi",
+      "sha": "6ba8df9a733ed16c490389414cd94934fe1185ca",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/whole.cgi",
+      "sha": "778badaf157326bcfd1f8fa1e310d94f94995eb3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-reviewed-wis-subdata.mjs",
+      "sha": "d164b2ddf71854d6e133f1fb8f44888613d4b829",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "sha": "ea859cd5dd65eb3a2fa916c90669f4f09f661e7b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "sha": "3ee319fc3bff4ee61b7e1a51587f48024e539fe1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d178-native-multi-buy.test.mjs",
+      "sha": "e29182149e16abe15b40131c142061ad2aa17752",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d177-native-multi-discard.test.mjs",
+      "sha": "e20f9a2be361220397d8be74e1a0aa55a7b04f44",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d176-native-wis-subdata.test.mjs",
+      "sha": "3d8f3505b86a88703efde880c63576e43d7a77fa",
+      "mode": "100644"
+    }
+  ],
+  "priorEvidence": {
+    "run": 47981604460,
+    "commerce": 147191978348,
+    "wis": 147191978435,
+    "nodeCancelled": 147191978229,
+    "perl": 147191978363
+  }
+}

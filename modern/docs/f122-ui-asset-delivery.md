@@ -169,3 +169,6 @@ F172 native stock/sweep renderer regression and F45/F132 passed on exact Node 19
 
 ### F174 multi-commerce backend candidate (2026-12-08)
 F173 exact original home and native browser regression pass, native WIS core 1/1. F174 selects actor-scoped commerce read and narrowly reviewed discard/positive wholesale backend; no UI change. Player-side narrow flags, WIS explicit menu/LoginMember and safe text, actual E20 HTTPS pair, complete original pages and remaining nine layers remain open. New exact F CI pending.
+
+### F175 additional backend capability (2026-12-09)
+D179 reviewed zero-price wholesale and D182 managed multi-owner sweep backend candidates selected. F174 native commerce 6/6 and WIS 1/1, native browser and home pass. F175 exact CI pending. No UI changes: WIS explicit menu, individual multi-owner mutation flags, C178 mobile header clipping and actual E/F master pair remain pending. Original page inventory and nine-layer commitments unchanged.

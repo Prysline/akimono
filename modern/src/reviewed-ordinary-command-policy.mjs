@@ -1,3 +1,4 @@
+import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
@@ -24,7 +25,8 @@ export function isReviewedOrdinaryCommand(c,street){
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
     if(c.kind==='edit-showcase')return street.reviewedStableShowcase===true&&int(c.shopId,100)&&reviewedShowcase(c);
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&
-      exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1);
+      (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c):
+       exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1));
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c):
        exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1));
