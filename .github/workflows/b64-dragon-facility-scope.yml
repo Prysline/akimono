@@ -44,6 +44,6 @@ jobs:
         run: |
           set -euo pipefail
           node --test --test-reporter=tap tests/r4-dragon-ranch-producer-source.test.mjs tests/r4-dragon-facility-producer-source.test.mjs tests/r4-dragon-log-rotation-source.test.mjs tests/r4-dragon-write-dispatch-source.test.mjs tests/b64-account-dragon-facility-scope.test.mjs | tee "$RUNNER_TEMP/b64.tap"
-          for summary in '# tests 14' '# pass 14' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          for summary in '# tests 15' '# pass 15' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b64.tap")" = 1
           done

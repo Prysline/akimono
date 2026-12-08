@@ -63,6 +63,11 @@ export function materializeScopedDragonFacilityEffect({review,world,actor,common
  const ctx={street:scope.sourceStreetCode,shops,actorId:actor.shopId,now:observedAtSeconds,payoutText:bytes(payment),command,checkNGName};
  const e=command.kind==='ranch-new'?projectDragonRanchNew({...ctx,reviewed:r.ranch,ranchText:bytes(facility)}):
   projectDragonFacility({...ctx,reviewed:r.facility,facilityText:bytes(facility),draws});
+ // The frozen ranch handler has no rand calls and its older producer has
+ // no drawBounds field. Explicitly adapt that branch; do not mask a missing
+ // or incorrect RNG trace from stable/jockey producers.
+ const drawBounds=command.kind==='ranch-new'?[]:e.drawBounds;
+ if(!Array.isArray(drawBounds)||drawBounds.length!==draws.length||drawBounds.some(n=>n!==15))fail('source RNG trace');
  // Verify the existing producer only appends one original payment row.
  // Do not turn it into a whole-file replacement or an immediate money debit.
  if(e.payoutText!==bytes(payment)+e.payment.bytes||e.payment.street!==scope.sourceStreetCode||e.payment.shopId!==actor.shopId)fail('source payment suffix');
@@ -78,7 +83,7 @@ export function materializeScopedDragonFacilityEffect({review,world,actor,common
  ];
  const dispatch=projectDragonWriteDispatch({review:r.dispatch,mode:modes[command.kind]});
  return {ok:true,code:'DRAGON_FACILITY_SOURCE_EFFECT',committable:false,worldStateWritten:false,dataWrite:false,
-  expectedCommon:structuredClone(common),scope:{...scope,shopId:actor.shopId},payment:structuredClone(e.payment),drawBounds:e.drawBounds,
+  expectedCommon:structuredClone(common),scope:{...scope,shopId:actor.shopId},payment:structuredClone(e.payment),drawBounds,
   // Source CheckUserPass updates lastlogin transiently, but slime-s has no DataWrite.
   shops:structuredClone(world.shops),operations,requiresCleanCommonStage:true,atomic:false,
   stages:[...dispatch.trace.slice(0,5),...operations.map(o=>o.kind),...dispatch.trace.slice(5)]};

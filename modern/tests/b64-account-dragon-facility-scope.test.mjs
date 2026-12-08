@@ -38,17 +38,20 @@ sub OpenAndCheck {my($p)=@_;push @trace,{kind=>'write-stage',file=>basename($p)}
 sub RenameAndCheck {my($a,$b)=@_;push @trace,{kind=>'rename-live',from=>basename($a),to=>basename($b)};rename($a,$b) or die $!}
 sub CoDataCA {push @trace,{kind=>'common-commit'};1}
 for my $k(keys %{$in->{files}}){my $f=$in->{files}{$k};next unless $f->{status} eq 'present';my $p=GetPath($COMMON_DIR,$k);put($p,$f->{bytes});utime($f->{mtime},$f->{mtime},$p) or die $!}
+# A directory at the real append target forces open to fail even as root.
+# Do not stub WritePayLog or alter the frozen handler.
+if($in->{failPayOpen}){my $p=GetPath($COMMON_DIR,"drapay-$MYDIR");die "pay fixture must be absent" if -e $p;mkdir $p or die $!}
 require './pinned-inc-dragon.cgi';require './pinned-drreada.cgi';require './pinned-drreadb.cgi';require './pinned-drwrite.cgi';require './pinned-drlog.cgi';
 my $ok=do "./pinned-inc-dras-$handler.cgi";my $err=$@;die "unexpected source $err $!" unless $ok||$err=~/STAGE_FAILURE/;
 for my $o(@trace){$o->{bytes}=get(GetPath($COTEMP_DIR,$o->{file})) if $o->{kind} eq 'write-stage'}
 my %live;for my $k(qw(dra-log0 dra-log1 dra-log2)){$live{$k}=get(GetPath($COMMON_DIR,$k))}
-print JSON::PP->new->utf8->encode({ok=>$ok?JSON::PP::true:JSON::PP::false,payout=>get(GetPath($COMMON_DIR,"drapay-$MYDIR")),actor=>$DT,trace=>\@trace,drawBounds=>\@bounds,live=>\%live});`;
+print JSON::PP->new->utf8->encode({ok=>$ok?JSON::PP::true:JSON::PP::false,payout=>$in->{failPayOpen}?undef:get(GetPath($COMMON_DIR,"drapay-$MYDIR")),payDirectory=>(-d GetPath($COMMON_DIR,"drapay-$MYDIR")?JSON::PP::true:JSON::PP::false),actor=>$DT,trace=>\@trace,drawBounds=>\@bounds,live=>\%live});`;
 const apply=x=>{const {checkNGName,...rest}=x,before=structuredClone({...rest,review:null});const e=materializeScopedDragonFacilityEffect(x);assert.deepEqual({...rest,review:null},before);return e};
-const oracle=(x,failStage=false)=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify({street:x.commonScope.sourceStreetCode,now:x.observedAtSeconds,shops:x.world.shops.filter(s=>s.status===1),actorId:x.actor.shopId,files:x.common.files,command:x.body.command,draws:x.draws,failStage}),encoding:'utf8'}));
+const oracle=(x,failStage=false,failPayOpen=false)=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify({street:x.commonScope.sourceStreetCode,now:x.observedAtSeconds,shops:x.world.shops.filter(s=>s.status===1),actorId:x.actor.shopId,files:x.common.files,command:x.body.command,draws:x.draws,failStage,failPayOpen}),encoding:'utf8'}));
 function compare(x){
  const a=apply(x),o=oracle(x);assert.equal(o.ok,true);assert.deepEqual(a.operations.slice(1),o.trace);
  assert.equal(o.payout,(x.common.files['drapay-alpha'].bytes??'')+a.operations[0].bytes);
- assert.deepEqual(a.drawBounds,o.drawBounds);assert.deepEqual(a.shops,x.world.shops);assert.deepEqual(o.actor,x.world.shops[0]);
+ assert.deepEqual(a.drawBounds,o.drawBounds);assert.deepEqual(a.drawBounds,x.draws.map(()=>15));assert.deepEqual(a.shops,x.world.shops);assert.deepEqual(o.actor,x.world.shops[0]);
  assert.equal(a.dataWrite,false);assert.equal(a.atomic,false);assert.equal(a.committable,false);return a;
 }
 test('B64 ranch and stable source payments append before common stage, preserve local money and source log equality',()=>{
@@ -74,4 +77,15 @@ test('B64 common version and actor street identity, unknown and absent observati
  const y=base();y.common.files['drapay-alpha']=absent();const a=compare(y);assert.equal(a.expectedCommon.files['drapay-alpha'].status,'absent');
  assert.throws(()=>apply({...x,body:{...x.body,command:{...x.body.command,amount:0}}}),/selection/);
  assert.throws(()=>reviewScopedDragonFacility({...sources,auth:sources.auth+'\n'}),/source drift/);
+});
+
+test('B65 actual payout append open failure still stages facility and log then reaches common commit',()=>{
+ const x=base();x.common.files['drapay-alpha']=absent();
+ const a=apply(x),o=oracle(x,false,true);
+ assert.equal(o.ok,true);assert.equal(o.payDirectory,true);assert.equal(o.payout,null);
+ assert.equal(a.operations[0].openFailure,'source-continues-without-append');
+ assert.deepEqual(a.operations.slice(1),o.trace);
+ assert.deepEqual(a.drawBounds,[]);assert.deepEqual(o.drawBounds,[]);
+ assert.deepEqual(o.actor,x.world.shops[0]);assert.deepEqual(a.shops,x.world.shops);
+ assert.equal(a.dataWrite,false);assert.equal(a.atomic,false);assert.equal(a.committable,false);
 });
