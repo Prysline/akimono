@@ -1,3 +1,4 @@
+import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -88,6 +89,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
   const multiSweep=stableAccount&&disk!==null&&street.reviewedSweep===true;
   const multiShowcase=stableAccount&&disk!==null&&street.reviewedStableShowcase===true;
+  const multiGift=stableAccount&&disk!==null&&street.reviewedStableGiftUse===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
@@ -95,7 +97,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
     (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
     (multiSweep&&isReviewedMultiSweepCommand(command))||
-    (multiShowcase&&isReviewedMultiShowcaseCommand(command));
+    (multiShowcase&&isReviewedMultiShowcaseCommand(command))||
+    (multiGift&&isReviewedMultiGiftCommand(command,street));
   function requireReviewedMultiCommand(world,command){
     if(multiRegistration(world)&&!reviewedMultiCommand(command))
       fail('multi-shop ordinary command not reviewed');
@@ -216,6 +219,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),
     ...(multiShowcase?{reviewedMultiShowcase:true}:{}),
+    ...(multiGift?{reviewedMultiGift:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),
@@ -225,7 +229,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       requireReviewedMultiCommand(before,command);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
       if(wisReview&&isWisKind(command.kind))return applied;
-      if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)))fail('unreviewed independent ordinary command');
+      if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)&&!(multiGift&&isReviewedMultiGiftCommand(command,street))))fail('unreviewed independent ordinary command');
       return disk.finalize({before,command,applied});
     }}:{}),
     validateReviewedWorldTimeState:validate,
@@ -280,7 +284,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         remember(after);return true;
       }
       if(disk){
-        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)))fail('unreviewed independent ordinary transition');
+        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)&&!(multiGift&&isReviewedMultiGiftCommand(command,street))))fail('unreviewed independent ordinary transition');
         const clock=command.kind==='register-owner'&&before.shops.length>0?
           registrationCommandClock({world:before,command}).lasttimeSeconds:firstRegistrationClock({world:before,command});
         if(after.nowSeconds!==clock)fail('unreviewed independent ordinary transition');

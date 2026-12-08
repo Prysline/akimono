@@ -175,3 +175,6 @@ D179 reviewed zero-price wholesale and D182 managed multi-owner sweep backend ca
 
 ### F176 showcase backend (2026-12-09)
 F175 full native regression passed; F176 D183 showcase backend candidate selected. Existing F client compares owner clock to DTlasttime and does not yet interpret narrow multi-owner mutation flags. Do not activate multi-owner UI until trusted request-clock validation and per-action admission are implemented together. WIS explicit menu, C178 mobile header clipping and actual E/F master pair remain open. Original page inventory and nine layers unchanged.
+
+### F177 first gift backend (2026-12-09)
+F176 full native regression passed; F177 D184 first gift backend candidate selected. Multi-owner trusted clock, per-action capability flags (including giftMapMutationReviewed #79/0 only), WIS explicit menu, C178 mobile header clipping, scoped market read and actual E/F master pair remain open. No UI activation or player acceptance; original page inventory and nine layers unchanged.

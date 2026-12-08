@@ -345,3 +345,6 @@ F174 exact native multi-commerce 6/6, WIS 1/1, Perl 88/2829, native HTTP 3/3 + F
 
 ### F176 D183 showcase core intake (2026-12-09)
 F175 exact Node 1954/1954, Perl 88/2829, zero/sweep 3/3, commerce 6/6, WIS 1/1, HTTP 3/3 + F81 1/1 and HTTPS 1/1; D96 historical migration denials remain. F176 selects D183 clocked multi-owner showcase with same authority and historical single-owner wire, exact native and source log differential; manifest f176-d183-showcase-intake.json. New CI pending. No UI, formal merge or real-player acceptance claim.
+
+### F177 D184 first gift core intake (2026-12-09)
+F176 exact Node 1955/1955, Perl 88/2829, showcase 4/4, zero/sweep 3/3, commerce 6/6, WIS 1/1, HTTP 3/3 + F81 1/1 and HTTPS 1/1; D96 historical migration denials remain. F177 selects D184 clocked first gift #79/0 only in managed V3 2–12 shops, same authority and exact native test; manifest f177-d184-first-gift-intake.json. New CI pending; D185 variants, UI and formal merge not claimed.

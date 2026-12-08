@@ -1,6 +1,6 @@
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
-import {reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
+import {isReviewedMultiGiftCommand,reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
 import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
@@ -547,6 +547,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const expHashReview=enableReviewedNormalTime&&originalUseSource!==null&&originalDataReadSource!==null?
     reviewUseExpHash({useSource:originalUseSource,readSource:originalDataReadSource}):null;
   const useItem=Object.freeze({
+    ...(stableGiftUse&&enableReviewedCrossPeriod?{reviewRequestClock({world,command,rule,shop}){
+      return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse})&&rule===giftUseRule&&
+        world.shops.length>1&&world.shops.length<=12&&command.expectedRevision===world.revision&&world.events===null&&
+        world.period?.eventState&&Object.keys(world.period.eventState).length===0&&validateSourceSparseMarket(world.market)&&
+        selectOriginalOwnerReadShop({world,ownerId:command.shopId})===shop&&Number.isSafeInteger(shop.lastlogin)&&
+        command.observedAtSeconds>=shop.lastlogin&&originalOwnerReadNow({world,shop,observedAtSeconds:command.observedAtSeconds})===command.observedAtSeconds);
+    }}:{}),
     ...(stableShowcaseResize?{reviewedSourceLogs:true}:{}),
     ...(expHashReview?{resolveExperienceOrder:args=>resolveR4UseExpOrder({
       ...args,review:expHashReview,expectedInterpreter:expectedNativeInterpreter,

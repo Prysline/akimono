@@ -1,3 +1,4 @@
+import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -121,9 +122,9 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
        JSON.stringify(after.shops)!==JSON.stringify(before.shops.map(s=>s.id===command.shopId?{...s,lastlogin:clock.observedAtSeconds}:s)))fail('multi-shop repass must preserve other shops');
     return clock.lasttimeSeconds;
   }
-  if(['discard-item','market-buy','sweep-shop','edit-showcase'].includes(command.kind)&&before.shops.length>1){
+  if(['discard-item','market-buy','sweep-shop','edit-showcase','use-item'].includes(command.kind)&&before.shops.length>1){
     const actor=after.shops.find(row=>row.id===command.shopId);
-    if(!(command.kind==='market-buy'?streetModule?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command):command.kind==='sweep-shop'?streetModule?.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(command):command.kind==='edit-showcase'?streetModule?.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(command):streetModule?.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(command))||
+    if(!(command.kind==='market-buy'?streetModule?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command):command.kind==='sweep-shop'?streetModule?.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(command):command.kind==='edit-showcase'?streetModule?.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(command):command.kind==='use-item'?streetModule?.reviewedMultiGift===true&&isReviewedMultiGiftCommand(command,streetModule):streetModule?.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(command))||
        command.observedAtSeconds<before.nowSeconds||actor?.lastlogin!==command.observedAtSeconds||
        before.shops.length!==after.shops.length||before.shops.some((row,i)=>row.id!==after.shops[i]?.id||
           row.id!==command.shopId&&JSON.stringify(row)!==JSON.stringify(after.shops[i])))fail('multi-shop ordinary actor or source clock');
@@ -184,7 +185,8 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
        !(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
-       !(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)))
+       !(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
+       !(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(entry,streetModule)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)))
       fail('multi-shop ordinary history not reviewed');
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
@@ -237,7 +239,7 @@ function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isO
     if(prefix.anchorKind==='checkpoint'&&prefix.checkpoint?.generation>cursor.checkpoint.generation)fail('retained checkpoint generation order');
     const prior=decodeMemorySnapshot(prefix.anchor);
     if(prior.shops.length>target.shops.length||
-       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c)))))fail('unreviewed multi-shop checkpoint lineage');
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c))&&!(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,streetModule)))))fail('unreviewed multi-shop checkpoint lineage');
     segments.push({world:target,proof:prefix});
     cursor=prefix;target=prior;ceiling=null;
   }

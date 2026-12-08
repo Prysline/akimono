@@ -807,3 +807,23 @@ jobs:
           test "$(git hash-object modern/tests/r4-unified-commerce-log-source.test.mjs)" = bf8689836efe978efdcd629e4b9a6cfc3391bad9
           node --test modern/tests/d183-native-multi-showcase.test.mjs modern/tests/r4-unified-commerce-log-source.test.mjs | tee "$RUNNER_TEMP/f176-showcase.log"
           for line in '# tests 4' '# pass 4' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f176-showcase.log"; done
+
+  f177-d184-native-first-gift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F first multi-owner gift map use
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d184-native-multi-gift.test.mjs)" = 53306998fb851d87cf2a0456759494d2d523072c
+          node --test modern/tests/d184-native-multi-gift.test.mjs | tee "$RUNNER_TEMP/f177-gift.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f177-gift.log"; done

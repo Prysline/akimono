@@ -1,3 +1,4 @@
+import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -22,7 +23,7 @@ export function isReviewedOrdinaryCommand(c,street){
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
     if(isWisKind(c.kind))return street.reviewedWisSubdata===true&&isReviewedWisCommand(c);
-    if(c.kind==='use-item')return isStableOwnerUseCommand(c,street);
+    if(c.kind==='use-item')return isStableOwnerUseCommand(c,street)||(street.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,street));
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
     if(c.kind==='edit-showcase')return street.reviewedStableShowcase===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c):reviewedShowcase(c));

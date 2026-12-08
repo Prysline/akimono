@@ -9,7 +9,7 @@ import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
 import {passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
-import {isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
+import {isReviewedMultiGiftCommand,isStableGiftUseCommand} from './original-r4-stable-gift-use.mjs';
 import {isStableShowcaseResizeUseCommand,projectStableShowcaseResizeLogRows} from './original-r4-stable-showcase-resize-use.mjs';
 import {isStableCareerUseCommand,projectStableCareerLogRows} from './original-r4-stable-career-use.mjs';
 import {isStableBookWorkUseCommand,projectStableBookWorkLogRows} from './original-r4-stable-book-work-use.mjs';
@@ -171,7 +171,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
     const multiShowcase=before.shops.length>1&&stableAccount&&street.reviewedStableShowcase===true&&isReviewedMultiShowcaseCommand(command);
-    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase;
+    const multiGift=before.shops.length>1&&stableAccount&&isReviewedMultiGiftCommand(command,street);
+    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
        !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade))fail('multi-shop ordinary disk command not reviewed');
@@ -227,7 +228,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
         next={pass:'',comment:'',remoteaddr:'',guild:'',blocklogin:'',nocheckip:'',job:'',
           rankingcount:0,dignity:0,profitstock:0,taxmode:0,drmoney:0,trush:0,exp:{},user:{},...next};
       }
-      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=multiBuy||multiShowcase?observedAtSeconds:now;
+      if(['edit-showcase','market-buy','use-item'].includes(command.kind))next.lastlogin=multiBuy||multiShowcase||multiGift?observedAtSeconds:now;
       return projectOriginalSoloSort({shop:next,reviewed:sort}).shop;
     });
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
@@ -273,7 +274,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const sourceWork=stableAccount&&command.kind==='use-item'&&isStableBookWorkUseCommand(command,street);
     const sourceCareer=stableAccount&&command.kind==='use-item'&&isStableCareerUseCommand(command,street);
     if(stableAccount&&command.kind==='use-item'&&!sourceGift&&!sourceResize&&!sourceWork&&!sourceCareer)fail('unreviewed stable USE log boundary');
-    if(sourceGift&&(!isStableGiftUseCommand(command,street)||applied.receipt.action!=='use-item'||
+    if(sourceGift&&(!isStableGiftUseCommand(command,street)&&!multiGift||applied.receipt.action!=='use-item'||
        applied.receipt.shopId!==command.shopId||applied.receipt.itemId!==79||applied.receipt.useId!==command.useId||
        applied.receipt.randomDrawsUsed!==0||Object.hasOwn(applied.receipt,'originalInlineLogCalls')))
       fail('stable gift use log boundary');

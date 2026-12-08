@@ -1,3 +1,4 @@
+import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {reviewOriginalWholesaleMarket,describeOriginalWholesaleMarket} from './original-r4-wholesale-market.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 /** Single-process durable publication boundary for an authenticated account
@@ -57,6 +58,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const multiBuyEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiMarketBuy===true;
   const multiSweepEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiSweep===true;
   const multiShowcaseEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiShowcase===true;
+  const multiGiftEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiGift===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
   if(wholesaleMarketSources!==null&&!registrationReview)fail();
@@ -645,7 +647,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0,giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
@@ -678,6 +680,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const command={kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount};
     if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
+    if(world.shops.length>1){
+      if(!multiGiftEnabled||world.shops.length>12||!reviewedMultiLifecycle(world)||!world.period?.eventState||
+        Object.keys(world.period.eventState).length!==0||command.itemId!==79||command.useId!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=registrationClock();
+      if(!isReviewedMultiGiftCommand(command,streetModule))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    }
     return commitInternal(command,{});
   }
   // A one-use synchronous ticket exists only inside the session authority's
