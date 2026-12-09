@@ -1232,3 +1232,46 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-gift-variants.tap")" = 1
           done
+
+  b71-dragon-race-closure-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and B71 source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          test "$(git hash-object modern/docs/b-integration-candidates/b71-dragon-race-closure-scope-closure.json)" = "6c32f4b50c49badedfecdb685b8edebf1eac21f0"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/original-r4-dragon-dispatch.mjs)" = "e5faaccac504e620881c9d0e070ceed9bc6fda0d"
+          test "$(git hash-object modern/src/original-r4-dragon-race-closure.mjs)" = "84e2a26d8d72cde3656f532a2dc86575fb724f8b"
+          test "$(git hash-object modern/src/original-r4-dragon-log-rotation.mjs)" = "80441e3ffcf434b047b3531f2088b4666af38c61"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-slime.cgi)" = "2eccc7ccc5bc493596b51542509c0244795abdd0"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dragon.cgi)" = "76bb00f247733630cbcc374a82f693638f653b71"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dr-edit2.cgi)" = "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dr-edit2-entry.cgi)" = "5ddfbd3e330b0f2c6c97122a273588b5e6d3323b"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreada.cgi)" = "01110533ae1a223f687f13b02f0aaeebd30c3155"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreadb.cgi)" = "1b13a1a855490c80c88b0fa117676c68b6440753"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreadc.cgi)" = "f363bcdab6022581976b6b99dd5e095b51f5f238"
+          test "$(git hash-object modern/tests/original-perl/pinned-drwrite.cgi)" = "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee"
+          test "$(git hash-object modern/tests/original-perl/pinned-drlog.cgi)" = "e60cda027c87de25585ee59bf64a4cb24b9d1476"
+          test "$(git hash-object modern/tests/r4-dragon-race-closure-source.test.mjs)" = "c7116f8f5097d81a065330875c1d48bdbbdbc220"
+          test "$(git hash-object modern/tests/r4-dragon-dispatch-source.test.mjs)" = "665a4dca487436d7d670fae46caee0459c1a5ba5"
+          test "$(git hash-object modern/tests/r4-dragon-log-rotation-source.test.mjs)" = "dd606de28eb1d81667cd03a0ddf42beea4cc02cc"
+          test "$(git hash-object modern/src/b-dragon-race-closure-scope.mjs)" = "072f1b22e70b918d17064ed47adce49f42eb2f00"
+          test "$(git hash-object modern/tests/b71-dragon-race-closure-scope.test.mjs)" = "04165b8104d074eec580c3e5f57ddba476f8cc53"
+      - name: Original phase-zero race dispatch, closure and scoped effect differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b71-dragon-race-closure-scope.test.mjs tests/r4-dragon-dispatch-source.test.mjs tests/r4-dragon-log-rotation-source.test.mjs tests/r4-dragon-race-closure-source.test.mjs | tee "$RUNNER_TEMP/b71.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b71.tap")" = 1
+          done
