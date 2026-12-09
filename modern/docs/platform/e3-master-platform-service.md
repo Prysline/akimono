@@ -124,3 +124,8 @@ Fixed mature D187 `7cc9f9c0e634cc4db98c6345c449955ebbcc6bac` / tree `5c2356c6c85
 ### E3.7.29 — controlled D188 local request publication pairing candidate
 
 Fixed D188 `3f23ecdf83d3080ef6fc8767a77601ee39066c98` / tree `34f60cd9893f736c37d2aaf68b8d1b2cdea16488`, mature intake https://github.com/Prysline/akimono/pull/29#issuecomment-7561958088. Three controlled E admission handles and actual E durable intent receipts pair with D's signed publisher and actual loopback owner login. Verify absent → present cash request → present-empty withdrawal, exact signed revision and generation, raw bytes/mtime, peer and unsupported operation denial, reconstructed stores and owner re-login, unchanged E ledger and missing empty file recovery fence. Private D port only; not official startup, public HTTP, cross-street global authority, complete request board or player acceptance. New CI required, previous fixed tests untouched.
+
+
+### E3.7.30 — directory identity observation consistency
+
+The private E directory projection uses one initial local identity for both source and its ordered OtherDir member. After collecting the complete ordered list, it re-reads every member against the actual catalog and rejects observed drift or unavailable members, without retry or substitution. This closes an interface consistency gap (including a local lifecycle revision changing between two reads) in a controlled changing-catalog fixture. It does not certify atomicity, detect all possible interleavings, establish a global version or authorize a commit. Original OtherDir order, input validation, committable:false, D's sole common publication/recovery authority and all existing frozen source/runtime pins remain unchanged. New CI required.

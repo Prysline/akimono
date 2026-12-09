@@ -114,3 +114,35 @@ test('E source configuration: duplicate JSON members including escaped keys neve
   assert.throws(()=>readSourceStreetConfiguration(file),{code:'INVALID_SOURCE_STREET_CONFIGURATION'});
  }
 });
+
+
+test('E source directory identity: observed local or peer revision drift rejects the entire read',()=>{
+ const otherDirs=[{...select(a),otherDir:['old_b','old_a']}];
+ for(const changed of [a,b]){
+  const calls=new Map();let drift=true;
+  const reader=createSourceStreetIdentityReader({bindings:[a,b],otherDirs,readActiveStreet:id=>{
+   const n=(calls.get(id)??0)+1;calls.set(id,n);
+   const row=active(id===a.operatingStreetId?a:b);
+   return {...row,lifecycleRevision:id===changed.operatingStreetId&&(!drift||n>1)?2:1};
+  }});
+  assert.throws(()=>reader.readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+  assert.equal(calls.get(changed.operatingStreetId),2);
+  // An explicit later observation is allowed; the rejected call did not
+  // silently retry, alter OtherDir or grant a commit capability.
+  drift=false;calls.clear();
+  const result=reader.readDirectoryIdentity(select(a));
+  assert.deepEqual(result.otherDir,['old_b','old_a']);
+  assert.deepEqual(result.streets.map(row=>row.lifecycleRevision),changed===a?[1,2]:[2,1]);
+  assert.strictEqual(result.source,result.streets[1]);
+  assert.equal(result.committable,false);
+  assert.deepEqual([...calls.values()],[2,2]);
+ }
+});
+test('E source directory identity: peer disappearance on confirmation fails closed',()=>{
+ let peerReads=0;
+ const reader=createSourceStreetIdentityReader({bindings:[a,b],
+  otherDirs:[{...select(a),otherDir:['old_a','old_b']}],readActiveStreet:id=>
+   id===a.operatingStreetId?active(a):++peerReads===1?active(b):null});
+ assert.throws(()=>reader.readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
+ assert.equal(peerReads,2);
+});
