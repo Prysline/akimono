@@ -478,9 +478,17 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       if(!owner)return deny('OWNER_SESSION_DENIED');
     }
     const market=describeOriginalWholesaleMarket({reviewed:wholesaleReview,normalCommerce:wholesaleItems,wholesale:world.market.wholesale,owner,page,mobile:false});
-    // Existing D stable single-owner purchase authority only. Never use the first shop as another actor.
-    const offers=owner&&world.shops.length===1&&world.shops[0].id===owner.id&&streetModule.reviewedStableMarketBuy===true?
-      streetModule.listMarketOffers(world).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
+    // Same reviewed actor scope and trusted clock as readOwnerCommerce.
+    // No mutation or world-time advance; never use a peer's identity or quote.
+    let scope;
+    const single=owner&&world.shops.length===1&&world.shops[0].id===owner.id;
+    if(owner&&world.shops.length>1&&multiBuyEnabled&&reviewedMultiLifecycle(world)&&world.period?.eventState&&
+       Object.keys(world.period.eventState).length===0&&registrationClock&&selectOriginalOwnerReadShop({world,ownerId:owner.id})===owner){
+      try{scope={ownerId:owner.id,observedAtSeconds:originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()})};}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    const offers=owner&&(single||scope)&&streetModule.reviewedStableMarketBuy===true?
+      streetModule.listMarketOffers(world,scope).filter(o=>market.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)):[];
     return Object.freeze({ok:true,code:'WHOLESALE_MARKET',revision:world.revision,market,offers});
   }
   function readArmy({request}={}){

@@ -1,0 +1,50 @@
+{
+  "batch": "F179",
+  "parent": "b4dff213be9c3b86fbb10d8084a999b7dcccb898",
+  "parentTree": "c13fa208acebb8315edb760956a68ed4e599d0f9",
+  "scope": "trusted owner clock and separate reviewed commerce capabilities; no new authority",
+  "files": [
+    {
+      "path": "modern/local-ui/account-entry-client.js",
+      "prior": "51acbccf66760d91cc1942f6cd57e9cb3351997b",
+      "result": "b75e3077d1c6933ae2a041000c3a35627700f369",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/local-ui/account-entry.js",
+      "prior": "630b7a031b46b904c0ce562b346b184a3dec0908",
+      "result": "8e232c2006e6cab8473ade6b670991e89439d450",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "3358670703c6f750915bf0a4321bd3e459b3fd19",
+      "result": "4a0e482ba26283e9dd55b8c4b1ce7fa35f391c5f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/f179-multi-owner-commerce-client.test.mjs",
+      "prior": null,
+      "result": "22fa0e11a3d2e44eb4748e7bada3fdf993864f3f",
+      "mode": "100644"
+    },
+    {
+      "path": ".github/workflows/f-frontend-exact.yml",
+      "prior": "f509be52032d35e6f1b4dc3f0e29cd7b0606581d",
+      "result": "d2aa27c0cc7dde8948f3617dceff71153dc37029",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f116-unified-playable-delivery.md",
+      "prior": "42867c5f3764a4b4db152cb31aa21ec0a0712f80",
+      "result": "f32863541ed1f7078acc7cf71274ee15c4a1a143",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f122-ui-asset-delivery.md",
+      "prior": "e19164902c649677d0736540b8d894368bf99a28",
+      "result": "cf229be5ea45ad88b153d10996b35f09c418e8fa",
+      "mode": "100644"
+    }
+  ]
+}

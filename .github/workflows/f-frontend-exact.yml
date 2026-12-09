@@ -848,3 +848,22 @@ jobs:
           test "$(git hash-object modern/tests/r2-gift-use-variants.test.mjs)" = e8c68b2cbd215a555432c4eb027dd6247129028e
           node --test --test-reporter=tap modern/tests/r2-gift-use-variants.test.mjs modern/tests/d185-native-multi-gift-variants.test.mjs | tee "$RUNNER_TEMP/f178-gift-variants.log"
           for line in '# tests 4' '# pass 4' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f178-gift-variants.log")" = 1; done
+
+  f179-multi-owner-commerce-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F trusted multi-owner commerce client
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          node --test --test-reporter=tap modern/tests/f179-multi-owner-commerce-client.test.mjs | tee "$RUNNER_TEMP/f179-client.log"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f179-client.log")" = 1; done

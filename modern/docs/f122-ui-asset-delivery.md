@@ -181,3 +181,6 @@ F176 full native regression passed; F177 D184 first gift backend candidate selec
 
 ### F178 additional gift variants backend (2026-12-10)
 F177 exact native regression positive except historical D96 migrations. F178 selects the D185 narrow giftVariantsMutationReviewed backend candidate; no UI enablement. Trusted request clock and per-action admission, WIS explicit menu/form/send, C178 mobile header clipping, scoped market read and actual E/F master pairing remain open. Original page inventory and nine layers unchanged.
+
+### F179 trusted multi-owner commerce UI (2026-12-10)
+F178 exact Node 1957/1957, Perl 88/2829, gift variants 4/4, first gift 1/1, showcase 4/4, zero/sweep 3/3, commerce 6/6, WIS 1/1, native HTTP 3/3 + F81 1/1, HTTPS 1/1; D96 two migration denials remain. F179 validates observedAtSeconds against DTlasttime and uses it for owner clock/balance. Independent narrow capability gates on buy/discard/sweep/showcase/gift map/gift variants, same-response revision and connected form checks, no generic multi USE or peer mutation. Scoped wholesale read uses existing reviewed actor and clock, exact row matching. New adapter tests/CI pending; no claim of browser, real player or formal merge. WIS player form/menu, mobile clipping, E/F assembly and original inventory/nine layers remain open.
