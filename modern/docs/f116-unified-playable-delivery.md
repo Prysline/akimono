@@ -348,3 +348,6 @@ F175 exact Node 1954/1954, Perl 88/2829, zero/sweep 3/3, commerce 6/6, WIS 1/1, 
 
 ### F177 D184 first gift core intake (2026-12-09)
 F176 exact Node 1955/1955, Perl 88/2829, showcase 4/4, zero/sweep 3/3, commerce 6/6, WIS 1/1, HTTP 3/3 + F81 1/1 and HTTPS 1/1; D96 historical migration denials remain. F177 selects D184 clocked first gift #79/0 only in managed V3 2–12 shops, same authority and exact native test; manifest f177-d184-first-gift-intake.json. New CI pending; D185 variants, UI and formal merge not claimed.
+
+### F178 D185 gift variants core intake (2026-12-10)
+F177 exact Node 1956/1956, Perl 88/2829, first gift 1/1, showcase 4/4, zero/sweep 3/3, commerce 6/6, WIS 1/1, native HTTP 3/3 + F81 1/1 and HTTPS 1/1; D96 historical migration denials remain. F178 selects only D185 reviewed #79 USE 1–4 in managed 2–12 owner scope with the existing authority and exact source/native tests; manifest f178-d185-gift-variants-intake.json. USE 2 positive is controlled Perl only; lawful native ten-voucher acquisition not proven. New CI pending; no formal merge or player acceptance.

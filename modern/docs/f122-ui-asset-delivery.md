@@ -178,3 +178,6 @@ F175 full native regression passed; F176 D183 showcase backend candidate selecte
 
 ### F177 first gift backend (2026-12-09)
 F176 full native regression passed; F177 D184 first gift backend candidate selected. Multi-owner trusted clock, per-action capability flags (including giftMapMutationReviewed #79/0 only), WIS explicit menu, C178 mobile header clipping, scoped market read and actual E/F master pair remain open. No UI activation or player acceptance; original page inventory and nine layers unchanged.
+
+### F178 additional gift variants backend (2026-12-10)
+F177 exact native regression positive except historical D96 migrations. F178 selects the D185 narrow giftVariantsMutationReviewed backend candidate; no UI enablement. Trusted request clock and per-action admission, WIS explicit menu/form/send, C178 mobile header clipping, scoped market read and actual E/F master pairing remain open. Original page inventory and nine layers unchanged.

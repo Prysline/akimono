@@ -827,3 +827,24 @@ jobs:
           test "$(git hash-object modern/tests/d184-native-multi-gift.test.mjs)" = 53306998fb851d87cf2a0456759494d2d523072c
           node --test modern/tests/d184-native-multi-gift.test.mjs | tee "$RUNNER_TEMP/f177-gift.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f177-gift.log"; done
+
+  f178-d185-native-gift-variants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F source gift variants and managed HTTP signed reload
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object modern/tests/d185-native-multi-gift-variants.test.mjs)" = 7ebe2e0083a35d9a0156cafc9b93d89efa84fc1e
+          test "$(git hash-object modern/tests/r2-gift-use-variants.test.mjs)" = e8c68b2cbd215a555432c4eb027dd6247129028e
+          node --test --test-reporter=tap modern/tests/r2-gift-use-variants.test.mjs modern/tests/d185-native-multi-gift-variants.test.mjs | tee "$RUNNER_TEMP/f178-gift-variants.log"
+          for line in '# tests 4' '# pass 4' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f178-gift-variants.log")" = 1; done
