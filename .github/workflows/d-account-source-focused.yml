@@ -287,6 +287,14 @@ jobs:
           for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d169-managed.tap")" = 1
           done
+      - name: Fresh signed local file absence and physical mismatch fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D187 controlled fresh local file absence' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d187-local.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d187-local.tap")" = 1
+          done
       - name: Selected B32 exact source effect
         working-directory: modern
         run: |

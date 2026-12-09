@@ -30,6 +30,19 @@ const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sor
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const backups=['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi'];
+// Explicit, absence-only coverage for freshly created isolated source worlds.
+// A legacy disk without this record remains unknown, never inferred empty.
+export function validateFreshStreetFileAbsence(files){
+  if(!exact(files,'bride.cgi,request.cgi')||!Object.values(files).every(f=>exact(f,'status')&&f.status==='absent'))fail('fresh local file absence envelope');
+  return files;
+}
+function freshStreetFileAbsence(){return {'bride.cgi':{status:'absent'},'request.cgi':{status:'absent'}};}
+function reviewFreshStreetFiles(sources,local){
+  // Admin init creates no bride/request file in a NEW namespace; it does
+  // not delete either file from an already existing original street.
+  for(const [s,pin] of [[sources.adminSource,'2164b7e5abfea7a466235a8deba1543c2cc41515'],[sources.configSource,'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'],[local?.bride,'18aa0de78bd75eb3c34c2b83139db457af045624'],[local?.request,'29de51b7b519fcfcfbd0810a3c180e7357374d34'],[local?.brideEdit,'faed450880743d798c878377fc99ba8755b93fde'],[local?.requestSubmit,'e2fb94dd67755b274d1706de6e2f28087dc121cb']])
+    if(sha1(s)!==pin)fail('fresh local file source drift');
+}
 const guild="use utf8;\n$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=();1;";
 export function independentCandidateWorld(world){
   const {disk,...period}=world.period;
@@ -58,7 +71,9 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||
       !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
   };
-  if(!exact(old,Object.hasOwn(old??{},'subdata')?'source,live,backup,generations,subdata':'source,live,backup,generations')||old.source!==R4_INDEPENDENT_DISK||
+  const localFiles=Object.hasOwn(old??{},'streetLocalFiles');
+  if(localFiles)validateFreshStreetFileAbsence(old.streetLocalFiles);
+  if(!exact(old,'source,live,backup,generations'+(Object.hasOwn(old??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||old.source!==R4_INDEPENDENT_DISK||
     !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
   checkedFiles(old.live,[...backups,'guild.cgi','lasttime.cgi']);
   checkedFiles(old.backup,backups);
@@ -101,12 +116,14 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   // Preserve the canonical key order of the existing live envelope, even
   // when the source temporarily removed log0 before committing the stage.
   const orderedLive=Object.fromEntries(Object.keys(old.live).map(n=>[n,live[n]]));
-  return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations,...(Object.hasOwn(old,'subdata')?{subdata:old.subdata}:{})};
+  return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations,...(Object.hasOwn(old,'subdata')?{subdata:old.subdata}:{}),...(localFiles?{streetLocalFiles:old.streetLocalFiles}:{})};
 }
 
-export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null,enableReviewedWisSubdata=false}){
+export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null,enableReviewedWisSubdata=false,localFileSources=null}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
+  const localFiles=localFileSources!==null;
+  if(localFiles){if(!stableAccount)fail('fresh local files require reviewed account world');reviewFreshStreetFiles(sources,localFileSources);}
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
   const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
@@ -155,7 +172,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const fileClock=registrationProjection?.observedAtSeconds??world.nowSeconds;
     const readCodec=registrationProjection===null?codec:multiCodec;
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
-    if(!exact(d,enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?'source,live,backup,generations,subdata':'source,live,backup,generations')||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
+    if(!exact(d,'source,live,backup,generations'+(enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
+    if(localFiles)validateFreshStreetFileAbsence(d.streetLocalFiles);
     validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
@@ -289,7 +307,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(command.kind!=='initialize-source-market'||before.revision!==0)fail('only fresh source initialization');
       const live=Object.fromEntries(backups.map(n=>[n,entry(n==='play.cgi'?play:'',now)]));
       live['guild.cgi']=entry(guild,now);live['lasttime.cgi']=entry('',now);
-      d={source:R4_INDEPENDENT_DISK,live,backup:capture(live),generations:[null,null,null]};
+      d={source:R4_INDEPENDENT_DISK,live,backup:capture(live),generations:[null,null,null],...(localFiles?{streetLocalFiles:freshStreetFileAbsence()}:{})};
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(![0,1].includes(crossings))fail('one source boundary per command');
@@ -316,12 +334,17 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   }
   // Source tax is decoded by the existing reviewed play codec, not a new
   // tax setting, caller field, or hard-coded replacement for the header.
+  function readStreetFileAbsence(world){
+    readLifecycleHeader(world);
+    if(!localFiles)return null;
+    return validateFreshStreetFileAbsence(world.period.disk.streetLocalFiles);
+  }
   function readPlayTaxRate(world){
     readLifecycleHeader(world);
     const {taxRate}=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
     if(!safe(taxRate)||taxRate>40)fail('committed play tax rate');
     return taxRate;
   }
-  return Object.freeze({validate,finalize,readLifecycleHeader,readPlayTaxRate,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
+  return Object.freeze({validate,finalize,readLifecycleHeader,readPlayTaxRate,readStreetFileAbsence,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
     normalLogs:(logs,nowSeconds)=>projectReviewedEventLogRows({reviewed:log,logs,nowSeconds})});
 }

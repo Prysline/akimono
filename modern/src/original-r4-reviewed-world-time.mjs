@@ -45,12 +45,13 @@ export function isReviewedWorldTimeCommand(command){
 }
 const same=(a,b)=>encodeMemorySnapshot(a)===encodeMemorySnapshot(b);
 const ordinaryKinds=['initialize-source-market','open-shop','edit-showcase','market-buy','use-item','discard-item','sweep-shop','change-owner-password','owner-login','register-owner'];
-export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null}){
+export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null}){
   if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
   const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources);
   const stableAccount=street.reviewedAccountRegistration===true;
   if(wisSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('WIS needs account disk');
   const wisReview=wisSources===null?null:reviewAccountWis(wisSources);
+  if(localFileSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('fresh local files need account disk');
   // Stable exact-second replay is shared by account open/inspect paths.
   // Live admission remains gated by the publisher and its private composition.
   if(typeof enableReviewedStableSourceTime!=='boolean'||
@@ -73,7 +74,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
   const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
-    enableReviewedWisSubdata:wisReview!==null,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
+    enableReviewedWisSubdata:wisReview!==null,localFileSources,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
   const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true},options):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
@@ -112,6 +113,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       if(period.settledCount>0&&world.period.state!==R4_SETTLED_STATE)fail('committed settlement state required');
       if(period.settledCount>0&&(period.lastSettledBoundarySeconds!==Math.floor((world.nowSeconds+10800)/129600)*129600-10800))fail('settled clock lineage');
       if(!multiRegistration(world))disk.validate(world);
+      if(world.period.disk&&Object.hasOwn(world.period.disk,'streetLocalFiles')!==(localFileSources!==null))fail('fresh local file coverage mismatch');
       if(world.period.disk&&Object.hasOwn(world.period.disk,'subdata')){
         if(!wisReview)fail('unreviewed WIS disk');
         validateWisSubdata(world.period.disk,world.shops);
@@ -215,6 +217,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       describeReviewedWisForm(input){validate(input.world);requireProvenance(input.world);return describeAccountWisForm({...input,review:wisReview});},
       previewReviewedWisCommand(world,command){validate(world);requireProvenance(world);return projectReviewedWisCommand({review:wisReview,world,command});}
     }:{}),
+    ...(localFileSources!==null?{reviewedFreshStreetFiles:true}:{}),
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),
@@ -239,6 +242,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     },readReviewedPlayTaxRate(world){
       validate(world);requireProvenance(world);
       return disk.readPlayTaxRate(world);
+    },readReviewedStreetFileAbsence(world){
+      validate(world);requireProvenance(world);
+      return disk.readStreetFileAbsence(world);
     }}:{}),
     ...(disk?{authorizeVerifiedCheckpoint({world,proof,checkpointStore,generation}){
       if(!isReviewedHistoryCheckpointStore(checkpointStore)||proof.anchor!==encodeMemorySnapshot(world))fail('authenticated checkpoint anchor required');

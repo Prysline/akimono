@@ -5,7 +5,7 @@
 import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
+import {R4_INDEPENDENT_DISK,validateFreshStreetFileAbsence} from './original-r4-independent-world-disk.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
@@ -24,6 +24,12 @@ function layout(world){
   // complete source replay may establish the exact multi-shop file clocks.
   if(multi&&!hasReplayVerifiedMultiWorld(world))fail('verified multi-shop history required');
   if(Object.hasOwn(d,'subdata')&&!hasReplayVerifiedMultiWorld(world))fail('verified WIS history required');
+  if(Object.hasOwn(d,'streetLocalFiles')){
+    if(!hasReplayVerifiedMultiWorld(world))fail('verified fresh local file history required');
+    validateFreshStreetFileAbsence(d.streetLocalFiles);
+    // Exact directory layout below proves physical absence for this signed
+    // generation; an unexpected empty file or symlink is still corruption.
+  }
   const out={};
   function collect(prefix,entries,names){
     if(!entries||Object.keys(entries).sort().join(',')!==[...names].sort().join(','))fail('unexpected file layout');

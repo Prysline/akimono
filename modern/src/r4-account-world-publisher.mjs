@@ -205,8 +205,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{streetModule.readReviewedLifecycleHeader(world);return true;}catch{return false;}
   }
   // Private same-generation observation for the source-file adapters.
-  // The current signed envelope has no bride/request entry: missing
-  // representation is UNKNOWN, not evidence of source absence. No HTTP
+  // Legacy envelopes have no bride/request coverage: UNKNOWN, not absent.
+  // Only explicit reviewed fresh coverage and actual file verification can
+  // attest absence. No HTTP
   // route, actor, new file authority or mutation is admitted here.
   const localFileScopeEnabled=Boolean(platform&&enableReviewedMultiOwnerLifecycle&&
     typeof saveStore.loadCommittedSourceFileState==='function'&&typeof streetModule.readReviewedPlayTaxRate==='function');
@@ -216,14 +217,15 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const saved=reloadCommittedAuthority(before,{sourceFiles:true});
     const observedAtSeconds=registrationClock();
     if(!Number.isSafeInteger(observedAtSeconds)||observedAtSeconds<saved.world.nowSeconds)fail();
-    let taxRate;
-    try{taxRate=streetModule.readReviewedPlayTaxRate(saved.world);}
+    let taxRate,localFiles;
+    try{taxRate=streetModule.readReviewedPlayTaxRate(saved.world);
+      localFiles=streetModule.reviewedFreshStreetFiles===true?streetModule.readReviewedStreetFileAbsence(saved.world):null;}
     catch{recoveryBlocked=true;throw new AccountRecoveryRequiredError();}
     const scope={worldId:saved.world.worldId,streetId:saved.world.streetId,revision:saved.world.revision,generation:saved.generation,observedAtSeconds};
     return Object.freeze({
       playHeader:Object.freeze({...scope,sourceName:'play.cgi',taxRate}),
-      bride:Object.freeze({...scope,sourceName:'bride.cgi',file:Object.freeze({status:'unknown'})}),
-      requestFile:Object.freeze({...scope,sourceName:'request.cgi',file:Object.freeze({status:'unknown'})})});
+      bride:Object.freeze({...scope,sourceName:'bride.cgi',file:Object.freeze(localFiles?.['bride.cgi']??{status:'unknown'})}),
+      requestFile:Object.freeze({...scope,sourceName:'request.cgi',file:Object.freeze(localFiles?.['request.cgi']??{status:'unknown'})})});
   }
   function readCommittedSchedule({worldId,ruleModuleId}={}){
     assertAvailable();

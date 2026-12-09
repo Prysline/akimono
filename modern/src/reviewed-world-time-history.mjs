@@ -220,7 +220,7 @@ export function hasReplayVerifiedMultiWorld(world){
 }
 export function verifyReviewedWorldHistory(args){
   const world=verifyReviewedHistorySegment(args);
-  if(args.streetModule.reviewedAccountRegistration===true&&args.streetModule.reviewedCrossPeriod===true&&(world.shops.length>1||args.streetModule.reviewedWisSubdata===true&&Object.hasOwn(world.period.disk??{},'subdata')))
+  if(args.streetModule.reviewedAccountRegistration===true&&args.streetModule.reviewedCrossPeriod===true&&(world.shops.length>1||args.streetModule.reviewedWisSubdata===true&&Object.hasOwn(world.period.disk??{},'subdata')||args.streetModule.reviewedFreshStreetFiles===true&&Object.hasOwn(world.period.disk??{},'streetLocalFiles')))
     replayVerifiedMultiWorlds.set(world,digest(encodeMemorySnapshot(world)));
   return world;
 }
