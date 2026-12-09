@@ -1,5 +1,6 @@
 /** D188 private first request publication; no standalone IO or authority.
- * Narrow source-normal cash reward new/end; other source modes remain gated.
+ * Source-normal cash reward new/end; explicit D189 completion opt-in.
+ * Other source modes remain gated.
  */
 import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
@@ -12,29 +13,30 @@ export function reviewRequestPublication(sources,writeSource){
  if(typeof writeSource!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(writeSource)+'\0').update(writeSource).digest('hex')!=='203f33b37511e838800a45b84183af98fcf46e4c')fail();
  return reviewRequestBoard(sources);
 }
-export function isReviewedRequestPublicationCommand(c){
+export function isReviewedRequestPublicationCommand(c,completion=false){
  if(!exact(c,['kind','expectedRevision','shopId','observedAtSeconds','request'])||c.kind!==REQUEST_PUBLICATION_KIND||!nat(c.expectedRevision)||!nat(c.shopId)||c.shopId<100||!nat(c.observedAtSeconds))return false;
  try{
   const {command}=parseAccountRequestCommand({expectedRevision:c.expectedRevision,command:c.request});
-  return command.kind==='end'||command.kind==='new'&&command.itemno===-1&&command.unit===false;
+  return command.kind==='end'||command.kind==='new'&&command.itemno===-1&&command.unit===false||completion===true&&['plus','thank'].includes(command.kind);
  }catch{return false;}
 }
 // Canonical local file coverage: bride still absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
-export function validateStreetLocalFileState(files){
+export function validateStreetLocalFileState(files,completion=false){
  if(!exact(files,['bride.cgi','request.cgi'])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
  const f=files['request.cgi'];
  if(exact(f,['status'])&&f.status==='absent')return files;
  if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))fail();
  const rows=parseRequestBoard(f.bytes);
- if(rows.length>50||rows.some(r=>r.itemno!==-1||r.mode!==0))fail();
+ if(rows.length>50||rows.some(r=>r.itemno!==-1||r.id<100||r.mode!==0&&(!completion||r.mode<100||r.mode===r.id)))fail();
  return files;
 }
-export function projectReviewedRequestPublication({review,world,command,taxRate}){
- if(!isReviewedRequestPublicationCommand(command)||command.expectedRevision!==world.revision||command.observedAtSeconds<world.nowSeconds||
+export function projectReviewedRequestPublication({review,world,command,taxRate,completion=false}){
+ if(!isReviewedRequestPublicationCommand(command,completion)||command.expectedRevision!==world.revision||command.observedAtSeconds<world.nowSeconds||
   world.shops.length<2||world.shops.some(s=>s.status!==1||s.guild||s.money>999999999||!s.foundation)||
   world.events!==null||Object.keys(world.period.eventState??{}).length!==0)fail();
- const f=validateStreetLocalFileState(world.period.disk.streetLocalFiles)['request.cgi'];
+ const f=validateStreetLocalFileState(world.period.disk.streetLocalFiles,completion)['request.cgi'];
+ if(f.status==='present'&&parseRequestBoard(f.bytes).some(row=>!world.shops.some(s=>s.id===row.id)||row.mode!==0&&!world.shops.some(s=>s.id===row.mode)))fail();
  if(f.status==='present'&&(f.mtime>command.observedAtSeconds||parseRequestBoard(f.bytes).some(row=>row.tm<command.observedAtSeconds)))fail(); // sparse expiry lineage is not admitted in this first slice
  const e=materializeAccountRequestEffect({reviewed:review,world,actorId:command.shopId,requestFile:f,nowSeconds:command.observedAtSeconds,townTaxRate:taxRate,
   body:{expectedRevision:command.expectedRevision,command:command.request}});
@@ -44,6 +46,6 @@ export function projectReviewedRequestPublication({review,world,command,taxRate}
  if(e.shops.some(s=>s.money>999999999))fail();
  const shops=e.shops.map(s=>s.id===command.shopId?{...s,lastlogin:command.observedAtSeconds}:s);
  const files={...world.period.disk.streetLocalFiles,'request.cgi':{status:'present',bytes:e.requestWrite.bytes,mtime:command.observedAtSeconds}};
- validateStreetLocalFileState(files);
+ validateStreetLocalFileState(files,completion);
  return {shops,files,receipt:{action:REQUEST_PUBLICATION_KIND,shopId:command.shopId,...e.receipt}};
 }

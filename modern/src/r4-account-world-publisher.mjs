@@ -367,7 +367,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(parsed.expectedRevision!==world.revision)return deny('REVISION_CONFLICT');
     reloadCommittedAuthority(world,{sourceFiles:true});
     const command={kind:REQUEST_PUBLICATION_KIND,expectedRevision:world.revision,shopId:actor.shopId,observedAtSeconds:registrationClock(),request:parsed.command};
-    if(!isReviewedRequestPublicationCommand(command))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!isReviewedRequestPublicationCommand(command,streetModule.reviewedRequestCompletion===true))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     return commitInternal(command,{requestBoard:true});
   }
   function readOwnerWisForm({request}={}){

@@ -73,7 +73,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
       !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
   };
   const localFiles=Object.hasOwn(old??{},'streetLocalFiles');
-  if(localFiles){const f=validateStreetLocalFileState(old.streetLocalFiles)['request.cgi'];if(f.status==='present'&&f.mtime>now)fail('local file clock regression');}
+  if(localFiles){const f=validateStreetLocalFileState(old.streetLocalFiles,true)['request.cgi'];if(f.status==='present'&&f.mtime>now)fail('local file clock regression');}
   if(!exact(old,'source,live,backup,generations'+(Object.hasOwn(old??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||old.source!==R4_INDEPENDENT_DISK||
     !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
   checkedFiles(old.live,[...backups,'guild.cgi','lasttime.cgi']);
@@ -120,12 +120,13 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   return {source:R4_INDEPENDENT_DISK,live:orderedLive,backup,generations,...(Object.hasOwn(old,'subdata')?{subdata:old.subdata}:{}),...(localFiles?{streetLocalFiles:old.streetLocalFiles}:{})};
 }
 
-export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null,enableReviewedWisSubdata=false,localFileSources=null,enableReviewedRequestPublication=false}){
+export function createIndependentDiskProjection({sources,sort,street,verifyCommittedMultiWorld=null,enableReviewedWisSubdata=false,localFileSources=null,enableReviewedRequestPublication=false,enableReviewedRequestCompletion=false}){
   if(sha1(sources.newSource)!=='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7')fail('frozen new.cgi required');
   const stableAccount=street.reviewedAccountRegistration===true;
   const localFiles=localFileSources!==null;
   if(localFiles){if(!stableAccount)fail('fresh local files require reviewed account world');reviewFreshStreetFiles(sources,localFileSources);}
   if(enableReviewedRequestPublication&&!localFiles)fail('request publication requires fresh local file coverage');
+  if(enableReviewedRequestCompletion&&!enableReviewedRequestPublication)fail('request completion requires publication');
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
   const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
@@ -175,7 +176,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const readCodec=registrationProjection===null?codec:multiCodec;
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
     if(!exact(d,'source,live,backup,generations'+(enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
-    if(localFiles){const f=(enableReviewedRequestPublication?validateStreetLocalFileState:validateFreshStreetFileAbsence)(d.streetLocalFiles)['request.cgi'];if(f.status==='present'&&f.mtime>fileClock)fail('request file clock');}
+    if(localFiles){const f=(enableReviewedRequestPublication?validateStreetLocalFileState(d.streetLocalFiles,enableReviewedRequestCompletion):validateFreshStreetFileAbsence(d.streetLocalFiles))['request.cgi'];if(f.status==='present'&&f.mtime>fileClock)fail('request file clock');}
     validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
@@ -339,13 +340,13 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   // Exact source WriteAuc -> DataWrite: request and play become visible
   // together through the existing signed slot pointer, not separate renames.
   function finalizeRequest({before,command,effect}){
-    if(!enableReviewedRequestPublication||before.shops.length<2||!isReviewedRequestPublicationCommand(command)||command.expectedRevision!==before.revision)fail('request publication mode');
+    if(!enableReviewedRequestPublication||before.shops.length<2||!isReviewedRequestPublicationCommand(command,enableReviewedRequestCompletion)||command.expectedRevision!==before.revision)fail('request publication mode');
     readLifecycleHeader(before);
     const shops=effect.shops.map(s=>s.id===command.shopId?projectOriginalSoloSort({shop:s,reviewed:sort}).shop:s);
     const {disk:old,...period}=before.period;
     const after={...before,shops,period,revision:before.revision+1};
     const d=projectIndependentSourceFileWrite({old,play:wire(after,sourceHeader(before)),observedAtSeconds:command.observedAtSeconds,lasttimeSeconds:before.nowSeconds,crossings:0,logRows:[],commandKind:command.kind});
-    d.streetLocalFiles=validateStreetLocalFileState(effect.files);
+    d.streetLocalFiles=validateStreetLocalFileState(effect.files,enableReviewedRequestCompletion);
     const next={shops,period:{...period,disk:d},receipt:effect.receipt};
     validateDisk({...after,period:next.period},{disk:d,observedAtSeconds:command.observedAtSeconds});
     return next;
@@ -353,7 +354,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   function readStreetFileAbsence(world){
     readLifecycleHeader(world);
     if(!localFiles)return null;
-    return (enableReviewedRequestPublication?validateStreetLocalFileState:validateFreshStreetFileAbsence)(world.period.disk.streetLocalFiles);
+    return enableReviewedRequestPublication?validateStreetLocalFileState(world.period.disk.streetLocalFiles,enableReviewedRequestCompletion):validateFreshStreetFileAbsence(world.period.disk.streetLocalFiles);
   }
   function readPlayTaxRate(world){
     readLifecycleHeader(world);

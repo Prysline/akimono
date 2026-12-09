@@ -55,6 +55,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   if(localFileSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('fresh local files need account disk');
   if(requestSources!==null&&localFileSources===null)fail('request publication needs fresh local file coverage');
   const requestReview=requestSources===null?null:reviewRequestPublication(requestSources,sources.writeSource);
+  if(requestSources!==null&&Object.hasOwn(requestSources,'enableCompletion')&&typeof requestSources.enableCompletion!=='boolean')fail('explicit request completion mode');
+  const requestCompletion=requestReview!==null&&requestSources.enableCompletion===true;
   // Stable exact-second replay is shared by account open/inspect paths.
   // Live admission remains gated by the publisher and its private composition.
   if(typeof enableReviewedStableSourceTime!=='boolean'||
@@ -77,7 +79,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
   const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
-    enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
+    enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,enableReviewedRequestCompletion:requestCompletion,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
   const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true},options):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
@@ -98,7 +100,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
-    (requestReview!==null&&isReviewedRequestPublicationCommand(command))||
+    (requestReview!==null&&isReviewedRequestPublicationCommand(command,requestCompletion))||
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
     (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
     (multiSweep&&isReviewedMultiSweepCommand(command))||
@@ -217,7 +219,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   }
   function proposeRequest(world,command){
     validate(world);requireProvenance(world);
-    const effect=projectReviewedRequestPublication({review:requestReview,world,command,taxRate:disk.readPlayTaxRate(world)});
+    const effect=projectReviewedRequestPublication({review:requestReview,world,command,taxRate:disk.readPlayTaxRate(world),completion:requestCompletion});
     return disk.finalizeRequest({before:world,command,effect});
   }
   const wrapped=Object.freeze({...street,
@@ -227,7 +229,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       previewReviewedWisCommand(world,command){validate(world);requireProvenance(world);return projectReviewedWisCommand({review:wisReview,world,command});}
     }:{}),
     ...(localFileSources!==null?{reviewedFreshStreetFiles:true}:{}),
-    ...(requestReview?{reviewedRequestPublication:true}:{}),
+    ...(requestReview?{reviewedRequestPublication:true,reviewedRequestCompletion:requestCompletion}:{}),
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),

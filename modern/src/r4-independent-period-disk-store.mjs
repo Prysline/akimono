@@ -28,7 +28,7 @@ function layout(world){
   const out={};
   if(Object.hasOwn(d,'streetLocalFiles')){
     if(!hasReplayVerifiedMultiWorld(world))fail('verified fresh local file history required');
-    const f=validateStreetLocalFileState(d.streetLocalFiles)['request.cgi'];
+    const f=validateStreetLocalFileState(d.streetLocalFiles,true)['request.cgi'];
     if(f.status==='present'){if(!multi&&f.mtime>world.nowSeconds)fail('request file clock');out['request.cgi']={bytes:f.bytes,mtime:f.mtime};}
     // Exact directory layout below proves physical absence for this signed
     // generation; an unexpected empty file or symlink is still corruption.

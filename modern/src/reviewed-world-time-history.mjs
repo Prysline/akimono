@@ -113,7 +113,7 @@ function laterRegistrationClock({clock,activeIds,command,streetModule}){
 }
 function ordinaryHistoryClock({before,command,after,streetModule}){
   if(command.kind===REQUEST_PUBLICATION_KIND){
-    if(streetModule?.reviewedRequestPublication!==true||!isReviewedRequestPublicationCommand(command)||before.shops.length<2||command.observedAtSeconds<before.nowSeconds||
+    if(streetModule?.reviewedRequestPublication!==true||!isReviewedRequestPublicationCommand(command,streetModule.reviewedRequestCompletion===true)||before.shops.length<2||command.observedAtSeconds<before.nowSeconds||
       after.shops.find(s=>s.id===command.shopId)?.lastlogin!==command.observedAtSeconds||before.shops.length!==after.shops.length||before.shops.some((s,i)=>s.id!==after.shops[i]?.id||s.id!==command.shopId&&JSON.stringify(s)!==JSON.stringify(after.shops[i])))fail('request actor or source clock');
     return before.nowSeconds;
   }
@@ -187,7 +187,7 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
     if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner'&&
        !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedAccountPasswordChange===true&&isPasswordChangeCommand(entry)&&Object.hasOwn(entry,'observedAtSeconds')&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
-       !(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
+       !(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(entry,streetModule.reviewedRequestCompletion===true)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedWisSubdata===true&&isReviewedWisCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)&&(entry.kind!=='send-wis'||activeIds.has(entry.recipientId)))&&
        !(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
@@ -246,7 +246,7 @@ function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isO
     if(prefix.anchorKind==='checkpoint'&&prefix.checkpoint?.generation>cursor.checkpoint.generation)fail('retained checkpoint generation order');
     const prior=decodeMemorySnapshot(prefix.anchor);
     if(prior.shops.length>target.shops.length||
-       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c))&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c))&&!(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,streetModule)))))fail('unreviewed multi-shop checkpoint lineage');
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c,streetModule.reviewedRequestCompletion===true))&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c))&&!(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,streetModule)))))fail('unreviewed multi-shop checkpoint lineage');
     segments.push({world:target,proof:prefix});
     cursor=prefix;target=prior;ceiling=null;
   }

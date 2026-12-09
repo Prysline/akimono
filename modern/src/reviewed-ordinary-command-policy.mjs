@@ -23,7 +23,7 @@ export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
-    if(c.kind===REQUEST_PUBLICATION_KIND)return street.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c);
+    if(c.kind===REQUEST_PUBLICATION_KIND)return street.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c,street.reviewedRequestCompletion===true);
     if(isWisKind(c.kind))return street.reviewedWisSubdata===true&&isReviewedWisCommand(c);
     if(c.kind==='use-item')return isStableOwnerUseCommand(c,street)||(street.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,street));
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);
