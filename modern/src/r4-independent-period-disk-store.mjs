@@ -5,7 +5,8 @@
 import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {R4_INDEPENDENT_DISK,validateFreshStreetFileAbsence} from './original-r4-independent-world-disk.mjs';
+import {validateStreetLocalFileState} from './r4-reviewed-request-publication.mjs';
+import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
@@ -24,13 +25,14 @@ function layout(world){
   // complete source replay may establish the exact multi-shop file clocks.
   if(multi&&!hasReplayVerifiedMultiWorld(world))fail('verified multi-shop history required');
   if(Object.hasOwn(d,'subdata')&&!hasReplayVerifiedMultiWorld(world))fail('verified WIS history required');
+  const out={};
   if(Object.hasOwn(d,'streetLocalFiles')){
     if(!hasReplayVerifiedMultiWorld(world))fail('verified fresh local file history required');
-    validateFreshStreetFileAbsence(d.streetLocalFiles);
+    const f=validateStreetLocalFileState(d.streetLocalFiles)['request.cgi'];
+    if(f.status==='present'){if(!multi&&f.mtime>world.nowSeconds)fail('request file clock');out['request.cgi']={bytes:f.bytes,mtime:f.mtime};}
     // Exact directory layout below proves physical absence for this signed
     // generation; an unexpected empty file or symlink is still corruption.
   }
-  const out={};
   function collect(prefix,entries,names){
     if(!entries||Object.keys(entries).sort().join(',')!==[...names].sort().join(','))fail('unexpected file layout');
     for(const n of names){const f=entries[n];if(typeof f?.bytes!=='string'||!Number.isSafeInteger(f.mtime)||f.mtime<0||(!multi&&f.mtime>world.nowSeconds))fail('source file entry');out[prefix+n]=f;}

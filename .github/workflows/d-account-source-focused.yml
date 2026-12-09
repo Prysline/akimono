@@ -295,6 +295,14 @@ jobs:
           for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d187-local.tap")" = 1
           done
+      - name: Signed request publication and withdrawal
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D188 controlled signed request new and withdrawal publication' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d188-request.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d188-request.tap")" = 1
+          done
       - name: Selected B32 exact source effect
         working-directory: modern
         run: |

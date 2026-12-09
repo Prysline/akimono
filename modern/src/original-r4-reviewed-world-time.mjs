@@ -3,6 +3,7 @@ import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
+import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand,reviewRequestPublication,projectReviewedRequestPublication} from './r4-reviewed-request-publication.mjs';
 import {reviewAccountWis,describeAccountWisForm} from './b-account-wis.mjs';
 import {isWisKind,projectReviewedWisCommand,validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
@@ -45,13 +46,15 @@ export function isReviewedWorldTimeCommand(command){
 }
 const same=(a,b)=>encodeMemorySnapshot(a)===encodeMemorySnapshot(b);
 const ordinaryKinds=['initialize-source-market','open-shop','edit-showcase','market-buy','use-item','discard-item','sweep-shop','change-owner-password','owner-login','register-owner'];
-export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null}){
+export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null,requestSources=null}){
   if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
   const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources);
   const stableAccount=street.reviewedAccountRegistration===true;
   if(wisSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('WIS needs account disk');
   const wisReview=wisSources===null?null:reviewAccountWis(wisSources);
   if(localFileSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('fresh local files need account disk');
+  if(requestSources!==null&&localFileSources===null)fail('request publication needs fresh local file coverage');
+  const requestReview=requestSources===null?null:reviewRequestPublication(requestSources,sources.writeSource);
   // Stable exact-second replay is shared by account open/inspect paths.
   // Live admission remains gated by the publisher and its private composition.
   if(typeof enableReviewedStableSourceTime!=='boolean'||
@@ -74,7 +77,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
   const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
-    enableReviewedWisSubdata:wisReview!==null,localFileSources,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
+    enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
   const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true},options):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
@@ -95,6 +98,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
+    (requestReview!==null&&isReviewedRequestPublicationCommand(command))||
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
     (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
     (multiSweep&&isReviewedMultiSweepCommand(command))||
@@ -211,13 +215,19 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }};
     return disk?disk.finalize({before:world,command,applied,logRows:disk.normalLogs(trace.logs,nowSeconds)}):applied;
   }
+  function proposeRequest(world,command){
+    validate(world);requireProvenance(world);
+    const effect=projectReviewedRequestPublication({review:requestReview,world,command,taxRate:disk.readPlayTaxRate(world)});
+    return disk.finalizeRequest({before:world,command,effect});
+  }
   const wrapped=Object.freeze({...street,
-    capabilities:Object.freeze([...street.capabilities.filter(k=>enabledKinds.includes(k)),...(stableAccount&&!stableTime?[]:[REVIEWED_WORLD_TIME_COMMAND]),...(wisReview?['send-wis','consume-wis']:[])]),
+    capabilities:Object.freeze([...street.capabilities.filter(k=>enabledKinds.includes(k)),...(stableAccount&&!stableTime?[]:[REVIEWED_WORLD_TIME_COMMAND]),...(wisReview?['send-wis','consume-wis']:[]),...(requestReview?[REQUEST_PUBLICATION_KIND]:[])]),
     ...(wisReview?{reviewedWisSubdata:true,
       describeReviewedWisForm(input){validate(input.world);requireProvenance(input.world);return describeAccountWisForm({...input,review:wisReview});},
       previewReviewedWisCommand(world,command){validate(world);requireProvenance(world);return projectReviewedWisCommand({review:wisReview,world,command});}
     }:{}),
     ...(localFileSources!==null?{reviewedFreshStreetFiles:true}:{}),
+    ...(requestReview?{reviewedRequestPublication:true}:{}),
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),
@@ -232,6 +242,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       requireReviewedMultiCommand(before,command);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
       if(wisReview&&isWisKind(command.kind))return applied;
+      if(requestReview&&command.kind===REQUEST_PUBLICATION_KIND)return applied;
       if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)&&!(multiGift&&isReviewedMultiGiftCommand(command,street))))fail('unreviewed independent ordinary command');
       return disk.finalize({before,command,applied});
     }}:{}),
@@ -255,6 +266,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }}:{}),
     apply({world,command}){
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return propose(world,command);
+      if(requestReview&&command.kind===REQUEST_PUBLICATION_KIND)return proposeRequest(world,command);
       if(wisReview&&isWisKind(command.kind)){
         validate(world);requireProvenance(world);
         const p=projectReviewedWisCommand({review:wisReview,world,command});
@@ -281,6 +293,11 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         // full successor comparison below are the sole new provenance path.
         validateShape(after);
       }else validate(after);
+      if(requestReview&&command?.kind===REQUEST_PUBLICATION_KIND){
+        const p=proposeRequest(before,command);
+        if(!same({...before,shops:p.shops,period:p.period,revision:before.revision+1},after))fail('request publication CAS replay mismatch');
+        remember(after);return true;
+      }
       if(wisReview&&isWisKind(command?.kind)){
         const p=projectReviewedWisCommand({review:wisReview,world:before,command});
         if(!p.changed||!same({...before,period:p.applied.period,revision:before.revision+1},after))fail('WIS CAS replay mismatch');

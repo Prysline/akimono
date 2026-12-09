@@ -3,7 +3,7 @@ import http from 'node:http';
 import {once} from 'node:events';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile,utimes,writeFile,readdir} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,utimes,writeFile,readdir,stat,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createStandardStreetModule} from '../src/standard-street-module.mjs';
@@ -25,15 +25,17 @@ import {reviewOriginalRegistrationCommand,planPrivateOwnerRegistration} from '..
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from '../src/original-r4-owner-login.mjs';
 import {reviewOriginalSettlementMenu,reviewOriginalOwnerClock,describeOriginalOwnerClock} from '../src/original-r4-settlement-menu.mjs';
 
-for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','platform-time','multi-platform-binding','multi-platform-binding-local-files'])test(mode==='multi-platform-binding-local-files'?'D187 controlled fresh local file absence signed generation and restart':mode==='multi-platform-binding'?'D169 controlled managed three-owner publication and actual loopback login/repass with signed reload':mode==='platform-time'?'D137 managed private source Turn requires exact scope and lease, commits and reloads without HTTP trigger':mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
- const freshLocalFiles=mode==='multi-platform-binding-local-files';
+for(const mode of ['registration','registration-clock','discard','sweep','buy','shelf','gift','gift-books','gift-training','gift-cow','gift-market','commerce-read','account-http','book-work','exact-time','source-time-http','platform-binding','platform-time','multi-platform-binding','multi-platform-binding-local-files','multi-platform-binding-request'])test(mode==='multi-platform-binding-request'?'D188 controlled signed request new and withdrawal publication':mode==='multi-platform-binding-local-files'?'D187 controlled fresh local file absence signed generation and restart':mode==='multi-platform-binding'?'D169 controlled managed three-owner publication and actual loopback login/repass with signed reload':mode==='platform-time'?'D137 managed private source Turn requires exact scope and lease, commits and reloads without HTTP trigger':mode==='registration-clock'?'D115 controlled first registration request clock survives signed CAS/history/reload without running Turn':mode==='platform-binding'?'D106 managed registration commits recoverable operation receipt in the same signed owner generation':mode==='source-time-http'?'D101 controlled real HTTP main source clock gate and strict disk reload':mode==='exact-time'?'D100 controlled stable account exact seconds CAS history and durable crossing':mode==='book-work'?'D83 controlled stable owner source book work and exact callback log rows':mode==='account-http'?'D78 real loopback stable account HTTP session and durable mutation boundary':mode==='commerce-read'?'D77 stable owner read commerce exact ACL and source views':mode==='gift-market'?'D76 stable positive-price market acquisition and payment via legal gift exchange':mode.startsWith('gift-')?'D75 stable owner gift exchange '+mode:mode==='gift'?'D74 stable ID100 deterministic gift-map exchange requires owner session and emits no invented log':mode==='shelf'?'D73 stable ID100 owner listing and removal preserve source price, action time and log attribution':mode==='buy'?'D72 stable ID100 market purchase uses actual quote, source log and owner ACL':mode==='sweep'?'D69 stable ID100 source sweep consumes stored action time and replays owner-authorized discard/sweep':mode==='discard'?'D68 stable ID100 source discard requires owner session, preserves source header and replays durable history':'D67 registration uses source nextid100, private KDF and directory gates, durable replay and stable login/repass',async t=>{
+ const requestPublication=mode==='multi-platform-binding-request';
+ const freshLocalFiles=mode==='multi-platform-binding-local-files'||requestPublication;
  const multiPlatformMode=mode==='multi-platform-binding'||freshLocalFiles,platformTimeMode=mode==='platform-time',platformMode=mode==='platform-binding'||platformTimeMode||multiPlatformMode,sourceTimeHttp=mode==='source-time-http',exactTime=mode==='exact-time'||sourceTimeHttp||platformTimeMode,stableWork=mode==='book-work',stableDiscard=!['registration','registration-clock'].includes(mode),stableHttp=mode==='account-http',stableSweep=mode==='sweep'||stableHttp,stableRead=mode==='commerce-read'||stableHttp||sourceTimeHttp||platformTimeMode,stablePaidBuy=mode==='gift-market',stableVariants=mode.startsWith('gift-')&&!stablePaidBuy,stableBuy=exactTime||stableWork||['buy','shelf','gift'].includes(mode)||stableVariants||stablePaidBuy||stableRead,stableShelf=mode==='shelf',stableGift=stableWork||mode==='gift'||stablePaidBuy||stableRead;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
  const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
  const membershipSource=await read('./original-perl/pinned-membership-user.cgi'),loginSource=await read('./original-perl/pinned-login.cgi'),ipSource=await read('./original-perl/pinned-ip.cgi'),mainSource=await read('./original-perl/core-main.cgi'),nameSource=await read('./original-perl/core-name.cgi');
  const localFileSources=freshLocalFiles?{bride:await read('./original-perl/pinned-bride.cgi'),request:await read('./original-perl/pinned-inc-req.cgi'),brideEdit:await read('./original-perl/pinned-inc-html-bride-edit.cgi'),requestSubmit:await read('./original-perl/pinned-req-s.cgi')}:null;
- const opts={...sources,localFileSources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants||stableHttp,enableReviewedStableBookWork:stableWork,enableReviewedStableSourceTime:exactTime,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
+ const requestSources=requestPublication?{handler:localFileSources.requestSubmit,reader:localFileSources.request,detail:await read('./original-perl/pinned-req-l.cgi'),list:await read('./original-perl/pinned-req.cgi'),form:await read('./original-perl/pinned-req-f.cgi'),calc:await read('./original-perl/calc.cgi'),config:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,action:await read('../../action.cgi')}:null;
+ const opts={...sources,localFileSources,requestSources,...(stableRead?{originalStockViewSource:await read('./original-perl/core-stock.cgi'),originalMarketSurveySource:await read('./original-perl/core-shop-c.cgi'),originalItemDetailViewSource:await read('./original-perl/core-item-detail.cgi'),originalShowcaseViewSource:await read('./original-perl/core-inc-sc.cgi'),originalBalanceViewSource:await read('./original-perl/core-balance.cgi'),originalInfoViewSource:await read('./original-perl/core-inc-info.cgi')}:{}) ,...((stableGift||stableVariants)?{originalUseSubmitSource:await read('./original-perl/core-item-s.cgi')}:{}) ,enableReviewedStableGiftVariants:stableVariants||stableHttp,enableReviewedStableBookWork:stableWork,enableReviewedStableSourceTime:exactTime,enableReviewedMarketCommerce:stableBuy,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,originalMembershipSource:membershipSource,originalLoginSource:loginSource,originalIpSource:ipSource,originalLoginMainSource:mainSource,originalNameSource:nameSource,...(stableDiscard?{enableReviewedDiscard:true,originalDiscardFormSource:await read('./original-perl/core-inc-item-throw.cgi'),originalDiscardSubmitSource:await read('./original-perl/core-item-t.cgi')}:{}) ,...(stableSweep?{enableReviewedSweep:true,originalSweepFormSource:await read('./original-perl/core-sweep.cgi'),originalSweepSubmitSource:await read('./original-perl/core-sweep-s.cgi'),originalStockViewSource:await read('./original-perl/core-stock.cgi')}:{})};
  const streetModule=createStandardStreetModule(opts);
  if(freshLocalFiles)assert.throws(()=>createStandardStreetModule({...opts,localFileSources:{...localFileSources,request:localFileSources.request+'\n'}}),/fresh local file source drift/);
  assert.equal(streetModule.capabilities.includes('advance-reviewed-world-time'),exactTime);
@@ -61,7 +63,7 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    const invalid=structuredClone(initial.world);invalid.period.disk.streetLocalFiles['request.cgi']={status:'present',bytes:'',mtime:initial.world.nowSeconds};
    assert.throws(()=>store.preflight(invalid,{expectedGeneration:1,careerProof:beginReviewedWorldHistory(invalid),ownerCredentials:[],ownerDirectory:stale}));
    assert.equal(store.status().generation,1);
-   const legacy=createStandardStreetModule({...opts,localFileSources:null});
+   const legacy=createStandardStreetModule({...opts,localFileSources:null,requestSources:null});
    assert.throws(()=>legacy.validateReviewedWorldTimeState(initial.world));
  }else assert.equal(Object.hasOwn(initial.world.period.disk,'streetLocalFiles'),false);
  let observedNow=exactTime?1025399:1000000;
@@ -133,8 +135,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.deepEqual(publisher.readCommittedStreetFileScope(fileScope),{
        playHeader:{...scope,sourceName:'play.cgi',taxRate},
        bride:{...scope,sourceName:'bride.cgi',file:{status:freshLocalFiles?'absent':'unknown'}},
-       requestFile:{...scope,sourceName:'request.cgi',file:{status:freshLocalFiles?'absent':'unknown'}}});
-     if(freshLocalFiles)assert.deepEqual(current.period.disk.streetLocalFiles,absent);
+       requestFile:{...scope,sourceName:'request.cgi',file:requestPublication?current.period.disk.streetLocalFiles['request.cgi']:{status:freshLocalFiles?'absent':'unknown'}}});
+     if(freshLocalFiles&&!requestPublication)assert.deepEqual(current.period.disk.streetLocalFiles,absent);
      assert.deepEqual(publisher.status(),status);
    }
    checkLocalFiles(publisher.read(),observedNow);
@@ -183,6 +185,30 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      const dto=await call(i,'/commerce');assert.equal(dto.status,200,JSON.stringify(dto.json));
      assert.equal(dto.json.shop.id,100+i);assert.equal(dto.json.mutationsReviewed,false);
    }
+   const privateRequest=i=>({token:cookies[i].split('=')[1],client:{ip:'127.0.0.1',userAgent:'actual owner '+i,mobile:false}});
+   let requestAfter;
+   if(requestPublication){
+     observedNow=1000210;
+     const old=publisher.read(),status=publisher.status(),body={expectedRevision:old.revision,command:{kind:'new',itemno:-1,num:50,prn:1,pr:1,unit:false}};
+     assert.equal((await call(1,'/mutateOwnerRequestBoard',body)).status,404);
+     assert.equal(publisher.mutateOwnerRequestBoard({request:{token:null},body}).code,'OWNER_SESSION_DENIED');
+     assert.equal(publisher.commit({kind:'request-board-write',expectedRevision:old.revision,shopId:101,observedAtSeconds:observedNow,request:body.command}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+     assert.equal(publisher.mutateOwnerRequestBoard({request:privateRequest(1),body:{...body,taxRate:0}}).code,'BAD_REQUEST');
+     const result=publisher.mutateOwnerRequestBoard({request:privateRequest(1),body});assert.equal(result.ok,true,JSON.stringify(result));
+     const now=publisher.read(),file=now.period.disk.streetLocalFiles['request.cgi'];
+     assert.deepEqual(result.details,{action:'request-board-write',shopId:101,kind:'new',no:1,tax:0});
+     assert.deepEqual(file,{status:'present',bytes:'1,'+(observedNow+172800)+',101,-1,50,1,1,0\n',mtime:observedNow});
+     assert.equal(now.shops[1].money,old.shops[1].money-50);assert.equal(now.shops[1].paytoday,old.shops[1].paytoday+50);assert.equal(now.shops[1].lastlogin,observedNow);
+     assert.deepEqual(now.shops.filter(s=>s.id!==101),old.shops.filter(s=>s.id!==101));
+     assert.equal(now.nowSeconds,old.nowSeconds);assert.deepEqual(now.market,old.market);assert.equal(now.period.disk.live['play.cgi'].mtime,observedNow);
+     assert.deepEqual(now.period.disk.backup,old.period.disk.backup);assert.equal(publisher.status().generation,status.generation+1);
+     const disk=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(now),'request.cgi');
+     assert.equal(await readFile(disk,'utf8'),file.bytes);assert.equal(Math.floor((await stat(disk)).mtimeMs/1000),file.mtime);
+     assert.equal(publisher.mutateOwnerRequestBoard({request:privateRequest(1),body}).code,'REVISION_CONFLICT');
+     assert.equal(publisher.mutateOwnerRequestBoard({request:privateRequest(0),body:{expectedRevision:now.revision,command:{kind:'end',no:1}}}).ok,false);
+     assert.equal(publisher.mutateOwnerRequestBoard({request:privateRequest(0),body:{expectedRevision:now.revision,command:{kind:'plus',no:1}}}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+     assert.deepEqual(publisher.read(),now);checkLocalFiles(now,observedNow);requestAfter=file;
+   }else assert.equal(typeof publisher.mutateOwnerRequestBoard,'undefined');
    const before=publisher.status(),beforeWorld=publisher.read(),oldCookie=cookies[1];
    assert.equal((await call(1,'/password',{expectedRevision:before.revision-1,password:'changed_pw',confirmation:'changed_pw'})).status,409);
    assert.equal((await call(1,'/password',{expectedRevision:before.revision,password:'changed_pw',confirmation:'changed_pw',shopId:100})).status,400);
@@ -215,12 +241,24 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    for(let i=0;i<3;i++)assert.deepEqual(publisher.inspectPlatformRegistration(attempts[i]),receipts[i]);
    assert.equal((await call(1,'/login',{ownerName:'owner1',password:'changed_pw'})).status,200);
    assert.equal((await call(1,'/commerce')).json.shop.id,101);
+   if(requestPublication){
+     const old=publisher.read();assert.deepEqual(old.period.disk.streetLocalFiles['request.cgi'],requestAfter);
+     const status=publisher.status();observedNow+=1;
+     const result=publisher.mutateOwnerRequestBoard({request:privateRequest(1),body:{expectedRevision:old.revision,command:{kind:'end',no:1}}});assert.equal(result.ok,true,JSON.stringify(result));
+     const now=publisher.read();assert.equal(now.shops[1].money,old.shops[1].money+50);assert.equal(now.shops[1].paytoday,old.shops[1].paytoday);
+     assert.deepEqual(now.period.disk.streetLocalFiles['request.cgi'],{status:'present',bytes:'',mtime:observedNow});
+     assert.equal(publisher.status().generation,status.generation+1);assert.equal(now.nowSeconds,old.nowSeconds);
+     assert.deepEqual(now.shops.filter(s=>s.id!==101),old.shops.filter(s=>s.id!==101));
+     assert.deepEqual(freshStore.loadCommittedAccountState().world,now);
+   }
    const reloaded=freshStore.loadCommittedAccountState().world;
    assert.equal(reloaded.shops.length,3);
    checkLocalFiles(reloaded,observedNow);
    const play=reloaded.period.disk.live['play.cgi'];
    const playPath=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(reloaded),'play.cgi');
-   if(freshLocalFiles){
+   if(requestPublication){
+     const physical=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(reloaded),'request.cgi');assert.equal(await readFile(physical,'utf8'),'');await unlink(physical);
+   }else if(freshLocalFiles){
      const physical=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(reloaded));
      const names=await readdir(physical);assert.ok(!names.includes('bride.cgi')&&!names.includes('request.cgi'));
      await writeFile(join(physical,'request.cgi'),''); // empty is not absent
