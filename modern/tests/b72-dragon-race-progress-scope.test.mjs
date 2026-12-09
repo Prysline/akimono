@@ -31,7 +31,7 @@ my $ok;
 if($in->{outer}){
   undef $i;
   put(GetPath($COMMON_DIR,'dr-last'),'@DRTIME=('.join(',',@DRTIME).");\n1;\n");
-  $ok=eval {do './pinned-slime.cgi'};
+  $ok=do './pinned-slime.cgi';
 }else{$ok=do './pinned-inc-dr-edit2.cgi';}
 my $error=$@;die "unexpected progress failure $error $!" unless $ok || ($in->{failStage} && $error =~ /B72_STAGE_FAILURE/);
 sub CoLock {push @trace,'common-lock';1}
