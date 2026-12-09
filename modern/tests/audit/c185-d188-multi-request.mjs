@@ -76,7 +76,16 @@ test('C185 D188 independent interleaved requests and exact signed generations',a
   const next=store.loadCommittedSourceFileState(),w=next.world,b=old.world;
   assert.deepEqual(result.details,{action:'request-board-write',shopId:100+i,kind:command.kind,no,tax:0});
   assert.equal(next.generation,old.generation+1);assert.equal(w.revision,b.revision+1);
-  assert.deepEqual(w.shops,b.shops.map(s=>s.id===100+i?{...s,money:s.money+delta,paytoday:s.paytoday+paid,lastlogin:observedNow}:s));
+  // Frozen inc-func.cgi GetDTPoint derives point from paytoday, not only rank.
+  const expectedShops=b.shops.map(s=>{
+   if(s.id!==100+i)return s;
+   const row={...s,money:s.money+delta,paytoday:s.paytoday+paid,lastlogin:observedNow};
+   let p=(row.profitstock*3+row.saletoday-row.taxtoday-row.paytoday)/500000+1;
+   const rankFactor=0.5+5/(row.rankingcount+10);
+   if(p>10)p=15-50/p;if(p<1)p=1/(2-p);
+   return {...row,point:Math.trunc(row.rank*rankFactor*p)};
+  });
+  assert.deepEqual(w.shops,expectedShops);
   assert.equal(w.nowSeconds,b.nowSeconds);assert.deepEqual(w.market,b.market);
   assert.deepEqual(w.period.disk.backup,b.period.disk.backup);assert.deepEqual(w.period.disk.generations,b.period.disk.generations);
   const {['play.cgi']:play,...rest}=w.period.disk.live,{['play.cgi']:previousPlay,...previousRest}=b.period.disk.live;

@@ -65,6 +65,7 @@ jobs:
           test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req-s.cgi')" = e2fb94dd67755b274d1706de6e2f28087dc121cb
           test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req.cgi')" = dc0f5308e49bfab09e2dc70efed26070ded7d390
           test "$(git -C d-core hash-object 'modern/tests/support/r4-source-inputs.mjs')" = 58e5ddb21716bb6a88ad672b9a393fdc529ad946
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/inc-func.cgi')" = e7a8add7b0291901e71fe797783b664dff1568a0
           cp audit/modern/tests/audit/c185-d188-multi-request.mjs d-core/modern/tests/c185-d188-multi-request.mjs
           git -C d-core diff --exit-code
           node --check d-core/modern/tests/c185-d188-multi-request.mjs
