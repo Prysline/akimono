@@ -867,3 +867,22 @@ jobs:
           git rev-parse HEAD 'HEAD^{tree}'
           node --test --test-reporter=tap modern/tests/f179-multi-owner-commerce-client.test.mjs | tee "$RUNNER_TEMP/f179-client.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f179-client.log")" = 1; done
+
+  f180-wis-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F WIS form and send adapter
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          node --test --test-reporter=tap modern/tests/f180-wis-client.test.mjs | tee "$RUNNER_TEMP/f180-wis.log"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$line" "$RUNNER_TEMP/f180-wis.log")" = 1; done

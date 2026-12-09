@@ -237,7 +237,27 @@ export function allowsCommerceMutation(view,action,offer){
  const keys={discard:'discardMutationReviewed',buy:'buyMutationReviewed',sweep:'sweepMutationReviewed',showcase:'showcaseMutationReviewed'};
  return Object.hasOwn(keys,action)&&(!caps||caps[keys[action]]===true);
 }
+function wisFormView(v){
+ const f=v.form;
+ if(!exact(v,'code,form,ok,revision,shopId,submissionAvailable')||v.code!=='WIS_FORM'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||v.submissionAvailable!==true||
+    !exact(f,'form,help,maxMessageCharacters,messageSize,mode,overwriteUnread,recipientOptions,route,submitLabel,warnings')||f.route!=='wis'||f.mode!=='plus'||f.form!=='plus'||
+    f.messageSize!==60||f.maxMessageCharacters!==72||f.overwriteUnread!==true||!label(f.submitLabel)||
+    !Array.isArray(f.help)||f.help.length!==2||!f.help.every(label)||!Array.isArray(f.warnings)||f.warnings.length!==3||!f.warnings.every(label)||
+    !Array.isArray(f.recipientOptions)||f.recipientOptions.length<2||f.recipientOptions[0]?.value!==-1||
+    !f.recipientOptions.every((o,i)=>exact(o,'label,value')&&label(o.label)&&(i===0||integer(o.value)&&o.value>=100))||
+    new Set(f.recipientOptions.map(o=>o.value)).size!==f.recipientOptions.length||!f.recipientOptions.some(o=>o.value===v.shopId))return uncertain();
+ return {kind:'ok',revision:v.revision,shopId:v.shopId,recipientOptions:f.recipientOptions.map(o=>({value:o.value,label:o.label})),maxMessageCharacters:72};
+}
+function wisSendReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&integer(v.revision)&&v.revision===payload.expectedRevision+1&&
+  exact(d,'recipientId,shopId,sourceMessage,suppressMenu')&&integer(d.shopId)&&d.shopId>=100&&d.recipientId===payload.command.recipientId&&
+  d.sourceMessage==='wis送信しました。'&&d.suppressMenu===true?
+  {kind:'ok',revision:v.revision,details:{shopId:d.shopId,recipientId:d.recipientId,suppressMenu:true}}:uncertain();
+}
 const success=(path,v,payload)=>{
+ if(path==='wis/form')return wisFormView(v);
+ if(path==='wis/send')return wisSendReceipt(v,payload);
  if(path==='discard'||path==='showcase')return warehouseReceipt(path,v,payload);
  if(['buy','gift','use'].includes(path))return commerceReceipt(path,v,payload);
  if(path==='sweep')return sweepReceipt(v);
@@ -510,6 +530,8 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    },
    status:()=>request('status'),
    commerce:()=>request('commerce'),
+   wisForm:()=>request('wis/form'),
+   wisSend:({expectedRevision,recipientId,message})=>request('wis/send',{expectedRevision,command:{kind:'send-wis',recipientId,message}}),
    login:({ownerName,password})=>request('login',{ownerName,password}),
    register:({expectedRevision,ownerName,shopName,icon,password,confirmation})=>
      request('register',{expectedRevision,ownerName,shopName,icon,password,confirmation}),

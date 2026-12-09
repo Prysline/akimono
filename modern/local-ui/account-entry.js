@@ -10,6 +10,7 @@ const login=$('account-login'),registration=$('account-register'),password=$('ac
 const sweep=$('account-sweep');
 let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 let recoveryNeeded=false;
+let wisView=null,wisSent=false;
 const notice=(message,quiet=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';};
 function requestAccountRecovery(){recoveryNeeded=true;const b=$('account-refresh');if(b)b.hidden=false;}
 function clearSecrets(){
@@ -20,7 +21,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -67,7 +68,7 @@ function selectGuestPage(page){
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
 function paintAccountNavigation(){
  const menu=$('account-menu'),sub=$('account-submenu');if(!menu||!sub)return;
- menu.hidden=sub.hidden=mode==='unknown'||(approvedScene&&mode==='guest');
+ menu.hidden=sub.hidden=mode==='unknown'||(approvedScene&&mode==='guest')||wisSent;
  for(const button of menu.querySelectorAll('[data-account-group]')){
   const selected=button.dataset.accountGroup===accountGroup;
   button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-expanded',String(selected));button.setAttribute('aria-controls','account-submenu');button.disabled=pending;
@@ -139,6 +140,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  const guide=$('account-guest-register')?.querySelector('[data-account-guide-raster]');if(guide)guide.src='/assets/image/kao/kaoguide.png';
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
+ const wisHelp=$('account-wis-content')?.querySelector('[data-wis-help]');if(wisHelp)wisHelp.src='/assets/image/kao/kaohelp.png';
  $('account-shop-art').hidden=false;
  if(mode==='owner'&&sceneCommerce){ownerView(sceneCommerce.shop,sceneCommerce.sweep,sceneCommerce.ownerClock,sceneCommerce);renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);renderWarehouseRows(sceneCommerce,$('account-warehouse-rows'),sceneCommerce.showcase?.rows??[]);const shelves=$('account-shelves-rows');if(shelves&&sceneCommerce.showcase){shelves.replaceChildren();renderAccountShelves(shelves,sceneCommerce,true);}const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
  paint();
@@ -238,7 +240,8 @@ function renderAccountScene(commerce){
 function paint(){
  $('account-guest').hidden=mode!=='guest';
  $('account-owner').hidden=mode!=='owner';
- if($('account-owner-header'))$('account-owner-header').hidden=mode!=='owner';
+ if($('account-owner-header'))$('account-owner-header').hidden=mode!=='owner'||wisSent;
+ paintWis();
  for(const f of [login,registration])for(const input of f.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='guest';
  for(const input of password.querySelectorAll('input,button'))input.disabled=pending||mode!=='owner';
  for(const input of sweep.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner'||sweepOffer?.canSweep!==true;
@@ -1243,6 +1246,7 @@ function ownerView(shop,offer,clock,commerce){
  }
 }
 function hideOwner(){
+ wisView=null;wisSent=false;const wf=$('account-wis-form');if(wf){wf.elements.to.replaceChildren();wf.elements.msg.value='';}
  clearAccountItemPage();renderAccountIdentityArtwork(null);
  shopEventRequest++;shopEventKey=null;const shopEvents=$('account-shop-events');if(shopEvents){shopEvents.hidden=true;shopEvents.replaceChildren();}
  for(const id of ['account-shop-rank','account-shop-popularity','account-shop-garbage']){const el=$(id);if(el){el.textContent='';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=true;}}
@@ -1269,7 +1273,7 @@ async function refresh(message=''){
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  const commerce=await api.commerce();
- if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market'].includes(previousPage)?previousPage:'shop';accountGroup=previousOwner===commerce.shop.id&&accountGroup===null?null:accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock,commerce);renderCommerce(commerce);renderWarehouseCommerce(commerce);}
+ if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market','wis'].includes(previousPage)?previousPage:'shop';accountGroup=previousOwner===commerce.shop.id&&accountGroup===null?null:accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock,commerce);renderCommerce(commerce);renderWarehouseCommerce(commerce);await readWisForm(commerce);}
  else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){
   // The native main/commerce entry can commit a source Turn before denying
   // a guest. Use a subsequent read-only status, never the pre-Turn revision.
@@ -1301,6 +1305,7 @@ async function mutate(call,label){
  }
  const committedOwner=ownerId;
  await refresh(label+'已由伺服器確認。'+(label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
+ if(label==='密語'&&result.details?.suppressMenu===true&&mode==='owner'&&ownerId===committedOwner){selectOwnerPage('wis');wisSent=true;paint();}
  if(label==='進貨'&&result.details&&mode==='owner'&&ownerId===committedOwner)showAccountMarketReceipt(result);
  if(label==='使用'&&result.useResultStatus){
   const panel=$('account-use-result');
@@ -1316,6 +1321,35 @@ async function mutate(call,label){
   }else notice($('account-notice').textContent+' 本次交易已提交；原版結果未能呈現，請勿重送。');
  }
 }
+// WIS form read is not the source menu boundary: it never consumes mail.
+function validWisView(){return mode==='owner'&&currentCommerce(sceneCommerce)&&wisView?.kind==='ok'&&wisView.revision===revision&&wisView.shopId===ownerId;}
+function paintWis(){
+ const open=$('account-wis-open'),form=$('account-wis-form');if(!open||!form)return;
+ const available=validWisView();open.disabled=pending||!available||wisSent;
+ $('account-wis-content').hidden=!available||wisSent;
+ $('account-wis-result').hidden=!wisSent;
+ for(const control of form.querySelectorAll('input,select,button'))control.disabled=pending||!available||wisSent;
+ $('account-wis-return').disabled=pending;
+}
+async function readWisForm(commerce){
+ if(!$('account-wis-form'))return;
+ const v=await api.wisForm();if(!currentCommerce(commerce))return;
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId)return;
+ wisView=v;const select=$('account-wis-form').elements.to;select.replaceChildren();
+ for(const o of v.recipientOptions){const option=element('option',o.value===-1?'－－對象選擇－－':o.label);option.value=String(o.value);select.append(option);}
+}
+$('account-wis-open')?.addEventListener('click',()=>{if(validWisView()&&!pending&&!wisSent)selectOwnerPage('wis');});
+$('account-wis-return')?.addEventListener('click',()=>{if(mode==='owner'&&!pending){wisSent=false;paint();}});
+$('account-wis-form')?.addEventListener('submit',e=>{
+ e.preventDefault();if(pending||wisSent||!validWisView())return;
+ const form=e.currentTarget,recipientId=Number(form.elements.to.value),message=form.elements.msg.value;
+ if(recipientId<100||!wisView.recipientOptions.some(o=>o.value===recipientId)){notice('請選擇對象。');return;}
+ // The source Query normalization and length rule are checked by the server.
+ // No client-side rewrite, truncation or local mailbox is introduced.
+ if(!message){notice('請輸入訊息。');return;}
+ const expectedRevision=revision;
+ void exclusive(()=>mutate(()=>api.wisSend({expectedRevision,recipientId,message}),'密語'));
+});
 login.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='guest'||pending)return;
  const data={ownerName:login.elements.ownerName.value,password:login.elements.password.value};

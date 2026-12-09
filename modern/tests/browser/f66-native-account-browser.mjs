@@ -506,6 +506,15 @@ try{
    if(state.sweep.garbageKg===0)assert.ok(advice.includes('沒有明顯的垃圾'));
    else{assert.ok(advice.includes(String(state.sweep.garbageKg)+' kg'));assert.ok(advice.includes(String(state.sweep.estimatedHours)+' 小時'));}
    await captureSelfPage(label);
+   // C178 regression: actual summary cell and text at mobile width.
+   const beforeViewport=page.viewportSize();
+   await page.setViewportSize({width:390,height:844});
+   const geometry=await page.locator('#account-status-time').evaluate(el=>{
+    const host=el.closest('.status-scroll'),r=el.getBoundingClientRect(),h=host.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el);
+    const text=range.getBoundingClientRect();return {inside:r.left>=h.left-1&&r.right<=h.right+1&&text.left>=h.left-1&&text.right<=h.right+1,scroll:host.scrollWidth<=host.clientWidth+1,text:el.textContent};
+   });
+   assert.equal(geometry.inside,true,JSON.stringify(geometry));assert.equal(geometry.scroll,true);assert.equal(geometry.text,state.ownerClock.label);
+   if(beforeViewport)await page.setViewportSize(beforeViewport);
    assert.equal(await status(origin),state.revision);assert.equal(posts.length,readOnlyPosts);
   };
   await inspectSweep('sweep-initial');

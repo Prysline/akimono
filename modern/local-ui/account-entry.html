@@ -25,7 +25,7 @@
 <span class="subgroup" data-account-subgroup="facility" hidden>
 <button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" disabled>［商會］</button><button type="button" disabled>［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" disabled>［住宅區］</button><button type="button" disabled>［教會］</button>
 </span>
-<span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅急便］</button><button type="button" disabled>［留言板］</button><button type="button" disabled>［密語］</button></span>
+<span class="subgroup" data-account-subgroup="social" hidden><button type="button" disabled>［郵局］</button><button type="button" disabled>［宅急便］</button><button type="button" disabled>［留言板］</button><button type="button" data-account-owner-target="account-wis-open">［密語］</button></span>
 <button id="account-submenu-close" type="button" aria-label="收合次選單" hidden>【×】</button>
 </nav>
 <div id="account-owner-header" hidden>
@@ -128,6 +128,15 @@
 <section id="account-owner-topic-panel" hidden aria-live="polite"></section></div>
 <div data-account-page="lord"><h3 class="section-title">● 領主邸</h3><button id="account-owner-lord-open" type="button" disabled>領主情報</button>
 <section id="account-owner-lord-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="wis"><h3 class="section-title">● 密語</h3><button id="account-wis-open" type="button" disabled>密語</button>
+<div id="account-wis-content" hidden>
+<div class="account-wis-help"><img width="48" height="48" alt="小幫手" data-wis-help><p><strong>小幫手</strong>：可以在這裡與其他人交談。<br>訊息內容請注意禮貌。</p></div>
+<form id="account-wis-form" method="post">
+<table><tbody><tr><th scope="row"><label for="account-wis-recipient">對象</label></th><td><select id="account-wis-recipient" name="to" disabled></select></td></tr>
+<tr><th scope="row"><label for="account-wis-message">内容</label></th><td><input id="account-wis-message" name="msg" type="text" size="60" disabled></td></tr>
+<tr><th scope="row">使用方法</th><td>・如果在對方收到密語之前發送了另一則訊息，則前一個訊息會消失。<br>・如果對方沒有上線，會對方上線後收到。<br>・請避免使用此功能進行聊天。</td></tr></tbody></table>
+<button type="submit" disabled>送出</button></form></div>
+<div id="account-wis-result" hidden aria-live="polite"><p>密語已送出。</p><button id="account-wis-return" type="button">返回密語</button></div></div>
 <div data-account-page="procedures"><h3 class="section-title">● 各種手續</h3>
 <div class="account-procedure-native"><h4>密碼修改</h4>
 <form id="account-password" method="post" class="inline-form">
