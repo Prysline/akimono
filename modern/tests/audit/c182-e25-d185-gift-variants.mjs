@@ -229,9 +229,19 @@ if(process.argv[2]==='--worker'){
   assert.equal((await owner(i,'/commerce')).status,401);assert.equal((await master(i,'/master')).status,401);
   const m=await master(i,'/master/login',creds(i));assert.equal(m.status,200);masterCookies[i]=m.cookie;
   assert.deepEqual((await master(i,'/shop/reconcile',a)).body,bindings[i]);
+  // D185 authenticated owner-login publishes an exact source-state-preserving command.
+  const loginBefore=await saved(a);
   const l=await owner(i,'/login',{ownerName:'owner'+i,password:'pw_'+i});assert.equal(l.status,200,JSON.stringify(l.body));ownerCookies[i]=l.cookie;
+  const loginAfter=await saved(a),loginRevision=loginBefore.latest.world.revision+1;
+  assert.deepEqual(l.body,{ok:true,code:'OWNER_LOGIN',revision:loginRevision});
+  assert.equal(loginAfter.latest.generation,loginBefore.latest.generation+1);
+  assert.deepEqual(loginAfter.latest.world,{...loginBefore.latest.world,revision:loginRevision});
+  assert.deepEqual(loginAfter.latest.proof.commands.at(-1),{kind:'owner-login',expectedRevision:loginRevision-1,shopId:100+i});
+  assert.deepEqual((await saved(b)).both,stableB.both);
  }
- assert.deepEqual((await saved(a)).latest.world,z);
+ const restored=await saved(a);
+ assert.equal(restored.latest.generation,post.latest.generation+3);
+ assert.deepEqual(restored.latest.world,{...z,revision:z.revision+3});
  const menu=await owner(1,'/wis/menu',{expectedRevision:(await schedule(a)).worldRevision});
  assert.equal(menu.status,200,JSON.stringify(menu.body));assert.deepEqual(menu.body.details,{shopId:101,mailboxPresent:true,display:{kind:'wis',sender:'owner0',text:'C182 pending through gift <木> &'}});
  const emptyBefore=await schedule(a),empty=await owner(1,'/wis/menu',{expectedRevision:emptyBefore.worldRevision});
