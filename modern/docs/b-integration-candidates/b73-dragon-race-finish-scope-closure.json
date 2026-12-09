@@ -1,0 +1,96 @@
+{
+  "sourceHead": "1c26df6d8545196f4cfcaf2f74139b4db959d82f",
+  "sourceTree": "aa228e19ad7b5b438390ecee98a8d28aff9e68e1",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-race-finish.mjs",
+      "sha": "ea70936b3453897f8f01b732b3899eabd0e41bd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime.cgi",
+      "sha": "2eccc7ccc5bc493596b51542509c0244795abdd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit2.cgi",
+      "sha": "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadc.cgi",
+      "sha": "f363bcdab6022581976b6b99dd5e095b51f5f238",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drlog.cgi",
+      "sha": "e60cda027c87de25585ee59bf64a4cb24b9d1476",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-race-finish-source.test.mjs",
+      "sha": "5448026ae66af0949ced0a9b519897f00d18ff15",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-dispatch-source.test.mjs",
+      "sha": "665a4dca487436d7d670fae46caee0459c1a5ba5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-log-rotation.mjs",
+      "sha": "80441e3ffcf434b047b3531f2088b4666af38c61",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-log-rotation-source.test.mjs",
+      "sha": "dd606de28eb1d81667cd03a0ddf42beea4cc02cc",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-race-finish-scope.mjs",
+      "sha": "3c000fcbd0807356f04b454053714fb39aed4276",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b73-dragon-race-finish-scope.test.mjs",
+      "sha": "2035a345f63ca89533aa68a1b15eee9bbf237195",
+      "mode": "100644"
+    }
+  ]
+}
