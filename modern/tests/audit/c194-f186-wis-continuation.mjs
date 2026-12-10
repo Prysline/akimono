@@ -32,9 +32,9 @@ const snapshot=async dir=>{
  const rec=bytes.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0];
  return {bytes,generation:rec.generation,world:JSON.parse(rec.world)};
 };
-function client(origin,cookie=''){
+function client(origin,cookie='',userAgent='C194 ordinary HTTP'){
  return {get cookie(){return cookie;},async call(path,body){
-  const r=await fetch(origin+'/api/account/'+path,{method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{origin,'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)});
+  const r=await fetch(origin+'/api/account/'+path,{method:body===undefined?'GET':'POST',headers:{'user-agent':userAgent,...(cookie?{cookie}:{}),...(body===undefined?{}:{origin,'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)});
   const json=await r.json(),issued=r.headers.get('set-cookie');
   if(issued?.startsWith('akimono_owner=')&&!issued.includes('Max-Age=0'))cookie=issued.split(';')[0];
   return {status:r.status,json};
@@ -83,8 +83,11 @@ test('C194 controlled managed V3 source WIS overwrite, reopen, actor-scoped cons
   const r=await h.registerPlatformOwner({context,intent:{...scope,accountId:'account-owner-'+i,settingsVersionId:'standard-street-source-v1',operationId:'22222222-2222-4222-8222-22222222222'+i},request:{client:{ip:'192.0.2.'+(10+i),userAgent:'controlled trusted supervisor',mobile:false}},body:{expectedRevision:schedule().worldRevision,...creds(i),shopName:'source shop '+i,icon:3,confirmation:creds(i).password}});
   assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.receipt.shopId,100+i);
  }
- let a=client(h.origin),b=client(h.origin);
- await ok(a,'login',creds(0));await ok(b,'login',creds(1));
+ let a=client(h.origin,'','C194 controlled owner 0'),b=client(h.origin,'','C194 controlled owner 1');
+ await ok(a,'login',creds(0));
+ const overlap=await unchanged(dir,()=>client(h.origin,'','C194 controlled owner 0').call('login',creds(1)));assert.equal(overlap.status,401);assert.equal(overlap.json.code,'OWNER_LOGIN_DENIED');
+ console.log('C194_OVERLAP '+JSON.stringify({status:overlap.status,code:overlap.json.code}));
+ await ok(b,'login',creds(1));
  const start=await snapshot(dir),name='101-wis.cgi',mail=s=>s.world.period.disk.subdata?.[name];
  assert.equal(mail(start),undefined);
  async function send(message){
@@ -100,8 +103,8 @@ test('C194 controlled managed V3 source WIS overwrite, reopen, actor-scoped cons
  assert.equal(emptyA.code,'WIS_EMPTY');assert.equal(emptyA.details.shopId,100);
  await h.close();h=null;h=await startManagedReservedAccountServerV3(settings);
  assert.deepEqual((await snapshot(dir)).bytes,second.bytes);
- b=client(h.origin,oldCookie);assert.equal((await unchanged(dir,()=>b.call('commerce'))).status,401);
- b=client(h.origin);await ok(b,'login',creds(1));const reopened=await snapshot(dir);
+ b=client(h.origin,oldCookie,'C194 controlled owner 1');assert.equal((await unchanged(dir,()=>b.call('commerce'))).status,401);
+ b=client(h.origin,'','C194 controlled owner 1');await ok(b,'login',creds(1));const reopened=await snapshot(dir);
  assert.deepEqual(mail(reopened),mail(second));
  await unchanged(dir,()=>ok(b,'commerce'));await unchanged(dir,()=>ok(b,'wis/form'));
  const stale=await unchanged(dir,()=>b.call('wis/menu',{expectedRevision:reopened.world.revision-1}));
@@ -113,7 +116,7 @@ test('C194 controlled managed V3 source WIS overwrite, reopen, actor-scoped cons
  assert.equal(empty.code,'WIS_EMPTY');assert.deepEqual(empty.details,{shopId:101,mailboxPresent:false,display:null});
  await h.close();h=null;h=await startManagedReservedAccountServerV3(settings);
  assert.deepEqual((await snapshot(dir)).bytes,consumed.bytes);
- b=client(h.origin);await ok(b,'login',creds(1));const final=await snapshot(dir);assert.equal(mail(final),undefined);
+ b=client(h.origin,'','C194 controlled owner 1');await ok(b,'login',creds(1));const final=await snapshot(dir);assert.equal(mail(final),undefined);
  const afterReopen=await unchanged(dir,()=>ok(b,'wis/menu',{expectedRevision:final.world.revision}));assert.equal(afterReopen.code,'WIS_EMPTY');
  console.log('C194_MANAGED '+JSON.stringify({startRevision:start.world.revision,firstRevision:first.world.revision,overwriteRevision:second.world.revision,reopenedRevision:reopened.world.revision,consumedRevision:consumed.world.revision,finalRevision:final.world.revision,startGeneration:start.generation,finalGeneration:final.generation,overwrite:true,actorScoped:true,staleRefused:true,reopenCount:2,oneTimeConsume:true,managedV3:true,ordinaryPlayerAcceptance:false,actualProcessRestart:false}));
 });
