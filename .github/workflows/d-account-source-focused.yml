@@ -1334,3 +1334,52 @@ jobs:
           for summary in '# tests 6' '# pass 6' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d192.tap")" = 1
           done
+
+  d193-common-box-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved predecessor tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/d191-common-box-publication.test.mjs)" = "7ce166c657655b81f87971889a6a871bd6268472"
+          test "$(git hash-object modern/tests/d192-common-box-anchor.test.mjs)" = "eccec5300ef7a6e097feee445b76d5acf0efcb8d"
+      - name: Controlled offline recovery without transaction resend
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d193-common-box-recovery.test.mjs | tee "$RUNNER_TEMP/d193.tap"
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193.tap")" = 1
+          done
+
+  d193-p3-forge66-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and unchanged genuine player test
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/p3-v2-high-forge-66.test.mjs)" = "ae6f58c0a212c544504128d6c9c5172b6d8ea932"
+          test "$(git hash-object modern/tests/support/p3-high-forge.mjs)" = "187b03899bd092dfa2935d13a81dedf10d103c87"
+          test "$(git hash-object modern/tests/support/p3-genuine-v2-player.mjs)" = "eb5bdac75042b1325971673a0128f6a7022eaec7"
+      - name: Original genuine player diagnostic without altered budget
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/p3-v2-high-forge-66.test.mjs | tee "$RUNNER_TEMP/d193-p3.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193-p3.tap")" = 1
+          done

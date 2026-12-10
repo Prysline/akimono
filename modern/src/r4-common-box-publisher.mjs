@@ -38,7 +38,7 @@ function writeNew(p,bytes,mtime){
 }
 const bodyKeys=['schema','namespace','version','parent','box','operation'];
 const opKeys=['world','actor','sourceStreetCode','directory','body','localeTitle'];
-export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false,anchor=null}={}){
+export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false,anchor=null,recovery=null}={}){
  if(typeof location!=='string'||!path.isAbsolute(location)||!text(namespace)||namespace.length>128||
     !(key instanceof Uint8Array)||key.byteLength!==32||typeof readContext!=='function'||typeof localize!=='function'||typeof createFresh!=='boolean')fail('trusted construction required');
  // The optional anchor is a trusted external monotonic CAS provider, not
@@ -46,6 +46,10 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
  // the provider on reopen cannot downgrade their verification.
  if(anchor!==null&&(!exact(anchor,['read','advance'])||typeof anchor.read!=='function'||typeof anchor.advance!=='function'))fail('trusted common anchor contract');
  const anchorRead=anchor===null?null:anchor.read.bind(anchor),anchorAdvance=anchor===null?null:anchor.advance.bind(anchor);
+ if(recovery!==null&&(!anchorRead||createFresh||!exact(recovery,['expectedVersion','expectedDigest','assertExclusive'])||
+    !nat(recovery.expectedVersion)||recovery.expectedVersion>maxVersion||!hex(recovery.expectedDigest)||
+    typeof recovery.assertExclusive!=='function'))fail('trusted offline recovery contract');
+ const recoveryRequest=recovery===null?null:Object.freeze({...recovery});
  const schema=anchor===null?legacySchema:anchoredSchema;
  const point=a=>a===null?null:{namespace,version:a.version,digest:a.digest};
  function readAnchor(){
@@ -64,6 +68,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   checkAnchor(next);
  }
  const root=path.resolve(location),gens=path.join(root,'generations'),lock=path.join(root,'common.lock'),pointer=path.join(root,'current.json');
+ const journal=path.join(lock,'pending.json');
  const secret=Buffer.from(key),review=reviewVersionedPostal(sources);
  const mac=(domain,v)=>createHmac('sha256',secret).update(JSON.stringify([domain,v])).digest('hex');
  function sign(domain,value){return {value,mac:mac(domain,value)};}
@@ -158,8 +163,20 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   }finally{if(exists(tmp))fs.rmSync(tmp,{recursive:true,force:true})}
   return readGeneration(digest);
  }
+ function writePending(prior,a){
+  // Signed intent is durable before the pointer moves. Only the original
+  // writer, under common.lock, may record this already staged transition.
+  const value={schema,namespace,prior:point(prior),next:point(a)};
+  writeNew(journal,JSON.stringify(sign('pending',value)));syncDir(lock);
+ }
+ function clearPending(){fs.unlinkSync(journal);syncDir(lock);}
  function publish(a,mark,prior=null){
   checkAnchor(prior);
+  if(anchorRead){
+   // From here an interrupted intent must be retained, even if the pointer
+   // has not yet moved. Do not silently discard ambiguous preparation.
+   mark();writePending(prior,a);
+  }
   const tmp=path.join(root,'.pointer-'+randomUUID());
   try{
    writeNew(tmp,JSON.stringify(sign('pointer',{schema,namespace,version:a.version,digest:a.digest})));
@@ -169,6 +186,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
    // anchor advances and is read back. Any uncertainty retains common.lock.
    // No fallback to an older signed pointer and no automatic re-send.
    advanceAnchor(prior,a);
+   if(anchorRead)clearPending();
   }finally{if(exists(tmp))fs.unlinkSync(tmp)}
  }
  function prepare(prior,body,phase){
@@ -217,6 +235,40 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
    return commit(current,confirmed,mark);
   });
  }
+ function recoverPublished(){
+  // Offline maintenance only: caller must exclude ALL ordinary writers and
+  // any other maintenance process for the complete synchronous operation.
+  // A callback is a trusted boundary, not a lock or proof of exclusion.
+  const guard=()=>{if(recoveryRequest.assertExclusive({namespace,directory:root})!==true)fail('RECOVERY_EXCLUSIVE_REQUIRED');};
+  guard();checkRoot();directory(lock);
+  if(!isDeepStrictEqual(fs.readdirSync(lock),['pending.json']))fail('RECOVERY_PENDING_REQUIRED');
+  const intent=verify('pending',readJson(journal));
+  if(!exact(intent,['schema','namespace','prior','next'])||intent.schema!==schema||intent.namespace!==namespace)fail('RECOVERY_INTENT_SCOPE');
+  const next=readLocked();
+  // Never promote a merely staged generation, never repair a rolled-back
+  // pointer, never guess from directory enumeration. Full source replay has
+  // already validated the exact current generation and its ancestors.
+  if(next.version!==recoveryRequest.expectedVersion||next.digest!==recoveryRequest.expectedDigest||
+     !isDeepStrictEqual(intent.next,point(next)))fail('RECOVERY_CURRENT_MISMATCH');
+  const prior=next.version===0?null:readGeneration(next.record.parent);
+  if(!isDeepStrictEqual(intent.prior,point(prior))||(prior!==null&&prior.version+1!==next.version))fail('RECOVERY_PRIOR_MISMATCH');
+  const actual=readAnchor(),already=isDeepStrictEqual(actual,point(next));
+  if(!already&&!isDeepStrictEqual(actual,point(prior)))fail('RECOVERY_ANCHOR_MISMATCH');
+  // Re-establish durability of the existing pointer and intent before
+  // touching the independent anchor. No game command is replayed as IO,
+  // no new generation or transaction receipt is constructed.
+  syncDir(lock);syncDir(root);guard();
+  if(!already)advanceAnchor(prior,next);else checkAnchor(next);
+  guard();const verified=readLocked();
+  if(verified.digest!==next.digest)fail('RECOVERY_CURRENT_MISMATCH');
+  checkAnchor(verified);
+  // Failure after clearing the journal can leave an empty lock: that
+  // situation deliberately remains outside this narrow recovery contract.
+  clearPending();fs.rmdirSync(lock);syncDir(root);
+  return Object.freeze({namespace,version:next.version,digest:next.digest,anchorAdvanced:!already,
+    recovered:true,transactionReceipt:false});
+ }
+ if(recoveryRequest!==null)return recoverPublished();
  if(createFresh){
   // Explicit fresh root, never infer absence from missing/corrupt current.
   checkAnchor(null); // Never adopt or reset an existing external namespace.
