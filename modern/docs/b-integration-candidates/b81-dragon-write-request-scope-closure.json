@@ -226,8 +226,9 @@
     },
     {
       "path": "modern/tests/b81-dragon-write-request-scope.test.mjs",
-      "sha": "6bcd07dfaca34dab865649c3cd344a35d9e72d4f",
+      "sha": "26c1a4bedd0a0ee9071c2e85262742b878b300cb",
       "mode": "100644"
     }
-  ]
+  ],
+  "fixtureCorrection": "B81 initial raw run 48568565869/job149230001322: 40/41, new stable enlargement fixture too early. Correct eligible positive fixture; preserve explicit too-early refusal. Race registration positive fixture uses no prior prize for unwon source branch. No product change."
 }

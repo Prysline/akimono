@@ -39,14 +39,14 @@ function fixture(kind){
   family='facility';mode=kind==='ranch-new'?'rcedit':kind==='jockey-new'?'jkedit':'stedit';
   const file=kind==='ranch-new'?'dra-rc':kind==='jockey-new'?'dra-jk':'dra-st';
   files={...paid(),...logs(),[file]:absent()};
-  if(kind==='stable-large'){command.lar=0;files[file]=present(stable({town:'alpha'}));}
+  if(kind==='stable-large'){command.lar=0;files[file]=present(stable({town:'alpha',tr:0,con:0,sr:0}));}
   else command.name='abcdef';
   if(kind==='stable-new'){command.emp=5;draws=[0,.5,.99];}
   if(kind==='jockey-new')draws=[.5,.5];break;
  }
  case 'dragon-new':family='purchase';mode='dredit';Object.assign(command,{name:'競技龍名稱測試',fm:1,dist:2});files={...paid(),'dra-rc':present(ranch),'dra-dr':absent()};draws=Array(10).fill(.2);break;
  case 'ent':family='entry';mode='dredit';Object.assign(command,{dr:1,ent:7});files={'dra-dr':present(dragon()),'dra-st':present(stable())};break;
- case 'torace':family='entry';mode='dredit';Object.assign(command,{dr:1,rcode:1,jock:0,str:1});files={'dra-dr':present(dragon()),'dra-st':present(stable()),'dra-rc':present(ranch),'dra-rd1':absent()};break;
+ case 'torace':family='entry';mode='dredit';Object.assign(command,{dr:1,rcode:1,jock:0,str:1});files={'dra-dr':present(dragon({prize:0})),'dra-st':present(stable()),'dra-rc':present(ranch),'dra-rd1':absent()};break;
  case 'retire':family='parent';mode='predit';Object.assign(command,{dr:1,check:'retire'});files={'dra-dr':present(dragon()),'dra-pr':present(parent(2)+parent(1)),...logs()};draws=[.5];break;
  case 'preg':family='parent';mode='predit';Object.assign(command,{dr:1,pr:2,name:'新生競技龍名稱'});files={'dra-dr':absent(),'dra-pr':present(parent(2)+parent(1))};draws=Array(10).fill(.5);break;
  }
@@ -84,6 +84,8 @@ test('B81 preserves unknown denial, stale common/actor rejection and source revi
  assert.throws(()=>reviewScopedDragonWriteRequest({...sources,parent:{...sources.parent,handler:sources.parent.handler+'\n'}}),/source drift/);
 });
 test('B81 keeps deferred payment and retirement draw boundary without performing effects',()=>{
+ const early=fixture('stable-large');early.common.files['dra-st']=present(stable({town:'alpha'}));
+ assert.throws(()=>materializeScopedDragonWriteRequest(early),/too early to enlarge/);
  const p=materializeScopedDragonWriteRequest(fixture('dragon-new'));
  assert.equal(p.operations[0].kind,'append-live');assert.equal(p.operations[0].openFailure,'source-continues-without-append');
  assert.equal(p.operations[0].file,'drapay-alpha');assert.equal(p.operations.at(-1).kind,'common-commit');
