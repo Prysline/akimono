@@ -1,0 +1,52 @@
+name: B81 dragon write request exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b81-dragon-write-request-scope.yml'
+      - 'modern/src/b-dragon-write-request-scope.mjs'
+      - 'modern/tests/b81-dragon-write-request-scope.test.mjs'
+      - 'modern/docs/b-integration-candidates/b81-dragon-write-request-scope-closure.json'
+      - 'modern/src/b-account-dragon-*-scope.mjs'
+      - 'modern/src/original-r4-dragon-*.mjs'
+      - 'modern/tests/b*-account-dragon-*-scope.test.mjs'
+      - 'modern/tests/r4-dragon-*-source.test.mjs'
+permissions:
+  contents: read
+jobs:
+  source-write:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b81-dragon-write-request-scope-closure.json','utf8'));
+          if(m.files.length!==45||new Set(m.files.map(x=>x.path)).size!==45)throw Error('pin count');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original source and all four effect adapters
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-dragon-ranch-producer-source.test.mjs tests/r4-dragon-facility-producer-source.test.mjs tests/r4-dragon-log-rotation-source.test.mjs tests/r4-dragon-write-dispatch-source.test.mjs tests/b64-account-dragon-facility-scope.test.mjs tests/r4-dragon-purchase-source.test.mjs tests/b66-account-dragon-purchase-scope.test.mjs tests/r4-dragon-entry-source.test.mjs tests/b67-account-dragon-entry-scope.test.mjs tests/r4-dragon-parent-source.test.mjs tests/b68-account-dragon-parent-scope.test.mjs tests/b81-dragon-write-request-scope.test.mjs | tee "$RUNNER_TEMP/b81.tap"
+          for summary in '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b81.tap")" = 1
+          done
+          test "$(grep -Ec '^ok [0-9]+ - B81 ' "$RUNNER_TEMP/b81.tap")" = 4
