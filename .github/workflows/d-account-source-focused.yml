@@ -1383,3 +1383,28 @@ jobs:
           for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193-p3.tap")" = 1
           done
+
+  d194-identity-bound-common-box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and PR30 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = "5e416be7df5fcc765a9293962fd444cfa24a347b"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "8d032418e7aac67c5c1f004042460e69e0e0bcdf"
+      - name: Controlled identity-bound physical common publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d194-identity-bound-common-box.test.mjs | tee "$RUNNER_TEMP/d194.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d194.tap")" = 1
+          done
