@@ -346,7 +346,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify F tree and selected E3.7.14 closure
+      - name: Verify F tree and selected E3.7.14 closure with exact E30 successor
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -362,8 +362,11 @@ jobs:
           test "$(git hash-object modern/src/platform/owner-scope.mjs)" = a017a13a5cdd3f28b2b1e8a388a5ec87a3375484
           test "$(git hash-object modern/src/platform/platform-http.mjs)" = dcd75dc53a3f7a54c1d02a0ecb62a1e87b562cc3
           test "$(git hash-object modern/src/platform/platform-service.mjs)" = 265832ef36e7465912b61235949e090c80cc13db
-          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = e4679f56c7babc3f9c0221af651f968550975e67
-          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = 1a447fd34cb0be4b4fac3b2dd42a5727f7133077
+          # Historical F128/E3.7.14 pin: e4679f56c7babc3f9c0221af651f968550975e67; F182 exact E30 successor.
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          # Historical test pin: 1a447fd34cb0be4b4fac3b2dd42a5727f7133077; exact E30 adds two cases.
+          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = 5e416be7df5fcc765a9293962fd444cfa24a347b
+          test "$(git hash-object modern/docs/f182-e30-source-identity-intake.md)" = bd356ac088c05f747a39c71ab7f404c347df1cd3
           test "$(git hash-object modern/tests/platform/e-master-platform-integration.mjs)" = cbbaed0d85d777b1b81f71419b2c740faf06f265
           test "$(git hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
           test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 85ac25b13e4debe5f70e76edbbfa9c75415fe2c1
@@ -380,11 +383,11 @@ jobs:
           test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = a46f7490ccf14543b5ae40cc1cbb6b2c8d63f1f7
           node --version
           perl -v
-      - name: E3.7.14 exact unit, F native managed V2 and master integration
+      - name: Exact E30 successor unit, F native managed V2 and master integration
         run: |
           set -euo pipefail
           node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"
-          for line in '# tests 79' '# pass 79' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
+          for line in '# tests 81' '# pass 81' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
           node --test modern/tests/platform/e-managed-v2-time.mjs | tee "$RUNNER_TEMP/f128-platform-native.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-native.log"; done
           node --test modern/tests/platform/e-master-platform-integration.mjs | tee "$RUNNER_TEMP/f133-platform-master.log"

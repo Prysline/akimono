@@ -106,8 +106,17 @@ export function createSourceStreetIdentityReader({bindings=[],otherDirs=[],readA
   const streets=otherDir.map(code=>{
    const id=codes.get(code);
    if(!id)fail('SOURCE_STREET_BINDING_UNAVAILABLE');
-   return read({operatingStreetId:id});
+   // Use the same initial identity for source and its directory member.
+   return id===local.operatingStreetId?local:read({operatingStreetId:id});
   });
+  // A changing durable catalog must not produce a mixed identity observation.
+  // Re-read every member, fail closed on observed drift, never retry or
+  // substitute another active street. This is not an atomic/global snapshot.
+  for(const member of streets){
+   const current=read({operatingStreetId:member.operatingStreetId});
+   if(Object.keys(member).some(key=>current[key]!==member[key]))
+    fail('SOURCE_STREET_BINDING_CONFLICT');
+  }
   // Identity metadata only: D must authenticate all file bytes/mtime/absence
   // and revalidate this topology under its global publication authority.
   return Object.freeze({source:local,otherDir,streets:Object.freeze(streets),committable:false});

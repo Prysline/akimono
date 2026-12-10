@@ -362,3 +362,6 @@ F179 CI still queued on intake; no positive result inferred. Original approved w
 
 ## F181｜回歸閉包修復與交付優先校正
 F179 exact 1956/1959，F180 exact 1957/1961（fail3/skip1），相同 F51/F55/F63 renderer harness missing allowsCommerceMutation；保留歷史原始證據。F181 接入實際 helper/currentCommerce 及 same-response/revision/connected fixture，保留原有原版與回歸斷言並補未審旗標／舊 view 拒絕；只改測試及現行玩家指引、合併責任，無 runtime/原版/遷移變更。F180 WIS 2/2、多人 client 2/2、Perl 88/2829、native HTTP3/3+F81 1/1 原始核證；不是 WIS menu/LoginMember 或真人驗收。F181 CI 尚待核證，成熟正式閉包優先，不直接合併歷史 PR。
+
+## F182｜E30 成熟來源身分一致性選收
+Exact E30 source/test blobs selected from verified E29-compatible predecessor; see [F182 intake](f182-e30-source-identity-intake.md). Reuse initial local identity, confirm every OtherDir member, reject observed drift/disappearance, no retry or substitute. Current F unit count 79→81; existing native V2/master and fixed D173 overlay assertions retained, source pins advanced only for this explicit successor, historical results and migration pins unchanged. No global CAS or formal platform activation. Standalone source closure is independent of full player assembly; formal delivery only via normal PR and necessary CI.

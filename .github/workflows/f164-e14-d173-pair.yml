@@ -44,10 +44,11 @@ jobs:
           test "$(git -C e-candidate hash-object modern/src/platform/platform-service.mjs)" = 265832ef36e7465912b61235949e090c80cc13db
           test "$(git -C e-candidate hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
           test "$(git -C e-candidate hash-object modern/src/platform/reserved-street-initializer.mjs)" = 85ac25b13e4debe5f70e76edbbfa9c75415fe2c1
-          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = e4679f56c7babc3f9c0221af651f968550975e67
+          # Historical E14 overlay source pin: e4679f56c7babc3f9c0221af651f968550975e67; current F exact E30 successor.
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
           test "$(git -C e-candidate hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
           test "$(git -C e-candidate hash-object modern/tests/platform/e-managed-v3-process.mjs)" = 6b14c6822bf041eeb063e2f18b7a3e7806c4173e
-          echo 'HISTORICAL D173 OVERLAY ONLY; not native F V3 or formal player acceptance'
+          echo 'HISTORICAL D173 CORE OVERLAY WITH F182 E30 SOURCE SUCCESSOR; not native F V3 or formal player acceptance'
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
           cp -a e-candidate/modern/src/platform d-core/modern/src/
