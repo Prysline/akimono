@@ -1,6 +1,34 @@
 # 《商人物語》標準街 — 現代化移植工作區
 
-## 2026-11-27｜新版 runtime 環境前置檢查（D 整合候選）
+## 現行玩家啟動指引（F180 候選，非公開發布）
+
+現行玩家帳號入口是 `dev:account`；下文 `dev:local` 是歷史單店來源／差分比較入口，不是現行帳號或多人平台。先核對目前 checkout 是否含 `dev:account`（正式基線尚未收錄本 F 候選），使用完整 repository、Node.js 22+ 與原生 Perl，並確認環境檢查通過。以下為本候選程式的 CLI 契約，不代表已完成全功能、真人驗收或正式發布。
+
+在 Bash（Linux／macOS／適用的 Windows Bash）中，首次啟動：
+
+```sh
+cd modern
+npm run check:env
+export AKIMONO_SAVE_DIR="$(mktemp -d)"
+printf '請保存此私人存檔目錄：%s\n' "$AKIMONO_SAVE_DIR"
+export AKIMONO_PORT=4173
+npm run dev:account
+```
+
+開啟終端輸出的 `AKIMONO_ACCOUNT_READY` loopback 網址。在街道首頁登記店主、登入，透過已開放的真倉庫／市場／USE／陳列等功能經營。成功交易由帳號伺服器提交至已簽署的雙世代存檔；不要使用歷史入口的 reset 或另造存檔。使用 Ctrl+C 正常停止，下一次於**相同 checkout、Node/Perl 環境、review flags 及相同私人目錄**重啟：
+
+```sh
+cd modern
+export AKIMONO_SAVE_DIR="/首次保存的絕對路徑"
+export AKIMONO_PORT=4173
+npm run dev:account
+```
+
+上述路徑是佔位符，必須替換成第一次列出的實際目錄。登入原店主續玩；不要再執行 mktemp 或將舊版／正式資料直接交給不同 runtime。備份完整目錄（含簽署資料及雙世代），不修改 key、proof、遷移 pin；相容性拒絕時保留原件並使用相容原版 runtime，不繞過拒絕。埠衝突可設 0 並讀實際輸出。預設 CLI 僅 loopback、單店帳號入口，不等於 E 主帳號選街或受控 managed V3 多店。OWNER_INFORMATION、USE_RESULT、CAREER_CHANGE 的既有 review flags 預設不啟用，只有已審模式才個別啟用，重啟保持一致。不得啟用 fixture RNG、legacy memory-only 或關閉 reviewed normal time。多人平台的正式玩家組裝仍待完成。
+
+交付狀態以 [F 九層交付清冊](docs/f116-unified-playable-delivery.md) 和 [PR #28 最新保存](https://github.com/Prysline/akimono/pull/28) 為準。F 唯一成熟版本正式程式正常 PR 合併責任，不等於公開部署；歷史紅燈與獨立驗收仍保留。
+
+## 2026-11-27｜歷史 runtime 環境前置檢查（D 整合候選；非現行玩家入口）
 
 **Node.js 22+ 與原生 Perl 都是目前本機新版的執行需求。** 即使不跑 Oracle，checkpoint 指紋與 EVENT hash/replay 仍須 Perl；不需要部署原 CGI server。Windows 建議由 [Strawberry Perl](https://strawberryperl.com/) 安裝，重新開啟 PowerShell，確認 Get-Command perl -All、where.exe perl、perl -v；Linux Debian/Ubuntu 可安裝 perl、git，使用 Node 22+。
 

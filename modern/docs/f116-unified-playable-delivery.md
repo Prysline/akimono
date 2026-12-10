@@ -1,8 +1,10 @@
 # F116 統一可玩版本交付清冊（2026-12-04 UTC+8）
 
-依 P 最新管理方向：F 為唯一完整遊戲組裝及交付窗，D 保留唯一 GameCore、交易、身分、時間、保存及正式後端權威，E 保留唯一主帳號與多街平台權威。D 不必收回全部 F 前端或素材。F 無其他分支寫入及正式發布合併權。
+依 P 最新管理方向：F 為唯一完整遊戲組裝及交付窗，D 保留唯一 GameCore、交易、身分、時間、保存及正式後端權威，E 保留唯一主帳號與多街平台權威。D 不必收回全部 F 前端或素材。歷史 F116 當時無正式合併權；2026-12-05 使用者正式裁定（02－akimono－專屬工程契約 §0）已精確取代此限制：F 為唯一完整遊戲最終組裝及成熟版本正式程式合併責任窗；F 仍無其他窗分支寫入權。只依最新 migration/standard-street-s1、完整相容閉包、exact 必要 CI、保護及正常 PR 合併，不直接推正式或合併歷史目標 #28/#29、CI-only #25；公開發布／部署另行授權。P 不作逐批批准關卡。
 
 ## 固定版本與啟動
+
+現行玩家操作見 [README](../README.md#現行玩家啟動指引f180-候選非公開發布)；以下固定版本為歷史證據，不代表最新候選。F180 仍待全量紅燈修正及成熟正式閉包交付。
 
 - 歷史有完整 exact CI 的有限可玩候選 F97: 9059d52d6d8f46de30059f632f59ea511579c82c/tree 0b275da4cb6f7688d1b6ae09b2361ab5d0e851ad，run 47164743897：Node1686/1686、Perl2829/2829、focused54/54、E配對1/1、D98 HTTP3/3、native HTTP3/3、三模式與career1/1。原始核證由 F106–109 保存7391111140，非本輪重跑；此舊候選不包含後續全部功能。
 - 最新施工候選 F115: 3a77e785f6e50faef2faf08b66bef7ca1404a658/tree 1d036a39d50789bd0f6d72310593519e2ae1263f，run47200598554，尚無新通過結果。F116 僅本文件。不得把歷史可玩證據升格為 F115/F116 綠燈。
@@ -357,3 +359,6 @@ F178 exact Node 1957/1957, Perl 88/2829, gift variants 4/4, first gift 1/1, show
 
 ### F180 WIS player form/send and C178 mobile summary candidate (2026-12-10)
 F179 CI still queued on intake; no positive result inferred. Original approved wis.html/menu.html and frozen inc-menu.cgi/pinned-wis.cgi reviewed. F180 uses explicit authenticated WIS form read, source recipient order, original help/warnings and exact send command with suppressMenu receipt; no automatic mailbox consumption or invented activity list. Menu consume + original LoginMember 120-second/order/cap behavior remains pending. Narrow responsive summary wraps all authenticated cells in source order; new mobile geometry assertions in existing native Chromium suite, no existing assertions removed. New WIS adapter tests pending, real WIS browser/send/menu acceptance remains open. No formal merge, no full UI claim; original 64 pages/C shop/nine layers remain.
+
+## F181｜回歸閉包修復與交付優先校正
+F179 exact 1956/1959，F180 exact 1957/1961（fail3/skip1），相同 F51/F55/F63 renderer harness missing allowsCommerceMutation；保留歷史原始證據。F181 接入實際 helper/currentCommerce 及 same-response/revision/connected fixture，保留原有原版與回歸斷言並補未審旗標／舊 view 拒絕；只改測試及現行玩家指引、合併責任，無 runtime/原版/遷移變更。F180 WIS 2/2、多人 client 2/2、Perl 88/2829、native HTTP3/3+F81 1/1 原始核證；不是 WIS menu/LoginMember 或真人驗收。F181 CI 尚待核證，成熟正式閉包優先，不直接合併歷史 PR。
