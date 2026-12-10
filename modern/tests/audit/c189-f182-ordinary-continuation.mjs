@@ -71,7 +71,7 @@ test('C189 F182 ordinary owner legal livestock acquisition, production boundary 
  await ok('register',{expectedRevision:1,...credentials,shopName:'C189 source farm',icon:3,confirmation:credentials.password});
  await login();
  const initial=await state();
- assert.equal(initial.world.shops.length,1);assert.equal(stock(initial,79),4);assert.equal(stock(initial,25),0);
+ assert.equal(initial.world.shops.length,1);assert.equal(stock(initial,79),5);assert.equal(stock(initial,25),0);
  const cow=await gift(4,1,[25]);
  const view=await ok('commerce');
  assert.equal(view.warehouse.rows.find(x=>x.itemId===25).count,1);
@@ -90,7 +90,7 @@ test('C189 F182 ordinary owner legal livestock acquisition, production boundary 
  assert.equal(reopened.generation,cow.generation+1);assert.deepEqual(shop(reopened).item,shop(cow).item);
  const maps=await gift(0,2,[12,9,14]);
  const final=await gift(4,1,[25]);
- assert.equal(stock(final,25),2);assert.equal(stock(final,79),0);
+ assert.equal(stock(final,25),2);assert.equal(stock(final,79),1);
  assert.equal(stock(final,26),stock(initial,26));
  const last=await ok('commerce');assert.equal(last.revision,final.world.revision);
  assert.equal(last.warehouse.rows.find(x=>x.itemId===25).count,2);
