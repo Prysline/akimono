@@ -1309,3 +1309,28 @@ jobs:
           for summary in '# tests 6' '# pass 6' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d191.tap")" = 1
           done
+
+  d192-common-box-anchor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and original postal adapter
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-account-postal-scope.mjs)" = "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7"
+          test "$(git hash-object modern/src/original-r4-letter-box.mjs)" = "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db"
+          test "$(git hash-object modern/tests/d191-common-box-publication.test.mjs)" = "7ce166c657655b81f87971889a6a871bd6268472"
+      - name: Controlled external monotonic anchor and uncertainty fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d192-common-box-anchor.test.mjs | tee "$RUNNER_TEMP/d192.tap"
+          for summary in '# tests 6' '# pass 6' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d192.tap")" = 1
+          done

@@ -9,7 +9,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {reviewVersionedPostal,projectVersionedPostal} from './b-account-postal-scope.mjs';
 import {parseLetterBox} from './original-r4-letter-box.mjs';
 
-const schema='akimono.d-common-box.v1', maxBytes=1024*1024, maxVersion=256;
+const legacySchema='akimono.d-common-box.v1', anchoredSchema='akimono.d-common-box.anchored.v1', maxBytes=1024*1024, maxVersion=256;
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const hex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const text=s=>typeof s==='string'&&s.length>0;
@@ -38,9 +38,31 @@ function writeNew(p,bytes,mtime){
 }
 const bodyKeys=['schema','namespace','version','parent','box','operation'];
 const opKeys=['world','actor','sourceStreetCode','directory','body','localeTitle'];
-export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false}={}){
+export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false,anchor=null}={}){
  if(typeof location!=='string'||!path.isAbsolute(location)||!text(namespace)||namespace.length>128||
     !(key instanceof Uint8Array)||key.byteLength!==32||typeof readContext!=='function'||typeof localize!=='function'||typeof createFresh!=='boolean')fail('trusted construction required');
+ // The optional anchor is a trusted external monotonic CAS provider, not
+ // another box store. Anchored roots use a distinct signed schema: omitting
+ // the provider on reopen cannot downgrade their verification.
+ if(anchor!==null&&(!exact(anchor,['read','advance'])||typeof anchor.read!=='function'||typeof anchor.advance!=='function'))fail('trusted common anchor contract');
+ const anchorRead=anchor===null?null:anchor.read.bind(anchor),anchorAdvance=anchor===null?null:anchor.advance.bind(anchor);
+ const schema=anchor===null?legacySchema:anchoredSchema;
+ const point=a=>a===null?null:{namespace,version:a.version,digest:a.digest};
+ function readAnchor(){
+  const a=anchorRead(namespace);
+  if(a!==null&&(!exact(a,['namespace','version','digest'])||a.namespace!==namespace||!nat(a.version)||a.version>maxVersion||!hex(a.digest)))fail('COMMON_ANCHOR_INVALID');
+  return a===null?null:structuredClone(a);
+ }
+ function checkAnchor(a){
+  if(anchorRead&&!isDeepStrictEqual(readAnchor(),point(a)))fail('COMMON_ANCHOR_MISMATCH');
+ }
+ function advanceAnchor(prior,next){
+  if(!anchorRead)return;
+  const expected=point(prior),target=point(next);
+  if(next.version!==(prior===null?0:prior.version+1))fail('COMMON_ANCHOR_SEQUENCE');
+  if(anchorAdvance({namespace,expected:structuredClone(expected),next:structuredClone(target)})!==true)fail('COMMON_ANCHOR_CAS_REJECTED');
+  checkAnchor(next);
+ }
  const root=path.resolve(location),gens=path.join(root,'generations'),lock=path.join(root,'common.lock'),pointer=path.join(root,'current.json');
  const secret=Buffer.from(key),review=reviewVersionedPostal(sources);
  const mac=(domain,v)=>createHmac('sha256',secret).update(JSON.stringify([domain,v])).digest('hex');
@@ -102,9 +124,13 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   for(let i=chain.length-1;i>0;i--)verifyTransition(chain[i],chain[i-1]);
   return chain[0];
  }
+ function readAnchoredLocked(){
+  const a=readLocked();checkAnchor(a);return a;
+ }
  function readCommitted(){
   checkRoot();if(exists(lock))fail('BUSY_OR_RECOVERY_REQUIRED');
-  const a=readLocked();
+  const a=readAnchoredLocked();
+  checkAnchor(a);
   if(exists(lock)||getPointer().digest!==a.digest)fail('STALE_COMMON_OBSERVATION');
   return {namespace,version:a.version,digest:a.digest,box:structuredClone(a.box)};
  }
@@ -132,12 +158,17 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   }finally{if(exists(tmp))fs.rmSync(tmp,{recursive:true,force:true})}
   return readGeneration(digest);
  }
- function publish(a,mark){
+ function publish(a,mark,prior=null){
+  checkAnchor(prior);
   const tmp=path.join(root,'.pointer-'+randomUUID());
   try{
    writeNew(tmp,JSON.stringify(sign('pointer',{schema,namespace,version:a.version,digest:a.digest})));
    fs.renameSync(tmp,pointer);mark();syncDir(root);
    const actual=readLocked();if(actual.digest!==a.digest)fail('publication readback mismatch');
+   // Pointer is now durable, but no receipt/unlock until the independent
+   // anchor advances and is read back. Any uncertainty retains common.lock.
+   // No fallback to an older signed pointer and no automatic re-send.
+   advanceAnchor(prior,a);
   }finally{if(exists(tmp))fs.unlinkSync(tmp)}
  }
  function prepare(prior,body,phase){
@@ -161,7 +192,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   if(typeof bytes!=='string'||!nat(mtime)||Buffer.byteLength(bytes)>maxBytes)fail('physical box bound');
   parseLetterBox(bytes);
   const record={schema,namespace,version:prior.version+1,parent:prior.digest,box:{status:'present',sha256:hash(bytes),size:Buffer.byteLength(bytes),mtime},operation:op};
-  const next=stage(record,{status:'present',bytes,mtime});verifyTransition(prior,next);publish(next,mark);
+  const next=stage(record,{status:'present',bytes,mtime});verifyTransition(prior,next);publish(next,mark,prior);
   return {ok:true,namespace,version:next.version,receipt:{sourceName:'box',previousVersion:prior.version,version:next.version,digest:next.digest,reloadVerified:true},view:p.responseAfterPublication};
  }
  function runPostal(input){
@@ -170,7 +201,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   const body=structuredClone(input.body),expected=input.expectedVersion;
   const check=prior=>{if(prior.version!==expected)fail('STALE_COMMON_VERSION');};
   if(body.command.kind!=='inbox'){
-   return withLock(mark=>{const a=readLocked();check(a);return commit(a,prepare(a,body,'early-locked'),mark);});
+   return withLock(mark=>{const a=readAnchoredLocked();check(a);return commit(a,prepare(a,body,'early-locked'),mark);});
   }
   const a=readCommitted();check(a);const plan=prepare(a,body,'pre-read');
   if(plan.p.ok!==true)return plan.p;
@@ -179,7 +210,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
    return {ok:true,namespace,version:a.version,receipt:null,view:plan.p.responseAfterPublication};
   }
   return withLock(mark=>{
-   const current=readLocked();check(current);
+   const current=readAnchoredLocked();check(current);
    if(current.digest!==a.digest)fail('STALE_COMMON_OBSERVATION');
    const confirmed=prepare(current,body,'late-locked');
    if(!isDeepStrictEqual(confirmed,plan))fail('STALE_COMMON_CONTEXT');
@@ -188,6 +219,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
  }
  if(createFresh){
   // Explicit fresh root, never infer absence from missing/corrupt current.
+  checkAnchor(null); // Never adopt or reset an existing external namespace.
   fs.mkdirSync(root,{mode:0o700});syncDir(path.dirname(root));fs.mkdirSync(gens,{mode:0o700});syncDir(root);
   withLock(mark=>publish(stage({schema,namespace,version:0,parent:null,box:{status:'absent'},operation:null},{status:'absent'}),mark));
  }else readCommitted();
