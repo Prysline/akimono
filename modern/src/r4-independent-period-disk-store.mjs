@@ -5,10 +5,12 @@
 import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
+import {R4_INDEPENDENT_DISK,validateFreshStreetFileAbsence} from './original-r4-independent-world-disk.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
+const independentDiskStores=new WeakMap();
+export const isIndependentPeriodDiskStore=(store,directory)=>typeof directory==='string'&&independentDiskStores.get(store)===path.resolve(directory);
 const fail=s=>{throw new RangeError('R4 source file generation: '+s)};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const baseNames=['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi'];
@@ -22,6 +24,12 @@ function layout(world){
   // complete source replay may establish the exact multi-shop file clocks.
   if(multi&&!hasReplayVerifiedMultiWorld(world))fail('verified multi-shop history required');
   if(Object.hasOwn(d,'subdata')&&!hasReplayVerifiedMultiWorld(world))fail('verified WIS history required');
+  if(Object.hasOwn(d,'streetLocalFiles')){
+    if(!hasReplayVerifiedMultiWorld(world))fail('verified fresh local file history required');
+    validateFreshStreetFileAbsence(d.streetLocalFiles);
+    // Exact directory layout below proves physical absence for this signed
+    // generation; an unexpected empty file or symlink is still corruption.
+  }
   const out={};
   function collect(prefix,entries,names){
     if(!entries||Object.keys(entries).sort().join(',')!==[...names].sort().join(','))fail('unexpected file layout');
@@ -80,5 +88,7 @@ export function createIndependentPeriodDiskStore({directory}){
       return verify(world);
     }finally{if(fs.existsSync(temp))fs.rmSync(temp,{recursive:true,force:true})}
   }
-  return Object.freeze({stage,verify});
+  const api=Object.freeze({stage,verify});
+  independentDiskStores.set(api,base);
+  return api;
 }

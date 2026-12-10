@@ -3,6 +3,7 @@ import {platformRegistrationLineageCompatible} from './r4-platform-registration-
 import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+import {isIndependentPeriodDiskStore} from './r4-independent-period-disk-store.mjs';
 /**
  * B-43 local-only WorldState durable saves.
  * Two independent, hashed and fsync'd generations. A failed/torn write never
@@ -214,6 +215,14 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     return Object.freeze({world:latest.world,ownerCredentials:latest.ownerCredentials,
       generation:latest.generation,careerProof:structuredClone(latest.proof),ownerDirectory:latest.ownerDirectory});
   }
+  // Only the real immutable source-generation store for this same save
+  // directory can attest this read, not a different world's file store.
+  // loadCommittedAccountState scans both authenticated slots and verifies
+  // the physical source bytes and mtimes through that same store.
+  function loadCommittedSourceFileState(){
+    if(!isIndependentPeriodDiskStore(historyReplay.periodDiskStore,dir))fail('verified local source file store required');
+    return loadCommittedAccountState();
+  }
   function loadCommittedSnapshot(){
     const {world,ownerCredentials}=loadCommittedAccountState();
     return Object.freeze({world,ownerCredentials});
@@ -252,7 +261,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     if(historyReplay?.periodDiskStore){
       // A multi-shop preflight must not stage clocks before the same exact
       // source replay used on save/load; legacy single-shop behavior stays.
-      const staged=world.shops.length>1||Object.hasOwn(world.period?.disk??{},'subdata')?verifiedCheckpoint(world,historyReplay,careerProof,expectedGeneration+1):world;
+      const staged=world.shops.length>1||Object.hasOwn(world.period?.disk??{},'subdata')||Object.hasOwn(world.period?.disk??{},'streetLocalFiles')?verifiedCheckpoint(world,historyReplay,careerProof,expectedGeneration+1):world;
       historyReplay.periodDiskStore.stage(staged);
     }
     return true;
@@ -365,7 +374,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       generation:0,
     });
   }
-  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState}:{})});
+  const api=Object.freeze({status,load,save,clear,preflight,...(accountMode?{loadCommittedSnapshot,loadCommittedAccountState,...(isIndependentPeriodDiskStore(historyReplay.periodDiskStore,dir)?{loadCommittedSourceFileState}:{})}:{})});
   if(accountMode)accountStores.add(api);
   return api;
 }
