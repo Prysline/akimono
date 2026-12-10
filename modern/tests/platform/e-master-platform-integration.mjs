@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
 import {startPlatformHttp,startPlatformServer,createPlatformHttpEndpoint,isPlatformHttpRequest} from '../../src/platform/platform-http.mjs';
@@ -88,10 +89,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   bindings:[{...a,worldId:ra.worldId,scriptName:'/game/old_a/main.cgi'},{...b,worldId:rb.worldId,scriptName:'/game/old_b/main.cgi'}],
   otherDirs:[{...a,otherDir:['old_b','old_a']},{...b,otherDir:['old_a','old_b']}]});
  await writeFile(sourceStreetConfigurationFile,sourceConfigBytes,{mode:0o600,flag:'wx'});
+ const changedSourceConfig=JSON.stringify({...JSON.parse(sourceConfigBytes),otherDirs:[{...a,otherDir:['old_a','old_b']},{...b,otherDir:['old_a','old_b']}]});
  // Controlled provider shape only, not a D publisher or a production anchor.
  const commonPoint={namespace:'controlled-common',version:0,digest:'a'.repeat(64)};
- let commonReads=0,changeOnRead=null,selectionToChange=null;
- commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
+ let commonReads=0,changeOnRead=null,selectionToChange=null,changeConfigurationOnRead=false;
+ commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}if(changeConfigurationOnRead){changeConfigurationOnRead=false;writeFileSync(sourceStreetConfigurationFile,changedSourceConfig)}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
  platform=open('open');
  const commonA=platform.readCommonNamespaceObservation(admin,a),commonB=platform.readCommonNamespaceObservation(admin,b);
  assert.deepEqual(commonA.point,commonPoint);assert.deepEqual(commonB.point,commonPoint);
@@ -129,6 +131,32 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }
  assert.throws(()=>platform.readSourceStreetCatalogRow(admin,{...a,worldId:rb.worldId}),{code:'INVALID_STREET_SELECTION'});
  assert.throws(()=>privateCatalog('street-missing'),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ // Whitespace-only changes do not change the parsed contract. A changed
+ // OtherDir order does, even though every catalog row is still identical.
+ await writeFile(sourceStreetConfigurationFile,JSON.stringify(JSON.parse(sourceConfigBytes),null,2));
+ assert.equal(privateCatalog(a.operatingStreetId).worldId,ra.worldId);
+ await writeFile(sourceStreetConfigurationFile,changedSourceConfig);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ for(const method of ['readSourceStreetIdentity','readSourceStreetDirectoryIdentity','readSourceStreetCatalogRow','readCommonNamespaceObservation'])
+  assert.throws(()=>platform[method](admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(a),platform.readSourceStreetDirectoryIdentity(admin,a));
+ // A synchronous trusted D callback changes the file after the initial
+ // configuration check. The final check must reject the entire result.
+ changeConfigurationOnRead=true;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(b),platform.readSourceStreetDirectoryIdentity(admin,b));
+ // Missing/unsafe configuration is not a reason to use cached mappings.
+ await rm(sourceStreetConfigurationFile);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes,{mode:0o600,flag:'wx'});
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(a),platform.readSourceStreetDirectoryIdentity(admin,a));
  assert.equal(platform.readMaster(login.token),null);assert.equal(platform.readMaster(peerLogin.token),null);
  const fresh=await platform.loginMaster(credentials),freshPeer=await platform.loginMaster(other);
  assert.equal(fresh.accountId,account.accountId);assert.equal(freshPeer.accountId,peer.accountId);

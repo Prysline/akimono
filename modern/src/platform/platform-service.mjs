@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {isIP} from 'node:net';
+import {isDeepStrictEqual} from 'node:util';
 import {createFileMasterAccountStore} from './file-master-account-store.mjs';
 import {createMasterSessions} from './master-sessions.mjs';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
@@ -46,6 +47,25 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])
    if(within(configDir,dir)||within(dir,configDir))fail('PLATFORM_NAMESPACES_OVERLAP');
   sourceConfiguration=readSourceStreetConfiguration(sourceStreetConfigurationFile);
+ }
+ // The file-backed deployment configuration is a startup contract, not
+ // a hot reload or a mutable source of identity. Detect observed drift
+ // before and after every private source read; fence this service instance.
+ let sourceConfigurationFenced=false;
+ function checkSourceConfiguration(){
+  if(sourceStreetConfigurationFile===undefined)return;
+  if(sourceConfigurationFenced)fail('SOURCE_STREET_CONFIGURATION_CHANGED');
+  try{
+   if(isDeepStrictEqual(readSourceStreetConfiguration(sourceStreetConfigurationFile),sourceConfiguration))return;
+  }catch{/* missing, unsafe or unreadable configuration is also a fence */}
+  sourceConfigurationFenced=true;
+  fail('SOURCE_STREET_CONFIGURATION_CHANGED');
+ }
+ function observeSourceConfiguration(action){
+  checkSourceConfiguration();
+  const result=action();
+  checkSourceConfiguration();
+  return result;
  }
  const sourceIdentity=createSourceStreetIdentityReader({...sourceConfiguration,readActiveStreet:id=>initializer.readActiveStreet(id)});
  const commonObservation=commonNamespaceObservation===undefined?null:createCommonNamespaceObservationReader({configuration:commonNamespaceObservation,readDirectoryIdentity:sourceIdentity.readDirectoryIdentity});
@@ -154,30 +174,32 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
   readSourceStreetIdentity:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
-   return sourceIdentity.read(input);
+   return observeSourceConfiguration(()=>sourceIdentity.read(input));
   },
   readSourceStreetDirectoryIdentity:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
-   return sourceIdentity.readDirectoryIdentity(input);
+   return observeSourceConfiguration(()=>sourceIdentity.readDirectoryIdentity(input));
   },
   // Private D composition port. Return only the actual active catalog row
   // after the reviewed E binding and current row agree. No game revision,
   // actor, clock, file evidence, common lease or mutation authority.
   readSourceStreetCatalogRow:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
-   const selected=selection(input),identity=sourceIdentity.read(selected);
-   const row=initializer.readActiveStreet(selected.operatingStreetId);
-   if(!exact(row,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
-      row.operatingStreetId!==identity.operatingStreetId||row.worldId!==identity.worldId||
-      row.ruleModuleId!==identity.ruleModuleId||row.lifecycleRevision!==identity.lifecycleRevision||
-      row.settingsVersionId!=='standard-street-source-v1'||row.state!=='active')
-    fail('SOURCE_STREET_BINDING_CONFLICT');
-   return Object.freeze({...row});
+   const selected=selection(input);
+   return observeSourceConfiguration(()=>{
+    const identity=sourceIdentity.read(selected),row=initializer.readActiveStreet(selected.operatingStreetId);
+    if(!exact(row,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
+       row.operatingStreetId!==identity.operatingStreetId||row.worldId!==identity.worldId||
+       row.ruleModuleId!==identity.ruleModuleId||row.lifecycleRevision!==identity.lifecycleRevision||
+       row.settingsVersionId!=='standard-street-source-v1'||row.state!=='active')
+     fail('SOURCE_STREET_BINDING_CONFLICT');
+    return Object.freeze({...row});
+   });
   },
   readCommonNamespaceObservation:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
    if(!commonObservation)fail('COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE');
-   return commonObservation.read(input);
+   return observeSourceConfiguration(()=>commonObservation.read(input));
   },
   listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
