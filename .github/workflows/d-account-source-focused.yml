@@ -1433,3 +1433,28 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d195.tap")" = 1
           done
+
+  d196-signed-postal-directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/r4-owner-login-publication.test.mjs)" = "c8c8d275632f25e657c12b48a45093be2a9c91bf"
+          test "$(git hash-object modern/tests/d195-physical-postal-directory.test.mjs)" = "2eee9eb6a63c630035f050a74b9a5587ed0e209c"
+          test "$(git hash-object modern/tests/original-perl/pinned-login.cgi)" = "1e5963c52a4ca82d75922b5a1ca3b3db14fef436"
+      - name: Signed account directory and physical composition
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d196-signed-owner-directory.test.mjs tests/d196-signed-postal-directory.test.mjs | tee "$RUNNER_TEMP/d196.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d196.tap")" = 1
+          done
