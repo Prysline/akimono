@@ -129,3 +129,8 @@ Fixed D188 `3f23ecdf83d3080ef6fc8767a77601ee39066c98` / tree `34f60cd9893f736c37
 ### E3.7.30 — directory identity observation consistency
 
 The private E directory projection uses one initial local identity for both source and its ordered OtherDir member. After collecting the complete ordered list, it re-reads every member against the actual catalog and rejects observed drift or unavailable members, without retry or substitution. This closes an interface consistency gap (including a local lifecycle revision changing between two reads) in a controlled changing-catalog fixture. It does not certify atomicity, detect all possible interleavings, establish a global version or authorize a commit. Original OtherDir order, input validation, committable:false, D's sole common publication/recovery authority and all existing frozen source/runtime pins remain unchanged. New CI required.
+
+
+### E3.7.33 — fixed D189 request completion controlled pairing candidate
+
+D189 6ddf732eac22889788397831a2bd25c1b8ef57bb, tree f8dc8ae1d75bf013999eb7ec503c4be9e0347e21, mature narrow handoff [D192](https://github.com/Prysline/akimono/pull/29#issuecomment-7574221039). Separate pinned workflow/test retains the D188 historical pairing untouched. E controlled admissions with three durable receipts; actual D owner login, legal USE0 to acquire item 9, cash 10000 new/plus/thank, exact physical and signed file state, owner/peer isolation, old mode replay refusal, E ledger unchanged across reopen and recovery fence. Explicit enableCompletion only in the isolated D189 test. No new E publisher, official startup, public request route, item reward/unit/expiry/cash ceiling, global authority or player acceptance. New CI required.
