@@ -27,9 +27,12 @@ export function createCommonNamespaceObservationReader({configuration,readDirect
   if(!exact(selection,['operatingStreetId'])||typeof selection.operatingStreetId!=='string'||
      !(/^street-[a-z0-9][a-z0-9-]{0,62}$/).test(selection.operatingStreetId))
    fail('INVALID_STREET_SELECTION');
-  const before=point(),directory=readDirectoryIdentity(selection),after=point();
+  // Hold the reviewed selection across callbacks into the D reader. The
+  // caller's object is not the authority for subsequent directory reads.
+  const selected=Object.freeze({operatingStreetId:selection.operatingStreetId});
+  const before=point(),directory=readDirectoryIdentity(selected),after=point();
   if(!isDeepStrictEqual(before,after))fail('COMMON_NAMESPACE_OBSERVATION_CONFLICT');
-  const confirmed=readDirectoryIdentity(selection);
+  const confirmed=readDirectoryIdentity(selected);
   if(!isDeepStrictEqual(directory,confirmed))fail('COMMON_NAMESPACE_OBSERVATION_CONFLICT');
   // The confirmation itself can span a common publication or a recovery
   // fence. Check the D point once more after the last directory read.

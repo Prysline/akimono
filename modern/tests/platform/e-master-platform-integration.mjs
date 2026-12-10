@@ -88,8 +88,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  await writeFile(sourceStreetConfigurationFile,sourceConfigBytes,{mode:0o600,flag:'wx'});
  // Controlled provider shape only, not a D publisher or a production anchor.
  const commonPoint={namespace:'controlled-common',version:0,digest:'a'.repeat(64)};
- let commonReads=0,changeOnRead=null;
- commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
+ let commonReads=0,changeOnRead=null,selectionToChange=null;
+ commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
  platform=open('open');
  const commonA=platform.readCommonNamespaceObservation(admin,a),commonB=platform.readCommonNamespaceObservation(admin,b);
  assert.deepEqual(commonA.point,commonPoint);assert.deepEqual(commonB.point,commonPoint);
@@ -100,6 +100,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  changeOnRead=commonReads+3;
  assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'COMMON_NAMESPACE_OBSERVATION_CONFLICT'});
  assert.equal(commonReads,9);changeOnRead=null;
+ const input={...a};selectionToChange=input;
+ const fixedSelection=platform.readCommonNamespaceObservation(admin,input);
+ assert.equal(input.operatingStreetId,b.operatingStreetId);
+ assert.equal(fixedSelection.directory.source.operatingStreetId,a.operatingStreetId);
+ assert.deepEqual(fixedSelection.directory.otherDir,['old_b','old_a']);assert.equal(commonReads,12);
  assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,a),{source:platform.readSourceStreetIdentity(admin,a),otherDir:['old_b','old_a'],streets:[platform.readSourceStreetIdentity(admin,b),platform.readSourceStreetIdentity(admin,a)],committable:false});
  assert.throws(()=>platform.readSourceStreetDirectoryIdentity(login.token,a),{code:'PLATFORM_ADMIN_REQUIRED'});
  for(const [s,r,code] of [[a,ra,'old_a'],[b,rb,'old_b']]){

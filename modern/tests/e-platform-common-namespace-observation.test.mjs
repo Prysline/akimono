@@ -60,3 +60,14 @@ test('E common namespace: a D publication or recovery fence during the final dir
   assert.equal(peerReads,4);assert.equal(calls,3);
  }
 });
+
+test('E common namespace: selection is fixed before invoking the trusted D port',()=>{
+ const input=select(a);let calls=0;
+ const reader=setup(()=>{if(++calls===1)input.operatingStreetId=b.operatingStreetId;return committed()});
+ const observed=reader.read(input);
+ assert.equal(input.operatingStreetId,b.operatingStreetId);
+ assert.equal(observed.directory.source.operatingStreetId,a.operatingStreetId);
+ assert.deepEqual(observed.directory.otherDir,['old_b','old_a']);assert.equal(calls,3);
+ assert.equal(reader.read(input).directory.source.operatingStreetId,b.operatingStreetId);
+ assert.equal(calls,6);
+});
