@@ -160,6 +160,20 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
    return sourceIdentity.readDirectoryIdentity(input);
   },
+  // Private D composition port. Return only the actual active catalog row
+  // after the reviewed E binding and current row agree. No game revision,
+  // actor, clock, file evidence, common lease or mutation authority.
+  readSourceStreetCatalogRow:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   const selected=selection(input),identity=sourceIdentity.read(selected);
+   const row=initializer.readActiveStreet(selected.operatingStreetId);
+   if(!exact(row,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
+      row.operatingStreetId!==identity.operatingStreetId||row.worldId!==identity.worldId||
+      row.ruleModuleId!==identity.ruleModuleId||row.lifecycleRevision!==identity.lifecycleRevision||
+      row.settingsVersionId!=='standard-street-source-v1'||row.state!=='active')
+    fail('SOURCE_STREET_BINDING_CONFLICT');
+   return Object.freeze({...row});
+  },
   readCommonNamespaceObservation:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
    if(!commonObservation)fail('COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE');
