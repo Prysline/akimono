@@ -1,0 +1,159 @@
+{
+  "candidate": "B78 original private slime owner facility read after single completed source dispatch",
+  "base": "9d890c4a01a931a6ec97ba371a08d15200d47402",
+  "committable": false,
+  "source": "katelynn620/akimono-core@738d71a2985fd088f2ca90f25145706392ee2365",
+  "scope": "Trusted D/E player admission and same-request completed dispatch observation; conditional primary/expanded files; existing B77 immutable closure; no receipt, IO, write, HTML trust or runtime activation",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-public-view.mjs",
+      "sha": "8c2d7f84b17ec3b46ef5715909ca82f126ae4707",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-public-view-probe.pl",
+      "sha": "30bda499335d210187cc91d83d4245606cbbe358",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-rd.cgi",
+      "sha": "9694f6c4d704382c56f66e3e9ecb09fc44a3c119",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadc.cgi",
+      "sha": "f363bcdab6022581976b6b99dd5e095b51f5f238",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit1.cgi",
+      "sha": "e1b7319efb20ff56b5a2a04783906ca3b649bf2e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit2.cgi",
+      "sha": "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime.cgi",
+      "sha": "2eccc7ccc5bc493596b51542509c0244795abdd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime-l.cgi",
+      "sha": "a1f615108e614196255097c03aff13ea0f09081f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-street-shop-page.cgi",
+      "sha": "aa8b04dcec124276cb5b4eeeba650137b4449779",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-dispatch-source.test.mjs",
+      "sha": "665a4dca487436d7d670fae46caee0459c1a5ba5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-public-view-source.test.mjs",
+      "sha": "60ed12793a2b548749872243b812c8461a9fdb95",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-main-view-scope.mjs",
+      "sha": "ac9d861dccf85c0bf3a9fae441ce6f9ffdd16692",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-owner-facility-view.mjs",
+      "sha": "b18ae15b174d61717bc0b9d6b7b43ad1eb44f6ef",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-owner-facility-source.test.mjs",
+      "sha": "239a5a4156d4074ee3fe47cd79fb5d89fd08df40",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-owner-jockey-source.test.mjs",
+      "sha": "61e67f8f05e13cd63c9a6f882a34506326531363",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-owner-facility-probe.pl",
+      "sha": "6dd298695f17c88347cae5896f23cf4aafa1fb85",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-owner-jockey-probe.pl",
+      "sha": "45d78f30703340fdc2d423f302c0f817870258d9",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-ranch.cgi",
+      "sha": "9880bcc094ff347f4f12b42076c62ac461a59a08",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-stable.cgi",
+      "sha": "bcc6f2fd82cb16c5c67c8b20f1b89365f8ec96d7",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-jock.cgi",
+      "sha": "c44c99613f637b704bac7b9dd71907bc330536c1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-owner-main-view-scope.mjs",
+      "sha": "298567c065a8bc263610dc3e450a801c406e4012",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b78-dragon-owner-main-view-scope.test.mjs",
+      "sha": "c78f2ce5933cbbc711e7ce7692738137736cf23b",
+      "mode": "100644"
+    }
+  ]
+}
