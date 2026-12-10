@@ -7,6 +7,7 @@ import {isIP} from 'node:net';
 import {createFileMasterAccountStore} from './file-master-account-store.mjs';
 import {createMasterSessions} from './master-sessions.mjs';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
+import {createCommonNamespaceObservationReader} from './common-namespace-observation.mjs';
 import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
@@ -30,7 +31,7 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
   fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
@@ -47,6 +48,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   sourceConfiguration=readSourceStreetConfiguration(sourceStreetConfigurationFile);
  }
  const sourceIdentity=createSourceStreetIdentityReader({...sourceConfiguration,readActiveStreet:id=>initializer.readActiveStreet(id)});
+ const commonObservation=commonNamespaceObservation===undefined?null:createCommonNamespaceObservationReader({configuration:commonNamespaceObservation,readDirectoryIdentity:sourceIdentity.readDirectoryIdentity});
  try{
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});
@@ -157,6 +159,11 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   readSourceStreetDirectoryIdentity:(context,input)=>{
    ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
    return sourceIdentity.readDirectoryIdentity(input);
+  },
+  readCommonNamespaceObservation:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   if(!commonObservation)fail('COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE');
+   return commonObservation.read(input);
   },
   listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
