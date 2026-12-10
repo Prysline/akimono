@@ -31,6 +31,9 @@ export function createCommonNamespaceObservationReader({configuration,readDirect
   if(!isDeepStrictEqual(before,after))fail('COMMON_NAMESPACE_OBSERVATION_CONFLICT');
   const confirmed=readDirectoryIdentity(selection);
   if(!isDeepStrictEqual(directory,confirmed))fail('COMMON_NAMESPACE_OBSERVATION_CONFLICT');
+  // The confirmation itself can span a common publication or a recovery
+  // fence. Check the D point once more after the last directory read.
+  if(!isDeepStrictEqual(before,point()))fail('COMMON_NAMESPACE_OBSERVATION_CONFLICT');
   // This is a bounded comparison of observations, NOT a linearizable
   // joint snapshot. D must revalidate topology/version under its authority.
   return Object.freeze({point:before,directory,committable:false});

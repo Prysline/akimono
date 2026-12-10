@@ -22,9 +22,9 @@ test('E common namespace: same explicit D point across ordered street observatio
  assert.equal(first.directory.source.worldId,a.worldId);assert.equal(second.directory.source.worldId,b.worldId);
  assert.equal(first.committable,false);assert.equal(first.directory.committable,false);
  assert.ok(Object.isFrozen(first)&&Object.isFrozen(first.point));assert.ok(!JSON.stringify(first).includes('private'));
- assert.equal(calls,4);
+ assert.equal(calls,6);
  assert.throws(()=>reader.read({...select(a),namespace:'injected'}),{code:'INVALID_STREET_SELECTION'});
- assert.equal(calls,4);
+ assert.equal(calls,6);
 });
 test('E common namespace: wrong scope, missing or malformed point and async provider fail closed',()=>{
  const code='COMMON_NAMESPACE_OBSERVATION_CONFLICT';
@@ -45,4 +45,18 @@ test('E common namespace: directory drift between independently stable reads is 
  const reader=setup(()=>{calls++;return committed()},id=>id===a.operatingStreetId?active(a):active(b,++peerReads<=2?1:2));
  assert.throws(()=>reader.read(select(a)),{code:'COMMON_NAMESPACE_OBSERVATION_CONFLICT'});
  assert.equal(peerReads,4);assert.equal(calls,2);
+});
+
+
+test('E common namespace: a D publication or recovery fence during the final directory confirmation cannot pass',()=>{
+ for(const change of [committed(1),committed(0,'b'.repeat(64)),new Error('D recovery required')]){
+  let peerReads=0,calls=0,changed=false;
+  const reader=setup(()=>{calls++;if(!changed)return committed();if(change instanceof Error)throw change;return change},id=>{
+   if(id===b.operatingStreetId&&++peerReads===4)changed=true;
+   return active(id===a.operatingStreetId?a:b);
+  });
+  if(change instanceof Error)assert.throws(()=>reader.read(select(a)),e=>e===change);
+  else assert.throws(()=>reader.read(select(a)),{code:'COMMON_NAMESPACE_OBSERVATION_CONFLICT'});
+  assert.equal(peerReads,4);assert.equal(calls,3);
+ }
 });
