@@ -7,6 +7,7 @@ import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
+import {createHash} from 'node:crypto';
 
 test('F166 original home visual contract, real navigation and fail-closed login', {timeout:180000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'f166-home-'));
@@ -53,6 +54,29 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  await page.locator('#account-guest-heading [data-guest-shortcut="account-library-open"]').click();await page.locator('#account-library-panel .account-library-index').waitFor();assert.equal(await page.locator('#account-guest-home').isVisible(),false);await capture('library');
  assert.equal(posts.length,0);
  await page.locator('#account-register-open').click();await capture('registration');
+ // F187 exact ZIP raster order and read-only gallery.
+ const gallery=page.locator('#account-icon-list'),trigger=page.locator('#account-icons'),iconSelect=page.locator('#account-register select[name=icon]');
+ await iconSelect.selectOption('3');const galleryBefore=await status(),galleryPosts=posts.length;
+ await trigger.click();assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+ await gallery.waitFor({state:'visible'});assert.equal(await gallery.locator('h4').innerText(),'●頭像一覽');
+ const expectedPortraitHashes=["6eb268f69b48ee48a4af97d3bace82ccc18bd4f8389a5d46cb5f6a1452226aad","5c9e28458c8842459f77bf2889a7f9753d370d908eadd99df212946275424704","8d61c568e5282bd1525c00b0dd130feafe911413216b00a439792b46d899a2ec","80e14723e7b7edb72f543566512c429613659e8b86cbccb6669e34ca563b9463","740dbcbdc387d4a14ac4a0ded17c8b799d64a7a03362ef3abcd361ab91fe6a54","692358b3ba8859fc36b24877192097fe8f0a1230f4d4f5b75ee30ea1e3c6079b","e43adab16b5853cdd085b2493f0d37db13953da79fc1746480659e7d238afe7a","49af7bedbe2b1e32abe9e23a8c81a19b6402e57d6c252f8ef2cab50f79d1e7cd","0c8061e1c2998faf7d87591e079f179730499b961ed61a636444e0fa20337536","ee29b2ebb70efba57b4c02add096d447fbbba62f60cf835867af7b09cb67ec87","e2074c8e0a3d854af3d56b4a689507a492916602952114cf9701b85c2b1e3990","cbfd6b03e8c45eaa9e3f7f34c50b5cb1875e8149d8aa563ad7202216ec339e1c","f4dc4b5d725445baedd535222b7ed78edb335e3be3dd750e21f15ead18d0c9c7","088aba44885dccfaacdba8141f017463f84c9ae7dd284440cfbce5ed34fe1650","0753712e1c9fb46aafe5a8dbb81ed3840bf8dc3b37ef2b2090063500654a7bc1","7ea14b096e93b8eac6d7534172f54513ff040ab0a813b1751d4b59270d6935ac","090bcd12189822419894b03cada96b93abf8d07e67ec60e0f1d54a4670b18974","1571362e4518cdad9a9719f436014f4659e24c5757ef6bfb52ffc4c556ae8c39","aed7c941863135d13cc054b9e7c476d2126a32e080408489ac9c8499da312e7f","e327773266c57d1436a5c42806a15a4062e4016b4781ea1f6ebcb8bdb19e085d","f21217e8d9d28bccf0839b4295e1bed7a3a15c8a1b56e965c7b9c691821c2128","7d240736c9828642ef43745733cb89c723e57c458730f7fb73e05b13a3106e28","62376ef4bc8cc5f5ecb90c4102fa82142e996511eb66c4ea547d207eaf2c2695","2155880ca29586cb4c1cb0107e5abc6eb07845f48eee524b037b94e018638bc2","9cd8cb29f88da7e63cce46fdc08448e51d894322f4ad2d832c8bb64da2fa7fbd"];
+ const cells=gallery.locator('[data-icon-id]');
+ assert.deepEqual(await cells.evaluateAll(xs=>xs.map(x=>[x.dataset.iconId,x.querySelector('span').textContent,x.querySelector('img').getAttribute('src')])),Array.from({length:25},(_,i)=>[String(i+1),String(i+1),'/assets/image/kao/kao'+(i+1)+'.png']));
+ for(let i=1;i<=25;i++){const response=await page.request.get(origin+'/assets/image/kao/kao'+i+'.png');assert.equal(response.status(),200);assert.equal(createHash('sha256').update(await response.body()).digest('hex'),expectedPortraitHashes[i-1]);}
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:900});
+  const rects=await cells.evaluateAll(xs=>xs.map(x=>({top:Math.round(x.getBoundingClientRect().top),left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right})));
+  assert.equal(new Set(rects.map(x=>x.top)).size,5);assert.ok(rects.every(x=>x.left>=0&&x.right<=width+1));
+  for(let i=0;i<25;i+=5)assert.ok(rects.slice(i,i+5).every(x=>x.top===rects[i].top));
+  assert.ok(await gallery.locator('img').evaluateAll(async xs=>{await Promise.all(xs.map(x=>x.decode()));return xs.every(x=>x.naturalWidth===48&&x.naturalHeight===48);}));
+ }
+ await capture('registration-icon-gallery');
+ await page.locator('#account-icon-close').click();assert.equal(await gallery.isVisible(),false);assert.equal(await trigger.getAttribute('aria-expanded'),'false');assert.equal(await trigger.evaluate(x=>x===document.activeElement),true);
+ await trigger.click();await page.locator('#account-icon-title').press('Escape');assert.equal(await gallery.isVisible(),false);assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ await trigger.click();await page.locator('#account-register-back').click();assert.equal(await gallery.isVisible(),false);
+ await page.locator('#account-register-open').click();assert.equal(await gallery.isVisible(),false);assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+ assert.equal(await iconSelect.inputValue(),'3');assert.equal(await status(),galleryBefore);assert.equal(posts.length,galleryPosts);
+ console.log('F187_ICON_GALLERY '+JSON.stringify({exactRasterCount:25,sourceOrder:true,desktopMobile:true,readOnly:true,noPost:true,selectionPreserved:true,closeFocus:true,formalPlayerAcceptance:false}));
  await page.locator('#account-register input[name=ownerName]').fill('f166owner');
  await page.locator('#account-register input[name=shopName]').fill('f166 source shop');
  await page.locator('#account-register select[name=icon]').selectOption('3');

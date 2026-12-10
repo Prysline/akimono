@@ -57,7 +57,7 @@ function paintGuestPage(){
 }
 function selectGuestPage(page){
  if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','market'].includes(page))return;
- clearSecrets();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
+ clearSecrets();if(page!=='register')closeAccountIconGallery();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
  if(page!=='streets'){streetListsRequest++;const p=$('account-guest-street-lists-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='lord'){lordRequest++;const p=$('account-guest-lord-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='market'){publicMarketRequest++;const p=$('account-public-market-panel');p.hidden=true;p.replaceChildren();}
@@ -1268,7 +1268,7 @@ function hideOwner(){
 }
 async function refresh(message=''){
  const previousOwner=ownerId,previousPage=accountPage;
- recoveryNeeded=false;mode='unknown';revision=null;hideOwner();resetAccountLibrary();paint();
+ recoveryNeeded=false;mode='unknown';revision=null;closeAccountIconGallery();hideOwner();resetAccountLibrary();paint();
  if(unconfirmed)message=unconfirmed+' '+message;
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
@@ -1432,17 +1432,30 @@ const palaceOpen=$('account-palace-open');if(palaceOpen)palaceOpen.addEventListe
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){
- const option=document.createElement('option');option.value=String(i);option.textContent='圖片'+i;
+ const option=document.createElement('option');option.value=String(i);option.textContent='頭像'+i;
  registration.elements.icon.append(option);
 }
+// icon.html: source order 1..25, five columns, 48px portraits. The
+// gallery is informational; the original select remains the only input.
+function closeAccountIconGallery(restoreFocus=false){
+ const panel=$('account-icon-list'),trigger=$('account-icons');
+ if(!panel||!trigger)return;
+ panel.hidden=true;trigger.setAttribute('aria-expanded','false');
+ if(restoreFocus&&!trigger.disabled)trigger.focus({preventScroll:true});
+}
 $('account-icons').addEventListener('click',()=>{
- const list=$('account-icon-list');list.hidden=!list.hidden;
- if(list.children.length)return;
- for(let i=1;i<=25;i++){
-   const label=document.createElement('span');label.textContent='圖片'+i+' ';
-   const image=document.createElement('img');image.alt='';image.width=48;image.height=48;
-   // The approved owner image manifest is the only source for these IDs.
-   image.src='/assets/image/kao/kao'+i+'.png';label.append(image);list.append(label);
+ if(mode!=='guest'||pending)return;
+ const panel=$('account-icon-list'),grid=$('account-icon-grid'),trigger=$('account-icons');
+ if(!panel.hidden){closeAccountIconGallery(true);return;}
+ if(!grid.children.length)for(let i=1;i<=25;i++){
+   const cell=element('div');cell.className='account-icon-cell';cell.setAttribute('role','listitem');cell.dataset.iconId=String(i);
+   const label=element('span',String(i));const image=element('img');
+   image.alt='';image.width=48;image.height=48;
+   image.src='/assets/image/kao/kao'+i+'.png';cell.append(label,image);grid.append(cell);
  }
+ panel.hidden=false;trigger.setAttribute('aria-expanded','true');
+ $('account-icon-title').focus({preventScroll:true});
 });
+$('account-icon-close')?.addEventListener('click',()=>{if(!pending&&mode==='guest')closeAccountIconGallery(true);});
+$('account-icon-list')?.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pending&&mode==='guest'){e.preventDefault();closeAccountIconGallery(true);}});
 void exclusive(()=>refresh());

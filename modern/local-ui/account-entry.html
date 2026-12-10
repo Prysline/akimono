@@ -74,8 +74,12 @@
 <label>名稱 <input name="ownerName" required disabled></label>
 <label>店名 <input name="shopName" required disabled></label>
 <label>頭像 <select name="icon" required disabled><option value="">請選擇頭像</option></select></label>
-<button type="button" id="account-icons" disabled>頭像一覽</button>
-<div id="account-icon-list" hidden></div>
+<button type="button" id="account-icons" aria-controls="account-icon-list" aria-expanded="false" disabled>頭像一覽</button>
+<section id="account-icon-list" role="region" aria-labelledby="account-icon-title" hidden>
+<h4 id="account-icon-title" tabindex="-1">●頭像一覽</h4>
+<div id="account-icon-grid" role="list" aria-label="原版25個頭像"></div>
+<button type="button" id="account-icon-close" class="text-link">［關閉頭像一覽］</button>
+</section>
 <label>密碼 <input name="password" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
 <label>再次輸入密碼 <input name="confirmation" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
 <button type="submit" disabled>登記</button>

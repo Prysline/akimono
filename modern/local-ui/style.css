@@ -906,3 +906,12 @@ body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
 .account-wis-menu{max-width:100%;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem .5rem}
 .account-wis-menu[hidden],.account-wis-menu-output[hidden]{display:none}
 .account-wis-menu-output{min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* F187 icon.html: source five-by-five order, 48px original raster, mobile no overflow. */
+#account-icon-list{width:100%;max-width:100%;min-width:0;text-align:center}
+#account-icon-list[hidden]{display:none}
+#account-icon-title{font-size:15px;font-weight:400;margin:10px 0 14px}
+#account-icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,390px);margin:0 auto 10px;gap:2px}
+.account-icon-cell{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;background:#F0E9DB;border:1px solid #b8ad9d;padding:2px;box-sizing:border-box}
+.account-icon-cell img{display:block;width:48px;height:auto;max-width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;flex-shrink:1;min-width:0}
+@media(max-width:640px){.account-icon-cell{flex-direction:column;gap:1px;padding:1px}.account-icon-cell span{font-size:12px}#account-icon-close{min-height:44px}}
