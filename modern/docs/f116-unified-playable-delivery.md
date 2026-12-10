@@ -4,11 +4,11 @@
 
 ## 固定版本與啟動
 
-現行玩家操作見 [README](../README.md#現行玩家啟動指引f180-候選非公開發布)；以下固定版本為歷史證據，不代表最新候選。F180 仍待全量紅燈修正及成熟正式閉包交付。
+現行玩家操作見 [README](../README.md#現行玩家啟動指引f180-候選非公開發布)；以下固定版本為歷史證據，不代表最新候選。F183 已核 F181/F182 全量修復及 PR30 正式合併（見本檔末節）；完整玩家組裝仍未完成。
 
 - 歷史有完整 exact CI 的有限可玩候選 F97: 9059d52d6d8f46de30059f632f59ea511579c82c/tree 0b275da4cb6f7688d1b6ae09b2361ab5d0e851ad，run 47164743897：Node1686/1686、Perl2829/2829、focused54/54、E配對1/1、D98 HTTP3/3、native HTTP3/3、三模式與career1/1。原始核證由 F106–109 保存7391111140，非本輪重跑；此舊候選不包含後續全部功能。
-- 最新施工候選 F115: 3a77e785f6e50faef2faf08b66bef7ca1404a658/tree 1d036a39d50789bd0f6d72310593519e2ae1263f，run47200598554，尚無新通過結果。F116 僅本文件。不得把歷史可玩證據升格為 F115/F116 綠燈。
-- 正式基線 08fdd3b31ff130e66d0337360430fda3d73fdc8d/tree9a6c0d5837042c276eda13f78394025016d332b5。
+- 歷史施工候選 F115: 3a77e785f6e50faef2faf08b66bef7ca1404a658/tree 1d036a39d50789bd0f6d72310593519e2ae1263f，run47200598554，尚無新通過結果。F116 僅本文件。不得把歷史可玩證據升格為 F115/F116 綠燈。
+- F183 現行正式基線 `5326944a31b8ed8d5efe10a12494d4064d4747cb` / tree `76893392ac1d29c1e3e1d80cdaa9aca38d7af5a9`（[PR #30](https://github.com/Prysline/akimono/pull/30) 正常合併，僅 E30 來源身分閉包）。歷史 F116 正式基線 `08fdd3b31ff130e66d0337360430fda3d73fdc8d` / tree `9a6c0d5837042c276eda13f78394025016d332b5` 仍為此前證據及歷史 pins，不取代其版本。
 - 凍結原版 katelynn620/akimono-core@738d71a2985fd088f2ca90f25145706392ee2365。
 
 對應候選 checkout 完整 repository（含 frozen fixtures），Node 22（歷史 CI v22.23.5）、Perl 供來源驗證。從 repository 的 modern 目錄，在 Bash 使用獨立新私人空目錄：
@@ -365,3 +365,7 @@ F179 exact 1956/1959，F180 exact 1957/1961（fail3/skip1），相同 F51/F55/F6
 
 ## F182｜E30 成熟來源身分一致性選收
 Exact E30 source/test blobs selected from verified E29-compatible predecessor; see [F182 intake](f182-e30-source-identity-intake.md). Reuse initial local identity, confirm every OtherDir member, reject observed drift/disappearance, no retry or substitute. Current F unit count 79→81; existing native V2/master and fixed D173 overlay assertions retained, source pins advanced only for this explicit successor, historical results and migration pins unchanged. No global CAS or formal platform activation. Standalone source closure is independent of full player assembly; formal delivery only via normal PR and necessary CI.
+
+## F183｜成熟正式合併及原始回歸核證（2026-12-10）
+PR #30 正常 merge、正式 HEAD `5326944a31b8ed8d5efe10a12494d4064d4747cb` / tree `76893392ac1d29c1e3e1d80cdaa9aca38d7af5a9`, exact parents historical formal `08fdd3b31ff130e66d0337360430fda3d73fdc8d` and delivery `f2bad9a021efed76472599a9b0e095707d727bb8`. [Actual CI](https://github.com/Prysline/akimono/actions/runs/48467489577/job/148883109935) checked out synthetic `74796c02f489a22f7141b9740c1f295585d01371`, identical tree and parents, Node 1337/1337 all four nonpass zero, eight identity tests ok83–90, Perl85/2456 PASS. Full existing required workflow success, normal PR clean and exact-head merge; three new paths +280/-0; exact three blobs match F182. No active platform, account runtime, migration or deployment added. Formal source-only closure, not player-version completion. Full formal/F182 trees: 897 F-only added blobs, 65 differing, zero formal-only; no whole formal branch merge into F or other workstream mutation needed. Future delivery uses new formal base, preserves historical pins.
+F181 exact Node [1961/1961](https://github.com/Prysline/akimono/actions/runs/48466564225/job/148879972112) and F182 exact [1963/1963](https://github.com/Prysline/akimono/actions/runs/48467306467/job/148882495741) four nonpass zero; F51/F55/F63 recovered, E30 new cases pass. [F182 E pair](https://github.com/Prysline/akimono/actions/runs/48467306467/job/148882495713) 81/81+V2 2/2+master 1/1; historical D96 two reds retained, F180 cow no-hit skip not rewritten. Ordinary CLI natural time defect C188 remains D-authority dependency, no new clock or private port activation. Next priority: actual player closure assembly and independent normal PR deliveries, not endless standalone source PRs. D187–189 request publication needs narrow compatibility, E33 controlled pairing not public player wiring. Full original coverage/C shop layers and player acceptance remain distinct. [F183 merge receipt](https://github.com/Prysline/akimono/pull/28#issuecomment-7579861703).
