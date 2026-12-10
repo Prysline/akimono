@@ -4,6 +4,7 @@ import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
+import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand} from './r4-reviewed-request-publication.mjs';
 import {isReviewedWisCommand,isWisKind} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
@@ -22,6 +23,7 @@ export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
     if(c.kind==='register-owner')return isRegistrationCommand(c);
+    if(c.kind===REQUEST_PUBLICATION_KIND)return street.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c,street.reviewedRequestCompletion===true);
     if(isWisKind(c.kind))return street.reviewedWisSubdata===true&&isReviewedWisCommand(c);
     if(c.kind==='use-item')return isStableOwnerUseCommand(c,street)||(street.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,street));
     if(c.kind==='market-buy')return street.reviewedStableMarketBuy===true&&int(c.shopId,100)&&reviewedBuy(c,street);

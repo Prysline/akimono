@@ -1,0 +1,29 @@
+name: F185 native signed request and E33 pairing
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  native-request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F D188 D189 and E33 controlled native pairing
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          node --test --test-reporter=tap modern/tests/f185-d188-d189-request-publication.test.mjs | tee "$RUNNER_TEMP/f185-d.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f185-d.tap")" = 1; done
+          node --test --test-reporter=tap modern/tests/platform/e-managed-request-completion.mjs | tee "$RUNNER_TEMP/f185-e.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f185-e.tap")" = 1; done
+          test "$(grep -c '^# E_D189_REQUEST_COMPLETION_PAIRING:' "$RUNNER_TEMP/f185-e.tap")" = 1
+          git diff --exit-code HEAD --
