@@ -1408,3 +1408,28 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d194.tap")" = 1
           done
+
+  d195-physical-postal-directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+          test "$(git hash-object modern/tests/original-perl/pinned-login.cgi)" = "1e5963c52a4ca82d75922b5a1ca3b3db14fef436"
+          test "$(git hash-object modern/tests/d194-identity-bound-common-box.test.mjs)" = "f45dedfd8bcf26a48eef0c36556c8f8dbc18baf3"
+      - name: Actual physical directory and common publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d195-physical-postal-directory.test.mjs | tee "$RUNNER_TEMP/d195.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d195.tap")" = 1
+          done

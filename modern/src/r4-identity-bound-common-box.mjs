@@ -4,11 +4,21 @@
 import {isDeepStrictEqual} from 'node:util';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './platform/source-street-identity.mjs';
 import {createCommonBoxPublisher} from './r4-common-box-publisher.mjs';
+import {createPhysicalPostalDirectoryReader} from './r4-physical-postal-directory.mjs';
 
 const fail=()=>{throw new Error('D194 COMMON_SOURCE_IDENTITY_MISMATCH')};
-export function createIdentityBoundCommonBoxPublisher({
+export function createIdentityBoundCommonBoxPublisher(options={}){
+ return compose(options,null);
+}
+
+// Explicit private physical-file path; no fallback to supplied projections.
+export function createPhysicalDirectoryCommonBoxPublisher({directoryBindings,loginSource,...options}={}){
+ const readDirectory=createPhysicalPostalDirectoryReader({bindings:directoryBindings,helperSource:options.sources?.helper,loginSource});
+ return compose(options,readDirectory);
+}
+function compose({
  sourceConfigurationFile,operatingStreetId,readActiveStreet,readContext,...options
-}={}){
+}={},readDirectory){
  // This path is a private anchored composition only. Existing unbound
  // candidates and offline recovery keep their original contracts.
  if(!options.anchor||options.recovery!=null||typeof readContext!=='function')fail();
@@ -24,7 +34,11 @@ export function createIdentityBoundCommonBoxPublisher({
   const before=observe();
   if(first===null)first=before;
   else if(!isDeepStrictEqual(first,before))fail();
-  const ctx=readContext(scope);
+  const ctx=structuredClone(readContext(scope));
+  if(readDirectory){
+   if(!ctx||Object.hasOwn(ctx,'directory'))fail();
+   ctx.directory=readDirectory({identity:before,namespace:scope.namespace,version:scope.version});
+  }
   const after=observe();
   if(!isDeepStrictEqual(before,after)||before.committable!==false||
      ctx?.world?.worldId!==before.source.worldId||
