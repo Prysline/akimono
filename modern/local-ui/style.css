@@ -901,3 +901,8 @@ body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
 #account-wis-form select,#account-wis-form input{max-width:100%;min-width:0}
 #account-wis-form input{width:100%}
 #account-wis-form button{margin-top:12px}
+
+/* F186 explicit reviewed menu receipt; preserve source text and narrow-screen wrap. */
+.account-wis-menu{max-width:100%;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem .5rem}
+.account-wis-menu[hidden],.account-wis-menu-output[hidden]{display:none}
+.account-wis-menu-output{min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}

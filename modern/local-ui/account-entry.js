@@ -10,7 +10,7 @@ const login=$('account-login'),registration=$('account-register'),password=$('ac
 const sweep=$('account-sweep');
 let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 let recoveryNeeded=false;
-let wisView=null,wisSent=false;
+let wisView=null,wisSent=false,wisMenuReceipt=null;
 const notice=(message,quiet=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';};
 function requestAccountRecovery(){recoveryNeeded=true;const b=$('account-refresh');if(b)b.hidden=false;}
 function clearSecrets(){
@@ -1246,7 +1246,7 @@ function ownerView(shop,offer,clock,commerce){
  }
 }
 function hideOwner(){
- wisView=null;wisSent=false;const wf=$('account-wis-form');if(wf){wf.elements.to.replaceChildren();wf.elements.msg.value='';}
+ wisView=null;wisSent=false;wisMenuReceipt=null;const wf=$('account-wis-form');if(wf){wf.elements.to.replaceChildren();wf.elements.msg.value='';}
  clearAccountItemPage();renderAccountIdentityArtwork(null);
  shopEventRequest++;shopEventKey=null;const shopEvents=$('account-shop-events');if(shopEvents){shopEvents.hidden=true;shopEvents.replaceChildren();}
  for(const id of ['account-shop-rank','account-shop-popularity','account-shop-garbage']){const el=$(id);if(el){el.textContent='';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=true;}}
@@ -1323,7 +1323,48 @@ async function mutate(call,label){
 }
 // WIS form read is not the source menu boundary: it never consumes mail.
 function validWisView(){return mode==='owner'&&currentCommerce(sceneCommerce)&&wisView?.kind==='ok'&&wisView.revision===revision&&wisView.shopId===ownerId;}
+// D176 reviewed explicit menu port only. No poll, GET, submenu toggle,
+ // login, background refresh or NOMENU send receipt can consume a mailbox.
+function paintWisMenu(){
+ const panel=$('account-wis-menu'),button=$('account-wis-menu-read'),output=$('account-wis-menu-output');
+ if(!panel||!button||!output)return;
+ const available=validWisView()&&!wisSent;
+ panel.hidden=!available;button.disabled=pending||!available;
+ output.replaceChildren();
+ const d=wisMenuReceipt;
+ if(!available||!d||d.shopId!==ownerId){output.hidden=true;return;}
+ output.hidden=false;
+ if(!d.mailboxPresent){
+  output.append(element('span','沒有未讀密語。活動名單尚未接線。'));return;
+ }
+ // Original WisRead selects present bytes, even an empty file. Only text
+ // from the authenticated receipt is rendered; no innerHTML, markup or history.
+ if(d.display.kind==='wis')output.append(element('strong',d.display.sender),element('span',' > '),element('strong',d.display.text));
+ else output.append(element('span',d.display.text));
+}
+async function readExplicitWisMenu(){
+ if(pending||wisSent||!validWisView())return;
+ const actor=ownerId,expectedRevision=revision;
+ await exclusive(async()=>{
+  const result=await api.wisMenu({expectedRevision,shopId:actor});
+  if(result.kind!=='ok'){
+   mode='unknown';revision=null;hideOwner();
+   if(result.kind==='denied')notice(rejection(result.code));
+   else{unconfirmed='選單密語讀取結果未能確認，勿重送。讀取帳號狀態並不代表該次操作已確認。';notice(unconfirmed+' 請先重新讀取帳號狀態。');}
+   return;
+  }
+  if(result.details.mailboxPresent){
+   await refresh('已由伺服器確認讀取選單密語。');
+   if(mode!=='owner'||ownerId!==actor){
+    notice('選單密語已由伺服器確認讀取，但目前帳號狀態未能確認。請勿重送。');return;
+   }
+  }
+  if(mode==='owner'&&ownerId===actor)wisMenuReceipt=result.details;
+ });
+}
+$('account-wis-menu-read')?.addEventListener('click',()=>void readExplicitWisMenu());
 function paintWis(){
+ paintWisMenu();
  const open=$('account-wis-open'),form=$('account-wis-form');if(!open||!form)return;
  const available=validWisView();open.disabled=pending||!available||wisSent;
  $('account-wis-content').hidden=!available||wisSent;

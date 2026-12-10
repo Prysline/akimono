@@ -372,3 +372,6 @@ F181 exact Node [1961/1961](https://github.com/Prysline/akimono/actions/runs/484
 
 ## F184｜D186–D187 私有簽署來源檔案觀測選收
 依相容差分接收同存檔目錄、既有簽署世代及來源 play tax header、fresh explicit absence-only coverage；legacy unknown，實體空檔亦不等同 absent。七核心檔案保留 F 職業、批發、WIS、店主資訊，選取原 D169/D187 兩個受控測試、不覆蓋 F registration suite。見 [F184 intake](f184-d187-local-scope-intake.md)。尚未取得新 F CI，不開 startup/HTTP/request mutation 或另造權威。D188/D189、E33 待依賴收束，普通玩家自然時間及 #25/三書製作缺口仍未完成。
+
+## F185/F186｜依賴所原生正證及 WIS 明確選單入口
+F185 exact 60784f6c0f19601d44a6fd27690337e50af018a4 / tree350440c9a34a9ae6d10ba44a564f5cbc8f2721fc [native request/E33](https://github.com/Prysline/akimono/actions/runs/48563153547/job/149210628320) D188/D189 2/2 and E33 1/1, all four nonpass zero; F184 Node 1965/1965, D187 2/2; F185 D187 2/2 and Perl88/2829. Historical D96 remains. F186 adds explicit reviewed menu mailbox receipt adapter and player button on the existing D176 POST, present text, confirmed absence same revision, owner/expectedRevision validation, no background consume, no auto retry, no second authority. Manual menu read is a limited compatible UI intake, not the complete original page-render menu boundary or LoginMember. Native controlled V3 browser and unit tests pending. Ordinary CLI, natural time, three book production, dairy, full 64 pages/C shop, E master and R0–R7/nine layers remain open. No formal merge/deploy.

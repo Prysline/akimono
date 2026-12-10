@@ -255,9 +255,22 @@ function wisSendReceipt(v,payload){
   d.sourceMessage==='wis送信しました。'&&d.suppressMenu===true?
   {kind:'ok',revision:v.revision,details:{shopId:d.shopId,recipientId:d.recipientId,suppressMenu:true}}:uncertain();
 }
+function wisMenuReceipt(v,payload){
+ const d=v.details;
+ if(!exact(v,'code,details,ok,revision')||!integer(payload?.expectedRevision)||!integer(v.revision)||
+    !exact(d,'display,mailboxPresent,shopId')||!integer(d.shopId)||d.shopId<100||typeof d.mailboxPresent!=='boolean')return uncertain();
+ if(!d.mailboxPresent)return v.code==='WIS_EMPTY'&&v.revision===payload.expectedRevision&&d.display===null?
+   {kind:'ok',revision:v.revision,details:{shopId:d.shopId,mailboxPresent:false,display:null}}:uncertain();
+ const m=d.display;
+ if(v.code!=='COMMITTED'||v.revision!==payload.expectedRevision+1||
+    !(exact(m,'kind,sender,text')&&m.kind==='wis'&&typeof m.sender==='string'&&typeof m.text==='string'||
+      exact(m,'kind,text')&&m.kind==='source-text'&&typeof m.text==='string'))return uncertain();
+ return {kind:'ok',revision:v.revision,details:{shopId:d.shopId,mailboxPresent:true,display:{...m}}};
+}
 const success=(path,v,payload)=>{
  if(path==='wis/form')return wisFormView(v);
  if(path==='wis/send')return wisSendReceipt(v,payload);
+ if(path==='wis/menu')return wisMenuReceipt(v,payload);
  if(path==='discard'||path==='showcase')return warehouseReceipt(path,v,payload);
  if(['buy','gift','use'].includes(path))return commerceReceipt(path,v,payload);
  if(path==='sweep')return sweepReceipt(v);
@@ -531,6 +544,11 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    status:()=>request('status'),
    commerce:()=>request('commerce'),
    wisForm:()=>request('wis/form'),
+   wisMenu:async({expectedRevision,shopId}={})=>{
+    if(!integer(expectedRevision)||!integer(shopId)||shopId<100)return uncertain();
+    const result=await request('wis/menu',{expectedRevision});
+    return result.kind==='ok'&&result.details.shopId!==shopId?uncertain():result;
+   },
    wisSend:({expectedRevision,recipientId,message})=>request('wis/send',{expectedRevision,command:{kind:'send-wis',recipientId,message}}),
    login:({ownerName,password})=>request('login',{ownerName,password}),
    register:({expectedRevision,ownerName,shopName,icon,password,confirmation})=>

@@ -1,0 +1,40 @@
+name: F186 explicit WIS menu native UI
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  wis-menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact client receipt and actual V3 Chromium
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD 'HEAD^{tree}'
+          node --test --test-reporter=tap modern/tests/f186-wis-menu-client.test.mjs | tee "$RUNNER_TEMP/f186-client.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f186-client.tap")" = 1; done
+          npm install --prefix "$RUNNER_TEMP/f186-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/f186-pw/node_modules/.bin/playwright" install --with-deps chromium
+          F186_PLAYWRIGHT_MODULE="$RUNNER_TEMP/f186-pw/node_modules/playwright/index.mjs" F186_VISUAL_DIR="$RUNNER_TEMP/f186-visual" node --test --test-reporter=tap modern/tests/browser/f186-wis-menu.mjs | tee "$RUNNER_TEMP/f186-browser.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f186-browser.tap")" = 1; done
+          test "$(grep -c '^# F186_WIS_MENU_UI ' "$RUNNER_TEMP/f186-browser.tap")" = 1
+          git diff --exit-code HEAD --
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f186-wis-menu-native-evidence
+          path: |
+            ${{ runner.temp }}/f186-client.tap
+            ${{ runner.temp }}/f186-browser.tap
+            ${{ runner.temp }}/f186-visual/*.png
+          retention-days: 30
