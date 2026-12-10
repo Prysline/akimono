@@ -1458,3 +1458,28 @@ jobs:
           for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d196.tap")" = 1
           done
+
+  d197-source-configuration-fence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved source and publisher pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "8d032418e7aac67c5c1f004042460e69e0e0bcdf"
+          test "$(git hash-object modern/tests/d196-signed-postal-directory.test.mjs)" = "d506771b5b94dbaa6ef9752a239ff060b79bf890"
+      - name: Physical signed directory source configuration fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d197-source-configuration-fence.test.mjs | tee "$RUNNER_TEMP/d197.tap"
+          for summary in '# tests 5' '# pass 5' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d197.tap")" = 1
+          done

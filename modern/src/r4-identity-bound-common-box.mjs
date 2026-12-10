@@ -46,25 +46,41 @@ function compose({
  // This path is a private anchored composition only. Existing unbound
  // candidates and offline recovery keep their original contracts.
  if(!options.anchor||options.recovery!=null||typeof readContext!=='function')fail();
- const reader=createSourceStreetIdentityReader({
-  ...readSourceStreetConfiguration(sourceConfigurationFile),readActiveStreet
- });
+ // Same startup-contract semantics as E38. No hot reload: a reviewed
+ // mapping is retained for this instance, and observed drift is sticky.
+ const configuration=readSourceStreetConfiguration(sourceConfigurationFile);
+ let configurationFenced=false;
+ const failConfiguration=()=>{throw new Error('D197 SOURCE_STREET_CONFIGURATION_CHANGED')};
+ function checkConfiguration(){
+  if(configurationFenced)failConfiguration();
+  try{
+   if(isDeepStrictEqual(readSourceStreetConfiguration(sourceConfigurationFile),configuration))return;
+  }catch{/* missing, malformed and unsafe are also observed drift */}
+  configurationFenced=true;failConfiguration();
+ }
+ function guarded(action){
+  checkConfiguration();
+  try{return action();}finally{checkConfiguration();}
+ }
+ const reader=createSourceStreetIdentityReader({...configuration,readActiveStreet});
  const selection={operatingStreetId};
- const observe=()=>reader.readDirectoryIdentity(selection);
+ const observe=()=>guarded(()=>reader.readDirectoryIdentity(selection));
  observe(); // refuse unavailable deployment identity before creating a root
  let running=false,first=null,firstSigned=null;
- const publisher=createCommonBoxPublisher({...options,readContext(scope){
+ const localize=options.localize;
+ if(typeof localize!=='function')fail();
+ const publisher=createCommonBoxPublisher({...options,localize:k=>guarded(()=>localize(k)),readContext(scope){
   if(!running)fail();
   const before=observe();
   if(first===null)first=before;
   else if(!isDeepStrictEqual(first,before))fail();
-  const ctx=structuredClone(readContext(scope));
+  const ctx=guarded(()=>structuredClone(readContext(scope)));
   if(readDirectory){
    if(!ctx||Object.hasOwn(ctx,'directory'))fail();
-   const signed=readCommittedDirectory?signedDirectory(before,ctx,readCommittedDirectory):null;
-   ctx.directory=readDirectory({identity:before,namespace:scope.namespace,version:scope.version});
+   const signed=readCommittedDirectory?guarded(()=>signedDirectory(before,ctx,readCommittedDirectory)):null;
+   ctx.directory=guarded(()=>readDirectory({identity:before,namespace:scope.namespace,version:scope.version}));
    if(signed){
-    const confirmed=signedDirectory(before,ctx,readCommittedDirectory);
+    const confirmed=guarded(()=>signedDirectory(before,ctx,readCommittedDirectory));
     if(!isDeepStrictEqual(signed,confirmed)||signed.some((s,i)=>!isDeepStrictEqual(s.shops,ctx.directory.entries[i].file.shops))||
        (firstSigned!==null&&!isDeepStrictEqual(firstSigned,signed)))failSigned();
     firstSigned=signed;
@@ -83,9 +99,10 @@ function compose({
   return ctx;
  }});
  return Object.freeze({
-  readCommitted:publisher.readCommitted,
+  readCommitted(){return guarded(()=>publisher.readCommitted());},
   runPostal(input){
    if(running)fail();
+   checkConfiguration();
    running=true;first=null;firstSigned=null;
    try{return publisher.runPostal(input);}
    finally{first=null;firstSigned=null;running=false;}
