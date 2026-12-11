@@ -1019,7 +1019,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
   links.append(link);
  }
  if(links.childElementCount)panel.append(links);
- panel.append(back('返回倉庫'));panel.hidden=false;
+ panel.append(back(returnPage==='shop'?'返回店內':returnPage==='shelves'?'返回展示架':'返回倉庫'));panel.hidden=false;
  selectOwnerPage('item');paint();heading.focus({preventScroll:false});
 }
 function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
@@ -1169,6 +1169,14 @@ function renderAccountShelves(parent,commerce,native=false){
    return ['架'+(r.shelf+1),name,moneyText(r.price),standard,tax,count('count'),count('soldToday'),count('soldYesterday'),actions];
   });
   tableRows(parent,['架No.','商品名','售價','標準價格','販售稅'+view.taxModeLabel,'庫存數量','本期銷售數','前期銷售數','操作'],cells);
+  // Frozen inc-sc uses per-cell labels on mobile. One actual DOM/handler set;
+  // responsive presentation must not duplicate or hide the actual commands.
+  const table=parent.lastElementChild;table.classList.add('account-compact-shelf-table');
+  const labels=['售價:','標準:','稅額:','庫存:','本售:','昨售:'];
+  for(const [i,r] of rows.entries()){
+   const tr=table.rows[i+1];tr.classList.toggle('account-empty-shelf',r.itemId===0);
+   if(r.itemId)for(const [j,label] of labels.entries())if(tr.cells[j+2].textContent)tr.cells[j+2].dataset.shelfMobileLabel=label;
+  }
   return;
  }
  if(!full){

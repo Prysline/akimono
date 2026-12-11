@@ -938,3 +938,19 @@ body[data-account-native="1"] #account-error-heading::before{content:none}
 body[data-account-native="1"] #account-error-heading:not([hidden]){background:none;border-bottom:0}
 body[data-account-native="1"]:has(#account-error-heading:not([hidden])) #account-street-brand,body[data-account-native="1"]:has(#account-error-heading:not([hidden])) #account-public-market-open:disabled{display:none}
 body[data-account-native="1"] .account-shelf-item-link{white-space:nowrap;text-align:left}
+
+/* F191: compact source shelf uses inc-sc per-cell labels on narrow screens.
+ * The same table, source values, and remove/link nodes survive viewport changes. */
+@media(max-width:640px){
+ body[data-account-native="1"] .account-shop-shelf-host:has(.account-compact-shelf-table),body[data-account-native="1"] #account-shelves-home:has(.account-compact-shelf-table){overflow-x:visible}
+ body[data-account-native="1"] .account-shop-shelf-host #account-shelves-rows:has(.account-compact-shelf-table){width:100%;min-width:0;max-width:100%}
+ body[data-account-native="1"] #account-shelves-rows table.account-compact-shelf-table{display:block;width:100%;min-width:0;max-width:100%;white-space:normal;border-spacing:0}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table tbody{display:block}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table tr:first-child{display:none}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table tr:not(:first-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;margin:0 0 8px}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table td{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:4px 6px}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table td[data-shelf-mobile-label]::before{content:attr(data-shelf-mobile-label) " ";font-weight:600;color:#4D5B42}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table td:last-child{grid-column:1/-1;text-align:right}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table .account-empty-shelf td:nth-child(n+3){display:none}
+ body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table .account-shelf-item-link{white-space:normal}
+}

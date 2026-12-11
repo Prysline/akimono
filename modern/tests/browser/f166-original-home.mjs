@@ -178,13 +178,34 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(await shelfLink.innerText(),'禮物卷');assert.equal(await shelfLink.locator('img').getAttribute('src'),'/assets/image/item-no-79.png');
  const row=shelf.locator('tr').nth(1);assert.equal(await row.locator('td').nth(2).innerText(),'11,000 G');assert.equal(await row.locator('td').nth(5).innerText(),'5');
  await capture('owner-listed-shelf');const listedPosts=posts.length;
+ // F191: the same source row must fit without horizontal scrolling at narrow widths.
+ async function compactShelfGeometry(host){
+  const table=host.locator('.account-compact-shelf-table');
+  for(const width of [320,390,640]){
+   await page.setViewportSize({width,height:844});
+   assert.equal(await table.locator('tr').first().isVisible(),false);
+   const geometry=await table.locator('tr').nth(1).evaluate(tr=>({labels:[...tr.cells].slice(2,8).map(td=>getComputedStyle(td,'::before').content),inside:[...tr.cells].every(td=>{const r=td.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1&&td.scrollWidth<=td.clientWidth+1;}),action:tr.querySelector('td:last-child button').getBoundingClientRect().height}));
+   assert.deepEqual(geometry.labels,['售價:','標準:','稅額:','庫存:','本售:','昨售:'].map(x=>'"'+x+' "'));assert.equal(geometry.inside,true);assert.ok(geometry.action>=44);
+   assert.ok(await host.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+  await page.setViewportSize({width:1280,height:900});assert.equal(await table.locator('tr').first().isVisible(),true);
+ }
+ await compactShelfGeometry(page.locator('#account-shop-shelf-host'));
  await shelfLink.click();await page.locator('#account-item-detail .account-item-title').waitFor();
  assert.equal(await page.locator('#account-item-detail .account-item-title').getAttribute('aria-label'),'禮物卷');
  await capture('owner-shelf-item-detail');
  await page.locator('#account-item-detail .account-item-back').first().click();assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
  assert.equal(await shelfLink.evaluate(el=>el===document.activeElement),true);assert.equal(await status(),4);assert.equal(posts.length,listedPosts);
+ // Standalone source shelf page shares the very same row and handlers.
+ await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-shelves"]').click();
+ const standalone=page.locator('#account-shelves-home'),standaloneLink=standalone.locator('.account-shelf-item-link');await standaloneLink.waitFor();
+ await compactShelfGeometry(standalone);await capture('standalone-listed-shelf');
+ await standaloneLink.click();const back=page.locator('#account-item-detail .account-item-back').last();assert.equal(await back.innerText(),'返回展示架');await back.click();assert.equal(await standalone.isVisible(),true);assert.equal(await standaloneLink.evaluate(el=>el===document.activeElement),true);
+ assert.equal(await status(),4);assert.equal(posts.length,listedPosts);
+ await page.locator('#account-owner-home').click();await page.setViewportSize({width:390,height:844});
  const removedResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/showcase'&&r.request().method()==='POST');
  await row.getByRole('button',{name:'停止陳列',exact:true}).click();const removed=await removedResponse;assert.equal(removed.status(),200);assert.equal((await removed.json()).revision,5);await idle();
  await shelfLink.waitFor({state:'detached'});assert.equal(await status(),5);assert.deepEqual(posts.slice(3),['/api/account/showcase','/api/account/showcase']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
  console.log('F190_SHELF_DETAIL '+JSON.stringify({actualListing:true,actualRemoval:true,sourceStock:5,sourcePrice:11000,readOnlyDetail:true,returnFocus:true,desktopMobile:true,formalPlayerAcceptance:false}));
+ console.log('F191_COMPACT_MOBILE_SHELF '+JSON.stringify({widths:[320,390,640],allSourceCellsVisible:true,sourceLabels:true,standaloneReturnFocus:true,mobileActualRemove:true,noExtraReadPost:true,formalPlayerAcceptance:false}));
 });
