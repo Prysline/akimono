@@ -915,3 +915,14 @@ body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
 .account-icon-cell{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;background:#F0E9DB;border:1px solid #b8ad9d;padding:2px;box-sizing:border-box}
 .account-icon-cell img{display:block;width:48px;height:auto;max-width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;flex-shrink:1;min-width:0}
 @media(max-width:640px){.account-icon-cell{flex-direction:column;gap:1px;padding:1px}.account-icon-cell span{font-size:12px}#account-icon-close{min-height:44px}}
+
+/* F188 source staff.html attribution, visible in guest and owner footer. */
+#account-staff-panel{text-align:center;max-width:100%;width:min(100%,500px);margin:12px auto;overflow-wrap:anywhere}
+#account-staff-panel[hidden],#account-source-footer[hidden]{display:none}
+#account-staff-title{font-weight:400;margin:14px auto}
+.account-staff-intro{display:flex;align-items:center;gap:8px;border:2px solid #b8ad9d;background:#F0E9DB;padding:4px 6px;text-align:left}
+.account-staff-intro img{flex:none;object-fit:contain;image-rendering:pixelated}.account-staff-intro p{margin:0;min-width:0}
+.account-staff-credits{text-align:left;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px 8px;margin:18px auto}
+.account-staff-credits dt{font-weight:400;background:#dfd4c1;align-self:start}.account-staff-credits dd{margin:0;min-width:0;overflow-wrap:anywhere}.account-staff-note{text-align:left}
+#account-staff-open{text-decoration:underline;font-size:inherit}
+@media(max-width:640px){.account-staff-credits{grid-template-columns:minmax(0,1fr);gap:3px}.account-staff-credits dd{margin-bottom:10px}#account-staff-open,#account-staff-back{min-height:44px}}

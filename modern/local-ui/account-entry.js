@@ -21,7 +21,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],lord:['facility','領主邸'],army:['facility','傭兵所'],wis:['social','密語']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -39,7 +39,10 @@ function paintOwnerPages(){
  const helper=$('account-shop-help');if(helper)helper.hidden=!separate;
  const guide=$('account-shop-guide');if(guide)guide.disabled=pending||mode!=='owner';
  for(const pane of document.querySelectorAll('[data-account-page]'))pane.hidden=separate&&pane.dataset.accountPage!==accountPage;
- for(const pane of document.querySelectorAll('[data-account-shared-page]'))pane.hidden=(separate&&pane.dataset.accountSharedPage!==accountPage)||(approvedScene&&mode==='guest'&&pane.dataset.accountSharedPage!==guestPage);
+ for(const pane of document.querySelectorAll('[data-account-shared-page]')){
+  const page=pane.dataset.accountSharedPage;
+  pane.hidden=page==='staff'?(!approvedScene||wisSent||!(mode==='owner'&&accountPage==='staff'||mode==='guest'&&guestPage==='staff')):(separate&&page!==accountPage)||(approvedScene&&mode==='guest'&&page!==guestPage);
+ }
  paintGuestPage();
  const location=$('account-page-location');
  if(location)location.textContent=accountGroupLabels[accountPages[accountPage][0]]+' > '+accountPages[accountPage][1];
@@ -47,7 +50,11 @@ function paintOwnerPages(){
 }
 function paintGuestPage(){
  const native=approvedScene&&mode==='guest',heading=$('account-guest-heading'),fallback=$('account-default-heading'),home=$('account-guest-home'),newPage=$('account-guest-register'),footer=$('account-source-footer');
- if(heading)heading.hidden=!native;if(fallback)fallback.hidden=native;if(footer)footer.hidden=!native;
+ if(heading)heading.hidden=!native;if(fallback)fallback.hidden=native;
+ if(footer)footer.hidden=!approvedScene||mode==='unknown'||wisSent;
+ const staffOpen=$('account-staff-open'),staffBack=$('account-staff-back');
+ if(staffOpen)staffOpen.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
+ if(staffBack)staffBack.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
  if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
  for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
  const streetMenu=$('account-guest-directory-open');if(streetMenu)streetMenu.disabled=!native||pending;
@@ -56,13 +63,13 @@ function paintGuestPage(){
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','market'].includes(page))return;
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','market','staff'].includes(page))return;
  clearSecrets();if(page!=='register')closeAccountIconGallery();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
  if(page!=='streets'){streetListsRequest++;const p=$('account-guest-street-lists-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='lord'){lordRequest++;const p=$('account-guest-lord-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='market'){publicMarketRequest++;const p=$('account-public-market-panel');p.hidden=true;p.replaceChildren();}
  guestPage=page;paintAccountNavigation();
- const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',market:'account-public-market-panel'})[page]);
+ const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',market:'account-public-market-panel',staff:'account-staff-panel'})[page]);
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -118,6 +125,22 @@ $('account-submenu')?.addEventListener('click',e=>{
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
 $('account-shop-guide')?.addEventListener('click',()=>goAccountTarget('account-library-open'));
 $('account-guest-top')?.addEventListener('click',()=>selectGuestPage('home'));
+// Source staff is static attribution, not a Turn, LoginMember or WIS read.
+// Never transport a credential or source query string to a historical URL.
+$('account-staff-open')?.addEventListener('click',()=>{
+ if(!approvedScene||pending||wisSent)return;
+ if(mode==='guest')selectGuestPage('staff');
+ else if(mode==='owner'){
+  selectOwnerPage('staff');const panel=$('account-staff-panel');
+  panel.scrollIntoView({block:'start'});panel.focus({preventScroll:true});
+ }
+});
+$('account-staff-back')?.addEventListener('click',()=>{
+ if(!approvedScene||pending||wisSent)return;
+ if(mode==='guest')selectGuestPage('home');
+ else if(mode==='owner')goAccountTarget('account-shop-scene');
+ const trigger=$('account-staff-open');if(!trigger.disabled)trigger.focus({preventScroll:true});
+});
 $('account-guest-directory-open')?.addEventListener('click',()=>selectGuestPage('directory'));
 $('account-guest-market-open')?.addEventListener('click',()=>goAccountTarget('account-public-market-open'));
 $('account-register-open')?.addEventListener('click',()=>selectGuestPage('register'));
@@ -138,6 +161,7 @@ if($('account-shop-art'))void fetch('/',{method:'HEAD',cache:'no-store'}).then(r
  document.body?.setAttribute('data-account-native','1');
  const guestJob=$('account-guest-heading')?.querySelector('[data-account-guest-job]');if(guestJob)guestJob.src='/assets/image/job/jobguest.gif';
  const guide=$('account-guest-register')?.querySelector('[data-account-guide-raster]');if(guide)guide.src='/assets/image/kao/kaoguide.png';
+ const staffGuide=$('account-staff-guide');if(staffGuide)staffGuide.src='/assets/image/kao/kaoguide.png';
  const help=$('account-shop-help')?.querySelector('[data-account-help-raster]');if(help)help.src='/assets/image/kao/kaohelp.png';
  for(const image of $('account-shop-art').querySelectorAll('[data-account-raster]'))image.src='/assets/'+image.dataset.accountRaster;
  const wisHelp=$('account-wis-content')?.querySelector('[data-wis-help]');if(wisHelp)wisHelp.src='/assets/image/kao/kaohelp.png';

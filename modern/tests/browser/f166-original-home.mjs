@@ -53,6 +53,22 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  await page.locator('#account-guest-directory-open').click();await page.locator('#account-guest-street-lists-open').click();await page.locator('#account-guest-street-lists-panel h3').waitFor();assert.equal(await status(),1);
  await page.locator('#account-guest-heading [data-guest-shortcut="account-library-open"]').click();await page.locator('#account-library-panel .account-library-index').waitFor();assert.equal(await page.locator('#account-guest-home').isVisible(),false);await capture('library');
  assert.equal(posts.length,0);
+ // F188 staff credits are reachable in the real account UI with no game mutation.
+ async function staffPage(actor,expected){
+  const before=posts.length,staff=page.locator('#account-staff-panel');
+  await page.locator('#account-staff-open').click();await staff.waitFor({state:'visible'});
+  assert.equal(await staff.locator('h3').innerText(),'●開發工作人員名單');
+  assert.deepEqual(await staff.locator('dt').allTextContents(),["開發、著作權","原作","ロゴ・ジョブイラスト","圖示（追加）","地圖、角色設定","音樂","背景素材","タイトル画像"]);
+  assert.deepEqual(await staff.locator('a').evaluateAll(xs=>xs.map(a=>[a.getAttribute('href'),a.target,a.rel,a.referrerPolicy])),[["http://akimono.org/","_blank","noopener noreferrer","no-referrer"],["http://mutoys.com/","_blank","noopener noreferrer","no-referrer"],["http://www2.holon.dyndns.org/~musou/","_blank","noopener noreferrer","no-referrer"],["http://www.mogunet.net/~fsm/","_blank","noopener noreferrer","no-referrer"],["http://www.tam-music.com/","_blank","noopener noreferrer","no-referrer"],["http://moe.que.jp/mariko/free/","_blank","noopener noreferrer","no-referrer"],["http://dragon.xrea.jp/","_blank","noopener noreferrer","no-referrer"]]);
+  assert.equal(await staff.locator('form,input,iframe,script').count(),0);
+  assert.equal(await staff.locator('#account-staff-guide').evaluate(async i=>{await i.decode();return i.naturalWidth;}),48);
+  assert.equal(await page.locator(actor==='guest'?'#account-guest-home':'[data-account-page=shop]').isVisible(),false);
+  await capture('staff-'+actor);
+  await staff.locator('#account-staff-back').click();assert.equal(await staff.isVisible(),false);
+  assert.equal(await page.locator(actor==='guest'?'#account-guest-home':'[data-account-page=shop]').isVisible(),true);
+  assert.equal(await status(),expected);assert.equal(posts.length,before);
+ }
+ await staffPage('guest',1);
  await page.locator('#account-register-open').click();await capture('registration');
  // F187 exact ZIP raster order and read-only gallery.
  const gallery=page.locator('#account-icon-list'),trigger=page.locator('#account-icons'),iconSelect=page.locator('#account-register select[name=icon]');
@@ -101,6 +117,8 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(await page.locator('#account-notice').isVisible(),false);
  assert.deepEqual(await page.locator('#account-menu button').allTextContents(),['【自店】','【交易】','【情報】','【設施】','【交流】']);
  await capture('owner-home');assert.equal(await status(),3);
+ await staffPage('owner',3);
+ console.log('F188_STAFF_UI '+JSON.stringify({guest:true,owner:true,sourceCreditRows:8,historicalLinks:7,noPost:true,desktopMobile:true,formalPlayerAcceptance:false}));
  for(const [group,label] of [['trade','交易'],['info','情報'],['facility','設施'],['social','交流'],['self','自店']]){
   const top=page.locator('[data-account-group="'+group+'"]');await top.click();
   assert.equal(await top.getAttribute('aria-expanded'),'true');
