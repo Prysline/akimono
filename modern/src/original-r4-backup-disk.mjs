@@ -1,17 +1,24 @@
 /** Actual isolated period rotation + DataFilesBackup. Never a WorldState commit. */
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,realpath,lstat,readdir,mkdir,rename,unlink,utimes} from 'node:fs/promises';
+import {readFile,writeFile,realpath,lstat,readdir,mkdir,rename,unlink,utimes,open} from 'node:fs/promises';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {reviewDataWritePrelude,projectDataWritePrelude} from './b-period-data-write-prelude.mjs';
+import {CORE_LOCK_RETRY} from './world-lock-contract.mjs';
+import {serializePeriodPlay} from './original-r4-period-play-file.mjs';
 import path from 'node:path';
 import os from 'node:os';
 const pins={period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',write:'203f33b37511e838800a45b84183af98fcf46e4c',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
 const files=Object.freeze(['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi']);
-const reviews=new WeakSet();
+const reviews=new WeakSet(),dataWriteReviews=new WeakMap();
 const fail=m=>{throw new RangeError('R4 backup disk: '+m)};
-export function reviewBackupDisk(sources){
+export function reviewBackupDisk(sources,{includeReviewedDataWrite=false}={}){
+  if(typeof includeReviewedDataWrite!=='boolean')fail('explicit DataWrite opt-in required');
   for(const [k,sha] of Object.entries(pins)){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
-  const r=Object.freeze({committable:false});reviews.add(r);return r;
+  const r=Object.freeze({committable:false});reviews.add(r);
+  if(includeReviewedDataWrite)dataWriteReviews.set(r,reviewDataWritePrelude({write:sources.write,lock:sources.lock,config:sources.config}));
+  return r;
 }
 async function rootFor(reviewed,directory){
   if(!reviews.has(reviewed))fail('source review required');
@@ -82,4 +89,71 @@ export async function dataWriteBackupDisk({reviewed,directory:dir,nowSeconds,las
   if(copied)await copyBytes(backup,await liveBytes(root));
   await utimes(clock,lasttime,lasttime);
   return {copied,committable:false};
+}
+
+/** Explicit source-fixture opt-in only. Empty original LOCKED is not proof
+ * of modern lock ownership; the B15 production safety gate is unchanged.
+ */
+export function hasReviewedDataWritePrelude(reviewed){return dataWriteReviews.has(reviewed)}
+async function safeRegular(p){
+  const s=await regular(p);
+  if(s.nlink!==1||await realpath(p)!==p)fail('regular unlinked DataWrite file required '+path.basename(p));
+  return s;
+}
+/** Actual DataWrite backup -> clock -> checked stage open -> write in the
+ * existing isolated period executor. Prevalidate the wire and all inputs;
+ * never emulate unchecked corrupt backup copies or overwrite existing stage.
+ * Source observations do not assert atomicity, lock proof, or publication.
+ */
+export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeconds,world,playReview,townReview}){
+  const review=dataWriteReviews.get(reviewed);
+  if(!review)fail('reviewed DataWrite source opt-in required');
+  timestamp(nowSeconds);timestamp(world?.lasttime);
+  const bytes=serializePeriodPlay({reviewed:playReview,townReview,world});
+  const root=await rootFor(reviewed,dir);await noMarker(root);
+  const backup=path.join(root,'backup'),clock=path.join(root,'lasttime.cgi'),stage=path.join(root,'stage');
+  await directory(stage);await checkDestination(backup);await safeRegular(clock);
+  for(const n of await readdir(backup))await safeRegular(path.join(backup,n));
+  const old=await safeRegular(path.join(backup,'play.cgi'));
+  const backupMtimeSeconds=Math.floor(old.mtimeMs/1000);
+  const copied=backupMtimeSeconds<nowSeconds-3600;
+  const state={review,lockState:'empty',nowSeconds,backupMtimeSeconds};
+  let backupReturned=null,clockTouched=null,stageOpenAttempts=null;
+  const observe=()=>projectDataWritePrelude({...state,backupReturned,clockTouched,stageOpenAttempts});
+  const stop=(message,cause)=>{
+    const error=new RangeError('R4 backup disk: '+message,{cause});
+    error.sourceObservation=observe();throw error;
+  };
+  if(copied){
+    // Preserve the existing fail-closed preflight before any backup write.
+    for(const n of files)await safeRegular(path.join(root,n));
+    const data=await liveBytes(root);
+    try{await copyBytes(backup,data);backupReturned=true}catch(e){backupReturned=false;stop('DataWrite backup interrupted',e)}
+    // Modern readback is separate from source return evidence.
+    for(const n of files){
+      await safeRegular(path.join(backup,n));
+      if(!(await readFile(path.join(backup,n))).equals(data[n]))fail('DataWrite backup readback mismatch '+n);
+    }
+  }
+  try{await utimes(clock,world.lasttime,world.lasttime);clockTouched=true}catch{clockTouched=false}
+  stageOpenAttempts=[];
+  let fd=null;
+  for(let i=0;i<CORE_LOCK_RETRY.checkedOpenAttempts;i++){
+    try{fd=await open(path.join(stage,'play.cgi'),'wx',0o600)}catch{
+      stageOpenAttempts.push(false);
+      if(i+1<CORE_LOCK_RETRY.checkedOpenAttempts)await sleep(CORE_LOCK_RETRY.waitAfterFailedOpenMs);
+      continue;
+    }
+    stageOpenAttempts.push(true);break;
+  }
+  if(!fd)stop('checked DataWrite stage open failed; preserve prior effects');
+  // Original proceeds to serialization even if utime failed. In this
+  // isolated path retain that effect, but fail closed before any ready receipt.
+  try{await fd.writeFile(bytes,'utf8')}finally{await fd.close()}
+  if(!clockTouched)stop('DataWrite clock touch failed; explicit recovery required');
+  if(Math.floor((await safeRegular(clock)).mtimeMs/1000)!==world.lasttime)stop('DataWrite clock readback mismatch');
+  const staged=path.join(stage,'play.cgi');await safeRegular(staged);
+  if(!(await readFile(staged)).equals(Buffer.from(bytes,'utf8')))fail('DataWrite stage readback mismatch');
+  return {backup:{copied,committable:false,sourceObservation:observe(),backupReadbackVerified:copied},
+    play:{bytes,committable:false,worldStateWritten:false},exclusiveStageCreation:true};
 }

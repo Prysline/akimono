@@ -8,7 +8,7 @@ import {readPeriodPlay,stagePeriodPlay} from './original-r4-period-play-file.mjs
 import {parseGuildDefinition,parseGuildEventLedgers,stageGuildFiles,stageStablePeriodGuildDefinition} from './original-r4-guild-files.mjs';
 import {applyGuildPeriod} from './original-r4-guild-ledger-file.mjs';
 import {appendR4CloseShopArchiveSandbox} from './original-r4-close-shop-archive-file.mjs';
-import {rotatePeriodBackupDisk,dataWriteBackupDisk} from './original-r4-backup-disk.mjs';
+import {rotatePeriodBackupDisk,dataWriteBackupDisk,hasReviewedDataWritePrelude,stageReviewedDataWriteDisk} from './original-r4-backup-disk.mjs';
 import {projectB50PeriodLogRows,renewPeriodLogDisk} from './original-r4-period-log-disk.mjs';
 import {commitExternalFiles} from './original-r4-external-files-sandbox.mjs';
 import {createHash} from 'node:crypto';
@@ -105,9 +105,14 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
   // period tail has already generated the stable definition each time.
   const guild=await stageGuildFiles({reviewed:reviews.guild,directory:root,periods:guildPeriods});
   const now=periods.at(-1).nowSeconds;
-  const backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
   const world={...initial,lasttime:now,people,state:town,shops:shop?[shop]:[]};
-  const play=await stagePeriodPlay({...args,world});
+  let backup,play;
+  if(hasReviewedDataWritePrelude(reviews.backup)){
+    ({backup,play}=await stageReviewedDataWriteDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,world,playReview:reviews.play,townReview:reviews.town}));
+  }else{
+    backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
+    play=await stagePeriodPlay({...args,world});
+  }
   const log=await renewPeriodLogDisk({reviewed:reviews.log,directory:root,rows:logRows,nowSeconds:now});
   const receipt=Object.fromEntries(await Promise.all(expectedFiles.map(async n=>[n,await digest(path.join(stage,n))])));
   await writeFile(ready,JSON.stringify(receipt)+'\n',{flag:'wx'});

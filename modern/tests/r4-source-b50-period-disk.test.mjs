@@ -54,7 +54,7 @@ const probe=name=>JSON.parse(execFileSync('perl',[name],{
 import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay,readPeriodPlay} from '../src/original-r4-period-play-file.mjs';
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {reviewGuildFiles,parseGuildEventLedgers,parseGuildLedgers,parseGuildDefinition} from '../src/original-r4-guild-files.mjs';
-import {reviewBackupDisk} from '../src/original-r4-backup-disk.mjs';
+import {reviewBackupDisk,stageReviewedDataWriteDisk} from '../src/original-r4-backup-disk.mjs';
 import {reviewExternalFiles} from '../src/original-r4-external-files-sandbox.mjs';
 import {reviewPeriodLog} from '../src/original-r4-period-log-disk.mjs';
 import {stageB50PeriodDisk,commitB50PeriodDisk} from '../src/original-r4-b50-period-disk.mjs';
@@ -291,4 +291,47 @@ test('D202 B84 reviewed actual commit runs through existing B50 ready receipt an
  assert.deepEqual(await readdir(path.join(directory,'stage')),[]);
  for(const [k,v] of Object.entries(o.finalLogs))assert.equal(await readFile(path.join(directory,k+'.cgi'),'utf8'),v);
  assert.deepEqual(wire(await readFile(path.join(directory,'play.cgi'),'utf8')),wire(o.finalPlay));
+}));
+
+const reviewD203Backup=async()=>reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource,lock:await read('lock.cgi')},{includeReviewedDataWrite:true});
+test('D203 B85 actual DataWrite prelude participates in B50 stage, B83 RenewLog and B84 commit',()=>fixture(false,async ctx=>{
+ const {args,directory,o}=ctx;
+ args.reviews={...args.reviews,backup:await reviewD203Backup(),log:reviewPeriodLog({log:await read('pinned-log.cgi'),period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource,dragonLog:await read('pinned-drlog.cgi'),turn:guildSources.turn,lock:await read('lock.cgi')},{includeReviewedStreetRenewal:true})};
+ const got=await assertStages(ctx),p=got.backup.sourceObservation;
+ assert.equal(p.backupRequested,true);assert.equal(got.backup.backupReadbackVerified,true);
+ assert.equal(p.clockTouched,true);assert.equal(p.reachedSerialization,true);assert.equal(p.lockOwnershipVerified,false);
+ assert.equal(p.committable,false);assert.equal(p.backupCopiesVerified,false);
+ const external=reviewExternalFiles({write:sources.writeSource,guild:guildSources.guild,turn:guildSources.turn,lock:await read('lock.cgi')},{includeReviewedStreetCommit:true});
+ await commitB50PeriodDisk({directory,reviewed:external});
+ equalPlay(await readFile(path.join(directory,'play.cgi'),'utf8'),o.finalPlay);
+ for(const [k,v] of Object.entries(o.finalLogs))assert.equal(await readFile(path.join(directory,k+'.cgi'),'utf8'),v);
+}));
+test('D203 actual strict backup equality skips copying but writes clock and exclusive stage',()=>fixture(true,async({directory,o})=>{
+ const reviewed=await reviewD203Backup(),nowSeconds=o.initialWorld.lasttime+3600,world={...o.initialWorld,lasttime:nowSeconds};
+ const prior=await readFile(path.join(directory,'backup','play.cgi'),'utf8');
+ const got=await stageReviewedDataWriteDisk({reviewed,directory,nowSeconds,world,playReview:reviews.play,townReview:reviews.town});
+ assert.equal(got.backup.copied,false);assert.equal(got.backup.sourceObservation.backupRequested,false);
+ assert.equal(got.backup.sourceObservation.clockTouched,true);assert.equal(got.exclusiveStageCreation,true);
+ assert.equal(await readFile(path.join(directory,'backup','play.cgi'),'utf8'),prior);
+ assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),nowSeconds);
+ equalPlay(await readFile(path.join(directory,'stage','play.cgi'),'utf8'),serialize(world));
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+}));
+test('D203 actual checked stage-open failure retains prior backup and clock, refuses unsafe overwrite or ready receipt',()=>fixture(true,async({directory,o})=>{
+ const reviewed=await reviewD203Backup(),nowSeconds=o.initialWorld.lasttime+3601,world={...o.initialWorld,lasttime:nowSeconds};
+ const staged=path.join(directory,'stage','play.cgi');await writeFile(staged,'prior stage');
+ const call={reviewed,directory,nowSeconds,world,playReview:reviews.play,townReview:reviews.town};
+ await assert.rejects(stageReviewedDataWriteDisk(call),e=>{
+  assert.equal(e.sourceObservation.backupReturned,true);assert.equal(e.sourceObservation.clockTouched,true);
+  assert.equal(e.sourceObservation.stop,'stage-open');assert.equal(e.sourceObservation.reachedSerialization,false);return true;
+ });
+ assert.equal(await readFile(staged,'utf8'),'prior stage');
+ assert.equal(await readFile(path.join(directory,'backup','play.cgi'),'utf8'),o.initialPlay);
+ assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),nowSeconds);
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+ await rm(path.join(directory,'lasttime.cgi'));
+ await assert.rejects(stageReviewedDataWriteDisk(call),{code:'ENOENT'});
+ assert.equal(await readFile(staged,'utf8'),'prior stage');
 }));
