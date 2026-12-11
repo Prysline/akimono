@@ -1546,7 +1546,7 @@ jobs:
           set -euo pipefail
           prove tests/original-perl/original-r4-b50-period-disk.t
           node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
-          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          for summary in '# tests 25' '# pass 25' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
           done
 
@@ -1577,4 +1577,31 @@ jobs:
           node --test --test-reporter=tap tests/b83-period-street-log-renewal.test.mjs tests/d201-street-log-disk.test.mjs | tee "$RUNNER_TEMP/d201.tap"
           for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d201.tap")" = 1
+          done
+
+  d202-street-commit-disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and B84 B85 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-period-data-write-prelude.mjs)" = "4ecd1098d5bc8784d30cc82568713a0663f5559b"
+          test "$(git hash-object modern/tests/b85-period-data-write-prelude.test.mjs)" = "e01655daefcbfb7033f6efab7f45bd5de11f8722"
+          test "$(git hash-object modern/src/b-period-street-commit-faults.mjs)" = "ec13c3387f02cc93fa4a429b5d061c01d2d3d542"
+          test "$(git hash-object modern/tests/original-perl/write.cgi)" = "203f33b37511e838800a45b84183af98fcf46e4c"
+          test "$(git hash-object modern/tests/original-perl/lock.cgi)" = "84382170f1b7f70348c4e2a91bf30b1d1043b964"
+      - name: B84 B85 source and actual isolated commit
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b84-period-street-commit-faults.test.mjs tests/b85-period-data-write-prelude.test.mjs tests/d202-street-commit-disk.test.mjs | tee "$RUNNER_TEMP/d202.tap"
+          for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d202.tap")" = 1
           done

@@ -279,3 +279,16 @@ test('D201 B83 actual street renewal executes inside existing two-period B50 sta
  await commitB50PeriodDisk({directory,reviewed:reviews.external});
  for(const [k,v] of Object.entries(o.finalLogs))assert.equal(await readFile(path.join(directory,k+'.cgi'),'utf8'),v);
 }));
+
+test('D202 B84 reviewed actual commit runs through existing B50 ready receipt and original final bytes',()=>fixture(false,async ctx=>{
+ const {directory,o}=ctx;
+ await assertStages(ctx);
+ const external=reviewExternalFiles({write:sources.writeSource,guild:guildSources.guild,turn:guildSources.turn,lock:await read('lock.cgi')},{includeReviewedStreetCommit:true});
+ const order=await readdir(path.join(directory,'stage'));
+ const result=await commitB50PeriodDisk({directory,reviewed:external});
+ assert.deepEqual(result.sourceObservation.verifiedRenames,order);
+ assert.equal(result.sourceObservation.markerUnlinkResult,true);
+ assert.deepEqual(await readdir(path.join(directory,'stage')),[]);
+ for(const [k,v] of Object.entries(o.finalLogs))assert.equal(await readFile(path.join(directory,k+'.cgi'),'utf8'),v);
+ assert.deepEqual(wire(await readFile(path.join(directory,'play.cgi'),'utf8')),wire(o.finalPlay));
+}));
