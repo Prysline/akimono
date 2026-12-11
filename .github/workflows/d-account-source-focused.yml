@@ -1399,7 +1399,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
           test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = "5e416be7df5fcc765a9293962fd444cfa24a347b"
-          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "8d032418e7aac67c5c1f004042460e69e0e0bcdf"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
       - name: Controlled identity-bound physical common publication
         working-directory: modern
         run: |
@@ -1473,13 +1473,13 @@ jobs:
           git rev-parse HEAD HEAD^{tree}
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
-          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "8d032418e7aac67c5c1f004042460e69e0e0bcdf"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
           test "$(git hash-object modern/tests/d196-signed-postal-directory.test.mjs)" = "d506771b5b94dbaa6ef9752a239ff060b79bf890"
       - name: Physical signed directory source configuration fence
         working-directory: modern
         run: |
           set -euo pipefail
           node --test --test-reporter=tap tests/d197-source-configuration-fence.test.mjs | tee "$RUNNER_TEMP/d197.tap"
-          for summary in '# tests 5' '# pass 5' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d197.tap")" = 1
           done

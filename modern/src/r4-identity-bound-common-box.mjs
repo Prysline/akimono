@@ -69,7 +69,7 @@ function compose({
  let running=false,first=null,firstSigned=null;
  const localize=options.localize;
  if(typeof localize!=='function')fail();
- const publisher=createCommonBoxPublisher({...options,localize:k=>guarded(()=>localize(k)),readContext(scope){
+ const publisher=createCommonBoxPublisher({...options,assertCurrentContext:checkConfiguration,localize:k=>guarded(()=>localize(k)),readContext(scope){
   if(!running)fail();
   const before=observe();
   if(first===null)first=before;

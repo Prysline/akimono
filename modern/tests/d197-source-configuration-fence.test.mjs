@@ -30,7 +30,14 @@ function fixture(t){
   return {operatingStreetId:b.operatingStreetId,worldId:b.worldId,sourceStreetCode:code,file,label:name};
  });
  // Controlled anchor only, not the production E provider.
- const anchor={read:()=>point,advance({expected,next}){assert.deepEqual(expected,point);point=structuredClone(next);return true;}};
+ const anchor={read(){
+  if(settings.armAnchorDrift){settings.armAnchorDrift=false;change();}
+  return point;
+ },advance({expected,next}){
+  assert.deepEqual(expected,point);point=structuredClone(next);
+  if(settings.fault==='anchor-postcommit')change();
+  return true;
+ }};
  const open=(index,createFresh=false,overrides={})=>createSignedDirectoryCommonBoxPublisher({
   directory,namespace,key:Buffer.alloc(32,74),sources,createFresh,anchor,localize:k=>k,
   directoryBindings,loginSource:read('pinned-login.cgi'),
@@ -46,6 +53,7 @@ function fixture(t){
    const actor={worldId,streetId:'stan',revision:7,shopId:100,ownerName};
    if(settings.fault==='early-config'&&phase==='early-locked'||settings.fault==='late-config'&&phase==='late-locked')change();
    if(settings.fault==='generation'&&phase==='late-locked')settings.generation++;
+   if(settings.fault==='anchor-prepublish'&&phase==='early-locked')settings.armAnchorDrift=true;
    if(settings.fault==='late'&&phase==='late-locked'){
     const p=directoryBindings[0].file;fs.writeFileSync(p,row('old_a','A',100,'changed-secret'));fs.utimesSync(p,now-1,now-1);
    }
@@ -105,4 +113,26 @@ test('D197 missing, malformed, unsafe configuration and locale callback drift ar
  const p=f.open(0,false,{localize:k=>{f.change();return k;}});
  assert.throws(()=>f.run(p,0,{kind:'send',toTown:'old_b',toId:100,title:'',msg:'hello'}),changed);
  f.restore();verifyUnchanged(f,before,priorFiles);assert.throws(()=>p.readCommitted(),changed);
+});
+
+test('D198 anchor pre-publication observation drift fences before staging and preserves prior generation',t=>{
+ const f=fixture(t),before=f.a.readCommitted(),priorFiles=files(f);
+ f.settings.fault='anchor-prepublish';
+ assert.throws(f.send,changed);
+ f.restore();verifyUnchanged(f,before,priorFiles);
+ assert.throws(f.send,changed);
+ f.settings.fault=null;
+ assert.equal(f.run(f.open(0),0,{kind:'send',toTown:'old_b',toId:100,title:'',msg:'hello'}).version,1);
+});
+test('D198 post-pointer anchor drift does not discard a verified committed receipt',t=>{
+ const f=fixture(t);
+ f.settings.fault='anchor-postcommit';
+ const result=f.send();
+ assert.equal(result.version,1);assert.equal(result.receipt.reloadVerified,true);
+ assert.equal(fs.existsSync(lock(f)),false);
+ assert.throws(()=>f.a.readCommitted(),changed);
+ f.restore();f.settings.fault=null;
+ const committed=f.open(0).readCommitted();
+ assert.equal(committed.version,1);assert.equal(committed.digest,result.receipt.digest);
+ assert.throws(()=>f.a.readCommitted(),changed);
 });

@@ -38,7 +38,7 @@ function writeNew(p,bytes,mtime){
 }
 const bodyKeys=['schema','namespace','version','parent','box','operation'];
 const opKeys=['world','actor','sourceStreetCode','directory','body','localeTitle'];
-export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false,anchor=null,recovery=null}={}){
+export function createCommonBoxPublisher({directory:location,namespace,key,sources,readContext,localize,createFresh=false,anchor=null,recovery=null,assertCurrentContext=null}={}){
  if(typeof location!=='string'||!path.isAbsolute(location)||!text(namespace)||namespace.length>128||
     !(key instanceof Uint8Array)||key.byteLength!==32||typeof readContext!=='function'||typeof localize!=='function'||typeof createFresh!=='boolean')fail('trusted construction required');
  // The optional anchor is a trusted external monotonic CAS provider, not
@@ -49,6 +49,10 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
  if(recovery!==null&&(!anchorRead||createFresh||!exact(recovery,['expectedVersion','expectedDigest','assertExclusive'])||
     !nat(recovery.expectedVersion)||recovery.expectedVersion>maxVersion||!hex(recovery.expectedDigest)||
     typeof recovery.assertExclusive!=='function'))fail('trusted offline recovery contract');
+ // D198: a trusted synchronous observation fence, not a new transaction,
+ // anchor, lease, or client input. Recovery must not consult live context.
+ if(assertCurrentContext!==null&&(!anchorRead||recovery!==null||typeof assertCurrentContext!=='function'))fail('trusted current context fence');
+ const checkContext=()=>{if(assertCurrentContext!==null)assertCurrentContext();};
  const recoveryRequest=recovery===null?null:Object.freeze({...recovery});
  const schema=anchor===null?legacySchema:anchoredSchema;
  const point=a=>a===null?null:{namespace,version:a.version,digest:a.digest};
@@ -137,6 +141,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   const a=readAnchoredLocked();
   checkAnchor(a);
   if(exists(lock)||getPointer().digest!==a.digest)fail('STALE_COMMON_OBSERVATION');
+  checkContext();
   return {namespace,version:a.version,digest:a.digest,box:structuredClone(a.box)};
  }
  function withLock(fn){
@@ -170,8 +175,13 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   writeNew(journal,JSON.stringify(sign('pending',value)));syncDir(lock);
  }
  function clearPending(){fs.unlinkSync(journal);syncDir(lock);}
- function publish(a,mark,prior=null){
-  checkAnchor(prior);
+ function publish(prepareGeneration,mark,prior=null){
+  // The last external pre-publication anchor read can itself observe or
+  // cause configuration drift. Fence after it, before any staging IO.
+  // No external context callback after the durable pointer move: preserve
+  // a successful receipt and the existing uncertain-publication protocol.
+  checkAnchor(prior);checkContext();
+  const a=prepareGeneration();
   if(anchorRead){
    // From here an interrupted intent must be retained, even if the pointer
    // has not yet moved. Do not silently discard ambiguous preparation.
@@ -188,6 +198,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
    advanceAnchor(prior,a);
    if(anchorRead)clearPending();
   }finally{if(exists(tmp))fs.unlinkSync(tmp)}
+  return a;
  }
  function prepare(prior,body,phase){
   const ctx=readContext({namespace,version:prior.version,phase});
@@ -210,7 +221,7 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
   if(typeof bytes!=='string'||!nat(mtime)||Buffer.byteLength(bytes)>maxBytes)fail('physical box bound');
   parseLetterBox(bytes);
   const record={schema,namespace,version:prior.version+1,parent:prior.digest,box:{status:'present',sha256:hash(bytes),size:Buffer.byteLength(bytes),mtime},operation:op};
-  const next=stage(record,{status:'present',bytes,mtime});verifyTransition(prior,next);publish(next,mark,prior);
+  const next=publish(()=>{const a=stage(record,{status:'present',bytes,mtime});verifyTransition(prior,a);return a;},mark,prior);
   return {ok:true,namespace,version:next.version,receipt:{sourceName:'box',previousVersion:prior.version,version:next.version,digest:next.digest,reloadVerified:true},view:p.responseAfterPublication};
  }
  function runPostal(input){
@@ -272,8 +283,9 @@ export function createCommonBoxPublisher({directory:location,namespace,key,sourc
  if(createFresh){
   // Explicit fresh root, never infer absence from missing/corrupt current.
   checkAnchor(null); // Never adopt or reset an existing external namespace.
+  checkContext();
   fs.mkdirSync(root,{mode:0o700});syncDir(path.dirname(root));fs.mkdirSync(gens,{mode:0o700});syncDir(root);
-  withLock(mark=>publish(stage({schema,namespace,version:0,parent:null,box:{status:'absent'},operation:null},{status:'absent'}),mark));
+  withLock(mark=>publish(()=>stage({schema,namespace,version:0,parent:null,box:{status:'absent'},operation:null},{status:'absent'}),mark));
  }else readCommitted();
  return Object.freeze({readCommitted,runPostal});
 }
