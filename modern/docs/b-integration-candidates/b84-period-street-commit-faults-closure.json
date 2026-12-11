@@ -1,0 +1,53 @@
+{
+  "candidate": "B84 source observed DataCommitOrAbort failure boundary",
+  "base": "80d3b0c61830a6b05c5990f7e031160bc02ad0cf",
+  "committable": false,
+  "scope": "Reuse B13 canonical file selection and B14 retries; actual observed readdir order and verified rename prefix, unchecked unlink effects, no IO or authority. Frozen write.cgi and lock.cgi differential with isolated disk faults.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/lock.cgi",
+      "sha": "84382170f1b7f70348c4e2a91bf30b1d1043b964",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-turn.cgi",
+      "sha": "b8a4980275f475a952846a8d6072fad45f8dff50",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/world-commit-plan.mjs",
+      "sha": "96146bc92605506e4ae9db8e33e8175c8127ccae",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/world-lock-contract.mjs",
+      "sha": "e7c2ff75128b69cd61097e489c11d194bf4db9a8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/world-commit-plan.test.mjs",
+      "sha": "0f7fad027abb6401d6427fba882a74b884bf6517",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/world-lock-contract.test.mjs",
+      "sha": "755ba39992f95192f63f0c47dc7d3b3b4d1c2f2a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-street-commit-faults.mjs",
+      "sha": "ec13c3387f02cc93fa4a429b5d061c01d2d3d542",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b84-period-street-commit-faults.test.mjs",
+      "sha": "bf336aad6690ae06ae3b3d7a7d80ffda7bc28456",
+      "mode": "100644"
+    }
+  ]
+}
