@@ -89,7 +89,8 @@ test('E41 actual E durable catalog with fixed D198 signed directory and independ
    if(fault==='generation'&&phase==='late-locked')generation++;
    if(fault==='e-configuration'&&phase==='late-locked')fs.writeFileSync(sourceStreetConfigurationFile,changedBytes);
    if(fault==='d-configuration'&&phase==='late-locked')changeD();
-   if(fault==='anchor-prepublish'&&phase==='early-locked')armAnchorDrift=true;
+   // inbox stages only after its late-locked revalidation, not early-locked.
+   if(fault==='anchor-prepublish'&&phase==='late-locked')armAnchorDrift=true;
    return {world,actor,sourceStreetCode:codes[i]};
   }
  });
@@ -126,7 +127,7 @@ test('E41 actual E durable catalog with fixed D198 signed directory and independ
  restoreD();assert.throws(()=>b.readCommitted(),dChanged);
  assert.deepEqual(observe().map(x=>x.point.version),[1,1]); // E did not observe a change to its file.
  fault=null;b=publisher(1);
- fault='anchor-prepublish';assert.throws(()=>run(b,1,inbox),dChanged);unchanged();
+ fault='anchor-prepublish';assert.throws(()=>run(b,1,inbox),dChanged);assert.equal(armAnchorDrift,false);unchanged();
  restoreD();assert.throws(()=>b.readCommitted(),dChanged);
  assert.deepEqual(a.readCommitted(),committed);
  fault=null;b=publisher(1);
