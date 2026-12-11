@@ -95,7 +95,7 @@ test('C199 F189 ordinary eight-shelf investment, price boundary and depleted sha
   denials.push({path,status,code:result.json.code,revision:before.world.revision});
  }
  await boot();
- await ok('register',{expectedRevision:1,...credentials,shopName:'C199 eight shelf shop',icon:3,confirmation:credentials.password});
+ await ok('register',{expectedRevision:1,...credentials,shopName:'C199 eight shelves',icon:3,confirmation:credentials.password});
  await login();const initial=await state(),iv=await ok('commerce');
  assert.equal(shop(initial).money,100000);assert.equal(stock(initial,63),1);assert.equal(stock(initial,79),5);
  assert.equal(iv.balance.shelfMaintenance,0);
