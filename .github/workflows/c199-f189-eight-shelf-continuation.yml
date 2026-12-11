@@ -1,0 +1,49 @@
+name: C199 exact F189 ordinary eight-shelf continuation
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c199-f189-eight-shelf-continuation.yml'
+      - 'modern/tests/audit/c199-f189-eight-shelf-continuation.mjs'
+permissions:
+  contents: read
+jobs:
+  ordinary-eight-shelf:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 744d3b1f87cca2bd6be481a074e497cd8cea448e
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent ordinary HTTP eight-shelf continuation
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 744d3b1f87cca2bd6be481a074e497cd8cea448e
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 2f6c3fc9ad7f36878d3210d0d7a5b761ef42b1a9
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          node --check audit/modern/tests/audit/c199-f189-eight-shelf-continuation.mjs
+          C199_TARGET="$PWD/target" node --test audit/modern/tests/audit/c199-f189-eight-shelf-continuation.mjs 2>&1 | tee "$RUNNER_TEMP/c199.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c199.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c199-f189-eight-shelf-continuation
+          path: ${{ runner.temp }}/c199.log
+          retention-days: 30
