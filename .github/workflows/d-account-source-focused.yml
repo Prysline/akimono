@@ -1546,6 +1546,35 @@ jobs:
           set -euo pipefail
           prove tests/original-perl/original-r4-b50-period-disk.t
           node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
-          for summary in '# tests 23' '# pass 23' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
+          done
+
+  d201-street-log-disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and frozen log source
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/pinned-log.cgi)" = "0f9143c49d1552233f27754e3937e1cdc2740f0a"
+          test "$(git hash-object modern/tests/original-perl/pinned-drlog.cgi)" = "e60cda027c87de25585ee59bf64a4cb24b9d1476"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/lock.cgi)" = "84382170f1b7f70348c4e2a91bf30b1d1043b964"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/b-period-street-log-renewal.mjs)" = "dde702063e4b89e183f5752de3f46eeb66319b7f"
+          test "$(git hash-object modern/src/world-lock-contract.mjs)" = "e7c2ff75128b69cd61097e489c11d194bf4db9a8"
+      - name: Source differential and actual street log disk
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b83-period-street-log-renewal.test.mjs tests/d201-street-log-disk.test.mjs | tee "$RUNNER_TEMP/d201.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d201.tap")" = 1
           done

@@ -269,3 +269,13 @@ test('D200 B82 reviewed effective terms reach actual staged period log without c
  assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
  assert.equal(got.committable,false);
 }));
+
+test('D201 B83 actual street renewal executes inside existing two-period B50 stage and commit',()=>fixture(false,async ctx=>{
+ const {args,directory,o}=ctx;
+ args.reviews={...args.reviews,log:reviewPeriodLog({log:await read('pinned-log.cgi'),period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource,dragonLog:await read('pinned-drlog.cgi'),turn:guildSources.turn,lock:await read('lock.cgi')},{includeReviewedStreetRenewal:true})};
+ const got=await assertStages(ctx);
+ assert.deepEqual(got.log.operations.map(x=>x.kind),['rename-live','rename-live','write-stage']);
+ assert.equal(got.log.observations.every(x=>x.checked.mode==='success'),true);
+ await commitB50PeriodDisk({directory,reviewed:reviews.external});
+ for(const [k,v] of Object.entries(o.finalLogs))assert.equal(await readFile(path.join(directory,k+'.cgi'),'utf8'),v);
+}));
