@@ -28,7 +28,7 @@ for my $b($point,$sort,$auto){eval "package main;no strict;no warnings;\n$b\n1;"
 require './write.cgi';require './lock.cgi';
 my @before;
 my $original=\&SortDT;
-{no warnings 'redefine';*SortDT=sub{$original->(@_);@before=map{my $s=$_;{map{$_=>$s->{$_}} qw(id name status point money foundation)}} @DT;};}
+{no warnings 'redefine';*SortDT=sub{$original->(@_);@before=map{my $s=$_;+{id=>0+$s->{id},name=>"$s->{name}",status=>0+$s->{status},point=>0+$s->{point},money=>defined($s->{money})?"$s->{money}":undef,foundation=>defined($s->{foundation})?"$s->{foundation}":undef}} @DT;};}
 $STATE={map{$_=>0}@STATEnamelist};@DTwholestore=(0)x79;
 for my $in(@{$x->{rows}}){
  my %s=map{$_=>0}@DTindexnamelist;
@@ -42,13 +42,16 @@ DataWrite();
 my @lines=split /\n/,get(GetPath($TEMP_DIR,'play'));
 my @wire;
 for(my $i=6;$i<@lines;$i+=2){my @v=split /,/,$lines[$i],-1;die 'row width' unless @v==32;my %v;@v{@DTindexnamelist}=@v;push @wire,{id=>0+$v{id},money=>$v{money},foundation=>$v{foundation}}}
-my @after=map{my $s=$_;{map{$_=>$s->{$_}} qw(id name status point money foundation)}} @DT;
+my @after=map{my $s=$_;+{id=>0+$s->{id},name=>"$s->{name}",status=>0+$s->{status},point=>0+$s->{point},money=>defined($s->{money})?"$s->{money}":undef,foundation=>defined($s->{foundation})?"$s->{foundation}":undef}} @DT;
 print $json->encode({before=>\@before,after=>\@after,wire=>\@wire,idToIndex=>\%id2idx,nameToIndex=>\%name2idx});
 `;
 const oracle=x=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify(x),encoding:'utf8'}));
 const row=(id,money,foundation,extra={})=>({id,name:'shop-'+id,status:1,money,foundation,rank:100,rankingcount:0,profitstock:0,saletoday:0,taxtoday:0,paytoday:0,rankingyesterday:0,...extra});
 const check=(rows,nowSeconds=1000000,maxMoney=1000000000)=>{
  const o=oracle({rows,nowSeconds,maxMoney}),snapshot=JSON.stringify(o.before);
+ // The original Perl map expression must return hashrefs, not a flattened list.
+ assert.equal(o.before.length,rows.filter(r=>r.status===1).length);
+ for(const r of [...o.before,...o.after]){assert.equal(Object.getPrototypeOf(r),Object.prototype);assert.equal(typeof r.id,'number');assert.equal(typeof r.status,'number');assert.equal(typeof r.point,'number');}
  const p=projectDataWriteRows({review,sortedRows:o.before,nowSeconds,maxMoney});
  assert.equal(JSON.stringify(o.before),snapshot);
  assert.deepEqual(p.rows.map(({id,name,point,money,foundation})=>({id,name,status:1,point,money:String(money),foundation:String(foundation)})),o.after.map(s=>({...s,money:String(s.money),foundation:String(s.foundation)})));
@@ -60,7 +63,7 @@ test('B86 original active ordered rows cap only above MAX_MONEY and initialize f
  assert.deepEqual(p.rows.map(x=>x.id),[2,3,1,4]);
  assert.deepEqual(p.rows.map(x=>[x.capped,x.initialized]),[[false,false],[false,true],[true,true],[false,true]]);
  assert.deepEqual(o.idToIndex,{'1':2,'2':0,'3':1,'4':3});assert.equal(o.nameToIndex['shop-5'],undefined);
- assert.equal(p.rows[1].money,-23);assert.equal(p.rows[2].money,1000000000);
+ assert.equal(p.rows[1].money,'-23');assert.equal(p.rows[2].money,1000000000);
 });
 test('B86 real original stable tied order and zero active shops, no re-sort or closed-row mutation',()=>{
  const {p}=check([row(9,200,1),row(3,300,1),row(2,0,'0')]);

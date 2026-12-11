@@ -31,8 +31,9 @@
     },
     {
       "path": "modern/tests/b86-period-data-write-rows.test.mjs",
-      "sha": "7cbf2e3aef592c01a8cb1463ccc2379167380254",
+      "sha": "1333a0568dfcd9662826d1e74f46812c7ff02412",
       "mode": "100644"
     }
-  ]
+  ],
+  "oracleCorrection": "B87: explicit Perl hashref (+{...}) and typed observation adapter; preserve source semantics and source module. Original B86 raw failure 48861497036/job150253326233 retained."
 }
