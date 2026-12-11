@@ -1,6 +1,7 @@
 /** F-owned direct HTTPS entry. E is the only platform dispatcher/authority.
  * No D origin, proxy, session issuance or automatic runtime-pin selection. */
 import {createServer} from 'node:https';
+import {readP05HomepageFiles} from './platform/p05-home.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createPlatformHttpEndpoint,isPlatformHttpRequest} from './platform/platform-http.mjs';
@@ -40,6 +41,7 @@ export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,
  files.set('/platform/player.js',['text/javascript; charset=utf-8',readFileSync(new URL('../local-ui/platform-player.js',import.meta.url))]);
  files.set('/platform/player.css',['text/css; charset=utf-8',readFileSync(new URL('../local-ui/platform-player.css',import.meta.url))]);
  files.set('/platform/logo.gif',['image/gif',platformLogo()]);
+ for(const [route,file] of readP05HomepageFiles())files.set(route,file);
  const server=createServer({key,cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000});
  server.setTimeout(15000,socket=>socket.destroy());
  server.keepAliveTimeout=1000;

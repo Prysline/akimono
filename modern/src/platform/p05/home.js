@@ -1,0 +1,79 @@
+// P05 presentation only; E's existing authenticated API remains authoritative.
+const $=id=>document.getElementById(id);
+const form=$('credentials'),loginButton=$('login-button'),logout=$('logout');
+const cards=$('street-cards'),notice=$('notice'),status=$('street-status');
+const states=Object.freeze({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬'});
+const validStreet=id=>typeof id==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
+const validRow=row=>row&&validStreet(row.operatingStreetId)&&Object.hasOwn(states,row.registrationState);
+let busy=true,signedIn=false;
+async function wire(route,body){
+ const response=await fetch('/api/platform/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
+  ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
+ const data=await response.json();
+ if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ return data;
+}
+function clearSelection(){$('street-selection').hidden=true;$('binding').textContent=''}
+function clearCards(){cards.replaceChildren();clearSelection()}
+function setBusy(value){busy=value;loginButton.disabled=value||signedIn;logout.disabled=value||!signedIn;for(const button of cards.querySelectorAll('button'))button.disabled=value}
+function showSession(value){
+ signedIn=value;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;
+ if(!value){clearCards();status.textContent='登入主帳號後即可查閱商店街。'}
+}
+function failure(error){notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
+function renderRows(rows){
+ if(!Array.isArray(rows)||!rows.every(validRow)||new Set(rows.map(r=>r.operatingStreetId)).size!==rows.length)throw Error('invalid street directory');
+ clearCards();
+ status.textContent=rows.length?'街道縮圖為暫用插圖，並非正式地理或街道風格設定。':'目前沒有可選擇的商店街。';
+ rows.forEach((row,i)=>{
+  const id=row.operatingStreetId,button=document.createElement('button');button.type='button';button.className='street';button.disabled=busy;
+  const art=document.createElement('span');art.className='art art-'+(i%3);
+  const img=document.createElement('img');img.src='/platform/p05/street-'+(i%3)+'.svg';img.alt='';art.append(img);
+  const title=document.createElement('h3');title.textContent=id;
+  const label=document.createElement('p');label.textContent=states[row.registrationState]+'｜查看街道資訊 ›';
+  button.append(art,title,label);button.addEventListener('click',()=>select(id));cards.append(button);
+ });
+}
+async function loadSession(){
+ clearCards();status.textContent='正在查閱商店街…';
+ let identity;
+ try{identity=await wire('master')}catch(error){
+  showSession(false);
+  if(error.status===401)return;
+  status.textContent='暫時無法確認登入狀態或查閱街道。';throw error;
+ }
+ if(typeof identity?.accountId!=='string')throw Error('invalid master identity');
+ showSession(true);
+ try{renderRows(await wire('streets'))}catch(error){
+  clearCards();
+  if(error.status===401)showSession(false);else status.textContent='街道目錄暫時無法讀取。';
+  throw error;
+ }
+}
+async function select(id){
+ if(busy||!signedIn)return;
+ setBusy(true);clearSelection();notice.textContent='';
+ try{
+  const row=await wire('street/select',{operatingStreetId:id});
+  if(!validRow(row)||row.operatingStreetId!==id)throw Error('selection scope mismatch');
+  $('binding').textContent=id+'：'+states[row.registrationState];$('street-selection').hidden=false;
+ }catch(error){if(error.status===401)showSession(false);failure(error)}finally{setBusy(false)}
+}
+form.addEventListener('submit',async event=>{
+ event.preventDefault();if(busy||signedIn)return;setBusy(true);notice.textContent='';
+ const fields=new FormData(form),credentials={loginName:fields.get('loginName'),password:fields.get('password')};form.elements.password.value='';
+ try{
+  await wire('master/login',credentials);form.elements.loginName.value='';
+  await loadSession();
+ }catch(error){failure(error)}finally{setBusy(false)}
+});
+logout.addEventListener('click',async()=>{
+ if(busy||!signedIn)return;setBusy(true);clearCards();notice.textContent='';
+ try{await wire('master/logout',{});showSession(false)}catch(error){
+  if(error.status===401)showSession(false);else status.textContent='登出結果尚未確認，請重新整理查核登入狀態。';
+  failure(error);
+ }finally{setBusy(false)}
+});
+void loadSession().catch(failure).finally(()=>setBusy(false));
+// A restored browser page must not retain a previously authenticated directory.
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});

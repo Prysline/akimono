@@ -74,8 +74,13 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   async function capture(label){
-   assert.equal(await page.locator('main[data-platform-view]').count(),1);
-   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(227, 219, 205)');
+   if(label==='home'){
+    assert.equal(await page.locator('main.wrap').count(),1);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(219, 194, 155)');
+   }else{
+    assert.equal(await page.locator('main[data-platform-view]').count(),1);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(227, 219, 205)');
+   }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(process.env.F129_VISUAL_DIR){
     await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});
@@ -87,9 +92,10 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
    }
   }
   await page.goto(origin);
-  assert.equal(await page.locator('.street-home-logo').evaluate(async img=>{await img.decode();return img.naturalWidth===543&&img.naturalHeight===181}),true);
+  assert.equal(await page.locator('.hero-art').evaluate(async img=>{await img.decode();return img.naturalWidth>0}),true);
+  await page.locator('#login-button:enabled').waitFor();assert.equal(await page.locator('#street-cards .street').count(),0);
   await capture('home');
-  await page.getByRole('link',{name:'主帳號登記'}).click();
+  await page.getByRole('link',{name:'註冊主帳號',exact:true}).click();
   await capture('register');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
   await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');

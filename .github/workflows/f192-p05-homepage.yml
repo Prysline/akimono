@@ -1,0 +1,54 @@
+name: F192 exact P05 approved homepage actual HTTPS
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  p05-exact-f:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F and selected E44.1 blobs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD HEAD^{tree}
+          test -z "$(git status --porcelain)"
+          test "$(git hash-object 'modern/src/platform/p05-home.mjs')" = 498fb909e50ecd02a0e2d7ac5629b1dd6272eefd
+          test "$(git hash-object 'modern/src/platform/p05/home.html')" = 5e9f417d367063ca43c31a1102d421b0cb011a0e
+          test "$(git hash-object 'modern/src/platform/p05/home.css')" = ff763c3d7d751d8f93f3064f4659fafb8b3a3d05
+          test "$(git hash-object 'modern/src/platform/p05/home.js')" = 2c8eca3f7615a6d1630f273067fd2103d0ae2629
+          test "$(git hash-object 'modern/src/platform/p05/assets/hero-map.svg')" = c5d588ca2a85e658eb170404c65de5c7f49b3b66
+          test "$(git hash-object 'modern/src/platform/p05/assets/street-0.svg')" = 736d0b4c080798ddfab1bbff5f945950f19493f6
+          test "$(git hash-object 'modern/src/platform/p05/assets/street-1.svg')" = d90a0bae09ba49f3dfcd119408a317cab2148ddc
+          test "$(git hash-object 'modern/src/platform/p05/assets/street-2.svg')" = a1cd6bd3cfa8c7362d8d3548d98e3b6ddea8a74e
+          test "$(git hash-object 'modern/tests/e-platform-p05-home.test.mjs')" = aa7e3de544121dfcd149178e79b8c52c6af18bc9
+          test "$(git hash-object 'modern/tests/platform/e-p05-home-browser.mjs')" = 668b3f4c43f8174f05d3f432e14b9522e8bbb3ce
+          test "$(git hash-object 'modern/docs/platform/e-p05-homepage.md')" = 8568d944c356d778c113339ea94f28daf110147c
+          node --test modern/tests/e-platform-p05-home.test.mjs | tee "$RUNNER_TEMP/p05-assets.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-assets.log"; done
+      - name: Actual F ingress with existing E service, no overlay
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/p05-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/p05-pw/node_modules/.bin/playwright" install --with-deps chromium
+          E_P05_PLAYWRIGHT_MODULE="$RUNNER_TEMP/p05-pw/node_modules/playwright/index.mjs" E_P05_VISUAL_DIR="$RUNNER_TEMP/p05-visual" node --test --test-reporter=tap modern/tests/platform/e-p05-home-browser.mjs | tee "$RUNNER_TEMP/p05-browser.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f192-p05-exact-f-evidence
+          path: |
+            ${{ runner.temp }}/p05-assets.log
+            ${{ runner.temp }}/p05-browser.log
+            ${{ runner.temp }}/p05-visual/*.png
+          retention-days: 30
