@@ -140,7 +140,9 @@ test('C198 F188 ordinary source repass preserves established shop and restart',{
  cookie='';await deny('login',credentials,401,'OWNER_LOGIN_DENIED');await login(nextPassword);
  const reopened=await state();delta(acquired,reopened);assert.deepEqual(economics(reopened),economics(acquired));
  const view=await ok('commerce');privacy(view,[oldRecord,nextRecord]);
- assert.equal(view.showcase.rows[1].itemId,79);assert.equal(view.showcase.rows[1].stock,4);assert.equal(view.showcase.rows[1].price,11000);
+ assert.equal(view.showcase.source,'r4-frozen-inc-sc.v1');assert.equal(view.showcase.rows[1].shelf,1);assert.equal(view.showcase.rows[1].itemId,79);
+ // Ordinary F188 uses the source tax-only shelf projection; holdings/price are in the committed warehouse/shop DTOs.
+ assert.equal(view.warehouse.rows.find(x=>x.itemId===79).count,4);assert.equal(view.shop.prices[1],11000);
  const removed=await ok('showcase',{expectedRevision:reopened.world.revision,shelf:1,itemId:0,per:100,priceOverride:0});
  const final=await state();delta(reopened,final);
  assert.equal(removed.details.displayedItemId,0);assert.deepEqual(shop(final).showcase,[0,0]);assert.deepEqual(shop(final).price,[0,0]);
