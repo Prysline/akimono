@@ -59,7 +59,7 @@ test('E39 actual E durable catalog with fixed D195 physical common publisher', {
  const readActiveStreet=id=>platform.readSourceStreetCatalogRow(admin,{operatingStreetId:id});
  const publisher=(i,createFresh=false)=>createPhysicalDirectoryCommonBoxPublisher({
   directory,namespace,key:Buffer.alloc(32,74),sources,createFresh,anchor,localize:k=>k,
-  directoryBindings,loginSource:read('pinned-login.cgi'),sourceConfigurationFile,
+  directoryBindings,loginSource:read('pinned-login.cgi'),sourceConfigurationFile:sourceStreetConfigurationFile,
   operatingStreetId:bindings[i].operatingStreetId,readActiveStreet,
   readContext({phase}){
    const worldId=bindings[i].worldId,ownerName=codes[i]+'-owner';
