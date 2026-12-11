@@ -92,8 +92,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const changedSourceConfig=JSON.stringify({...JSON.parse(sourceConfigBytes),otherDirs:[{...a,otherDir:['old_a','old_b']},{...b,otherDir:['old_a','old_b']}]});
  // Controlled provider shape only, not a D publisher or a production anchor.
  const commonPoint={namespace:'controlled-common',version:0,digest:'a'.repeat(64)};
- let commonReads=0,changeOnRead=null,selectionToChange=null,changeConfigurationOnRead=false;
- commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}if(changeConfigurationOnRead){changeConfigurationOnRead=false;writeFileSync(sourceStreetConfigurationFile,changedSourceConfig)}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
+ let commonReads=0,changeOnRead=null,selectionToChange=null,changeConfigurationOnRead=false,throwOnRead=null;
+ commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}if(changeConfigurationOnRead){changeConfigurationOnRead=false;writeFileSync(sourceStreetConfigurationFile,changedSourceConfig)}if(throwOnRead){const error=throwOnRead;throwOnRead=null;throw error}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
  platform=open('open');
  const commonA=platform.readCommonNamespaceObservation(admin,a),commonB=platform.readCommonNamespaceObservation(admin,b);
  assert.deepEqual(commonA.point,commonPoint);assert.deepEqual(commonB.point,commonPoint);
@@ -148,6 +148,20 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
  await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
  assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(b),platform.readSourceStreetDirectoryIdentity(admin,b));
+ // A provider error alone must propagate without fencing an unchanged configuration.
+ const providerError=new Error('controlled provider read failure');
+ throwOnRead=providerError;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),error=>error===providerError);
+ assert.equal(privateCatalog(a.operatingStreetId).worldId,ra.worldId);
+ // If the callback changes the configuration and then throws, the final
+ // check must still observe the drift; restoring bytes cannot clear the fence.
+ changeConfigurationOnRead=true;throwOnRead=providerError;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ for(const method of ['readSourceStreetIdentity','readSourceStreetDirectoryIdentity','readSourceStreetCatalogRow','readCommonNamespaceObservation'])
+  assert.throws(()=>platform[method](admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
  platform.close();platform=open('open');
  assert.deepEqual(independentIdentity.readDirectoryIdentity(b),platform.readSourceStreetDirectoryIdentity(admin,b));
  // Missing/unsafe configuration is not a reason to use cached mappings.

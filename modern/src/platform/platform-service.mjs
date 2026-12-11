@@ -63,9 +63,9 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
  }
  function observeSourceConfiguration(action){
   checkSourceConfiguration();
-  const result=action();
-  checkSourceConfiguration();
-  return result;
+  // A failing trusted callback can also change the reviewed configuration.
+  // Preserve its error when unchanged; fence observed drift even on failure.
+  try{return action();}finally{checkSourceConfiguration();}
  }
  const sourceIdentity=createSourceStreetIdentityReader({...sourceConfiguration,readActiveStreet:id=>initializer.readActiveStreet(id)});
  const commonObservation=commonNamespaceObservation===undefined?null:createCommonNamespaceObservationReader({configuration:commonNamespaceObservation,readDirectoryIdentity:sourceIdentity.readDirectoryIdentity});
