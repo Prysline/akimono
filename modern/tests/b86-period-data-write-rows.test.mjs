@@ -24,7 +24,9 @@ my($point)=$read=~/(sub GetDTPoint\n\{.*?)(?=sub CheckUserPass)/s;
 my($sort)=$detail=~/(sub SortDT\n\{.*?)(?=sub GetRankMessage)/s;
 die 'source block missing' unless $point&&$sort;
 my $auto=substr($read,index($read,'package AutoVar;'));
-for my $b($point,$sort,$auto){eval "package main;no strict;no warnings;\n$b\n1;" or die $@}
+# Do not name this lexical $a or $b: string eval would capture it
+# and shadow Perl sort's package comparator variables in frozen SortDT.
+for my $sourceBlock($point,$sort,$auto){eval "package main;no strict;no warnings;\n$sourceBlock\n1;" or die $@}
 require './write.cgi';require './lock.cgi';
 my (@before,@sortInput,@sortOutput);
 # Observe exact raw source inputs and the frozen source point function, before
