@@ -104,6 +104,7 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  const denied=await login('wrong-f166',401);assert.equal(denied.code,'OWNER_LOGIN_DENIED');assert.equal(await status(),2);
  assert.equal(await page.locator('#account-refresh').isVisible(),true);assert.equal(await page.locator('#account-login').isVisible(),false);assert.equal(await page.locator('#account-login input[name=password]').inputValue(),'');
  const errorHeading=page.locator('#account-error-heading'),errorNotice=page.locator('#account-notice');assert.equal(await errorHeading.isVisible(),true);assert.equal(await errorHeading.innerText(),'●錯誤報告');assert.ok((await errorNotice.innerText()).includes('登入遭伺服器拒絕'));assert.equal(await page.locator('#account-owner').isVisible(),false);
+ assert.equal(await page.locator('#account-street-brand').isVisible(),false);assert.equal(await page.locator('#account-public-market-open').isVisible(),false);assert.equal(await errorHeading.evaluate(el=>getComputedStyle(el,'::before').content),'none');
  await capture('login-denied');
  await page.setViewportSize({width:390,height:844});assert.ok(await errorHeading.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}));assert.ok(await errorNotice.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1;}));assert.equal(await page.locator('#account-refresh').isEnabled(),true);await page.setViewportSize({width:1280,height:900});
  const count=posts.length;await page.locator('#account-refresh').click();await homepage(2);assert.equal(posts.length,count);assert.equal(await errorHeading.isVisible(),false);console.log('F189_SOURCE_ERROR_UI '+JSON.stringify({confirmedDenial:true,recoveryExplicit:true,desktopMobile:true,noExtraPost:true,formalPlayerAcceptance:false}));
@@ -166,4 +167,24 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(await status(),3);
  assert.deepEqual(posts,['/api/account/register','/api/account/login','/api/account/login']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
  console.log('F166_NATIVE_HOME '+JSON.stringify({revision:3,posts,desktopMobile:true,sourcePalette:true,normalRefreshHidden:true,denialRecovery:true,formalPlayerAcceptance:false}));
+ // F190: normal registered starter voucher, real source shelf command (no fixture inventory).
+ const listing=await page.evaluate(async()=>{const r=await fetch('/api/account/showcase',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({expectedRevision:3,shelf:0,itemId:79,per:110,priceOverride:0})});return {status:r.status,body:await r.json()};});
+ assert.equal(listing.status,200);assert.equal(listing.body.revision,4);assert.equal(listing.body.details.unitPrice,11000);
+ await page.reload({waitUntil:'domcontentloaded'});await idle();
+ const shelfLink=shelf.locator('.account-shelf-item-link');await shelfLink.waitFor();
+ const listedWire=await page.evaluate(async()=>await(await fetch('/api/account/commerce',{cache:'no-store'})).json());
+ assert.equal(listedWire.revision,4);assert.equal(listedWire.showcase.rows[0].itemId,79);assert.equal(listedWire.shop.prices[0],11000);
+ assert.equal(listedWire.warehouse.rows.find(x=>x.itemId===79).count,5);
+ assert.equal(await shelfLink.innerText(),'禮物卷');assert.equal(await shelfLink.locator('img').getAttribute('src'),'/assets/image/item-no-79.png');
+ const row=shelf.locator('tr').nth(1);assert.equal(await row.locator('td').nth(2).innerText(),'11,000 G');assert.equal(await row.locator('td').nth(5).innerText(),'5');
+ await capture('owner-listed-shelf');const listedPosts=posts.length;
+ await shelfLink.click();await page.locator('#account-item-detail .account-item-title').waitFor();
+ assert.equal(await page.locator('#account-item-detail .account-item-title').getAttribute('aria-label'),'禮物卷');
+ await capture('owner-shelf-item-detail');
+ await page.locator('#account-item-detail .account-item-back').first().click();assert.equal(await page.locator('[data-account-page=shop]').isVisible(),true);
+ assert.equal(await shelfLink.evaluate(el=>el===document.activeElement),true);assert.equal(await status(),4);assert.equal(posts.length,listedPosts);
+ const removedResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/showcase'&&r.request().method()==='POST');
+ await row.getByRole('button',{name:'停止陳列',exact:true}).click();const removed=await removedResponse;assert.equal(removed.status(),200);assert.equal((await removed.json()).revision,5);await idle();
+ await shelfLink.waitFor({state:'detached'});assert.equal(await status(),5);assert.deepEqual(posts.slice(3),['/api/account/showcase','/api/account/showcase']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
+ console.log('F190_SHELF_DETAIL '+JSON.stringify({actualListing:true,actualRemoval:true,sourceStock:5,sourcePrice:11000,readOnlyDetail:true,returnFocus:true,desktopMobile:true,formalPlayerAcceptance:false}));
 });

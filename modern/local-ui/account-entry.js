@@ -191,10 +191,10 @@ function accountSceneDetail(commerce,itemId){
  const row=warehouse.rows.find(r=>r.itemId===itemId&&r.count>0&&!r.storage);
  return Boolean(row&&(!Object.hasOwn(row,'itemLink')||row.itemLink!==null)&&warehouse.marketItems?.some(m=>m.itemId===itemId&&m.count===row.count&&m.storage===row.storage));
 }
-function openAccountSceneDetail(commerce,itemId){
+function openAccountSceneDetail(commerce,itemId,sourceNavigation=null){
  if(mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||!accountSceneDetail(commerce,itemId))return;
  const wh=$('account-warehouse-rows');warehouseType=0;
- renderWarehouseRows(commerce,wh,commerce.showcase?.rows??[]);
+ renderWarehouseRows(commerce,wh,commerce.showcase?.rows??[],sourceNavigation);
  const direct=wh.querySelector('[data-account-item-id="'+itemId+'"] button.account-native-item-link');
  if(direct){selectOwnerPage('stock');paint();direct.click();return;}
  const detail=wh.querySelector('[data-account-item-id="'+itemId+'"] details');
@@ -930,7 +930,7 @@ function clearAccountItemPage(){
 }
 // Same validated owner commerce projection as the warehouse. Reuse its exact
 // reviewed forms and navigation, never derive an alternative price or command.
-function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focusTarget=null){
+function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focusTarget=null,returnPage='stock'){
  const panel=$('account-item-detail');
  if(!approvedScene||!panel||mode!=='owner'||pending||revision===null||sceneCommerce!==commerce||commerce.warehouse?.blocked)return;
  if(!commerce.warehouse.rows.includes(row)||!commerce.warehouse.marketItems?.includes(detail)||row.count<=0||row.itemLink===null||
@@ -944,7 +944,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
  const back=label=>{const button=element('button',label);button.type='button';button.className='text-link account-item-back';
   button.addEventListener('click',()=>{
    if(mode!=='owner'||pending||sceneCommerce!==commerce)return;
-   selectOwnerPage('stock');paint();
+   selectOwnerPage(returnPage);paint();
    (focusTarget??sourcePanel.querySelector('summary'))?.focus({preventScroll:false});
   });return button;};
  panel.append(back('返回'),element('h4','● '+(row.storage?'保管倉庫':'倉庫')),heading);
@@ -1022,7 +1022,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
  panel.append(back('返回倉庫'));panel.hidden=false;
  selectOwnerPage('item');paint();heading.focus({preventScroll:false});
 }
-function renderWarehouseRows(commerce,wh,shelfRows){
+function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
  const native=Boolean($('account-warehouse-layout'))&&approvedScene;
  wh.replaceChildren();
  const warehouse=commerce.warehouse;
@@ -1081,7 +1081,10 @@ function renderWarehouseRows(commerce,wh,shelfRows){
      if(warning)panel.append(element('p',warning));
      if(native){
       const full=element('button',name);full.type='button';full.className='account-full-item-link account-native-item-link text-link';
-      full.addEventListener('click',()=>openAccountItemPage(commerce,r,detail,panel,renderActions,full));
+      full.addEventListener('click',()=>{
+       const origin=sourceNavigation?.itemId===r.itemId&&sourceNavigation.focus?.isConnected?sourceNavigation:null;
+       openAccountItemPage(commerce,r,detail,panel,renderActions,origin?.focus??full,origin?.page??'stock');
+      });
       nameCell.replaceChildren(full);
      }else{
       if($('account-item-detail')){
@@ -1150,6 +1153,15 @@ function renderAccountShelves(parent,commerce,native=false){
    if(!r.itemId)return ['架'+(r.shelf+1),name,'','','','','','',actions];
    name.setAttribute('data-account-item-id',String(r.itemId));
    const stock=commerce.warehouse?.blocked===false?commerce.warehouse.rows.find(w=>w.itemId===r.itemId):undefined;
+   // Frozen inc-sc links a displayed item only with positive stock. A compact
+   // shelf must also have a matching reviewed warehouse detail before opening.
+   if(accountSceneDetail(commerce,r.itemId)){
+    const link=element('button',sourceItemName(r.itemId));link.type='button';link.className='text-link account-full-item-link account-shelf-item-link';
+    link.addEventListener('click',()=>{
+     if(pending||!currentCommerce(commerce)||!link.isConnected||!['shop','shelves'].includes(accountPage))return;
+     openAccountSceneDetail(commerce,r.itemId,{itemId:r.itemId,page:accountPage,focus:link});
+    });name.replaceChildren(link);
+   }
    const count=field=>Number.isSafeInteger(stock?.[field])?String(stock[field]):'';
    const standard=Number.isSafeInteger(stock?.standardPrice)?moneyText(stock.standardPrice):'';
    const tax=r.tax===null?'':moneyText(r.tax)+(r.taxRate===null?'':'（稅率 '+r.taxRate+'%）');
