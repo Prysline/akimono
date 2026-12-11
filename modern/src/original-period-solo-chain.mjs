@@ -19,6 +19,7 @@ import {reviewOriginalPeriodTerritory,projectOriginalPeriodTerritory}
 import {reviewR4DragonBalance,projectR4DragonBalance,
   projectR4DragonShopLedger,R4_DRAGON_BALANCE_SOURCE}
   from './original-r4-dragon-balance.mjs';
+import {reviewDragonShopLedgerLog,projectDragonShopLedgerLog} from './b-dragon-shop-ledger-log.mjs';
 import {reviewR4DignityDecay,projectR4DignityDecay,
   R4_DIGNITY_SOURCE}
   from './original-r4-period-dignity-decay.mjs';
@@ -48,7 +49,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   periodSource,configSource,itemDsl,model,compilerSource,
   writeSource=null,
   originalAddItemSource,detailSource,readSource,adminSource,
-  bootstrapMeta,compiledLimits,includeReviewedDragon=false,
+  bootstrapMeta,compiledLimits,includeReviewedDragon=false,includeReviewedDragonLog=false,
   includeReviewedDignity=false,includeReviewedGuild=false,
   includeReviewedPostTech=false,includeReviewedShopExpiry=false,
   includeReviewedActualCloseShop=false,
@@ -73,8 +74,10 @@ export function reviewOriginalSoloPeriodPhaseChain({
      typeof includeReviewedActualCloseShop!=='boolean'||
      typeof includeReviewedPeriodBackup!=='boolean')
     bad('explicit original source period feature opt-in boolean required');
+  if(typeof includeReviewedDragonLog!=='boolean'||(includeReviewedDragonLog&&!includeReviewedDragon))bad('dragon log requires source DragonBalance review');
   const dragon=includeReviewedDragon?
     reviewR4DragonBalance({periodSource}):null;
+  const dragonLog=includeReviewedDragonLog?reviewDragonShopLedgerLog({periodSource,funcSource:readSource}):null;
   const dignity=includeReviewedDignity?
     reviewR4DignityDecay({periodSource}):null;
   const guild=includeReviewedGuild?
@@ -128,6 +131,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
     source:B50_INTEGRATED_SOURCE,
     soloSort,topPrize,ledger,territory,dragon,dignity,guild,postTech,
     shopExpiry,actualClose,closedPrune,periodBackup,
+    ...(dragonLog?{dragonLog}:{}),
     compiledLimits:Object.freeze([...compiledLimits]),
     phases:Object.freeze(['SortDT-before','rankingcount++',
       ...(dragon?['DragonBalance-file-before-prize']:[]),
@@ -161,7 +165,7 @@ export function projectOriginalSoloPeriodPhaseChain({
   awardDrawMillionths,territoryDrawMillionths,
   payoutText=null,dignityDrawMillionths=null,guildContext=null,
   postTechDraws=null,nowSeconds=null,
-  sessionFileNames=null,periodBackupState=null,
+  sessionFileNames=null,periodBackupState=null,dragonFormat=null,
 }){
   if(reviewed?.source!==B50_INTEGRATED_SOURCE||
      reviewed.nonCommittable!==true)
@@ -189,6 +193,7 @@ export function projectOriginalSoloPeriodPhaseChain({
      reviewed.dragon.source!==R4_DRAGON_BALANCE_SOURCE||
      reviewed.dragon.committable!==false))
     bad('original DragonBalance source contract required');
+  if(Boolean(reviewed.dragonLog)!==(dragonFormat!==null))bad('explicit reviewed dragon log format required');
   if(reviewed.dragon===null&&payoutText!==null)
     bad('dragon payout file cannot be supplied without source review');
   if(reviewed.dignity!==null&&(
@@ -290,6 +295,9 @@ export function projectOriginalSoloPeriodPhaseChain({
     projectR4DragonShopLedger({
       reviewed:reviewed.dragon,shops:[shopAfterClose],
     }):null;
+  // B82 uses the current row after prize/expiry, never the pre-period row.
+  // Arithmetic remains the existing reviewed ledger; only the log source changes.
+  const formattedDragon=reviewed.dragonLog?projectDragonShopLedgerLog({review:reviewed.dragonLog,currentShop:shopAfterClose,format:dragonFormat}):null;
   const accounting=projectOriginalPeriodShopLedger({
     shop:dragonSettlement?.shops[0]??shopAfterClose,
     reviewed:reviewed.ledger,
@@ -365,7 +373,7 @@ export function projectOriginalSoloPeriodPhaseChain({
     prize:award.prize,
     maintenance:accounting.chargedMaintenance,
     ...(reviewed.dragon?{
-      dragonLogs:dragonSettlement.logs,
+      dragonLogs:formattedDragon?.logs??dragonSettlement.logs,
       dragonPayoutFileConsumed:payout.payoutFileConsumed,
       dragonSource:reviewed.dragon.source,
     }:{}),

@@ -1,0 +1,68 @@
+{
+  "candidate": "B82 original per-shop DragonBalance PushLog currency formatter",
+  "base": "a5e444a899213d466a002e11a739ca85397c146f",
+  "committable": false,
+  "scope": "After current row expiry/CloseShop, reuse arithmetic. Real frozen GetMoneyString and period block Perl oracle; effective currency and l label supplied by trusted caller. No IO/locale/period authority.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/period.cgi",
+      "sha": "6183e88e9dd69a16606a1064c8084e9a1411dbd5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-turn.cgi",
+      "sha": "b8a4980275f475a952846a8d6072fad45f8dff50",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-balance.mjs",
+      "sha": "a7fb03c98d76d03050397bb72c81f048716b5b85",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-source-dragon-balance.test.mjs",
+      "sha": "5a322062f0095ca3d2ad4840cf2dd9399bf28919",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-balance-probe.pl",
+      "sha": "c87bb942a3e28118cbf3f0049d8211233c2723fa",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-balance.t",
+      "sha": "453f45ce49144b02cd4aa69abc3777b3033eb03f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-balance-file-scope.mjs",
+      "sha": "085e90aa4c60bf639d9e9bf3d0d1b07e2c143390",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b80-dragon-balance-file-scope.test.mjs",
+      "sha": "fcaabee5eb7e7e7413302b9be725e2e3d35bf061",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/b-integration-candidates/b80-dragon-balance-file-scope-closure.json",
+      "sha": "f8094638fff254608205fc3ee93abaad7b053d60",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-shop-ledger-log.mjs",
+      "sha": "fa11c2964557e6484f86c2182f3b636498d31ec0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b82-dragon-shop-ledger-log.test.mjs",
+      "sha": "db762104e12beb0b2751e9d76e823a050d2aec04",
+      "mode": "100644"
+    }
+  ]
+}

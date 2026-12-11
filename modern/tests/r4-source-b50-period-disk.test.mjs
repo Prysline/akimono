@@ -234,3 +234,38 @@ test('R4 cross-period play codec preserves sparse wholesale, ordered EVENT and m
   assert.throws(()=>write({...world,wholesaleCsv:'0'}),/numeric view mismatch/);
   assert.throws(()=>serialize(world),/explicit empty EVENT/);
 });
+
+test('D200 later source prize refusal preserves earlier actual payout unlink and blocks blind retry',()=>fixture(true,async({directory,args,o})=>{
+ const payout=path.join(directory,'common','drapay-street.cgi');
+ args.periods[0].awardDrawMillionths=1000000;
+ await assert.rejects(stageB50PeriodDisk(args),/rand must be below 1/);
+ await assert.rejects(stat(payout),{code:'ENOENT'});
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ assert.equal(await readFile(path.join(directory,'guildbal.cgi'),'utf8'),o.initialLedger);
+ await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
+ await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
+}));
+test('D200 malformed source payout refuses before actual unlink, no later stage or commit',()=>fixture(true,async({directory,args,o})=>{
+ const payout=path.join(directory,'common','drapay-street.cgi');
+ args.periods[0].payoutText='1\tbad\n';
+ await assert.rejects(stageB50PeriodDisk(args),/original DragonBalance/);
+ assert.equal(await readFile(payout,'utf8'),'1\tbad\n');
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
+ await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
+}));
+test('D200 B82 reviewed effective terms reach actual staged period log without changing original finances',()=>fixture(true,async({directory,args,o})=>{
+ const period=reviewOriginalSoloPeriodPhaseChain({...sources,model,
+  bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',
+  compiledLimits:compiled.limits.map(x=>x.limit),includeReviewedDragon:true,includeReviewedDragonLog:true,
+  includeReviewedDignity:true,includeReviewedGuild:true,includeReviewedPostTech:true,
+  includeReviewedShopExpiry:true,includeReviewedActualCloseShop:true});
+ args.reviews={...args.reviews,period};args.periods[0].dragonFormat={prefix:'$',suffix:' 元',label:'龍族競賽收支'};
+ const got=await stageB50PeriodDisk(args),step=got.steps[0];
+ assert.deepEqual(step.result.shop,o.cases[0].output.shop);
+ assert.deepEqual(step.payoutUnlink,{attempted:true,unlinked:true});
+ assert.deepEqual(step.result.dragonLogs,[[0,1,'龍族競賽收支 $500 元']]);
+ assert.ok((await readFile(path.join(directory,'stage','log0.cgi'),'utf8')).includes('\t0\t1\t龍族競賽收支 $500 元\n'));
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ assert.equal(got.committable,false);
+}));

@@ -2,6 +2,8 @@
  * Not a whole inc-turn executor. No authority to update WorldState.
  */
 import {projectOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
+import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
+import {projectR4DragonBalance} from './original-r4-dragon-balance.mjs';
 import {readPeriodPlay,stagePeriodPlay} from './original-r4-period-play-file.mjs';
 import {parseGuildDefinition,parseGuildEventLedgers,stageGuildFiles,stageStablePeriodGuildDefinition} from './original-r4-guild-files.mjs';
 import {applyGuildPeriod} from './original-r4-guild-ledger-file.mjs';
@@ -66,14 +68,22 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
     await writeFile(payout,p.payoutText,{flag:'wx'});
     const names=(await readdir(subdata)).sort();
     for(const n of names)if(!(await lstat(path.join(subdata,n))).isFile())fail('regular subdata file required');
+    // Source order: after SortDT, accumulate the payout before attempting
+    // unlink; only then run the later period stages. A later exception must
+    // not turn the already attempted live effect into an unconsumed file.
+    // This is still the existing isolated sandbox, not shared writer authority.
+    const payoutText=await regular(payout);
+    const beforeSort=projectOriginalSoloSort({shop,reviewed:reviews.period.soloSort});
+    projectR4DragonBalance({reviewed:reviews.period.dragon,shops:[beforeSort.shop],payoutText,applyShopLedger:false});
+    let payoutUnlinked=false;
+    try{await unlink(payout);payoutUnlinked=true}catch{/* original unlink return ignored */}
     const result=projectOriginalSoloPeriodPhaseChain({
       reviewed:reviews.period,shop,town,dtPeople:people,guildContext,
       nowSeconds:p.nowSeconds,awardDrawMillionths:p.awardDrawMillionths,
       territoryDrawMillionths:p.territoryDrawMillionths,dignityDrawMillionths:p.dignityDrawMillionths,
-      postTechDraws:p.postTechDraws,payoutText:await regular(payout),sessionFileNames:names,
+      postTechDraws:p.postTechDraws,payoutText,sessionFileNames:names,dragonFormat:p.dragonFormat??null,
     });
     if(!result.dragonPayoutFileConsumed||result.nonCommittable!==true)fail('source payout/period contract');
-    await unlink(payout);
     const calls=projectB50PeriodLogRows({reviewed:reviews.log,shop,town,result,nowSeconds:p.nowSeconds});
     logRows=[...calls].reverse().concat(logRows);
     if(result.actualCloseEffect){
@@ -85,7 +95,7 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
     ledger=applyGuildPeriod({...period,data:base});guildPeriods.push(period);
     const backup=await rotatePeriodBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:p.nowSeconds});
     const definition=await stageStablePeriodGuildDefinition({reviewed:reviews.guild,directory:root});
-    steps.push({result,ledger,backup,definition:definition.bytes,logRows:[...logRows],
+    steps.push({result,ledger,backup,definition:definition.bytes,logRows:[...logRows],payoutUnlink:{attempted:true,unlinked:payoutUnlinked},
       generations:await Promise.all([1,2,3].map(i=>snapshots(path.join(root,'backup'+i)))),
       expiry:await expirySnapshot(path.join(root,'session')),
       subdata:(await readdir(subdata)).sort()});
