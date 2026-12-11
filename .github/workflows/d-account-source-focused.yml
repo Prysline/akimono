@@ -1483,3 +1483,37 @@ jobs:
           for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d197.tap")" = 1
           done
+
+  d199-physical-dragon-balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and B80 frozen closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/period.cgi)" = "6183e88e9dd69a16606a1064c8084e9a1411dbd5"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/src/original-r4-dragon-balance.mjs)" = "a7fb03c98d76d03050397bb72c81f048716b5b85"
+          test "$(git hash-object modern/tests/r4-source-dragon-balance.test.mjs)" = "5a322062f0095ca3d2ad4840cf2dd9399bf28919"
+          test "$(git hash-object modern/tests/original-perl/original-r4-dragon-balance-probe.pl)" = "c87bb942a3e28118cbf3f0049d8211233c2723fa"
+          test "$(git hash-object modern/tests/original-perl/original-r4-dragon-balance.t)" = "453f45ce49144b02cd4aa69abc3777b3033eb03f"
+          test "$(git hash-object modern/src/b-dragon-balance-file-scope.mjs)" = "085e90aa4c60bf639d9e9bf3d0d1b07e2c143390"
+          test "$(git hash-object modern/tests/b80-dragon-balance-file-scope.test.mjs)" = "fcaabee5eb7e7e7413302b9be725e2e3d35bf061"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+      - name: Original source differential and physical observation
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          prove tests/original-perl/original-r4-dragon-balance.t
+          node --test --test-reporter=tap tests/r4-source-dragon-balance.test.mjs tests/b80-dragon-balance-file-scope.test.mjs tests/d199-physical-dragon-balance.test.mjs | tee "$RUNNER_TEMP/d199.tap"
+          for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d199.tap")" = 1
+          done
