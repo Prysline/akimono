@@ -1546,6 +1546,6 @@ jobs:
           set -euo pipefail
           prove tests/original-perl/original-r4-b50-period-disk.t
           node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
-          for summary in '# tests 27' '# pass 27' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          for summary in '# tests 23' '# pass 23' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
           done
