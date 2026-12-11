@@ -51,7 +51,7 @@ test('E actual durable two-street catalog with fixed D199 payout observation', {
   commonScope:{namespace:'controlled-common',version:7,sourceStreetCode:codes[i]},sortedShops:[{id:2,money:1000,dragon:0,drmoney:0,saletoday:0,paytoday:0},{id:1,money:2000,dragon:250,drmoney:0,saletoday:0,paytoday:0}]}));
  const refusal=/DRAGON_PAYOUT_OBSERVATION_UNAVAILABLE/;
  let hook=null;
- const reader=i=>createPhysicalDragonBalanceReader({commonDirectory,sourceConfigurationFile,operatingStreetId:bindings[i].operatingStreetId,readActiveStreet,readPeriodContext(){hook?.(i);return contexts[i]},sources});
+ const reader=i=>createPhysicalDragonBalanceReader({commonDirectory,sourceConfigurationFile:sourceStreetConfigurationFile,operatingStreetId:bindings[i].operatingStreetId,readActiveStreet,readPeriodContext(){hook?.(i);return contexts[i]},sources});
  const a=reader(0),b=reader(1);
  write(0,'1\t100\n2\t-300\n');
  assert.deepEqual(b.read().expectedCommon.files,{'drapay-old_b':{status:'absent'}});
