@@ -926,3 +926,9 @@ body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
 .account-staff-credits dt{font-weight:400;background:#dfd4c1;align-self:start}.account-staff-credits dd{margin:0;min-width:0;overflow-wrap:anywhere}.account-staff-note{text-align:left}
 #account-staff-open{text-decoration:underline;font-size:inherit}
 @media(max-width:640px){.account-staff-credits{grid-template-columns:minmax(0,1fr);gap:3px}.account-staff-credits dd{margin-bottom:10px}#account-staff-open,#account-staff-back{min-height:44px}}
+
+/* F189 error.html: centered original heading and message; never change the recovery gate. */
+#account-error-heading{display:none}
+body[data-account-native="1"] #account-error-heading:not([hidden]){display:block;width:min(100%,500px);margin:14px auto 0;padding:8px 0 0;border-top:1px solid #666;text-align:center;font-size:15px;font-weight:400;box-sizing:border-box}
+body[data-account-native="1"] #account-error-heading:not([hidden]) + #account-notice{max-width:500px;margin:12px auto;text-align:center;overflow-wrap:anywhere;white-space:normal}
+body[data-account-native="1"] #account-error-heading:not([hidden]) ~ #account-refresh{display:block;margin:8px auto;min-height:44px;max-width:100%}

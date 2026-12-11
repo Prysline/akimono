@@ -196,3 +196,7 @@ ZIP SHA256 7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0 CRC 
 
 ### F188 原稿 staff.html 製作名單
 Source ZIP staff.html SHA256 f76e0be616a68cbd5b67f92cba232019accc121dbc3c8c74e33dbdfc473dee2f; frozen custom/staff.cgi a784fefb17c75b5f0f40158e5c09f21c6ae1a648 and skin.pl a20135286747afed155775df03dd0ad350cc9409, existing F31 source credits. Restore guest/owner footer entry and source guide/8 credit rows, 7 exact historic URLs (title image credit from approved ZIP explicitly marked), noreferrer/no-referrer, no credential params, no local simulation or Turn. Desktop/mobile and actual no-POST native test, no full acceptance claim.
+
+
+### F189 — error.html confirmed rejection presentation (candidate)
+Approved ZIP SHA256 `7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0`; directly read `error.html` SHA256 `15812e1a17fea6c6f789738115d0c4b8b74da8a1ec4b2cb8095d24e75957b553`. Source centered ●錯誤報告 and message; restore heading only on confirmed server rejection, retain actual localized safe response and explicit refresh; do not copy example shelf error, sample clock or menu when identity is unknown. Unknown outcome/no-resend, secret clearing, fail-closed state, revision and existing API unchanged. Existing F166 real rejected login regression extended for error heading, actual text, mobile containment, explicit recovery, no extra POST and removal after recovery. New exact CI and visual artifact review pending; no full visual/ordinary player acceptance claim. PR31 source closure formally merged separately, not a race player runtime.

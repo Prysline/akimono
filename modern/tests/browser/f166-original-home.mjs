@@ -36,7 +36,7 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  }
  async function homepage(expected){
   await idle();await home.locator('table').waitFor();
-  assert.equal(await status(),expected);assert.equal(await page.locator('#account-refresh').isVisible(),false);
+  assert.equal(await status(),expected);assert.equal(await page.locator('#account-refresh').isVisible(),false);assert.equal(await page.locator('#account-error-heading').isVisible(),false);
   for(const id of ['account-guest-street-lists-open','account-guest-survey-open','account-guest-news-open','account-guest-lord-open','account-library-open','account-public-market-open'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
   const wire=await(await fetch(origin+'/api/account/news-top/public')).json();assert.equal(wire.revision,expected);
   assert.equal(await home.locator('tr').count(),wire.ranking.rows.length+1);
@@ -102,8 +102,11 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  await homepage(2);assert.ok((await home.innerText()).includes('f166 source shop'));await capture('home-registered');
  async function login(pw,http){await page.locator('#account-login input[name=ownerName]').fill('f166owner');await page.locator('#account-login input[name=password]').fill(pw);return post('#account-login','login',http);}
  const denied=await login('wrong-f166',401);assert.equal(denied.code,'OWNER_LOGIN_DENIED');assert.equal(await status(),2);
- assert.equal(await page.locator('#account-refresh').isVisible(),true);assert.equal(await page.locator('#account-login').isVisible(),false);assert.equal(await page.locator('#account-login input[name=password]').inputValue(),'');await capture('login-denied');
- const count=posts.length;await page.locator('#account-refresh').click();await homepage(2);assert.equal(posts.length,count);
+ assert.equal(await page.locator('#account-refresh').isVisible(),true);assert.equal(await page.locator('#account-login').isVisible(),false);assert.equal(await page.locator('#account-login input[name=password]').inputValue(),'');
+ const errorHeading=page.locator('#account-error-heading'),errorNotice=page.locator('#account-notice');assert.equal(await errorHeading.isVisible(),true);assert.equal(await errorHeading.innerText(),'●錯誤報告');assert.ok((await errorNotice.innerText()).includes('登入遭伺服器拒絕'));assert.equal(await page.locator('#account-owner').isVisible(),false);
+ await capture('login-denied');
+ await page.setViewportSize({width:390,height:844});assert.ok(await errorHeading.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}));assert.ok(await errorNotice.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1;}));assert.equal(await page.locator('#account-refresh').isEnabled(),true);await page.setViewportSize({width:1280,height:900});
+ const count=posts.length;await page.locator('#account-refresh').click();await homepage(2);assert.equal(posts.length,count);assert.equal(await errorHeading.isVisible(),false);console.log('F189_SOURCE_ERROR_UI '+JSON.stringify({confirmedDenial:true,recoveryExplicit:true,desktopMobile:true,noExtraPost:true,formalPlayerAcceptance:false}));
  assert.equal((await login('f166old',200)).revision,3);await page.locator('#account-owner').waitFor();
  const shelf=page.locator('#account-shop-shelf-host #account-shelves-rows');
  const ownerWire=await page.evaluate(async()=>await(await fetch('/api/account/commerce',{cache:'no-store'})).json());

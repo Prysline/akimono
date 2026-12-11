@@ -11,7 +11,8 @@ const sweep=$('account-sweep');
 let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 let recoveryNeeded=false;
 let wisView=null,wisSent=false,wisMenuReceipt=null;
-const notice=(message,quiet=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';};
+// A confirmed rejection may use the original error report layout. Unknown outcomes stay distinct.
+const notice=(message,quiet=false,confirmedDenial=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';const heading=$('account-error-heading');if(heading)heading.hidden=!confirmedDenial;};
 function requestAccountRecovery(){recoveryNeeded=true;const b=$('account-refresh');if(b)b.hidden=false;}
 function clearSecrets(){
  for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
@@ -1325,7 +1326,7 @@ async function mutate(call,label){
  }
  if(result.kind==='denied'){
    mode='unknown';revision=null;hideOwner();
-   notice(rejection(result.code));return;
+   notice(rejection(result.code),false,true);return;
  }
  const committedOwner=ownerId;
  await refresh(label+'已由伺服器確認。'+(label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
@@ -1373,7 +1374,7 @@ async function readExplicitWisMenu(){
   const result=await api.wisMenu({expectedRevision,shopId:actor});
   if(result.kind!=='ok'){
    mode='unknown';revision=null;hideOwner();
-   if(result.kind==='denied')notice(rejection(result.code));
+   if(result.kind==='denied')notice(rejection(result.code),false,true);
    else{unconfirmed='選單密語讀取結果未能確認，勿重送。讀取帳號狀態並不代表該次操作已確認。';notice(unconfirmed+' 請先重新讀取帳號狀態。');}
    return;
   }
