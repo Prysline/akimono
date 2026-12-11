@@ -26,9 +26,12 @@ die 'source block missing' unless $point&&$sort;
 my $auto=substr($read,index($read,'package AutoVar;'));
 for my $b($point,$sort,$auto){eval "package main;no strict;no warnings;\n$b\n1;" or die $@}
 require './write.cgi';require './lock.cgi';
-my @before;
+my (@before,@sortInput,@sortOutput);
+# Observe exact raw source inputs and the frozen source point function, before
+# and after calling SortDT. No mutation or replacement sorting.
+sub sortObservation {my($s)=@_;return +{map{$_=>defined($s->{$_})?"$s->{$_}":undef} qw(id status rank rankingcount profitstock saletoday taxtoday paytoday rankingyesterday point)}}
 my $original=\&SortDT;
-{no warnings 'redefine';*SortDT=sub{$original->(@_);@before=map{my $s=$_;+{id=>0+$s->{id},name=>"$s->{name}",status=>0+$s->{status},point=>0+$s->{point},money=>defined($s->{money})?"$s->{money}":undef,foundation=>defined($s->{foundation})?"$s->{foundation}":undef}} @DT;};}
+{no warnings 'redefine';*SortDT=sub{@sortInput=map{my $s=$_;+{%{sortObservation($s)},computedPoint=>0+GetDTPoint($s)}} @DT;$original->(@_);@sortOutput=map{sortObservation($_)} @DT;@before=map{my $s=$_;+{id=>0+$s->{id},name=>"$s->{name}",status=>0+$s->{status},point=>0+$s->{point},money=>defined($s->{money})?"$s->{money}":undef,foundation=>defined($s->{foundation})?"$s->{foundation}":undef}} @DT;};}
 $STATE={map{$_=>0}@STATEnamelist};@DTwholestore=(0)x79;
 for my $in(@{$x->{rows}}){
  my %s=map{$_=>0}@DTindexnamelist;
@@ -43,12 +46,18 @@ my @lines=split /\n/,get(GetPath($TEMP_DIR,'play'));
 my @wire;
 for(my $i=6;$i<@lines;$i+=2){my @v=split /,/,$lines[$i],-1;die 'row width' unless @v==32;my %v;@v{@DTindexnamelist}=@v;push @wire,{id=>0+$v{id},money=>$v{money},foundation=>$v{foundation}}}
 my @after=map{my $s=$_;+{id=>0+$s->{id},name=>"$s->{name}",status=>0+$s->{status},point=>0+$s->{point},money=>defined($s->{money})?"$s->{money}":undef,foundation=>defined($s->{foundation})?"$s->{foundation}":undef}} @DT;
-print $json->encode({before=>\@before,after=>\@after,wire=>\@wire,idToIndex=>\%id2idx,nameToIndex=>\%name2idx});
+print $json->encode({before=>\@before,after=>\@after,wire=>\@wire,sortInput=>\@sortInput,sortOutput=>\@sortOutput,idToIndex=>\%id2idx,nameToIndex=>\%name2idx});
 `;
 const oracle=x=>JSON.parse(execFileSync('perl',['-e',perl],{cwd,input:JSON.stringify(x),encoding:'utf8'}));
 const row=(id,money,foundation,extra={})=>({id,name:'shop-'+id,status:1,money,foundation,rank:100,rankingcount:0,profitstock:0,saletoday:0,taxtoday:0,paytoday:0,rankingyesterday:0,...extra});
 const check=(rows,nowSeconds=1000000,maxMoney=1000000000)=>{
  const o=oracle({rows,nowSeconds,maxMoney}),snapshot=JSON.stringify(o.before);
+ // B88: retain the original assertions and print only the controlled fixture's
+ // source ordering inputs and outputs before assertions; no production data.
+ console.log('B88 SORT OBSERVATION '+JSON.stringify({fixture:rows,sortInput:o.sortInput,sortOutput:o.sortOutput,before:o.before,after:o.after,wire:o.wire,idToIndex:o.idToIndex}));
+ assert.equal(o.sortInput.length,rows.length);
+ assert.deepEqual(o.sortInput.map(x=>Number(x.id)),rows.map(x=>x.id));
+ assert.deepEqual(o.sortOutput.map(x=>Number(x.id)),o.before.map(x=>x.id));
  // The original Perl map expression must return hashrefs, not a flattened list.
  assert.equal(o.before.length,rows.filter(r=>r.status===1).length);
  for(const r of [...o.before,...o.after]){assert.equal(Object.getPrototypeOf(r),Object.prototype);assert.equal(typeof r.id,'number');assert.equal(typeof r.status,'number');assert.equal(typeof r.point,'number');}

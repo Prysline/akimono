@@ -31,9 +31,10 @@
     },
     {
       "path": "modern/tests/b86-period-data-write-rows.test.mjs",
-      "sha": "1333a0568dfcd9662826d1e74f46812c7ff02412",
+      "sha": "43ee3699b8eec6d6960192cc1865ae564c02c9aa",
       "mode": "100644"
     }
   ],
-  "oracleCorrection": "B87: explicit Perl hashref (+{...}) and typed observation adapter; preserve source semantics and source module. Original B86 raw failure 48861497036/job150253326233 retained."
+  "oracleCorrection": "B87: explicit Perl hashref (+{...}) and typed observation adapter; preserve source semantics and source module. Original B86 raw failure 48861497036/job150253326233 retained.",
+  "diagnostic": "B88: record frozen SortDT input fields, GetDTPoint result, ordered raw output and existing row/wire snapshots; retain all B87 assertions. B87 follow-up raw 48866055363/job150269527528 order disagreements remain unresolved; no expected-value change or runtime change."
 }
