@@ -1546,13 +1546,15 @@ jobs:
           test "$(git hash-object modern/src/b-period-data-write-output.mjs)" = "1b9b3bec2f4e7dc12ba8a88e9e6f0402b3a95889"
           test "$(git hash-object modern/tests/b89-period-data-write-output.test.mjs)" = "37cf68dc7cfee6ab84bf060ad4c8793d686e7eb8"
           test "$(git hash-object modern/docs/b-integration-candidates/b89-period-data-write-output-closure.json)" = "2646bcb0ca27d32e96e3323544671b318550ef6a"
+          test "$(git hash-object modern/tests/b90-period-data-write-os-output.test.mjs)" = "29fea39dad680306a90241e05bdc6afa12109398"
+          test -c /dev/full
       - name: Original B50 physical order and source differential
         working-directory: modern
         run: |
           set -euo pipefail
           prove tests/original-perl/original-r4-b50-period-disk.t
-          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
-          for summary in '# tests 44' '# pass 44' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/b90-period-data-write-os-output.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
+          for summary in '# tests 49' '# pass 49' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
           done
 

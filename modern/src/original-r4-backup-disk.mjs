@@ -135,7 +135,7 @@ function reviewedOutputGroups(bytes,ids){
  */
 async function writeReviewedOutput(fd,groups,review,ids){
   const p={attemptedGroups:0,completedGroups:0,completedBytes:0,closeAttempted:false,closeCompleted:false,publicationAllowed:false};
-  let failure;
+  let writeFailed=false,closeFailed=false,writeFailure,closeFailure,acknowledgedBytes=0;
   try{
     for(const group of groups){
       p.attemptedGroups++;
@@ -144,16 +144,32 @@ async function writeReviewedOutput(fd,groups,review,ids){
         const {bytesWritten}=await fd.write(group,offset,group.length-offset,null);
         if(!Number.isSafeInteger(bytesWritten)||bytesWritten<=0||bytesWritten>group.length-offset)fail('invalid DataWrite write progress');
         offset+=bytesWritten;
+        acknowledgedBytes+=bytesWritten;
       }
       p.completedGroups++;p.completedBytes+=group.length;
     }
-  }catch(e){failure=e}
+  }catch(e){writeFailed=true;writeFailure=e}
   p.closeAttempted=true;
-  try{await fd.close();p.closeCompleted=true}catch(e){if(!failure)failure=e}
+  try{await fd.close();p.closeCompleted=true}catch(e){closeFailed=true;closeFailure=e}
   const physicalOutput=Object.freeze({...p});
-  if(failure){
-    const error=new RangeError('R4 backup disk: DataWrite output interrupted; preserve stage and prior effects',{cause:failure});
-    error.outputProgress=physicalOutput;error.outputSourceObservation=null;throw error;
+  if(writeFailed||closeFailed){
+    const error=new RangeError('R4 backup disk: DataWrite output interrupted; preserve stage and prior effects',{cause:writeFailed?writeFailure:closeFailure});
+    error.outputProgress=physicalOutput;
+    // Positive syscall returns are a lower bound, not a durable size or
+    // knowledge of bytes possibly written by a rejected syscall. Preserve
+    // the distinction between complete PRINT groups and a short group.
+    error.outputFault=Object.freeze({
+      phase:writeFailed?'write':'close',
+      acknowledgedBytes,
+      incompleteGroupAcknowledgedBytes:acknowledgedBytes-p.completedBytes,
+      writeFailed,closeFailed,
+      writeErrorCode:typeof writeFailure?.code==='string'?writeFailure.code:null,
+      closeErrorCode:typeof closeFailure?.code==='string'?closeFailure.code:null,
+      durableBytesVerified:false,
+    });
+    // Never lose a second close failure behind the original write failure.
+    if(writeFailed&&closeFailed)error.outputCloseCause=closeFailure;
+    error.outputSourceObservation=null;throw error;
   }
   // Successful completed Node groups can be projected as normally returning
   // true calls in the source model, not as an actual Perl execution or fsync.

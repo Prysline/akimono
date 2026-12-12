@@ -428,3 +428,75 @@ test('D205 controlled third output write exception retains real prefix and denie
  await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
  await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
 }));
+
+test('D206 controlled short write then write and close exceptions retain acknowledged partial group and both failures',async t=>fixture(true,async({directory,o,args})=>{
+ args.reviews={...args.reviews,backup:await reviewD205Backup()};
+ args.dataWriteMaxMoney=1000000000;
+ const probe=await open(path.join(directory,'output-probe'),'wx');
+ const proto=Object.getPrototypeOf(probe),originalWrite=proto.write,originalClose=proto.close;
+ await probe.close();await rm(path.join(directory,'output-probe'));
+ let calls=0,closeCalls=0,target;
+ t.mock.method(proto,'write',async function(...a){
+   if(Buffer.isBuffer(a[0])&&a[3]===null){
+     target=this;
+     if(++calls===3)return originalWrite.call(this,a[0],a[1],1,a[3]);
+     if(calls===4)throw Object.assign(new Error('controlled subsequent write rejection'),{code:'ENOSPC'});
+   }
+   return originalWrite.apply(this,a);
+ });
+ t.mock.method(proto,'close',async function(...a){
+   if(this===target){closeCalls++;await originalClose.apply(this,a);throw Object.assign(new Error('controlled close rejection after real close'),{code:'EIO'});}
+   return originalClose.apply(this,a);
+ });
+ const prefix=Buffer.from(o.staged.play.split('\n').slice(0,3).join('\n')+'\n');
+ const expected=Buffer.concat([prefix,Buffer.from(o.staged.play).subarray(prefix.length,prefix.length+1)]);
+ try{
+   await assert.rejects(stageB50PeriodDisk(args),e=>{
+     assert.equal(e.cause?.code,'ENOSPC');assert.equal(e.outputCloseCause?.code,'EIO');
+     assert.deepEqual(e.outputProgress,{attemptedGroups:3,completedGroups:2,completedBytes:prefix.length,closeAttempted:true,closeCompleted:false,publicationAllowed:false});
+     assert.deepEqual(e.outputFault,{phase:'write',acknowledgedBytes:expected.length,incompleteGroupAcknowledgedBytes:1,writeFailed:true,closeFailed:true,writeErrorCode:'ENOSPC',closeErrorCode:'EIO',durableBytesVerified:false});
+     assert.equal(e.outputSourceObservation,null);assert.equal(e.sourceObservation.reachedSerialization,true);return true;
+   });
+ }finally{t.mock.restoreAll()}
+ assert.equal(calls,4);assert.equal(closeCalls,1);
+ assert.deepEqual(await readFile(path.join(directory,'stage','play.cgi')),expected);
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stat(path.join(directory,'stage','log0.cgi')),{code:'ENOENT'});
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+ await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
+ await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
+}));
+test('D206 controlled close-only rejection after real writes retains full stage without ready or publication',async t=>fixture(true,async({directory,o,args})=>{
+ args.reviews={...args.reviews,backup:await reviewD205Backup()};
+ args.dataWriteMaxMoney=1000000000;
+ const probe=await open(path.join(directory,'output-probe'),'wx');
+ const proto=Object.getPrototypeOf(probe),originalWrite=proto.write,originalClose=proto.close;
+ await probe.close();await rm(path.join(directory,'output-probe'));
+ let calls=0,closeCalls=0,target;
+ t.mock.method(proto,'write',async function(...a){
+   if(Buffer.isBuffer(a[0])&&a[3]===null){target=this;calls++;}
+   return originalWrite.apply(this,a);
+ });
+ t.mock.method(proto,'close',async function(...a){
+   if(this===target){closeCalls++;await originalClose.apply(this,a);throw Object.assign(new Error('controlled close rejection'),{code:'EIO'});}
+   return originalClose.apply(this,a);
+ });
+ let acknowledged;
+ try{
+   await assert.rejects(stageB50PeriodDisk(args),e=>{
+     assert.equal(e.cause?.code,'EIO');assert.equal(e.outputCloseCause,undefined);
+     acknowledged=e.outputProgress.completedBytes;
+     assert.deepEqual(e.outputProgress,{attemptedGroups:14,completedGroups:14,completedBytes:acknowledged,closeAttempted:true,closeCompleted:false,publicationAllowed:false});
+     assert.deepEqual(e.outputFault,{phase:'close',acknowledgedBytes:acknowledged,incompleteGroupAcknowledgedBytes:0,writeFailed:false,closeFailed:true,writeErrorCode:null,closeErrorCode:'EIO',durableBytesVerified:false});
+     assert.equal(e.outputSourceObservation,null);assert.equal(e.sourceObservation.reachedSerialization,true);return true;
+   });
+ }finally{t.mock.restoreAll()}
+ assert.equal(calls,14);assert.equal(closeCalls,1);
+ const actual=await readFile(path.join(directory,'stage','play.cgi'));
+ assert.equal(actual.length,acknowledged);equalPlay(actual.toString('utf8'),o.staged.play);
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stat(path.join(directory,'stage','log0.cgi')),{code:'ENOENT'});
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+ await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
+ await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
+}));
