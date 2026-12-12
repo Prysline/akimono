@@ -8,7 +8,7 @@ import {readPeriodPlay,stagePeriodPlay} from './original-r4-period-play-file.mjs
 import {parseGuildDefinition,parseGuildEventLedgers,stageGuildFiles,stageStablePeriodGuildDefinition} from './original-r4-guild-files.mjs';
 import {applyGuildPeriod} from './original-r4-guild-ledger-file.mjs';
 import {appendR4CloseShopArchiveSandbox} from './original-r4-close-shop-archive-file.mjs';
-import {rotatePeriodBackupDisk,dataWriteBackupDisk,hasReviewedDataWritePrelude,stageReviewedDataWriteDisk} from './original-r4-backup-disk.mjs';
+import {rotatePeriodBackupDisk,dataWriteBackupDisk,assertReviewedDataWriteRowCap,hasReviewedDataWritePrelude,stageReviewedDataWriteDisk} from './original-r4-backup-disk.mjs';
 import {projectB50PeriodLogRows,renewPeriodLogDisk} from './original-r4-period-log-disk.mjs';
 import {commitExternalFiles} from './original-r4-external-files-sandbox.mjs';
 import {createHash} from 'node:crypto';
@@ -40,6 +40,7 @@ async function expirySnapshot(dir){
   return out;
 }
 export async function stageB50PeriodDisk({directory,reviews,periods,logContext,dataWriteMaxMoney}){
+  assertReviewedDataWriteRowCap(reviews?.backup,dataWriteMaxMoney);
   const root=await rootFor(directory),attempt=path.join(root,'period-attempt'),ready=path.join(root,'period-ready');
   if(await exists(attempt)||await exists(ready)||await exists(path.join(root,'commit.cgi')))fail('prior attempt requires explicit recovery; do not replay external effects');
   const context={};
@@ -111,7 +112,6 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext,d
     ({backup,play}=await stageReviewedDataWriteDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,world,playReview:reviews.play,townReview:reviews.town,maxMoney:dataWriteMaxMoney}));
     if(play.stagedWorld)world=play.stagedWorld;
   }else{
-    if(dataWriteMaxMoney!==undefined)fail('DataWrite row source review required for cap');
     backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
     play=await stagePeriodPlay({...args,world});
   }

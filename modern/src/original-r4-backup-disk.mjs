@@ -99,6 +99,12 @@ export async function dataWriteBackupDisk({reviewed,directory:dir,nowSeconds,las
  * of modern lock ownership; the B15 production safety gate is unchanged.
  */
 export function hasReviewedDataWritePrelude(reviewed){return dataWriteReviews.has(reviewed)}
+/** Validate the explicit fixture cap before any B50 period effects. */
+export function assertReviewedDataWriteRowCap(reviewed,maxMoney){
+  if(dataWriteRowReviews.has(reviewed)){
+    if(maxMoney!==1000000000)fail('explicit B50 DataWrite row fixture cap and zero/one active shop required');
+  }else if(maxMoney!==undefined)fail('DataWrite row source review required for cap');
+}
 async function safeRegular(p){
   const s=await regular(p);
   if(s.nlink!==1||await realpath(p)!==p)fail('regular unlinked DataWrite file required '+path.basename(p));
@@ -116,10 +122,11 @@ export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeco
   // B86 is opt-in for the existing zero/one active B50 fixture only.
   // The fixture cap must be explicit and equal to the existing reviewed
   // wire ceiling; no new cap/clock policy or multiplayer authority.
+  assertReviewedDataWriteRowCap(reviewed,maxMoney);
   const rowReview=dataWriteRowReviews.get(reviewed);
   let rowProjection=null,stagedWorld=world;
   if(rowReview){
-    if(maxMoney!==1000000000||!Array.isArray(world.shops)||world.shops.length>1)fail('explicit B50 DataWrite row fixture cap and zero/one active shop required');
+    if(!Array.isArray(world.shops)||world.shops.length>1)fail('explicit B50 DataWrite row fixture cap and zero/one active shop required');
     const sortedRows=world.shops.map(shop=>({
       ...shop,point:calculateSourceShopPoint(shop),
     }));
@@ -127,7 +134,7 @@ export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeco
     stagedWorld={...world,shops:world.shops.map((shop,i)=>({
       ...shop,point:rowProjection.rows[i].point,money:rowProjection.rows[i].money,foundation:rowProjection.rows[i].foundation,
     }))};
-  }else if(maxMoney!==undefined)fail('DataWrite row source review required for cap');
+  }
   // Validate the projected wire BEFORE any external effects, preserving D203
   // safety. This does not model partial header/row writes on serialization fault.
   const bytes=serializePeriodPlay({reviewed:playReview,townReview,world:stagedWorld});

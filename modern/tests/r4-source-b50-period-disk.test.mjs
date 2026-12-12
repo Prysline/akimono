@@ -367,3 +367,16 @@ test('D204 actual capped cash and initialized foundation persist only to stage; 
  assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
  await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
 }));
+
+test('D204.1 B50 rejects absent or invalid explicit row fixture cap before period effects',()=>fixture(true,async({directory,o,args})=>{
+ const reviewed=await reviewD204Backup(),rowArgs={...args,reviews:{...args.reviews,backup:reviewed}};
+ for(const call of [rowArgs,{...rowArgs,dataWriteMaxMoney:25},{...args,dataWriteMaxMoney:1000000000}]){
+  await assert.rejects(stageB50PeriodDisk(call),/DataWrite row/);
+  await assert.rejects(stat(path.join(directory,'period-attempt')),{code:'ENOENT'});
+  await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+  assert.deepEqual(await readdir(path.join(directory,'stage')),[]);
+  assert.deepEqual(await readdir(path.join(directory,'common')),['guild_a.pl']);
+  assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+  assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),o.initialWorld.lasttime);
+ }
+}));
