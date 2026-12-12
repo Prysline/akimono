@@ -5,6 +5,9 @@ import {isDeepStrictEqual} from 'node:util';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './platform/source-street-identity.mjs';
 import {createCommonBoxPublisher} from './r4-common-box-publisher.mjs';
 import {createPhysicalPostalDirectoryReader} from './r4-physical-postal-directory.mjs';
+import {createCommonNamespaceObservationReader} from './platform/common-namespace-observation.mjs';
+import {reviewVersionedPostal} from './b-account-postal-scope.mjs';
+import {projectObservedPostalRead} from './b-observed-postal-read.mjs';
 
 const fail=()=>{throw new Error('D194 COMMON_SOURCE_IDENTITY_MISMATCH')};
 export function createIdentityBoundCommonBoxPublisher(options={}){
@@ -69,7 +72,7 @@ function compose({
  let running=false,first=null,firstSigned=null;
  const localize=options.localize;
  if(typeof localize!=='function')fail();
- const publisher=createCommonBoxPublisher({...options,assertCurrentContext:checkConfiguration,localize:k=>guarded(()=>localize(k)),readContext(scope){
+ function checkedContext(scope){
   if(!running)fail();
   const before=observe();
   if(first===null)first=before;
@@ -97,8 +100,44 @@ function compose({
   if(ctx.directory?.status==='present'&&
      !isDeepStrictEqual(ctx.directory.otherDir,before.otherDir))fail();
   return ctx;
- }});
+ }
+ const publisher=createCommonBoxPublisher({...options,assertCurrentContext:checkConfiguration,localize:k=>guarded(()=>localize(k)),readContext:checkedContext});
+ // B94 native private read path, only on the already signed-directory
+ // composition. E contributes its bounded observation algorithm, never
+ // a second box, anchor, directory writer or publication authority.
+ const observation=readCommittedDirectory?createCommonNamespaceObservationReader({
+  configuration:{namespace:options.namespace,readCommitted:()=>guarded(()=>publisher.readCommitted())},
+  readDirectoryIdentity:()=>observe(),
+ }):null;
+ const postalReview=observation?reviewVersionedPostal(options.sources):null;
+ const failRead=()=>{throw new Error('D208 STALE_OR_UNREVIEWED_POSTAL_READ')};
+ function readObservedPostal(input){
+  if(running||!exact(input,['expectedVersion','body'])||!nat(input.expectedVersion)||
+     !exact(input.body,['expectedRevision','command'])||!nat(input.body.expectedRevision))failRead();
+  const command=input.body.command;
+  if(!['unread','sent','compose','confirm'].includes(command?.kind)||
+     !exact(command,['unread','sent'].includes(command.kind)?['kind']:['kind','selection','title','msg']))failRead();
+  const {expectedVersion,body}=structuredClone(input);
+  checkConfiguration();
+  running=true;first=null;firstSigned=null;
+  try{
+   const before=observation.read(selection);
+   if(before.point.version!==expectedVersion)failRead();
+   const scope={namespace:before.point.namespace,version:expectedVersion};
+   first=before.directory;
+   const ctx=checkedContext({...scope,phase:'observed-read'});
+   const committedBox=guarded(()=>publisher.readCommitted());
+   const confirmed=checkedContext({...scope,phase:'observed-confirm'});
+   if(!isDeepStrictEqual(ctx,confirmed))failRead();
+   const after=observation.read(selection);
+   // All observations are bounded comparisons, not a joint snapshot or
+   // lock. No mutating inbox or write-capable adapter runs on this path.
+   return projectObservedPostalRead({review:postalReview,world:ctx.world,actor:ctx.actor,
+    body,before,after,committedBox,directory:ctx.directory});
+  }finally{first=null;firstSigned=null;running=false;}
+ }
  return Object.freeze({
+  ...(observation?{readObservedPostal}:{}),
   readCommitted(){return guarded(()=>publisher.readCommitted());},
   runPostal(input){
    if(running)fail();

@@ -1617,3 +1617,34 @@ jobs:
           for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d202.tap")" = 1
           done
+
+  d208-native-observed-postal-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and observation closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-observed-postal-read.mjs)" = "54330ee180cd38b9803ad2c0947799dbf4064b0b"
+          test "$(git hash-object modern/tests/b94-observed-postal-read.test.mjs)" = "b204d9158d38e450c9facc4ba602bed0cf4057f2"
+          test "$(git hash-object modern/tests/support/b94-observed-postal-integration.mjs)" = "ed0ce49431a4673ca85eb7ca9d239847b64017d8"
+          test "$(git hash-object modern/docs/b-integration-candidates/b94-observed-postal-read-closure.json)" = "a5a325b6c305238b2d2681a069454e666f614f12"
+          test "$(git hash-object modern/src/platform/common-namespace-observation.mjs)" = "4bba4987e11887a7e31c11fb2b57795ccac4c632"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
+          test "$(git hash-object modern/src/r4-physical-postal-directory.mjs)" = "08494291d9e07a030e3cfff4adc726d9e6ae07dc"
+          test "$(git hash-object modern/src/b-account-postal-scope.mjs)" = "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7"
+      - name: Native private read path and preserved B94 projection
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b94-observed-postal-read.test.mjs tests/d208-native-observed-postal-read.test.mjs | tee "$RUNNER_TEMP/d208.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d208.tap")" = 1
+          done
