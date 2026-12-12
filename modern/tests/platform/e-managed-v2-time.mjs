@@ -170,6 +170,23 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  const fresh=await platform.loginMaster(credentials);
  assert.deepEqual(await platform.reconcileShop(fresh.token,a),r);
  assert.deepEqual(await platform.reconcileShop(fresh.token,c),rC);
+ // Independent activation-first corruption path after reviewed restart. Do
+ // not replace the earlier source-time-first recovery test on street A.
+ const cSlot=join(worldRoot,'street-c','world-a.json'),savedC=await readFile(cSlot);
+ const beforeActivation=platform.listOpeningIntents(admin);
+ try{
+  await writeFile(cSlot,'{');
+  const damagedC=await bytesC();
+  await assert.rejects(platform.activateStreet(admin,c),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+  const status=platform.listStreetRuntimeStatus(admin);
+  assert.deepEqual(status.find(row=>row.operatingStreetId==='street-c'),{...c,state:'active',lifecycleRevision:1,runtimeState:'recovery-required',sourceTimeAvailable:false});
+  assert.equal(status.find(row=>row.operatingStreetId==='street-a').runtimeState,'serving');
+  assert.deepEqual(platform.listOpeningIntents(admin),beforeActivation);
+  await assert.rejects(platform.activateStreet(admin,c),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+  assert.deepEqual(await bytesC(),damagedC);assert.deepEqual(await bytes(),committedA);
+  assert.deepEqual(platform.readLiveSchedule(admin,a),after);
+ }finally{await writeFile(cSlot,savedC)}
+ assert.deepEqual(await bytesC(),committedC);
  await handles.at(-1).close();await handles.at(-2).close();
  t.diagnostic(JSON.stringify({before,after,other,results,beforeC,afterC,httpCommit}));
 });
