@@ -1,0 +1,95 @@
+name: E managed registration and committed schedule
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-registration-integration.mjs'
+      - 'modern/tests/platform/e-committed-schedule-integration.mjs'
+      - '.github/workflows/e-d106-platform-integration.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  d108-private-ports:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revision: d108
+            head: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+            tree: 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+            entry: 15075739bc555c6670cd680eef817a46d5521394
+          - revision: d111
+            head: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+            tree: c8b41b8fbf38d72d1922adde67f6405d59c029cc
+            entry: 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          - revision: d1151-candidate
+            head: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+            tree: 58480b65e83926e68fce987688fd334124d0ed40
+            entry: cf42f84dec36413a989c258aa3709921fbd9478d
+          - revision: d117-candidate
+            head: d4929e632f4f2a28643ca12964026ad816582385
+            tree: 2b6ee44aabda9d3822da8620c909f724332c86bf
+            entry: a68e13261fa81194a67bfc9cf8cea70ee18ac6eb
+          - revision: d119-clock-candidate
+            head: a1c919d3a70615a44b203b8d7084aa03d4cff466
+            tree: e4d8af24bbdcbc2a97f65198f0e5dc8d033a63ba
+            entry: 291ec95aa95a76749d89a6c953565abac0ec8513
+          - revision: d121-clock-candidate
+            head: b7ef95319ac05aa3672e739485f163b125de84bf
+            tree: c62f866ca6266c34184f4b9489bb336bfd9c160a
+            entry: 291ec95aa95a76749d89a6c953565abac0ec8513
+          - revision: d125-clock-candidate
+            head: 5a1bbbce55e5d2de38e1f6a9ecca9443d339f19c
+            tree: 6b16e8a5718148203df7a2301d80d7a75bc2a6d4
+            entry: 26d2f666b37baa4993fc05dd5bca4cc11c5a0e47
+          - revision: d126-clock-candidate
+            head: 280f6667d721c03c7b2ba4856873142daae87791
+            tree: b9c921338e0d43cd21459055883a2aeef3d1aebd
+            entry: 6e2facf11d975a5dec713ca45f8e956f567fcbe7
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.head }}
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact pins and overlay E files on exact historical or current candidate D runtime
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = ${{ matrix.head }}
+          test "$(git -C d-core rev-parse HEAD^{tree})" = ${{ matrix.tree }}
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = ${{ matrix.entry }}
+          test "$(git -C d-core hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-registration-integration.mjs d-core/modern/tests/platform/
+          cp e-candidate/modern/tests/platform/e-committed-schedule-integration.mjs d-core/modern/tests/platform/
+          for f in e-candidate/modern/tests/e-platform-*.test.mjs; do
+            test ! -e "d-core/modern/tests/$(basename "$f")"
+            cp "$f" d-core/modern/tests/
+          done
+          git -C d-core diff --exit-code HEAD --
+          node --version
+          perl -v
+      - name: Exact pinned native port regression
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test modern/tests/platform/e-managed-registration-integration.mjs modern/tests/platform/e-committed-schedule-integration.mjs
+          git diff --exit-code HEAD --
