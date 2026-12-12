@@ -19,6 +19,7 @@ import {reviewOriginalPeriodTerritory,projectOriginalPeriodTerritory}
 import {reviewR4DragonBalance,projectR4DragonBalance,
   projectR4DragonShopLedger,R4_DRAGON_BALANCE_SOURCE}
   from './original-r4-dragon-balance.mjs';
+import {reviewDragonShopLedgerLog,projectDragonShopLedgerLog} from './b-dragon-shop-ledger-log.mjs';
 import {reviewR4DignityDecay,projectR4DignityDecay,
   R4_DIGNITY_SOURCE}
   from './original-r4-period-dignity-decay.mjs';
@@ -42,23 +43,26 @@ const safe=(n,label,min=0)=>{
   if(!Number.isSafeInteger(n)||n<min)bad(label);
   return n;
 };
+const stableReviews=new WeakSet();
+export const isStableSoloPeriodReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalSoloPeriodPhaseChain({
   periodSource,configSource,itemDsl,model,compilerSource,
   writeSource=null,
   originalAddItemSource,detailSource,readSource,adminSource,
-  bootstrapMeta,compiledLimits,includeReviewedDragon=false,
+  bootstrapMeta,compiledLimits,includeReviewedDragon=false,includeReviewedDragonLog=false,
   includeReviewedDignity=false,includeReviewedGuild=false,
   includeReviewedPostTech=false,includeReviewedShopExpiry=false,
   includeReviewedActualCloseShop=false,
   includeReviewedPeriodBackup=false,includeReviewedSaleTax=false,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedActualCloseShop||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
   if(!Array.isArray(compiledLimits)||compiledLimits.length!==79||
      compiledLimits.some(x=>!Number.isSafeInteger(x)||x<0))
     bad('exact original compiled 79 item limits required');
-  const soloSort=reviewOriginalSoloSort({detailSource,readSource});
+  const soloSort=reviewOriginalSoloSort({detailSource,readSource},{stableSingleSource});
   const topPrize=reviewOriginalTopPrize({
     itemDsl,model,originalAddItemSource,periodSource,
-  });
+  },{stableSingleSource});
   const ledger=reviewOriginalPeriodShopLedger({
     periodSource,configSource,itemDsl,model,compilerSource,
   });
@@ -70,8 +74,10 @@ export function reviewOriginalSoloPeriodPhaseChain({
      typeof includeReviewedActualCloseShop!=='boolean'||
      typeof includeReviewedPeriodBackup!=='boolean')
     bad('explicit original source period feature opt-in boolean required');
+  if(typeof includeReviewedDragonLog!=='boolean'||(includeReviewedDragonLog&&!includeReviewedDragon))bad('dragon log requires source DragonBalance review');
   const dragon=includeReviewedDragon?
     reviewR4DragonBalance({periodSource}):null;
+  const dragonLog=includeReviewedDragonLog?reviewDragonShopLedgerLog({periodSource,funcSource:readSource}):null;
   const dignity=includeReviewedDignity?
     reviewR4DignityDecay({periodSource}):null;
   const guild=includeReviewedGuild?
@@ -121,10 +127,11 @@ export function reviewOriginalSoloPeriodPhaseChain({
   if(!periodSource.includes('require "$ITEM_DIR/funcupdate.cgi" if $DEFINE_FUNCUPDATE;')||
      !periodSource.includes('DragonBalance();'))
     bad('external update/dragon dependencies changed');
-  return Object.freeze({
+  const reviewed=Object.freeze({
     source:B50_INTEGRATED_SOURCE,
     soloSort,topPrize,ledger,territory,dragon,dignity,guild,postTech,
     shopExpiry,actualClose,closedPrune,periodBackup,
+    ...(dragonLog?{dragonLog}:{}),
     compiledLimits:Object.freeze([...compiledLimits]),
     phases:Object.freeze(['SortDT-before','rankingcount++',
       ...(dragon?['DragonBalance-file-before-prize']:[]),
@@ -145,6 +152,8 @@ export function reviewOriginalSoloPeriodPhaseChain({
       'reviewed source opt-in single-shop original finances, actual CloseShop/SortDT pruning and/or frozen backup/session source tail; isolated Perl files verified but user/archive/guild IO only recorded, no atomic WorldState commit':
       'reviewed one active shop, no stale close/dragon/guild/events, exp sum <=4000, no skill items, source stage chain ONLY; not full period',
   });
+  if(stableSingleSource)stableReviews.add(reviewed);
+  return reviewed;
 }
 /**
  * This pure phase chain takes the SAME object through source-backed stages.
@@ -156,12 +165,12 @@ export function projectOriginalSoloPeriodPhaseChain({
   awardDrawMillionths,territoryDrawMillionths,
   payoutText=null,dignityDrawMillionths=null,guildContext=null,
   postTechDraws=null,nowSeconds=null,
-  sessionFileNames=null,periodBackupState=null,
+  sessionFileNames=null,periodBackupState=null,dragonFormat=null,
 }){
   if(reviewed?.source!==B50_INTEGRATED_SOURCE||
      reviewed.nonCommittable!==true)
     bad('reviewed non-committable sources required');
-  if(!shop||shop.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
      !Array.isArray(shop.showcase)||shop.showcase.length!==1||
      !Array.isArray(shop.price)||shop.price.length!==1||
@@ -184,6 +193,7 @@ export function projectOriginalSoloPeriodPhaseChain({
      reviewed.dragon.source!==R4_DRAGON_BALANCE_SOURCE||
      reviewed.dragon.committable!==false))
     bad('original DragonBalance source contract required');
+  if(Boolean(reviewed.dragonLog)!==(dragonFormat!==null))bad('explicit reviewed dragon log format required');
   if(reviewed.dragon===null&&payoutText!==null)
     bad('dragon payout file cannot be supplied without source review');
   if(reviewed.dignity!==null&&(
@@ -285,6 +295,9 @@ export function projectOriginalSoloPeriodPhaseChain({
     projectR4DragonShopLedger({
       reviewed:reviewed.dragon,shops:[shopAfterClose],
     }):null;
+  // B82 uses the current row after prize/expiry, never the pre-period row.
+  // Arithmetic remains the existing reviewed ledger; only the log source changes.
+  const formattedDragon=reviewed.dragonLog?projectDragonShopLedgerLog({review:reviewed.dragonLog,currentShop:shopAfterClose,format:dragonFormat}):null;
   const accounting=projectOriginalPeriodShopLedger({
     shop:dragonSettlement?.shops[0]??shopAfterClose,
     reviewed:reviewed.ledger,
@@ -360,7 +373,7 @@ export function projectOriginalSoloPeriodPhaseChain({
     prize:award.prize,
     maintenance:accounting.chargedMaintenance,
     ...(reviewed.dragon?{
-      dragonLogs:dragonSettlement.logs,
+      dragonLogs:formattedDragon?.logs??dragonSettlement.logs,
       dragonPayoutFileConsumed:payout.payoutFileConsumed,
       dragonSource:reviewed.dragon.source,
     }:{}),

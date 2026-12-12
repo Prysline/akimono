@@ -1,0 +1,111 @@
+/** D194 private composition of the reviewed E source identity with D's
+ * sole common box publisher. E's identity is not a CAS or a lease.
+ * No HTTP, session issuance or second store. */
+import {isDeepStrictEqual} from 'node:util';
+import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './platform/source-street-identity.mjs';
+import {createCommonBoxPublisher} from './r4-common-box-publisher.mjs';
+import {createPhysicalPostalDirectoryReader} from './r4-physical-postal-directory.mjs';
+
+const fail=()=>{throw new Error('D194 COMMON_SOURCE_IDENTITY_MISMATCH')};
+export function createIdentityBoundCommonBoxPublisher(options={}){
+ return compose(options,null);
+}
+
+// Explicit private physical-file path; no fallback to supplied projections.
+export function createPhysicalDirectoryCommonBoxPublisher({directoryBindings,loginSource,...options}={}){
+ const readDirectory=createPhysicalPostalDirectoryReader({bindings:directoryBindings,helperSource:options.sources?.helper,loginSource});
+ return compose(options,readDirectory);
+}
+// D196 adds independently reloaded signed account-directory row evidence.
+// It neither authenticates raw legacy file bytes by itself nor creates them.
+export function createSignedDirectoryCommonBoxPublisher({directoryBindings,loginSource,readCommittedDirectory,...options}={}){
+ if(typeof readCommittedDirectory!=='function')failSigned();
+ const readDirectory=createPhysicalPostalDirectoryReader({bindings:directoryBindings,helperSource:options.sources?.helper,loginSource});
+ return compose(options,readDirectory,readCommittedDirectory);
+}
+const failSigned=()=>{throw new Error('D196 SIGNED_POSTAL_DIRECTORY_MISMATCH')};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
+const nat=n=>Number.isSafeInteger(n)&&n>=0;
+function signedDirectory(identity,ctx,readCommittedDirectory){
+ return identity.streets.map(member=>{
+  const scope=readCommittedDirectory(Object.freeze({...member}));
+  if(!exact(scope,['worldId','streetId','ruleModuleId','generation','revision','shops'])||
+     scope.worldId!==member.worldId||scope.ruleModuleId!==member.ruleModuleId||
+     typeof scope.streetId!=='string'||!scope.streetId||!nat(scope.generation)||!nat(scope.revision)||
+     !Array.isArray(scope.shops)||Array.from(scope.shops).some(s=>!exact(s,['id','name'])||!nat(s.id)||s.id===0||typeof s.name!=='string')||
+     new Set(scope.shops.map(s=>s.id)).size!==scope.shops.length)failSigned();
+  if(member.operatingStreetId===identity.source.operatingStreetId&&
+     (scope.worldId!==ctx.world?.worldId||scope.streetId!==ctx.world?.streetId||scope.revision!==ctx.world?.revision))failSigned();
+  return structuredClone(scope);
+ });
+}
+function compose({
+ sourceConfigurationFile,operatingStreetId,readActiveStreet,readContext,...options
+}={},readDirectory,readCommittedDirectory=null){
+ // This path is a private anchored composition only. Existing unbound
+ // candidates and offline recovery keep their original contracts.
+ if(!options.anchor||options.recovery!=null||typeof readContext!=='function')fail();
+ // Same startup-contract semantics as E38. No hot reload: a reviewed
+ // mapping is retained for this instance, and observed drift is sticky.
+ const configuration=readSourceStreetConfiguration(sourceConfigurationFile);
+ let configurationFenced=false;
+ const failConfiguration=()=>{throw new Error('D197 SOURCE_STREET_CONFIGURATION_CHANGED')};
+ function checkConfiguration(){
+  if(configurationFenced)failConfiguration();
+  try{
+   if(isDeepStrictEqual(readSourceStreetConfiguration(sourceConfigurationFile),configuration))return;
+  }catch{/* missing, malformed and unsafe are also observed drift */}
+  configurationFenced=true;failConfiguration();
+ }
+ function guarded(action){
+  checkConfiguration();
+  try{return action();}finally{checkConfiguration();}
+ }
+ const reader=createSourceStreetIdentityReader({...configuration,readActiveStreet});
+ const selection={operatingStreetId};
+ const observe=()=>guarded(()=>reader.readDirectoryIdentity(selection));
+ observe(); // refuse unavailable deployment identity before creating a root
+ let running=false,first=null,firstSigned=null;
+ const localize=options.localize;
+ if(typeof localize!=='function')fail();
+ const publisher=createCommonBoxPublisher({...options,assertCurrentContext:checkConfiguration,localize:k=>guarded(()=>localize(k)),readContext(scope){
+  if(!running)fail();
+  const before=observe();
+  if(first===null)first=before;
+  else if(!isDeepStrictEqual(first,before))fail();
+  const ctx=guarded(()=>structuredClone(readContext(scope)));
+  if(readDirectory){
+   if(!ctx||Object.hasOwn(ctx,'directory'))fail();
+   const signed=readCommittedDirectory?guarded(()=>signedDirectory(before,ctx,readCommittedDirectory)):null;
+   ctx.directory=guarded(()=>readDirectory({identity:before,namespace:scope.namespace,version:scope.version}));
+   if(signed){
+    const confirmed=guarded(()=>signedDirectory(before,ctx,readCommittedDirectory));
+    if(!isDeepStrictEqual(signed,confirmed)||signed.some((s,i)=>!isDeepStrictEqual(s.shops,ctx.directory.entries[i].file.shops))||
+       (firstSigned!==null&&!isDeepStrictEqual(firstSigned,signed)))failSigned();
+    firstSigned=signed;
+   }
+  }
+  const after=observe();
+  if(!isDeepStrictEqual(before,after)||before.committable!==false||
+     ctx?.world?.worldId!==before.source.worldId||
+     ctx?.actor?.worldId!==before.source.worldId||
+     ctx?.sourceStreetCode!==before.source.sourceStreetCode)fail();
+  // Unknown/missing directory evidence is not synthesized. The original
+  // postal adapter still rejects it. Present evidence must have the exact
+  // reviewed order; it is still the caller's duty to authenticate bytes.
+  if(ctx.directory?.status==='present'&&
+     !isDeepStrictEqual(ctx.directory.otherDir,before.otherDir))fail();
+  return ctx;
+ }});
+ return Object.freeze({
+  readCommitted(){return guarded(()=>publisher.readCommitted());},
+  runPostal(input){
+   if(running)fail();
+   checkConfiguration();
+   running=true;first=null;firstSigned=null;
+   try{return publisher.runPostal(input);}
+   finally{first=null;firstSigned=null;running=false;}
+  }
+ });
+}

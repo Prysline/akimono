@@ -38,7 +38,7 @@ const noGuild=shop=>[undefined,null,0,'',false].includes(shop.guild);
  */
 export function projectSharedUseItem({world,command,useItem}){
   exact(command,['kind','expectedRevision','shopId','itemId','useId',
-    'requestedCount'],['randomDraws','targetShopId']);
+    'requestedCount'],['randomDraws','targetShopId','observedAtSeconds']);
   if(command.kind!==USE_ITEM_COMMAND)fail('command kind');
   int(command.shopId,'shopId',1);
   int(command.itemId,'itemId',1);
@@ -73,6 +73,9 @@ export function projectSharedUseItem({world,command,useItem}){
   const shopIndex=world.shops.findIndex(s=>s.id===command.shopId);
   if(shopIndex<0)fail('unknown shop');
   const shop=world.shops[shopIndex];
+  const clocked=Object.hasOwn(command,'observedAtSeconds');
+  if(clocked&&(typeof useItem.reviewRequestClock!=='function'||useItem.reviewRequestClock({world,command,rule,shop})!==true))fail('unreviewed USE request clock');
+  const now=clocked?int(command.observedAtSeconds,'request clock',world.nowSeconds):world.nowSeconds;
   const targetIndex=isTargetAdvertisement?
     world.shops.findIndex(s=>s.id===command.targetShopId):-1;
   if(isTargetAdvertisement){
@@ -171,7 +174,7 @@ export function projectSharedUseItem({world,command,useItem}){
     rank:shop.rank,needPopularity:rule.needPopularity??0,
     needsEvent:false,eventActive:false,
     money:shop.money,costPerUse:rule.money,paytoday:shop.paytoday,
-    nowSeconds:world.nowSeconds,storedTimeSeconds:shop.time,
+    nowSeconds:now,storedTimeSeconds:shop.time,
     baseUseTimeSeconds:effectiveClock.base,trainedUseTimeSeconds:effectiveClock.trained,
     maxStockTimeSeconds:259200,shopStatus:true,random,
   });
@@ -207,6 +210,7 @@ export function projectSharedUseItem({world,command,useItem}){
   const nextShop={
     ...shop,item:stocks,money:original.money,
     paytoday:original.paytoday,time:original.storedTimeSeconds,
+    ...(clocked?{lastlogin:now}:{}),
   };
   let inlineShowcase=null,inlineDairy=null,inlineWork=null;
   let inlineCareer=null,inlineParty=null,inlineAdvertisement=null;
@@ -344,7 +348,8 @@ export function projectSharedUseItem({world,command,useItem}){
   if(rule.experienceCallback){
     const next=originalUseExperience({records:expRecord,itemId:rule.itemId,
       points:effects.expPoints,count:original.count,
-      limit:3600});
+      limit:3600,resolveOrder:typeof useItem.resolveExperienceOrder==='function'?
+        args=>useItem.resolveExperienceOrder({...args,world,command}):null});
     nextShop.exp=next.exp;
     experienceGain=next.gained;
     experienceReductions=next.reductions;
@@ -381,11 +386,11 @@ export function projectSharedUseItem({world,command,useItem}){
           rule.outputMessages?.[id]??null),
       originalFunctionReturn:functionReturn,originalResultOk:resultOk,
       ...(inlineDairy||inlineWork||inlineCareer||inlineParty||
-         inlineAdvertisement||inlineTargetAdvertisement?{
+         inlineAdvertisement||inlineTargetAdvertisement||(inlineShowcase&&useItem.reviewedSourceLogs===true)?{
         originalInlineLogCalls:(inlineTargetAdvertisement?.logCalls??
           inlineAdvertisement?.logCalls??inlineParty?.logCalls??
           inlineCareer?.logCalls??inlineDairy?.logCalls??
-          inlineWork.logCalls),
+          inlineShowcase?.logCalls??inlineWork.logCalls),
       }:{}),
       ...(inlineShowcase?{
         showcaseCountBefore:inlineShowcase.showcaseCountBefore,

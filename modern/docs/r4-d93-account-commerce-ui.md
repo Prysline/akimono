@@ -1,0 +1,3 @@
+# D93 — F40/F41 account commerce and warehouse integration
+
+F41 source candidate `40e0a85cabf7c37772572225821fbd3a2dccd81d`; selectively take the three account-entry assets and F40/F41 tests. Preserve D85 mandatory source ownerClock validation and D92 exact label/sweep display. No backend, save fingerprint, balance or frozen source changes. The new real-process test uses served JS and an HTTP cookie/origin bridge, not a browser or real-player acceptance; tests and full CI are pending. The original empty #13 market remains unavailable until source time publication is implemented. No invented stock or alternative acquisition.

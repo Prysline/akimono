@@ -1,0 +1,58 @@
+{
+  "candidate": "B85 frozen DataWrite prelude observed faults",
+  "base": "87fb15ab2ba0802ab2b7c77bdade6f15a9d7838a",
+  "committable": false,
+  "scope": "Original lock, backup selection/return, utime and checked stage open boundary, no IO or authority; preserve B15 fail-closed gate. Actual extracted prelude with original write/lock and isolated filesystem faults. Existing backup disk retained.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/lock.cgi",
+      "sha": "84382170f1b7f70348c4e2a91bf30b1d1043b964",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/world-backup-preflight.mjs",
+      "sha": "b042953fb08368f77e4dbc9aae6b7d08e2de16d0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/world-lock-contract.mjs",
+      "sha": "e7c2ff75128b69cd61097e489c11d194bf4db9a8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-backup-disk.mjs",
+      "sha": "f556966c221811df66b112a02b80c7fab7aac81a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-data-files-backup-probe.pl",
+      "sha": "521f4825ec9b875d72a2f7e415b4d3162730f4a5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-source-backup-disk.test.mjs",
+      "sha": "fdc7609130dbbaf7e83fd568f6545a55eade340b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-data-write-prelude.mjs",
+      "sha": "4ecd1098d5bc8784d30cc82568713a0663f5559b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b85-period-data-write-prelude.test.mjs",
+      "sha": "e01655daefcbfb7033f6efab7f45bd5de11f8722",
+      "mode": "100644"
+    }
+  ]
+}

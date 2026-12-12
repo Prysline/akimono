@@ -1,4 +1,14 @@
+import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
+import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
+import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
+import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
+import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand,reviewRequestPublication,projectReviewedRequestPublication} from './r4-reviewed-request-publication.mjs';
+import {reviewAccountWis,describeAccountWisForm} from './b-account-wis.mjs';
+import {isWisKind,projectReviewedWisCommand,validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
+import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
+import {firstRegistrationClock,registrationCommandClock} from './original-r4-account-registration-command.mjs';
+import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
 /** Opt-in source-reviewed local normal-time command and exact CAS reviewer.
  * No crossing settlement, external special EVENT context, arbitrary draw or
@@ -11,10 +21,17 @@ import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {createIndependentDiskProjection,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
 import {applyGameCommand,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 import {reviewR4SortedPreEvent} from './original-r4-sorted-pre-event.mjs';
+import {reviewOriginalSoloSort} from './original-period-solo-sort.mjs';
 import {reviewR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
 import {reviewR4HashPolicy} from './original-r4-perl-hash-replay.mjs';
 import {reviewOriginalR4DeclarativeEventCycle} from './original-r4-declarative-event-cycle.mjs';
 import {reviewOriginalR4MultiEventFixture} from './original-r4-multi-event-order-fixture.mjs';
+import {reviewOriginalSupportEventCallbacks} from './original-b57-support-event-callbacks.mjs';
+import {reviewOriginalInstantEventCallbacks} from './original-instant-event-callbacks.mjs';
+import {reviewOriginalLotoStartfunc} from './original-b58-loto-startfunc.mjs';
+import {reviewOriginalB60HappyEvent} from './original-b60-happy-event-nowfunc.mjs';
+import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {reviewOriginalR4TurnTrigger,projectOriginalR4TurnTrigger} from './original-r4-turn-trigger.mjs';
 import {projectR4NormalTurnCandidate,R4_NORMAL_TURN_PROJECTION} from './original-r4-normal-turn-candidate.mjs';
 import {validateP3Inventory} from './original-b41-playable-sale.mjs';
 import {validateSourceSparseMarket} from './original-admin-world-bootstrap.mjs';
@@ -22,25 +39,48 @@ export const REVIEWED_WORLD_TIME_COMMAND='advance-reviewed-world-time';
 const fail=s=>{throw new RangeError('R4 reviewed local world time: '+s)};
 const keys=(o)=>Object.keys(o).sort().join(',');
 export function isReviewedWorldTimeCommand(command){
-  return command!==null&&typeof command==='object'&&!Array.isArray(command)&&keys(command)==='expectedRevision,kind,minutes'&&
-    command.kind===REVIEWED_WORLD_TIME_COMMAND&&Number.isSafeInteger(command.expectedRevision)&&command.expectedRevision>=0&&
-    Number.isSafeInteger(command.minutes)&&command.minutes>=1&&command.minutes<=60;
+  if(command===null||typeof command!=='object'||Array.isArray(command)||
+    command.kind!==REVIEWED_WORLD_TIME_COMMAND||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<0||
+    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind'].includes(keys(command)))return false;
+  try{sourceTimeDuration(command);return true;}catch{return false;}
 }
 const same=(a,b)=>encodeMemorySnapshot(a)===encodeMemorySnapshot(b);
-const ordinaryKinds=['initialize-source-market','open-shop','edit-showcase','market-buy','use-item','discard-item'];
-export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false}){
+const ordinaryKinds=['initialize-source-market','open-shop','edit-showcase','market-buy','use-item','discard-item','sweep-shop','change-owner-password','owner-login','register-owner'];
+export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null,requestSources=null}){
   if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
   const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources);
-  const sorted=reviewR4SortedPreEvent(sources);
+  const stableAccount=street.reviewedAccountRegistration===true;
+  if(wisSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('WIS needs account disk');
+  const wisReview=wisSources===null?null:reviewAccountWis(wisSources);
+  if(localFileSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('fresh local files need account disk');
+  if(requestSources!==null&&localFileSources===null)fail('request publication needs fresh local file coverage');
+  const requestReview=requestSources===null?null:reviewRequestPublication(requestSources,sources.writeSource);
+  if(requestSources!==null&&Object.hasOwn(requestSources,'enableCompletion')&&typeof requestSources.enableCompletion!=='boolean')fail('explicit request completion mode');
+  const requestCompletion=requestReview!==null&&requestSources.enableCompletion===true;
+  // Stable exact-second replay is shared by account open/inspect paths.
+  // Live admission remains gated by the publisher and its private composition.
+  if(typeof enableReviewedStableSourceTime!=='boolean'||
+    enableReviewedStableSourceTime&&(!stableAccount||!enableReviewedCrossPeriod))fail('stable source time requires independent account disk');
+  const stableTime=enableReviewedStableSourceTime;
+  const stableTrigger=stableTime?reviewOriginalR4TurnTrigger(sources):null;
+  const options={stableSingleSource:stableTime};
+  const sorted=reviewR4SortedPreEvent(sources,options);
   const hash=reviewR4HashPolicy(sources);
   const seven=reviewOriginalR4DeclarativeEventCycle({
     compiledCatalog:street.reviewedEventCatalog,reviewedParams:data.params,itemDsl:sources.itemDsl,turnSource:sources.turnSource,readSource:sources.readSource});
+  const eventSources={...sources,compiledCatalog:street.reviewedEventCatalog};
+  const support=stableTime?reviewOriginalSupportEventCallbacks(eventSources,options):street.reviewedSupportEventCallbacks;
+  const instant=stableTime?reviewOriginalInstantEventCallbacks(eventSources,options):street.reviewedInstantEventCallbacks;
+  const loto=stableTime?reviewOriginalLotoStartfunc({...eventSources,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},options):street.reviewedLoto;
+  const happy=stableTime?reviewOriginalB60HappyEvent(eventSources,options):street.reviewedB60Happy;
   const events=reviewOriginalR4MultiEventFixture({
     compiledCatalog:street.reviewedEventCatalog,reviewedSeven:seven,turnSource:sources.turnSource,readSource:sources.readSource,
-    reviewedSupportCallbacks:street.reviewedSupportEventCallbacks,reviewedInstantCallbacks:street.reviewedInstantEventCallbacks,
-    reviewedLotoCallbacks:street.reviewedLoto,reviewedHappyEvent:street.reviewedB60Happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword});
-  const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:sorted.sort,street}):null;
-  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true}):null;
+    reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,
+    reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
+  const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true)?['use-item']:[])]:ordinaryKinds;
+  const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
+    enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,enableReviewedRequestCompletion:requestCompletion,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
+  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true},options):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
   // initialize the crossing CAS adapter. Retain bounded canonical digests.
@@ -48,21 +88,49 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const identity=w=>createHash('sha256').update(encodeMemorySnapshot(w)).digest('hex');
   function remember(w){if(!disk)return;const key=identity(w);approved.delete(key);approved.add(key);if(approved.size>4096)approved.delete(approved.values().next().value);}
   function requireProvenance(w){if(disk&&w.revision!==0&&!approved.has(identity(w)))fail('crossing world has no verified command provenance');}
-  function validate(world){
-    if(world?.schema!==PERIOD_WORLD_SCHEMA||world.streetId!==street.id||world.events!==null||world.shops.length>1)fail('reviewed local one-shop v2 world required');
+  // Multi-store registration is reviewed through exact successor replay,
+  // never through a caller-selected upper bound for disk mtimes.
+  const multiRegistration=world=>world.shops.length>1;
+  const multiDiscard=stableAccount&&disk!==null&&street.reviewedDiscard===true;
+  const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
+  const multiSweep=stableAccount&&disk!==null&&street.reviewedSweep===true;
+  const multiShowcase=stableAccount&&disk!==null&&street.reviewedStableShowcase===true;
+  const multiGift=stableAccount&&disk!==null&&street.reviewedStableGiftUse===true;
+  const reviewedMultiCommand=command=>command?.kind==='register-owner'||
+    (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
+    (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
+    (wisReview!==null&&isWisKind(command?.kind))||
+    (requestReview!==null&&isReviewedRequestPublicationCommand(command,requestCompletion))||
+    (multiDiscard&&isReviewedMultiDiscardCommand(command))||
+    (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
+    (multiSweep&&isReviewedMultiSweepCommand(command))||
+    (multiShowcase&&isReviewedMultiShowcaseCommand(command))||
+    (multiGift&&isReviewedMultiGiftCommand(command,street));
+  function requireReviewedMultiCommand(world,command){
+    if(multiRegistration(world)&&!reviewedMultiCommand(command))
+      fail('multi-shop ordinary command not reviewed');
+  }
+  function validateShape(world){
+    if(world?.schema!==PERIOD_WORLD_SCHEMA||world.streetId!==street.id||world.events!==null||
+       world.shops.length>(stableAccount&&disk?50:1))fail('reviewed local one-shop v2 world required');
     const period=disk?independentCandidateWorld(world).period:world.period;
     if(disk){
       if(world.revision===0&&(world.market!==null||world.shops.length!==0||period.settledCount!==0||world.period.disk!==undefined))fail('revision zero requires fresh source seed');
       if(period.settledCount>0&&world.period.state!==R4_SETTLED_STATE)fail('committed settlement state required');
       if(period.settledCount>0&&(period.lastSettledBoundarySeconds!==Math.floor((world.nowSeconds+10800)/129600)*129600-10800))fail('settled clock lineage');
-      disk.validate(world);
+      if(!multiRegistration(world))disk.validate(world);
+      if(world.period.disk&&Object.hasOwn(world.period.disk,'streetLocalFiles')!==(localFileSources!==null))fail('fresh local file coverage mismatch');
+      if(world.period.disk&&Object.hasOwn(world.period.disk,'subdata')){
+        if(!wisReview)fail('unreviewed WIS disk');
+        validateWisSubdata(world.period.disk,world.shops);
+      }
     }
     validateR4PreEventPeriod({reviewed:data,period,activeOrder:Object.keys(period.eventState??{}),candidateSettled:Boolean(disk)});
     if(world.market===null){
       if(world.revision!==0||world.shops.length!==0||Object.keys(world.period.eventState).length!==0)fail('only fresh source market anchor');
     }else if(!validateSourceSparseMarket(world.market))fail('reviewed market');
     for(const shop of world.shops){
-      if(shop.id!==1||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild))fail('single independent active shop required');
+      if((stableAccount?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild))fail('single independent active shop required');
       // Ordinary commerce/save scope is not the much narrower normal-turn
       // projection scope. No unreviewed time passage is granted here.
       const limits=street.reviewedGiftMapUse.limits;
@@ -81,18 +149,38 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }
     return true;
   }
+  function validate(world){
+    validateShape(world);
+    // The existing canonical digest covers the complete disk envelope,
+    // including every preserved/rotated/copied file and its mtime.
+    // Multi-shop digests are remembered only after exact command replay.
+    if(multiRegistration(world))requireProvenance(world);
+    return true;
+  }
   function propose(world,command){
-    if(!isReviewedWorldTimeCommand(command)||command.expectedRevision!==world.revision)fail('exact reviewed time command and revision');
+    if(stableAccount&&!stableTime)fail('stable account gameplay time not yet reviewed');
+    if(!isReviewedWorldTimeCommand(command)||command.expectedRevision!==world.revision||
+      stableTime!==Object.hasOwn(command,'exactSeconds'))fail('exact reviewed time command and revision');
+    const duration=sourceTimeDuration(command);
+    const durationFields=stableTime?{exactSeconds:command.exactSeconds}:{minutes:command.minutes};
     validate(world);
     if(world.shops.length!==1)fail('reviewed time requires one shop');
+    if(stableTime){
+      // Replay checks the same source gate, not merely a claimed duration.
+      // The current disk contract verifies lasttime.cgi and play's clock.
+      const locked=disk.readLifecycleHeader(world).lasttime;
+      if(locked!==world.nowSeconds||!projectOriginalR4TurnTrigger({reviewed:stableTrigger,
+        nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime}).due)
+        fail('source Turn gate not due');
+    }
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
-    const args={world:input,minutes:command.minutes,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod};
-    const crossing=disk&&projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+command.minutes*60}).crossesSettlement;
+    const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod};
+    const crossing=disk&&projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+duration.seconds}).crossesSettlement;
     if(disk&&(crossing||world.period.settledCount>0)){
       const candidate=(world.period.settledCount>0?projectR4SettledPeriodCandidate:projectR4CrossPeriodCandidate)(args);
       const {shops,market,period,nowSeconds,evidence}=candidate;
-      if(candidate.source!==R4_CROSS_PERIOD_CANDIDATE||candidate.committable!==false||nowSeconds!==world.nowSeconds+command.minutes*60)fail('complete crossing source candidate required');
+      if(candidate.source!==R4_CROSS_PERIOD_CANDIDATE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds)fail('complete crossing source candidate required');
       validateP3Inventory(shops[0],street.reviewedGiftMapUse,street.reviewedB41);
       const trace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples,logs:s.eventLogs}))};
       // Compact source-derived receipts for actual player acceptance. These
@@ -105,13 +193,13 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         saleBeforeLedger:boundary.periodLogInput.shop.saletoday,payBeforeLedger:boundary.periodLogInput.shop.paytoday,
         taxBeforeLedger:boundary.periodLogInput.shop.taxtoday,rankingCount:boundary.settlement.shop.rankingcount,
         expAfterLedger:boundary.settlement.shop.exp,cityTaxIn:boundary.settlement.town.in}:null;
-      return disk.finalize({before:world,command,applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_CROSS_PERIOD_CANDIDATE,minutes:command.minutes,elapsedSeconds:command.minutes*60,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.preEvent.receipt.naturalSaleCount,0),itemTurnAffectedSlices,settlementReceipt,sourceTrace:trace,preEventDrawCount:evidence.slices.reduce((n,s)=>n+s.preEventDraws.length,0),totalDraws:evidence.drawsUsed,scope:'reviewed independent local world crossing and subsequent source time'}},logRows:disk.crossLogs(candidate)});
+      return disk.finalize({before:world,command,applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_CROSS_PERIOD_CANDIDATE,...durationFields,elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.preEvent.receipt.naturalSaleCount,0),itemTurnAffectedSlices,settlementReceipt,sourceTrace:trace,preEventDrawCount:evidence.slices.reduce((n,s)=>n+s.preEventDraws.length,0),totalDraws:evidence.drawsUsed,scope:'reviewed independent local world crossing and subsequent source time'}},logRows:disk.crossLogs(candidate)});
     }
     const candidate=projectR4NormalTurnCandidate(args);
     if(candidate.source!==R4_NORMAL_TURN_PROJECTION||candidate.committable!==false||
        candidate.evidence.eventOrder.length!==17||candidate.evidence.preEventReceipt.originalSortApplied!==true||
        candidate.evidence.eventDrawRanges.length!==candidate.evidence.eventSamples.length||
-       candidate.nowSeconds!==world.nowSeconds+command.minutes*60)fail('incomplete reviewed normal phases');
+       candidate.nowSeconds!==world.nowSeconds+duration.seconds)fail('incomplete reviewed normal phases');
     const {shops,market,period,nowSeconds,evidence}=candidate;
     // Separate reviewed command adapter owns the complete successor and
     // exact CAS recheck. Never pass a partial noncommittable proposal to Core.
@@ -120,7 +208,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     const {preEventReceipt,...trace}=evidence;
     const applied={shops,market,period,nowSeconds,receipt:{
       action:REVIEWED_WORLD_TIME_COMMAND,source:R4_NORMAL_TURN_PROJECTION,
-      minutes:command.minutes,elapsedSeconds:command.minutes*60,
+      ...durationFields,elapsedSeconds:duration.seconds,
       naturalSaleCount:preEventReceipt.naturalSaleCount,
       itemTurnAffectedSlices:preEventReceipt.itemCallbackStage.itemTurnAffectedShops,settlementReceipt:null,
       sourceTrace:trace,preEventDrawCount:evidence.preEventDraws.length,
@@ -129,25 +217,67 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }};
     return disk?disk.finalize({before:world,command,applied,logRows:disk.normalLogs(trace.logs,nowSeconds)}):applied;
   }
+  function proposeRequest(world,command){
+    validate(world);requireProvenance(world);
+    const effect=projectReviewedRequestPublication({review:requestReview,world,command,taxRate:disk.readPlayTaxRate(world),completion:requestCompletion});
+    return disk.finalizeRequest({before:world,command,effect});
+  }
   const wrapped=Object.freeze({...street,
-    capabilities:Object.freeze([...street.capabilities.filter(k=>ordinaryKinds.includes(k)),REVIEWED_WORLD_TIME_COMMAND]),
+    capabilities:Object.freeze([...street.capabilities.filter(k=>enabledKinds.includes(k)),...(stableAccount&&!stableTime?[]:[REVIEWED_WORLD_TIME_COMMAND]),...(wisReview?['send-wis','consume-wis']:[]),...(requestReview?[REQUEST_PUBLICATION_KIND]:[])]),
+    ...(wisReview?{reviewedWisSubdata:true,
+      describeReviewedWisForm(input){validate(input.world);requireProvenance(input.world);return describeAccountWisForm({...input,review:wisReview});},
+      previewReviewedWisCommand(world,command){validate(world);requireProvenance(world);return projectReviewedWisCommand({review:wisReview,world,command});}
+    }:{}),
+    ...(localFileSources!==null?{reviewedFreshStreetFiles:true}:{}),
+    ...(requestReview?{reviewedRequestPublication:true,reviewedRequestCompletion:requestCompletion}:{}),
+    ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
+    ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
+    ...(multiSweep?{reviewedMultiSweep:true}:{}),
+    ...(multiShowcase?{reviewedMultiShowcase:true}:{}),
+    ...(multiGift?{reviewedMultiGift:true}:{}),
     reviewedNormalTime:true,
+    reviewedStableSourceTime:stableTime,
     reviewedCrossPeriod:Boolean(disk),
+    reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){
       validate(before);
+      requireReviewedMultiCommand(before,command);
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return applied;
-      if(!ordinaryKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus')fail('unreviewed independent ordinary command');
+      if(wisReview&&isWisKind(command.kind))return applied;
+      if(requestReview&&command.kind===REQUEST_PUBLICATION_KIND)return applied;
+      if(!enabledKinds.includes(command.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)&&!(multiGift&&isReviewedMultiGiftCommand(command,street))))fail('unreviewed independent ordinary command');
       return disk.finalize({before,command,applied});
     }}:{}),
     validateReviewedWorldTimeState:validate,
+    ...(disk?{readReviewedLifecycleHeader(world){
+      validate(world);requireProvenance(world);
+      return disk.readLifecycleHeader(world);
+    },readReviewedPlayTaxRate(world){
+      validate(world);requireProvenance(world);
+      return disk.readPlayTaxRate(world);
+    },readReviewedStreetFileAbsence(world){
+      validate(world);requireProvenance(world);
+      return disk.readStreetFileAbsence(world);
+    }}:{}),
     ...(disk?{authorizeVerifiedCheckpoint({world,proof,checkpointStore,generation}){
       if(!isReviewedHistoryCheckpointStore(checkpointStore)||proof.anchor!==encodeMemorySnapshot(world))fail('authenticated checkpoint anchor required');
-      checkpointStore.verifyChain(proof,generation);validate(world);remember(world);
+      checkpointStore.verifyChain(proof,generation);
+      // A multi-store anchor is not admitted by a signature alone. The
+      // history verifier must replay the retained source command prefix.
+      validate(world);remember(world);
     }}:{}),
     apply({world,command}){
       if(command.kind===REVIEWED_WORLD_TIME_COMMAND)return propose(world,command);
-      if(!ordinaryKinds.includes(command.kind))fail('legacy or internal fixture cannot enter reviewed normal-time runtime');
+      if(requestReview&&command.kind===REQUEST_PUBLICATION_KIND)return proposeRequest(world,command);
+      if(wisReview&&isWisKind(command.kind)){
+        validate(world);requireProvenance(world);
+        const p=projectReviewedWisCommand({review:wisReview,world,command});
+        if(!p.changed)fail('absent WIS needs no publication');
+        return p.applied;
+      }
+      if(!enabledKinds.includes(command.kind))fail('legacy or internal fixture cannot enter reviewed normal-time runtime');
       validate(world);
+      requireReviewedMultiCommand(world,command);
       if(disk&&command.kind==='reviewed-sparse-all-plus')fail('isolated PLUS fixture cannot enter crossing runtime');
       return street.apply({world,command});
     },
@@ -158,7 +288,23 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         if(command!==null||!same({...before,revision:after.revision},after))fail('initial validation must not alter source state');
         return true;
       }
-      validate(after);
+      requireReviewedMultiCommand(before,command);
+      if(multiRegistration(after)){
+        if(!disk||!stableAccount||!reviewedMultiCommand(command))fail('unreviewed multi-shop successor');
+        // Only structural validation here. The exact disk projection and
+        // full successor comparison below are the sole new provenance path.
+        validateShape(after);
+      }else validate(after);
+      if(requestReview&&command?.kind===REQUEST_PUBLICATION_KIND){
+        const p=proposeRequest(before,command);
+        if(!same({...before,shops:p.shops,period:p.period,revision:before.revision+1},after))fail('request publication CAS replay mismatch');
+        remember(after);return true;
+      }
+      if(wisReview&&isWisKind(command?.kind)){
+        const p=projectReviewedWisCommand({review:wisReview,world:before,command});
+        if(!p.changed||!same({...before,period:p.applied.period,revision:before.revision+1},after))fail('WIS CAS replay mismatch');
+        remember(after);return true;
+      }
       if(command?.kind===REVIEWED_WORLD_TIME_COMMAND){
         const p=propose(before,command);
         const expected={...before,shops:p.shops,market:p.market,period:p.period,nowSeconds:p.nowSeconds,revision:before.revision+1};
@@ -166,14 +312,17 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         remember(after);return true;
       }
       if(disk){
-        if(!ordinaryKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||before.nowSeconds!==after.nowSeconds)fail('unreviewed independent ordinary transition');
+        if(!enabledKinds.includes(command?.kind)||command.kind==='reviewed-sparse-all-plus'||(stableAccount&&command.kind==='use-item'&&!isStableOwnerUseCommand(command,street)&&!(multiGift&&isReviewedMultiGiftCommand(command,street))))fail('unreviewed independent ordinary transition');
+        const clock=command.kind==='register-owner'&&before.shops.length>0?
+          registrationCommandClock({world:before,command}).lasttimeSeconds:firstRegistrationClock({world:before,command});
+        if(after.nowSeconds!==clock)fail('unreviewed independent ordinary transition');
         const result=applyGameCommand({world:before,command,streetModule:street});
         if(!result.ok)fail('source ordinary replay rejected');
         const p=disk.finalize({before,command,applied:{shops:result.world.shops,market:result.world.market,period:result.world.period,receipt:result.details}});
-        if(!same({...before,shops:p.shops,market:p.market,period:p.period,revision:before.revision+1},after))fail('independent ordinary CAS replay mismatch');
+        if(!same({...before,shops:p.shops,market:p.market,period:p.period,nowSeconds:p.nowSeconds??before.nowSeconds,revision:before.revision+1},after))fail('independent ordinary CAS replay mismatch');
         remember(after);return true;
       }
-      if(!ordinaryKinds.includes(command?.kind)||before.nowSeconds!==after.nowSeconds||
+      if(!enabledKinds.includes(command?.kind)||before.nowSeconds!==after.nowSeconds||
          JSON.stringify(before.period)!==JSON.stringify(after.period))fail('unreviewed clock, EVENT or command transition');
       // Normal commerce still goes through the same GameCore registry;
       // direct CAS cannot invent assets or EXP. No recursion: ordinary

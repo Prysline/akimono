@@ -1,0 +1,1619 @@
+name: D account source focused verification
+
+on:
+  push:
+    branches:
+      - integration/r4-unified-migration-20261126
+
+permissions:
+  contents: read
+
+jobs:
+  stable-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and pinned original sources
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object custom/inc-item-data.cgi)" = "7a18185e98b32aee82ca1ce30d6f3c395157dbcb"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/use.cgi)" = "1bf4537cc41e344c144d840d43175c4c232765bb"
+      - name: Stable account and source-stage tests
+        working-directory: modern
+        run: |
+          node --test --test-name-pattern='D8[1-9]|D9[0-9]|D10[0123456789]|D11[01578]|D124|D125|D126|D137|F101 native|B13 controlled signed cash:|B integration:|B cumulative:|B controlled palace DTO:|F3[789]|F4[01]|original owner clock matches' tests/r4-account-local-process.test.mjs tests/r4-account-registration-publication.test.mjs tests/r4-p3-pre-event-overlay.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-original-settlement-menu.test.mjs tests/f37-account-entry-ui.test.mjs tests/f39-account-sweep.test.mjs tests/f40-account-commerce.test.mjs tests/f41-account-warehouse.test.mjs tests/r4-original-turn-trigger.test.mjs tests/r4-account-runtime-identity.test.mjs
+      - name: F86 A52 warehouse native source differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-warehouse-view.test.mjs
+      - name: A44 original news awards differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-news-awards.test.mjs
+      - name: A53 A55 original newspaper and query differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-news-query.test.mjs
+      - name: F100 A45 A46 original ranking and owner information differential
+        working-directory: modern
+        run: node --test tests/r4-normal-commerce-news-ranking.test.mjs
+      - name: B cumulative external read source differential
+        working-directory: modern
+        run: node --test tests/r4-street-shop-list-source.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs
+      - name: B24.1 original army facility differential and native owner HTTP
+        working-directory: modern
+        run: node --test tests/r4-army-view-source.test.mjs tests/offline/b24-account-army-http.test.mjs
+      - name: D138 native managed private time port and real source wall clock
+        working-directory: modern
+        run: node --test tests/offline/d138-managed-source-time.test.mjs
+  source-event-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Existing event identity and callback regression
+        working-directory: modern
+        run: node --test tests/r4-mixed-support-gate.test.mjs tests/r4-mixed-loto-gate.test.mjs tests/r4-mixed-happy-now-gate.test.mjs tests/r4-multi-event-order.test.mjs
+
+  offline-d80-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: '721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08'
+          path: d80
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact historical and candidate trees
+        run: |
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C d80 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d80 rev-parse HEAD)" = 721bf5b5ec5b1b2ab46b83c2a2899f0ac0a27e08
+          test "$(git -C d80 rev-parse HEAD^{tree})" = 410b3058771c6bd2e9d27bc12ac9d5713b7fc2e2
+      - name: Real D80 paid account isolated migration and current restart
+        working-directory: current/modern
+        env:
+          AKIMONO_D80_CHECKOUT: ${{ github.workspace }}/d80
+        run: |
+          node --check scripts/migrate-d80-fresh-account.mjs
+          node --test tests/offline/d97-d80-migration.test.mjs
+
+  offline-d101-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: 'c0fc6626e92bb6b2c329cd245e5066722bb79b48'
+          path: d101
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact historical and candidate trees
+        run: |
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C d101 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d101 rev-parse HEAD)" = c0fc6626e92bb6b2c329cd245e5066722bb79b48
+          test "$(git -C d101 rev-parse HEAD^{tree})" = 3bbd3b1c9701281ee9654aae795fa5b6a8a9a5f8
+      - name: Real D101 paid account isolated migration and current restart
+        working-directory: current/modern
+        env:
+          AKIMONO_D101_CHECKOUT: ${{ github.workspace }}/d101
+        run: node --test tests/offline/d102-d101-migration.test.mjs
+
+  reserved-world-e-coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: current
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ae3429c2bed67647852ab1468a2a670dfa021f46'
+          path: e27
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and E2.7 trees
+        run: |
+          git -C current rev-parse HEAD HEAD^{tree}
+          git -C e27 rev-parse HEAD HEAD^{tree}
+          test "$(git -C e27 rev-parse HEAD)" = ae3429c2bed67647852ab1468a2a670dfa021f46
+          test "$(git -C e27 rev-parse HEAD^{tree})" = cdd191ae79a87b05768cf8494a366a32329dd719
+      - name: Actual E coordinator and D reserved world initialization
+        working-directory: current/modern
+        env:
+          AKIMONO_E27_CHECKOUT: ${{ github.workspace }}/e27
+        run: node --test tests/offline/d103-e27-world-initialization.test.mjs
+
+  stable-multi-source-wire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and frozen DataWrite sources
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object modern/tests/original-perl/write.cgi)" = 203f33b37511e838800a45b84183af98fcf46e4c
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = 9a83d26fb29edee4032958f1e6de837a250f3384
+          test "$(git hash-object modern/tests/original-perl/inc-makeitem.cgi)" = 1da8cce1e76ad6159325a37faec68efaa82c7f69
+          test "$(git hash-object custom/inc-item-data.cgi)" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+      - name: Native source DataWrite and DataRead regression
+        working-directory: modern
+        run: node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs tests/r4-registration-file-order.test.mjs
+
+  signed-cash-publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and pinned source
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git hash-object custom/inc-item-data.cgi)" = "7a18185e98b32aee82ca1ce30d6f3c395157dbcb"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+      - name: Legal economy signed debt publication and recovery
+        working-directory: modern
+        run: node --test tests/offline/d128-signed-cash-publication.test.mjs
+
+  registration-lineage-and-dwarf-effect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and selected B source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-dwarf-read.mjs')" = "$(printf '%s blob %s\t%s' '100644' '90ec8f2261c23906ffbc1c2b3c2fff23884aec2d' 'modern/src/b-account-dwarf-read.mjs')"
+          echo 'PIN modern/src/b-account-dwarf-read.mjs 90ec8f2261c23906ffbc1c2b3c2fff23884aec2d 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-postal-read.mjs')" = "$(printf '%s blob %s\t%s' '100644' '9d53191a707bfd36e1345db30c852f28478c8dad' 'modern/src/b-account-postal-read.mjs')"
+          echo 'PIN modern/src/b-account-postal-read.mjs 9d53191a707bfd36e1345db30c852f28478c8dad 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-dwarf-delivery.mjs')" = "$(printf '%s blob %s\t%s' '100644' '74f82bd348d066e42f268c4172b7ec9e10b11d05' 'modern/src/original-r4-dwarf-delivery.mjs')"
+          echo 'PIN modern/src/original-r4-dwarf-delivery.mjs 74f82bd348d066e42f268c4172b7ec9e10b11d05 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-dwarf-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '47bfef064de21c28c146116e7deeb23fb1981c5b' 'modern/src/original-r4-dwarf-views.mjs')"
+          echo 'PIN modern/src/original-r4-dwarf-views.mjs 47bfef064de21c28c146116e7deeb23fb1981c5b 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-letter-box.mjs')" = "$(printf '%s blob %s\t%s' '100644' '09c73711c3ffd2961b7f6ec4473a2b7b1aad14db' 'modern/src/original-r4-letter-box.mjs')"
+          echo 'PIN modern/src/original-r4-letter-box.mjs 09c73711c3ffd2961b7f6ec4473a2b7b1aad14db 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-postal-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '8fd9dd30d06a35639bdad2e610e315b438b119a0' 'modern/src/original-r4-postal-views.mjs')"
+          echo 'PIN modern/src/original-r4-postal-views.mjs 8fd9dd30d06a35639bdad2e610e315b438b119a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b26-account-postal-read.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '7e3ce883c02b4d03b4fbf573f852b84de4dca7a5' 'modern/tests/b26-account-postal-read.test.mjs')"
+          echo 'PIN modern/tests/b26-account-postal-read.test.mjs 7e3ce883c02b4d03b4fbf573f852b84de4dca7a5 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b29-account-dwarf-read.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'fd3736b8344c9534dec3072baa74f89f8fc803ec' 'modern/tests/b29-account-dwarf-read.test.mjs')"
+          echo 'PIN modern/tests/b29-account-dwarf-read.test.mjs fd3736b8344c9534dec3072baa74f89f8fc803ec 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-dwarf-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '6f2ed4a063a8b64bbc46186573d465ab82e3326e' 'modern/tests/original-perl/original-r4-dwarf-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-dwarf-views-probe.pl 6f2ed4a063a8b64bbc46186573d465ab82e3326e 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-postal-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '3fb309b1da38c35394c4e40c772e4e911d5c17f5' 'modern/tests/original-perl/original-r4-postal-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-postal-views-probe.pl 3fb309b1da38c35394c4e40c772e4e911d5c17f5 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-dwarf.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'fb5bf73f2064647eb6df8759e33aaae4909bb4c9' 'modern/tests/original-perl/pinned-dwarf.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-dwarf.cgi fb5bf73f2064647eb6df8759e33aaae4909bb4c9 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-dwarf-edit.cgi')" = "$(printf '%s blob %s\t%s' '100644' '1903e3099c9973bb645e0e2ab2bc1aebbff83ca7' 'modern/tests/original-perl/pinned-inc-dwarf-edit.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-dwarf-edit.cgi 1903e3099c9973bb645e0e2ab2bc1aebbff83ca7 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-dwarf-form.cgi')" = "$(printf '%s blob %s\t%s' '100644' '713fb99d8fa7dd934c2dd47517c5547a37d3010b' 'modern/tests/original-perl/pinned-inc-dwarf-form.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-dwarf-form.cgi 713fb99d8fa7dd934c2dd47517c5547a37d3010b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-dwarf.cgi')" = "$(printf '%s blob %s\t%s' '100644' '8e8326b53a02805edca2043b0113af3c27837575' 'modern/tests/original-perl/pinned-inc-dwarf.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-dwarf.cgi 8e8326b53a02805edca2043b0113af3c27837575 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-letter-edit.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'a0ac79de67a027fc915bba2d1af9cd7031c76c45' 'modern/tests/original-perl/pinned-inc-letter-edit.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-letter-edit.cgi a0ac79de67a027fc915bba2d1af9cd7031c76c45 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-letter-form.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7293ab673685b0fa9545f43fb2924fb84ebebc9a' 'modern/tests/original-perl/pinned-inc-letter-form.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-letter-form.cgi 7293ab673685b0fa9545f43fb2924fb84ebebc9a 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-letter.cgi')" = "$(printf '%s blob %s\t%s' '100644' '89a5f523c47d9a4c6659a91ebf310dfac662af07' 'modern/tests/original-perl/pinned-inc-letter.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-letter.cgi 89a5f523c47d9a4c6659a91ebf310dfac662af07 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-letter.cgi')" = "$(printf '%s blob %s\t%s' '100644' '85f616d09a3bf5a76e36169152eff4245e626565' 'modern/tests/original-perl/pinned-letter.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-letter.cgi 85f616d09a3bf5a76e36169152eff4245e626565 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-plug-letter.cgi')" = "$(printf '%s blob %s\t%s' '100644' '53c33a03bfa8023b259ddb822d6ae238c6e1fee4' 'modern/tests/original-perl/pinned-plug-letter.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-plug-letter.cgi 53c33a03bfa8023b259ddb822d6ae238c6e1fee4 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-sub.cgi')" = "$(printf '%s blob %s\t%s' '100644' '33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25' 'modern/tests/original-perl/pinned-sub.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-sub.cgi 33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f' 'modern/tests/original-perl/pinned-time.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-dwarf-delivery-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f9fe8159e4848ff84287aa8d8dce26cfbe30170a' 'modern/tests/r4-dwarf-delivery-source.test.mjs')"
+          echo 'PIN modern/tests/r4-dwarf-delivery-source.test.mjs f9fe8159e4848ff84287aa8d8dce26cfbe30170a 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-dwarf-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '97ced3ba5166ceea03a19dd80b98944dd1804768' 'modern/tests/r4-dwarf-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-dwarf-views-source.test.mjs 97ced3ba5166ceea03a19dd80b98944dd1804768 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-letter-box-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'e015781d59a88787790aa13770111c39487c1a2b' 'modern/tests/r4-letter-box-source.test.mjs')"
+          echo 'PIN modern/tests/r4-letter-box-source.test.mjs e015781d59a88787790aa13770111c39487c1a2b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-postal-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c130078d546b52a22a55261c234984eff931c5da' 'modern/tests/r4-postal-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-postal-views-source.test.mjs c130078d546b52a22a55261c234984eff931c5da 100644'
+          test "$(git hash-object modern/src/b-account-dwarf-effect.mjs)" = "1e120bf961f765bd3640a1f941ec6e5933c0ae46"
+          test "$(git hash-object modern/tests/b32-account-dwarf-effect.test.mjs)" = "eb7d7351e462c90f521eb87edb643199afa1e595"
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-dwarf-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'de40a1e185b1c4d2c665d519dd7921de83b8e2f6' 'modern/src/b-account-dwarf-http.mjs')"
+          echo 'PIN modern/src/b-account-dwarf-http.mjs de40a1e185b1c4d2c665d519dd7921de83b8e2f6 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b33-account-dwarf-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b83a75e2faff6aed194cec6d4fa62b38eb41594c' 'modern/tests/b33-account-dwarf-http.test.mjs')"
+          echo 'PIN modern/tests/b33-account-dwarf-http.test.mjs b83a75e2faff6aed194cec6d4fa62b38eb41594c 100644'
+          test "$(git ls-tree HEAD -- 'modern/docs/b-integration-candidates/integration-33.md')" = "$(printf '%s blob %s\t%s' '100644' 'a105aad3ff13e63e77cd17bfd07d9ef84b54b4f2' 'modern/docs/b-integration-candidates/integration-33.md')"
+          echo 'PIN modern/docs/b-integration-candidates/integration-33.md a105aad3ff13e63e77cd17bfd07d9ef84b54b4f2 100644'
+      - name: Exact registration-only CAS and retained checkpoint lineage
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D146 controlled registration-only' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d146-lineage.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d146-lineage.tap")" = 1
+          done
+      - name: Private multi-store admission and actual v2 save reload
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D152 controlled private multi-store' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d152-private.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d152-private.tap")" = 1
+          done
+      - name: Controlled managed multi-owner publication with real loopback HTTP
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D169 controlled managed three-owner' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d169-managed.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d169-managed.tap")" = 1
+          done
+      - name: Fresh signed local file absence and physical mismatch fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D187 controlled fresh local file absence' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d187-local.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d187-local.tap")" = 1
+          done
+      - name: Signed request publication and withdrawal
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D188 controlled signed request new and withdrawal publication' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d188-request.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d188-request.tap")" = 1
+          done
+      - name: Signed request fulfillment and collection from lawful gift
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='D189 controlled signed request fulfillment and collection' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d189-request.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d189-request.tap")" = 1
+          done
+      - name: Selected B32 exact source effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b32-account-dwarf-effect.test.mjs | tee "$RUNNER_TEMP/b32-effect.tap"
+          for summary in '# tests 3' '# pass 3' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b32-effect.tap")" = 1
+          done
+      - name: Selected B33 exact local parcel HTTP DTO
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b33-account-dwarf-http.test.mjs | tee "$RUNNER_TEMP/b33-http.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b33-http.tap")" = 1
+          done
+
+  request-board-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and B34/B35 selected pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'action.cgi')" = "$(printf '%s blob %s\t%s' '100755' '4b75cd5dc0eabcd629b186e82c59e9c5e187614d' 'action.cgi')"
+          echo 'PIN action.cgi 4b75cd5dc0eabcd629b186e82c59e9c5e187614d 100755'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-request-board-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '9a387aded5466cfe16bb3614055ce061ec757f41' 'modern/src/original-r4-request-board-views.mjs')"
+          echo 'PIN modern/src/original-r4-request-board-views.mjs 9a387aded5466cfe16bb3614055ce061ec757f41 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-request-board.mjs')" = "$(printf '%s blob %s\t%s' '100644' '84c3ec56edfc9977324154cc3fc3bbb9eb2ec127' 'modern/src/original-r4-request-board.mjs')"
+          echo 'PIN modern/src/original-r4-request-board.mjs 84c3ec56edfc9977324154cc3fc3bbb9eb2ec127 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-request-board-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'f8eef265347de30e6ec4cd54c103cde36f194d27' 'modern/tests/original-perl/original-r4-request-board-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-request-board-views-probe.pl f8eef265347de30e6ec4cd54c103cde36f194d27 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-req.cgi')" = "$(printf '%s blob %s\t%s' '100644' '29de51b7b519fcfcfbd0810a3c180e7357374d34' 'modern/tests/original-perl/pinned-inc-req.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-req.cgi 29de51b7b519fcfcfbd0810a3c180e7357374d34 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-f.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'a89dddc8cde614bfc08092327f6f251f287b6d8b' 'modern/tests/original-perl/pinned-req-f.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-f.cgi a89dddc8cde614bfc08092327f6f251f287b6d8b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-l.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'b4f509eb0066f03b1b3132f802c4a72cd53ec051' 'modern/tests/original-perl/pinned-req-l.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-l.cgi b4f509eb0066f03b1b3132f802c4a72cd53ec051 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e2fb94dd67755b274d1706de6e2f28087dc121cb' 'modern/tests/original-perl/pinned-req-s.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req-s.cgi e2fb94dd67755b274d1706de6e2f28087dc121cb 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-req.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'dc0f5308e49bfab09e2dc70efed26070ded7d390' 'modern/tests/original-perl/pinned-req.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-req.cgi dc0f5308e49bfab09e2dc70efed26070ded7d390 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-request-board-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '6ec166c701ab5b1e168757076dc7989e17f5ec1b' 'modern/tests/r4-request-board-source.test.mjs')"
+          echo 'PIN modern/tests/r4-request-board-source.test.mjs 6ec166c701ab5b1e168757076dc7989e17f5ec1b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-request-board-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '4b39380fe0524e859af928a9ac0d2d4937bf51cb' 'modern/tests/r4-request-board-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-request-board-views-source.test.mjs 4b39380fe0524e859af928a9ac0d2d4937bf51cb 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-request-effect.mjs')" = "$(printf '%s blob %s\t%s' '100644' '342f5b4a767f8729d059ac77311ad27a387bfc91' 'modern/src/b-account-request-effect.mjs')"
+          echo 'PIN modern/src/b-account-request-effect.mjs 342f5b4a767f8729d059ac77311ad27a387bfc91 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b34-account-request-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'a984c97fdc2e0269c4b5c8e09a8b19217bb6bcae' 'modern/tests/b34-account-request-effect.test.mjs')"
+          echo 'PIN modern/tests/b34-account-request-effect.test.mjs a984c97fdc2e0269c4b5c8e09a8b19217bb6bcae 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-request-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' '0d15e62dfbc79d4f41bf152dac3b5b14eafcc39d' 'modern/src/b-account-request-http.mjs')"
+          echo 'PIN modern/src/b-account-request-http.mjs 0d15e62dfbc79d4f41bf152dac3b5b14eafcc39d 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b35-account-request-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '418f6199727093c975e32529edbf23f1fe8b5f87' 'modern/tests/b35-account-request-http.test.mjs')"
+          echo 'PIN modern/tests/b35-account-request-http.test.mjs 418f6199727093c975e32529edbf23f1fe8b5f87 100644'
+      - name: Selected request board original differential, full-row effect and HTTP DTO
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs tests/b35-account-request-http.test.mjs | tee "$RUNNER_TEMP/request-board.tap"
+          for summary in '# tests 15' '# pass 15' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/request-board.tap")" = 1
+          done
+
+  army-personnel-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and selected B37 source pins with B40 view successor
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-files.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c04fd7806b44ab8dfb802874558d7715022abe09' 'modern/src/original-r4-army-files.mjs')"
+          echo 'PIN modern/src/original-r4-army-files.mjs c04fd7806b44ab8dfb802874558d7715022abe09 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f857e072c7a4e63b910eb60319672616a47680b8' 'modern/src/original-r4-army-view.mjs')"
+          echo 'PIN modern/src/original-r4-army-view.mjs f857e072c7a4e63b910eb60319672616a47680b8 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '243b2ab6569fd92ea5241dce9cd07e1a26d441db' 'modern/tests/original-perl/original-r4-army-personnel-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-army-personnel-probe.pl 243b2ab6569fd92ea5241dce9cd07e1a26d441db 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6f457b78f530e37aa0ff4074358a57797f5087e2' 'modern/tests/original-perl/pinned-army-s.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army-s.cgi 6f457b78f530e37aa0ff4074358a57797f5087e2 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-view.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'ed89b1213ec236eb224dac048314be4073c30566' 'modern/tests/original-perl/pinned-army-view.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army-view.cgi ed89b1213ec236eb224dac048314be4073c30566 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'cd29bcbfe52bac84794c4c79426bd559d7616d85' 'modern/tests/original-perl/pinned-army.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army.cgi cd29bcbfe52bac84794c4c79426bd559d7616d85 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-army-personnel-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '152dd2febe1dddc109babcfca2c6b39dc74c5074' 'modern/tests/r4-army-personnel-source.test.mjs')"
+          echo 'PIN modern/tests/r4-army-personnel-source.test.mjs 152dd2febe1dddc109babcfca2c6b39dc74c5074 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-personnel.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'bad80ea4b32089e9a60af2622e7b4f5f31132fce' 'modern/src/original-r4-army-personnel.mjs')"
+          echo 'PIN modern/src/original-r4-army-personnel.mjs bad80ea4b32089e9a60af2622e7b4f5f31132fce 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b37-account-army-personnel-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '66d959cea163cc36f5b1aec8425fba51edce0a46' 'modern/tests/b37-account-army-personnel-effect.test.mjs')"
+          echo 'PIN modern/tests/b37-account-army-personnel-effect.test.mjs 66d959cea163cc36f5b1aec8425fba51edce0a46 100644'
+      - name: Selected B37 original differential and stable multi-shop personnel effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs | tee "$RUNNER_TEMP/army-personnel.tap"
+          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/army-personnel.tap")" = 1
+          done
+
+  shared-house-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and selected B36 B38 pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-hometown.cgi')" = "$(printf '%s blob %s\t%s' '100644' '0c05ed554306830c78262e7f7ce71ee49fd6e671' 'custom/inc-hometown.cgi')"
+          echo 'PIN custom/inc-hometown.cgi 0c05ed554306830c78262e7f7ce71ee49fd6e671 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' '67dcd801ce5d754c0478d001aea320b8d84a48e3' 'modern/src/original-r4-shared-house-views.mjs')"
+          echo 'PIN modern/src/original-r4-shared-house-views.mjs 67dcd801ce5d754c0478d001aea320b8d84a48e3 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-shared-house.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'd03bd470fdb392a20eaca5e25cef4632f12ca148' 'modern/src/original-r4-shared-house.mjs')"
+          echo 'PIN modern/src/original-r4-shared-house.mjs d03bd470fdb392a20eaca5e25cef4632f12ca148 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/core-detail.cgi')" = "$(printf '%s blob %s\t%s' '100644' '9a83d26fb29edee4032958f1e6de837a250f3384' 'modern/tests/original-perl/core-detail.cgi')"
+          echo 'PIN modern/tests/original-perl/core-detail.cgi 9a83d26fb29edee4032958f1e6de837a250f3384 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'db626d98ab9b97c6228b63ddec5034f360318aa8' 'modern/tests/original-perl/original-r4-shared-house-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-shared-house-views-probe.pl db626d98ab9b97c6228b63ddec5034f360318aa8 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-bride.cgi')" = "$(printf '%s blob %s\t%s' '100644' '18aa0de78bd75eb3c34c2b83139db457af045624' 'modern/tests/original-perl/pinned-bride.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-bride.cgi 18aa0de78bd75eb3c34c2b83139db457af045624 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-hometown.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'cb1fa718d210d7fae5ef8ee01f9bdc29d276f251' 'modern/tests/original-perl/pinned-hometown.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-hometown.cgi cb1fa718d210d7fae5ef8ee01f9bdc29d276f251 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'faed450880743d798c878377fc99ba8755b93fde' 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride-edit.cgi faed450880743d798c878377fc99ba8755b93fde 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5' 'modern/tests/original-perl/pinned-inc-html-bride-list.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride-list.cgi 6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-html-bride.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'ceafe188e2a833f7285582b5562f3df801fb8217' 'modern/tests/original-perl/pinned-inc-html-bride.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-html-bride.cgi ceafe188e2a833f7285582b5562f3df801fb8217 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f' 'modern/tests/original-perl/pinned-time.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '82205778e3bc41824ce5b078c6bdd8aaf8644f9e' 'modern/tests/r4-shared-house-source.test.mjs')"
+          echo 'PIN modern/tests/r4-shared-house-source.test.mjs 82205778e3bc41824ce5b078c6bdd8aaf8644f9e 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-shared-house-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b6c3c2cec6248e9dd87881a146496db7e82685c0' 'modern/tests/r4-shared-house-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-shared-house-views-source.test.mjs b6c3c2cec6248e9dd87881a146496db7e82685c0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-effect.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'edb6f569f51db0cb1dcc4649311fd7a492efe905' 'modern/src/b-account-shared-house-effect.mjs')"
+          echo 'PIN modern/src/b-account-shared-house-effect.mjs edb6f569f51db0cb1dcc4649311fd7a492efe905 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b36-account-shared-house-effect.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '2feba6cd157f7b8614bab675f70439230cca9cf3' 'modern/tests/b36-account-shared-house-effect.test.mjs')"
+          echo 'PIN modern/tests/b36-account-shared-house-effect.test.mjs 2feba6cd157f7b8614bab675f70439230cca9cf3 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-shared-house-http.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1cfec1b26e24deca158aeae9b0646c8388e13fea' 'modern/src/b-account-shared-house-http.mjs')"
+          echo 'PIN modern/src/b-account-shared-house-http.mjs 1cfec1b26e24deca158aeae9b0646c8388e13fea 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b38-account-shared-house-http.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '229bf907187bd40d1c5c29b7c9097f780cfd0abf' 'modern/tests/b38-account-shared-house-http.test.mjs')"
+          echo 'PIN modern/tests/b38-account-shared-house-http.test.mjs 229bf907187bd40d1c5c29b7c9097f780cfd0abf 100644'
+      - name: Selected original shared house differential and account boundary
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs | tee "$RUNNER_TEMP/shared-house.tap"
+          for summary in '# tests 14' '# pass 14' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/shared-house.tap")" = 1
+          done
+
+  army-view-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and source closure pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f857e072c7a4e63b910eb60319672616a47680b8' 'modern/src/original-r4-army-view.mjs')"
+          echo 'PIN modern/src/original-r4-army-view.mjs f857e072c7a4e63b910eb60319672616a47680b8 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b40-account-army-view.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'fc7d23cea03ee992037ae17137cf16e429e98a07' 'modern/tests/b40-account-army-view.test.mjs')"
+          echo 'PIN modern/tests/b40-account-army-view.test.mjs fc7d23cea03ee992037ae17137cf16e429e98a07 100644'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-army-files.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c04fd7806b44ab8dfb802874558d7715022abe09' 'modern/src/original-r4-army-files.mjs')"
+          echo 'PIN modern/src/original-r4-army-files.mjs c04fd7806b44ab8dfb802874558d7715022abe09 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-army-view.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'ed89b1213ec236eb224dac048314be4073c30566' 'modern/tests/original-perl/pinned-army-view.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-army-view.cgi ed89b1213ec236eb224dac048314be4073c30566 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-army-view-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'd43c164f8d9af866cc4775c31cbc365bb73aec8e' 'modern/tests/original-perl/original-r4-army-view-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-army-view-probe.pl d43c164f8d9af866cc4775c31cbc365bb73aec8e 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-army-view-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '5dc329f5d98e83ddfd02ae85c1d01132f3ec8b89' 'modern/tests/r4-army-view-source.test.mjs')"
+          echo 'PIN modern/tests/r4-army-view-source.test.mjs 5dc329f5d98e83ddfd02ae85c1d01132f3ec8b89 100644'
+      - name: Frozen original differential and existing view compatibility
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-army-view-source.test.mjs tests/b40-account-army-view.test.mjs | tee "$RUNNER_TEMP/army-view-source-closure.tap"
+          for summary in '# tests 19' '# pass 19' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/army-view-source-closure.tap")" = 1
+          done
+
+  owner-jockey-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and source closure pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-dragon-public-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' '8c2d7f84b17ec3b46ef5715909ca82f126ae4707' 'modern/src/original-r4-dragon-public-view.mjs')"
+          echo 'PIN modern/src/original-r4-dragon-public-view.mjs 8c2d7f84b17ec3b46ef5715909ca82f126ae4707 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-dragon-owner-jockey-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '61e67f8f05e13cd63c9a6f882a34506326531363' 'modern/tests/r4-dragon-owner-jockey-source.test.mjs')"
+          echo 'PIN modern/tests/r4-dragon-owner-jockey-source.test.mjs 61e67f8f05e13cd63c9a6f882a34506326531363 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-dragon-owner-jockey-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '45d78f30703340fdc2d423f302c0f817870258d9' 'modern/tests/original-perl/original-r4-dragon-owner-jockey-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-dragon-owner-jockey-probe.pl 45d78f30703340fdc2d423f302c0f817870258d9 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-slime-l.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'a1f615108e614196255097c03aff13ea0f09081f' 'modern/tests/original-perl/pinned-slime-l.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-slime-l.cgi a1f615108e614196255097c03aff13ea0f09081f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-dragon-rd.cgi')" = "$(printf '%s blob %s\t%s' '100644' '9694f6c4d704382c56f66e3e9ecb09fc44a3c119' 'modern/tests/original-perl/pinned-dragon-rd.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-dragon-rd.cgi 9694f6c4d704382c56f66e3e9ecb09fc44a3c119 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-dragon.cgi')" = "$(printf '%s blob %s\t%s' '100644' '76bb00f247733630cbcc374a82f693638f653b71' 'modern/tests/original-perl/pinned-inc-dragon.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-dragon.cgi 76bb00f247733630cbcc374a82f693638f653b71 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-drreada.cgi')" = "$(printf '%s blob %s\t%s' '100644' '01110533ae1a223f687f13b02f0aaeebd30c3155' 'modern/tests/original-perl/pinned-drreada.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-drreada.cgi 01110533ae1a223f687f13b02f0aaeebd30c3155 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-drreadb.cgi')" = "$(printf '%s blob %s\t%s' '100644' '1b13a1a855490c80c88b0fa117676c68b6440753' 'modern/tests/original-perl/pinned-drreadb.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-drreadb.cgi 1b13a1a855490c80c88b0fa117676c68b6440753 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-drreadc.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'f363bcdab6022581976b6b99dd5e095b51f5f238' 'modern/tests/original-perl/pinned-drreadc.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-drreadc.cgi f363bcdab6022581976b6b99dd5e095b51f5f238 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-street-shop-page.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'aa8b04dcec124276cb5b4eeeba650137b4449779' 'modern/tests/original-perl/pinned-street-shop-page.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-street-shop-page.cgi aa8b04dcec124276cb5b4eeeba650137b4449779 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f' 'modern/tests/original-perl/pinned-time.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f 100644'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-dragon-jock.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'c44c99613f637b704bac7b9dd71907bc330536c1' 'modern/tests/original-perl/pinned-dragon-jock.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-dragon-jock.cgi c44c99613f637b704bac7b9dd71907bc330536c1 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-dragon-public-view-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '60ed12793a2b548749872243b812c8461a9fdb95' 'modern/tests/r4-dragon-public-view-source.test.mjs')"
+          echo 'PIN modern/tests/r4-dragon-public-view-source.test.mjs 60ed12793a2b548749872243b812c8461a9fdb95 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-dragon-public-view-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '30bda499335d210187cc91d83d4245606cbbe358' 'modern/tests/original-perl/original-r4-dragon-public-view-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-dragon-public-view-probe.pl 30bda499335d210187cc91d83d4245606cbbe358 100644'
+      - name: Frozen original differential and existing view compatibility
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-dragon-public-view-source.test.mjs tests/r4-dragon-owner-jockey-source.test.mjs | tee "$RUNNER_TEMP/owner-jockey-source-closure.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/owner-jockey-source-closure.tap")" = 1
+          done
+
+  guild-lifecycle-peer-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and mature B49 B50 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-establishment.mjs')" = "$(printf '%s blob %s\t%s' '100644' '82a705f7dbfe54fa166dcab87cde24b48d01f5cc' 'modern/src/original-r4-guild-establishment.mjs')"
+          echo 'PIN modern/src/original-r4-guild-establishment.mjs 82a705f7dbfe54fa166dcab87cde24b48d01f5cc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-establishment-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f296d8c272a43328e29bea555ab34a0b41945b14' 'modern/tests/r4-guild-establishment-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-establishment-source.test.mjs f296d8c272a43328e29bea555ab34a0b41945b14 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-personnel.mjs')" = "$(printf '%s blob %s\t%s' '100644' '60c2b2cc90f19f30cf14b84ba91a2f6d5dbb73bc' 'modern/src/original-r4-guild-personnel.mjs')"
+          echo 'PIN modern/src/original-r4-guild-personnel.mjs 60c2b2cc90f19f30cf14b84ba91a2f6d5dbb73bc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-personnel-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '11cb093c67b2531b71ec3628d62d3dfed9a2a450' 'modern/tests/r4-guild-personnel-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-personnel-source.test.mjs 11cb093c67b2531b71ec3628d62d3dfed9a2a450 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-commands.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c8ea03338d47dd80ec52cb37ab6dc5d6e075cff0' 'modern/src/original-r4-guild-commands.mjs')"
+          echo 'PIN modern/src/original-r4-guild-commands.mjs c8ea03338d47dd80ec52cb37ab6dc5d6e075cff0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-commands-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '788a336941e9f99995014436797819e9edd6dc44' 'modern/tests/r4-guild-commands-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-commands-source.test.mjs 788a336941e9f99995014436797819e9edd6dc44 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-ledger-lifecycle.mjs')" = "$(printf '%s blob %s\t%s' '100644' '7723f526100bb1eb82a79d94d5cf21e50e8b5621' 'modern/src/original-r4-guild-ledger-lifecycle.mjs')"
+          echo 'PIN modern/src/original-r4-guild-ledger-lifecycle.mjs 7723f526100bb1eb82a79d94d5cf21e50e8b5621 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-ledger-lifecycle-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c058f2eeee2a89c4309e03d5159abacbb8336367' 'modern/tests/r4-guild-ledger-lifecycle-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-ledger-lifecycle-source.test.mjs c058f2eeee2a89c4309e03d5159abacbb8336367 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-b.cgi')" = "$(printf '%s blob %s\t%s' '100644' '712cacab0ce4accdff2f6fc6ff4b5cb71f1678c5' 'modern/tests/original-perl/pinned-gd-b.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-b.cgi 712cacab0ce4accdff2f6fc6ff4b5cb71f1678c5 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-e.cgi')" = "$(printf '%s blob %s\t%s' '100644' '5580c540934d04316ea4f37f9ea80aa213f2d628' 'modern/tests/original-perl/pinned-gd-e.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-e.cgi 5580c540934d04316ea4f37f9ea80aa213f2d628 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' '2b743fdab85b897ba6a621f100df656f884ab29b' 'modern/tests/original-perl/pinned-gd-s.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-s.cgi 2b743fdab85b897ba6a621f100df656f884ab29b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-sub.cgi')" = "$(printf '%s blob %s\t%s' '100644' '33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25' 'modern/tests/original-perl/pinned-sub.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-sub.cgi 33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '010e43766c1b78c7572cbc0aded2daf03dc07a1e' 'modern/tests/original-perl/pinned-config.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-config.cgi 010e43766c1b78c7572cbc0aded2daf03dc07a1e 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-membership-user.cgi')" = "$(printf '%s blob %s\t%s' '100644' '8e817c535d4cd17e68d65f0e2f67846a344b5094' 'modern/tests/original-perl/pinned-membership-user.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-membership-user.cgi 8e817c535d4cd17e68d65f0e2f67846a344b5094 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/calc.cgi')" = "$(printf '%s blob %s\t%s' '100644' '586354a9a300e26d0e12a4efa512fa25760e3197' 'modern/tests/original-perl/calc.cgi')"
+          echo 'PIN modern/tests/original-perl/calc.cgi 586354a9a300e26d0e12a4efa512fa25760e3197 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-guild.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6593aa8a3ae4a1695c2418f12a3776f0053454ac' 'modern/tests/original-perl/pinned-guild.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-guild.cgi 6593aa8a3ae4a1695c2418f12a3776f0053454ac 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-guildsub.cgi')" = "$(printf '%s blob %s\t%s' '100644' '4dee1edeeedf3b482b8786111e1e5d626095f8d5' 'modern/tests/original-perl/pinned-guildsub.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-guildsub.cgi 4dee1edeeedf3b482b8786111e1e5d626095f8d5 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-peer-purchase.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f042d1261f397bc50ac3500be16d498d01a2b814' 'modern/src/original-r4-guild-peer-purchase.mjs')"
+          echo 'PIN modern/src/original-r4-guild-peer-purchase.mjs f042d1261f397bc50ac3500be16d498d01a2b814 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/standard-street-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c624fbb9f2c141bd539b7dfec86a48d3ba373efc' 'modern/src/standard-street-model.mjs')"
+          echo 'PIN modern/src/standard-street-model.mjs c624fbb9f2c141bd539b7dfec86a48d3ba373efc 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/economy-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'cd2974c1719594ca0f667bc56577e48e7a25e17e' 'modern/src/economy-model.mjs')"
+          echo 'PIN modern/src/economy-model.mjs cd2974c1719594ca0f667bc56577e48e7a25e17e 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/item-limit-model.mjs')" = "$(printf '%s blob %s\t%s' '100644' '01df503fd093c6bb63e1972675c6012b5aef491f' 'modern/src/item-limit-model.mjs')"
+          echo 'PIN modern/src/item-limit-model.mjs 01df503fd093c6bb63e1972675c6012b5aef491f 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-buy-form.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'efa97e8f495a9cdccc0a391377dd3246c0b1ad9c' 'modern/src/original-r4-buy-form.mjs')"
+          echo 'PIN modern/src/original-r4-buy-form.mjs efa97e8f495a9cdccc0a391377dd3246c0b1ad9c 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/parse-dsl.mjs')" = "$(printf '%s blob %s\t%s' '100644' '1e81a659e8f24ef0e4aa1124adb37e2c47aec234' 'modern/src/parse-dsl.mjs')"
+          echo 'PIN modern/src/parse-dsl.mjs 1e81a659e8f24ef0e4aa1124adb37e2c47aec234 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-files.mjs')" = "$(printf '%s blob %s\t%s' '100644' '0a3db9a0d8056986674ea5424d0e5ab72777d239' 'modern/src/original-r4-guild-files.mjs')"
+          echo 'PIN modern/src/original-r4-guild-files.mjs 0a3db9a0d8056986674ea5424d0e5ab72777d239 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-ledger-file.mjs')" = "$(printf '%s blob %s\t%s' '100644' '218a4dacefdeed7096f200a8fed01d07d37f031c' 'modern/src/original-r4-guild-ledger-file.mjs')"
+          echo 'PIN modern/src/original-r4-guild-ledger-file.mjs 218a4dacefdeed7096f200a8fed01d07d37f031c 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-peer-buy-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '12d7abfe741ffb42e8d8299e3883339c0ec0fdb3' 'modern/tests/r4-guild-peer-buy-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-peer-buy-source.test.mjs 12d7abfe741ffb42e8d8299e3883339c0ec0fdb3 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-peer-buy-form-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'fe82e57c451c14a49ad694b6e016f7e9297193a7' 'modern/tests/r4-guild-peer-buy-form-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-peer-buy-form-source.test.mjs fe82e57c451c14a49ad694b6e016f7e9297193a7 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-peer-buy.t')" = "$(printf '%s blob %s\t%s' '100644' '4dfdc9e6b22a1d33d1ed87938fbe4f1870665b9f' 'modern/tests/original-perl/original-r4-guild-peer-buy.t')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-peer-buy.t 4dfdc9e6b22a1d33d1ed87938fbe4f1870665b9f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-peer-buy-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'd2b9c5bccba5a76bdba8d7281d1686524de4621a' 'modern/tests/original-perl/original-r4-guild-peer-buy-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-peer-buy-probe.pl d2b9c5bccba5a76bdba8d7281d1686524de4621a 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/buy-s.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6ba8df9a733ed16c490389414cd94934fe1185ca' 'modern/tests/original-perl/buy-s.cgi')"
+          echo 'PIN modern/tests/original-perl/buy-s.cgi 6ba8df9a733ed16c490389414cd94934fe1185ca 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/item.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'b39400d7dc0ab80062c392ae2bbc923e24ecacf8' 'modern/tests/original-perl/item.cgi')"
+          echo 'PIN modern/tests/original-perl/item.cgi b39400d7dc0ab80062c392ae2bbc923e24ecacf8 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/core-detail.cgi')" = "$(printf '%s blob %s\t%s' '100644' '9a83d26fb29edee4032958f1e6de837a250f3384' 'modern/tests/original-perl/core-detail.cgi')"
+          echo 'PIN modern/tests/original-perl/core-detail.cgi 9a83d26fb29edee4032958f1e6de837a250f3384 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/core-buy-view.cgi')" = "$(printf '%s blob %s\t%s' '100644' '79ec6f92d873883dddc5e6442dcb4694638515d2' 'modern/tests/original-perl/core-buy-view.cgi')"
+          echo 'PIN modern/tests/original-perl/core-buy-view.cgi 79ec6f92d873883dddc5e6442dcb4694638515d2 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-item-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '7a18185e98b32aee82ca1ce30d6f3c395157dbcb' 'custom/inc-item-data.cgi')"
+          echo 'PIN custom/inc-item-data.cgi 7a18185e98b32aee82ca1ce30d6f3c395157dbcb 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-rebel-data.cgi')" = "$(printf '%s blob %s\t%s' '100644' '923634e58a05beca9ab004515fc7669d53a1ba3a' 'custom/inc-rebel-data.cgi')"
+          echo 'PIN custom/inc-rebel-data.cgi 923634e58a05beca9ab004515fc7669d53a1ba3a 100644'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-entry.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'a8bade3588f10c535a92f715e3342ccc045b47a1' 'modern/src/original-r4-guild-entry.mjs')"
+          echo 'PIN modern/src/original-r4-guild-entry.mjs a8bade3588f10c535a92f715e3342ccc045b47a1 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-member-forms.mjs')" = "$(printf '%s blob %s\t%s' '100644' '14e1796bf003b2da2c76d92088721851c105fb2a' 'modern/src/original-r4-guild-member-forms.mjs')"
+          echo 'PIN modern/src/original-r4-guild-member-forms.mjs 14e1796bf003b2da2c76d92088721851c105fb2a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-player-policy.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b2aefd584cc05e755ccd9467ff4ab9ea925d6ffc' 'modern/src/original-r4-guild-player-policy.mjs')"
+          echo 'PIN modern/src/original-r4-guild-player-policy.mjs b2aefd584cc05e755ccd9467ff4ab9ea925d6ffc 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-entry-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'c2f3b9e51bb5e1d67ec3fc2e3dcca3e6e3e10285' 'modern/tests/r4-guild-entry-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-entry-source.test.mjs c2f3b9e51bb5e1d67ec3fc2e3dcca3e6e3e10285 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-member-forms-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'fcafdfed12f8858e8be798393c2bd8a10b2a7566' 'modern/tests/r4-guild-member-forms-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-member-forms-source.test.mjs fcafdfed12f8858e8be798393c2bd8a10b2a7566 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-player-policy.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '16bfca9bbc42d827afe04c2c3c9bf8ac74064c17' 'modern/tests/r4-guild-player-policy.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-player-policy.test.mjs 16bfca9bbc42d827afe04c2c3c9bf8ac74064c17 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-member-forms-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '003354d320cd7b0fd5fb4a18e8e2100521c13ec4' 'modern/tests/original-perl/original-r4-guild-member-forms-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-member-forms-probe.pl 003354d320cd7b0fd5fb4a18e8e2100521c13ec4 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-m.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'b18dd3166709e270e5cb2d525ce404bca80551ca' 'modern/tests/original-perl/pinned-gd-m.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-m.cgi b18dd3166709e270e5cb2d525ce404bca80551ca 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-gd-entry.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'f28cdcc1778534cbf1c84195df7ab749519be5a6' 'modern/tests/original-perl/pinned-inc-gd-entry.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-gd-entry.cgi f28cdcc1778534cbf1c84195df7ab749519be5a6 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-plug-letter.cgi')" = "$(printf '%s blob %s\t%s' '100644' '53c33a03bfa8023b259ddb822d6ae238c6e1fee4' 'modern/tests/original-perl/pinned-plug-letter.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-plug-letter.cgi 53c33a03bfa8023b259ddb822d6ae238c6e1fee4 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+      - name: Frozen peer purchase Perl oracle
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          prove tests/original-perl/original-r4-guild-peer-buy.t | tee "$RUNNER_TEMP/guild-peer-perl.tap"
+          test "$(grep -c 'Files=1, Tests=106,' "$RUNNER_TEMP/guild-peer-perl.tap")" = 1
+          test "$(grep -Fxc 'Result: PASS' "$RUNNER_TEMP/guild-peer-perl.tap")" = 1
+      - name: Selected guild lifecycle member policy and peer differentials
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-guild-establishment-source.test.mjs tests/r4-guild-personnel-source.test.mjs tests/r4-guild-commands-source.test.mjs tests/r4-guild-ledger-lifecycle-source.test.mjs tests/r4-guild-peer-buy-source.test.mjs tests/r4-guild-peer-buy-form-source.test.mjs tests/r4-guild-entry-source.test.mjs tests/r4-guild-member-forms-source.test.mjs tests/r4-guild-player-policy.test.mjs | tee "$RUNNER_TEMP/guild-lifecycle-peer.tap"
+          for summary in '# tests 69' '# pass 69' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/guild-lifecycle-peer.tap")" = 1
+          done
+
+  managed-v3-native-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: D171 native managed startup and signed owner lifecycle
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d171-managed-multi-owner.test.mjs | tee "$RUNNER_TEMP/managed-v3.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/managed-v3.tap")" = 1
+          done
+  guild-menu-board-wis-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and selected source closure
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-hall-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' '97097d5c128485ab05db6c639583be9043242f5b' 'modern/src/original-r4-guild-hall-view.mjs')"
+          echo 'PIN modern/src/original-r4-guild-hall-view.mjs 97097d5c128485ab05db6c639583be9043242f5b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-hall-view-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '4e08fea7d4949cdec83a5a6ec6f4e8648def7e07' 'modern/tests/r4-guild-hall-view-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-hall-view-source.test.mjs 4e08fea7d4949cdec83a5a6ec6f4e8648def7e07 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-hall-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '6339c4014502135d469fb5349451185d51ac64a7' 'modern/tests/original-perl/original-r4-guild-hall-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-hall-probe.pl 6339c4014502135d469fb5349451185d51ac64a7 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-intelligence.mjs')" = "$(printf '%s blob %s\t%s' '100644' '5b84e4ff1bb4a625c0215ba5b5142f64faf633d0' 'modern/src/original-r4-guild-intelligence.mjs')"
+          echo 'PIN modern/src/original-r4-guild-intelligence.mjs 5b84e4ff1bb4a625c0215ba5b5142f64faf633d0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-intelligence-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'f64029277e77bc56ac9f69672757540afd5da4fd' 'modern/tests/r4-guild-intelligence-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-intelligence-source.test.mjs f64029277e77bc56ac9f69672757540afd5da4fd 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-intelligence-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'f0c353dd5cccce15c2c9db5f0d54225ab74fbe99' 'modern/tests/original-perl/original-r4-guild-intelligence-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-intelligence-probe.pl f0c353dd5cccce15c2c9db5f0d54225ab74fbe99 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-office-forms.mjs')" = "$(printf '%s blob %s\t%s' '100644' '5e704270d749439b016d7672a45609aa0dbf4564' 'modern/src/original-r4-guild-office-forms.mjs')"
+          echo 'PIN modern/src/original-r4-guild-office-forms.mjs 5e704270d749439b016d7672a45609aa0dbf4564 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-office-forms-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '0dcb6da6f6f06d6e47f8a2eeb984c58a358e1860' 'modern/tests/r4-guild-office-forms-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-office-forms-source.test.mjs 0dcb6da6f6f06d6e47f8a2eeb984c58a358e1860 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-office-forms-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '15545d4996117cd8b393dbd0ef96ace8bf2845b4' 'modern/tests/original-perl/original-r4-guild-office-forms-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-office-forms-probe.pl 15545d4996117cd8b393dbd0ef96ace8bf2845b4 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-street-menu.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'd86b5987fafac606dd03333c1e102332dbd8537c' 'modern/src/original-r4-street-menu.mjs')"
+          echo 'PIN modern/src/original-r4-street-menu.mjs d86b5987fafac606dd03333c1e102332dbd8537c 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-street-menu-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b917d96a920753f02a9d019c1d16c767d4723576' 'modern/tests/r4-street-menu-source.test.mjs')"
+          echo 'PIN modern/tests/r4-street-menu-source.test.mjs b917d96a920753f02a9d019c1d16c767d4723576 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-street-menu-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '5078ac161d33452197641cc2fba8f7b1a782f717' 'modern/tests/original-perl/original-r4-street-menu-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-street-menu-probe.pl 5078ac161d33452197641cc2fba8f7b1a782f717 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd.cgi')" = "$(printf '%s blob %s\t%s' '100644' '8eea04ea3109a3751186c505e70561dec099c1ff' 'modern/tests/original-perl/pinned-gd.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd.cgi 8eea04ea3109a3751186c505e70561dec099c1ff 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-gd.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'fc29abc74d79ee282b86a05a5fa56d9ffd35aa2c' 'modern/tests/original-perl/pinned-inc-gd.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-gd.cgi fc29abc74d79ee282b86a05a5fa56d9ffd35aa2c 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-street-shop-page.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'aa8b04dcec124276cb5b4eeeba650137b4449779' 'modern/tests/original-perl/pinned-street-shop-page.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-street-shop-page.cgi aa8b04dcec124276cb5b4eeeba650137b4449779 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-time.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f' 'modern/tests/original-perl/pinned-time.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-time.cgi e164091d4dc6de084bb4770e0b9b4bf6005d9f3f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-i.cgi')" = "$(printf '%s blob %s\t%s' '100644' '168849940254c5e4939a3bef0f7af84c24a5c9ee' 'modern/tests/original-perl/pinned-gd-i.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-i.cgi 168849940254c5e4939a3bef0f7af84c24a5c9ee 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-f.cgi')" = "$(printf '%s blob %s\t%s' '100644' '4b3b8e2cb117e98aa82449c7943bb498c7ca1590' 'modern/tests/original-perl/pinned-gd-f.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-f.cgi 4b3b8e2cb117e98aa82449c7943bb498c7ca1590 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-plug-letter.cgi')" = "$(printf '%s blob %s\t%s' '100644' '53c33a03bfa8023b259ddb822d6ae238c6e1fee4' 'modern/tests/original-perl/pinned-plug-letter.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-plug-letter.cgi 53c33a03bfa8023b259ddb822d6ae238c6e1fee4 100644'
+          test "$(git ls-tree HEAD -- 'custom/inc-menu.cgi')" = "$(printf '%s blob %s\t%s' '100644' '53e8e64f1b3c1d0eeb67104cc3377b50996c4187' 'custom/inc-menu.cgi')"
+          echo 'PIN custom/inc-menu.cgi 53e8e64f1b3c1d0eeb67104cc3377b50996c4187 100644'
+          test "$(git ls-tree HEAD -- '_config.cgi')" = "$(printf '%s blob %s\t%s' '100644' '87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0' '_config.cgi')"
+          echo 'PIN _config.cgi 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-command-forms.mjs')" = "$(printf '%s blob %s\t%s' '100644' '4bc64838b8b847b613ed80e59d5fad686afc3a32' 'modern/src/original-r4-guild-command-forms.mjs')"
+          echo 'PIN modern/src/original-r4-guild-command-forms.mjs 4bc64838b8b847b613ed80e59d5fad686afc3a32 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-command-forms-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '313836f970b95a4915ee978f23d0e6b9a6e4d36a' 'modern/tests/r4-guild-command-forms-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-command-forms-source.test.mjs 313836f970b95a4915ee978f23d0e6b9a6e4d36a 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-guild-detail-view.mjs')" = "$(printf '%s blob %s\t%s' '100644' '3a966100cc7e509df38242669376782a55fff093' 'modern/src/original-r4-guild-detail-view.mjs')"
+          echo 'PIN modern/src/original-r4-guild-detail-view.mjs 3a966100cc7e509df38242669376782a55fff093 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-guild-detail-view-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '90982e442aae3e64941afc5aaec48e4da6d5e669' 'modern/tests/r4-guild-detail-view-source.test.mjs')"
+          echo 'PIN modern/tests/r4-guild-detail-view-source.test.mjs 90982e442aae3e64941afc5aaec48e4da6d5e669 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-exchange-views.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'cc595063c221d030fae37dcdef95625fbdd18b48' 'modern/src/original-r4-exchange-views.mjs')"
+          echo 'PIN modern/src/original-r4-exchange-views.mjs cc595063c221d030fae37dcdef95625fbdd18b48 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-exchange-views-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'b14c54792664e526dacc2c653b69d79ba43e4c3d' 'modern/tests/r4-exchange-views-source.test.mjs')"
+          echo 'PIN modern/tests/r4-exchange-views-source.test.mjs b14c54792664e526dacc2c653b69d79ba43e4c3d 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-bulletin-boards.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'accaff9f7cbcbe9e45703e6fdf807e503473e6ca' 'modern/src/original-r4-bulletin-boards.mjs')"
+          echo 'PIN modern/src/original-r4-bulletin-boards.mjs accaff9f7cbcbe9e45703e6fdf807e503473e6ca 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-bulletin-boards-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'd0bc9dabef7c17b5edba12e800acf148c5d4c628' 'modern/tests/r4-bulletin-boards-source.test.mjs')"
+          echo 'PIN modern/tests/r4-bulletin-boards-source.test.mjs d0bc9dabef7c17b5edba12e800acf148c5d4c628 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-command-forms-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' '843a11d687088fbd16fa5af49e800a15623f43ee' 'modern/tests/original-perl/original-r4-guild-command-forms-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-command-forms-probe.pl 843a11d687088fbd16fa5af49e800a15623f43ee 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-guild-detail-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'c6e0ae0caa1064d3c2d669c0fd96513686388dee' 'modern/tests/original-perl/original-r4-guild-detail-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-guild-detail-probe.pl c6e0ae0caa1064d3c2d669c0fd96513686388dee 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/original-r4-exchange-views-probe.pl')" = "$(printf '%s blob %s\t%s' '100644' 'd30369e194eed6dc025bdcb0e01ba63f2f85083b' 'modern/tests/original-perl/original-r4-exchange-views-probe.pl')"
+          echo 'PIN modern/tests/original-perl/original-r4-exchange-views-probe.pl d30369e194eed6dc025bdcb0e01ba63f2f85083b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-guild-cmd.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'da98ed860da73f6e4d8853d9dd3971e4c016ed0f' 'modern/tests/original-perl/pinned-inc-guild-cmd.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-guild-cmd.cgi da98ed860da73f6e4d8853d9dd3971e4c016ed0f 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-o.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'f3ef00c7c518f9c59d571867303674673db7b889' 'modern/tests/original-perl/pinned-gd-o.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-o.cgi f3ef00c7c518f9c59d571867303674673db7b889 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-gd-bbs.cgi')" = "$(printf '%s blob %s\t%s' '100644' '976e620a6370d752d98502d64eeb11273e4a1ada' 'modern/tests/original-perl/pinned-gd-bbs.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-gd-bbs.cgi 976e620a6370d752d98502d64eeb11273e4a1ada 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-gd-bbs.cgi')" = "$(printf '%s blob %s\t%s' '100644' '739f18dc9ca645d3f53da9555496b71c5e95575a' 'modern/tests/original-perl/pinned-inc-gd-bbs.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-gd-bbs.cgi 739f18dc9ca645d3f53da9555496b71c5e95575a 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-treebbs.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'aec953b1c482972d8c524999f3d3043bb87dcb4b' 'modern/tests/original-perl/pinned-treebbs.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-treebbs.cgi aec953b1c482972d8c524999f3d3043bb87dcb4b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-treebbs.cgi')" = "$(printf '%s blob %s\t%s' '100644' '6fa25ce01d7ada4f9b7135780c52bcd67733d90b' 'modern/tests/original-perl/pinned-inc-treebbs.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-treebbs.cgi 6fa25ce01d7ada4f9b7135780c52bcd67733d90b 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-treebbs-edit.cgi')" = "$(printf '%s blob %s\t%s' '100644' '406b388c0c2f9a45b2d68dfbdfbe0a660dc9603c' 'modern/tests/original-perl/pinned-inc-treebbs-edit.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-treebbs-edit.cgi 406b388c0c2f9a45b2d68dfbdfbe0a660dc9603c 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-treebbs-view.cgi')" = "$(printf '%s blob %s\t%s' '100644' '5b76a9fed1ea370c8873ca7747580e8cf5266563' 'modern/tests/original-perl/pinned-inc-treebbs-view.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-treebbs-view.cgi 5b76a9fed1ea370c8873ca7747580e8cf5266563 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-dec.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'af3f9ef6bd7123d9667675843b68678c181cabee' 'modern/tests/original-perl/pinned-inc-dec.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-dec.cgi af3f9ef6bd7123d9667675843b68678c181cabee 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-sub.cgi')" = "$(printf '%s blob %s\t%s' '100644' '33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25' 'modern/tests/original-perl/pinned-sub.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-sub.cgi 33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/inc-func.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'e7a8add7b0291901e71fe797783b664dff1568a0' 'modern/tests/original-perl/inc-func.cgi')"
+          echo 'PIN modern/tests/original-perl/inc-func.cgi e7a8add7b0291901e71fe797783b664dff1568a0 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-wis.cgi')" = "$(printf '%s blob %s\t%s' '100644' '9cf103e681229dd765c04465a41aa4975d9d7fac' 'modern/tests/original-perl/pinned-wis.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-wis.cgi 9cf103e681229dd765c04465a41aa4975d9d7fac 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-treebbs-list.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'be119c36717ea8dbc620444970029dd4f27b1d58' 'modern/tests/original-perl/pinned-inc-treebbs-list.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-treebbs-list.cgi be119c36717ea8dbc620444970029dd4f27b1d58 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/original-perl/pinned-inc-treebbs-all.cgi')" = "$(printf '%s blob %s\t%s' '100644' 'bcc70d4e7e3ec88c3906622b0a481845fce96e10' 'modern/tests/original-perl/pinned-inc-treebbs-all.cgi')"
+          echo 'PIN modern/tests/original-perl/pinned-inc-treebbs-all.cgi bcc70d4e7e3ec88c3906622b0a481845fce96e10 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-street-shop-list.mjs')" = "$(printf '%s blob %s\t%s' '100644' 'd6be1b7678259715f3fecf0d30b89c77d6581cfb' 'modern/src/original-r4-street-shop-list.mjs')"
+          echo 'PIN modern/src/original-r4-street-shop-list.mjs d6be1b7678259715f3fecf0d30b89c77d6581cfb 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/original-r4-wis.mjs')" = "$(printf '%s blob %s\t%s' '100644' '18be457bc822187422962a2126a0f880732d423c' 'modern/src/original-r4-wis.mjs')"
+          echo 'PIN modern/src/original-r4-wis.mjs 18be457bc822187422962a2126a0f880732d423c 100644'
+          test "$(git ls-tree HEAD -- 'modern/src/b-account-wis.mjs')" = "$(printf '%s blob %s\t%s' '100644' '79b55a025e903be96a031e97577f194c6109da4a' 'modern/src/b-account-wis.mjs')"
+          echo 'PIN modern/src/b-account-wis.mjs 79b55a025e903be96a031e97577f194c6109da4a 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/b53-account-wis.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '42d5e92c19b28154aef41766a268deb7685986a2' 'modern/tests/b53-account-wis.test.mjs')"
+          echo 'PIN modern/tests/b53-account-wis.test.mjs 42d5e92c19b28154aef41766a268deb7685986a2 100644'
+          test "$(git ls-tree HEAD -- 'modern/tests/r4-wis-source.test.mjs')" = "$(printf '%s blob %s\t%s' '100644' '2023e6668af33d7836f7a821011dbf993f0ac29f' 'modern/tests/r4-wis-source.test.mjs')"
+          echo 'PIN modern/tests/r4-wis-source.test.mjs 2023e6668af33d7836f7a821011dbf993f0ac29f 100644'
+      - name: Source closure differential and owner WIS effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-guild-hall-view-source.test.mjs tests/r4-guild-intelligence-source.test.mjs tests/r4-guild-office-forms-source.test.mjs tests/r4-street-menu-source.test.mjs tests/r4-guild-command-forms-source.test.mjs tests/r4-guild-detail-view-source.test.mjs tests/r4-exchange-views-source.test.mjs tests/r4-bulletin-boards-source.test.mjs tests/b53-account-wis.test.mjs tests/r4-wis-source.test.mjs | tee "$RUNNER_TEMP/guild-menu-wis.tap"
+          for summary in '# tests 31' '# pass 31' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/guild-menu-wis.tap")" = 1
+          done
+      - name: Preserve native street list behavior with the new export
+        working-directory: modern
+        run: node --test tests/r4-street-shop-list-source.test.mjs
+
+  lord-dragon-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and B43 B47 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/d174-lord-dragon-source-closure.json','utf8'));
+          if(m.files.length!==24)throw Error('24 unique pins required');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          NODE
+      - name: Original B43 full-street lord effects and B47 private dragon identity differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b43-account-lord-office-effect.test.mjs tests/b47-dragon-owner-detail-identity.test.mjs tests/r4-dragon-owner-detail-source.test.mjs | tee "$RUNNER_TEMP/lord-dragon.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/lord-dragon.tap")" = 1
+          done
+
+  street-board-effect-source-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B56 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/d175-b56-street-board-closure.json','utf8'));
+          if(m.files.length!==14)throw Error('14 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          NODE
+      - name: B56 scoped board source and Perl differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b56-account-street-board.test.mjs tests/r4-bulletin-boards-source.test.mjs | tee "$RUNNER_TEMP/street-board.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/street-board.tap")" = 1
+          done
+
+  wis-subdata-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact WIS runtime candidate
+        run: |
+          git rev-parse HEAD HEAD^{tree}
+      - name: Native scoped WIS publication and signed restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d176-native-wis-subdata.test.mjs | tee "$RUNNER_TEMP/wis-native.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/wis-native.tap")" = 1
+          done
+
+  multi-discard-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multiplayer discard runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Source differential, file order and actual managed HTTP publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-normal-commerce-discard.test.mjs tests/r4-registration-file-order.test.mjs tests/d177-native-multi-discard.test.mjs | tee "$RUNNER_TEMP/multi-discard.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-discard.tap")" = 1
+          done
+
+  multi-buy-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact positive multi-owner market runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Actual managed HTTP signed purchase and restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d178-native-multi-buy.test.mjs | tee "$RUNNER_TEMP/multi-buy.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-buy.tap")" = 1
+          done
+
+  multi-zero-buy-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact reviewed multi-owner zero-price runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Managed three-store zero-price buy and reload
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d179-native-zero-buy.test.mjs | tee "$RUNNER_TEMP/multi-zero-buy.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-zero-buy.tap")" = 1
+          done
+
+  shared-house-scope-intake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact selected B61 source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {execFileSync} from "node:child_process"; const m=JSON.parse(readFileSync("modern/docs/b-integration-candidates/b61-house-scope-closure.json","utf8")); if(m.files.length!==28)throw Error("source closure count"); for(const f of m.files){const actual=execFileSync("git",["ls-tree","HEAD","--",f.path],{encoding:"utf8"}).trim(); if(actual!==f.mode+" blob "+f.sha+"\t"+f.path)throw Error("pin mismatch "+f.path); console.log("PIN",f.path,f.sha,f.mode);}'
+      - name: Selected source effect only, not product publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs tests/b61-account-shared-house-scope.test.mjs | tee "$RUNNER_TEMP/b61-house-scope.tap"
+          for summary in '# tests 18' '# pass 18' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b61-house-scope.tap")" = 1
+          done
+
+  common-source-effect-closure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify selected B58.1 and B59 exact source closures
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {execFileSync} from "node:child_process"; for(const path of ["modern/docs/b-integration-candidates/b58-dwarf-notice-effect-closure.json","modern/docs/b-integration-candidates/b59-postal-scope-closure.json"]) { const m=JSON.parse(readFileSync(path,"utf8")); for(const f of m.files){ const actual=execFileSync("git",["ls-tree","HEAD","--",f.path],{encoding:"utf8"}).trim(); if(actual!==f.mode+" blob "+f.sha+"\t"+f.path) throw Error("pin mismatch "+f.path); console.log("PIN",f.path,f.sha,f.mode); } }'
+      - name: Original ordered NoticeDwarf source effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-dwarf-delivery-source.test.mjs tests/b29-account-dwarf-read.test.mjs tests/b58-account-dwarf-notice.test.mjs | tee "$RUNNER_TEMP/b58-closure.tap"
+          for summary in '# tests 16' '# pass 16' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b58-closure.tap")" = 1
+          done
+      - name: Original versioned postal source effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/b59-account-postal-scope.test.mjs | tee "$RUNNER_TEMP/b59-closure.tap"
+          for summary in '# tests 25' '# pass 25' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b59-closure.tap")" = 1
+          done
+
+  b62-house-read-intake:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b62-house-read-closure.json','utf8'));
+          if(m.files.length!==32)throw Error('32 pins required');
+          for(const f of m.files){
+            // The donor manifest is immutable; D already has a later, reviewed score module.
+            const adapted=f.path==='modern/src/original-period-solo-sort.mjs'&&f.sha==='979e39482d6e058f333c18a72febe36fe466c0b0';
+            const expected=adapted?'f492f0ca00b8acf63028afcfab02be61269259b5':f.sha;
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+expected+'\t'+f.path)throw Error('pin drift '+f.path);
+            if(adapted)console.log('D COMPATIBILITY PIN',f.path,f.sha,expected);
+            console.log('PIN',f.path,expected,f.mode);
+          }
+          JS
+      - name: Original shared house differential and committed read
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-shared-house-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/b36-account-shared-house-effect.test.mjs tests/b38-account-shared-house-http.test.mjs tests/b61-account-shared-house-scope.test.mjs tests/b62-account-shared-house-read.test.mjs | tee "$RUNNER_TEMP/b62.tap"
+          for summary in '# tests 22' '# pass 22' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b62.tap")" = 1
+          done
+
+  b63-request-scope-intake:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b63-request-scope-closure.json','utf8'));
+          if(m.files.length!==27||new Set(m.files.map(x=>x.path)).size!==27)throw Error('27 pins required');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original handler, view differential and full-row effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs tests/b35-account-request-http.test.mjs tests/b63-account-request-scope.test.mjs | tee "$RUNNER_TEMP/b63.tap"
+          for summary in '# tests 19' '# pass 19' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b63.tap")" = 1
+          done
+
+  multi-sweep-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner source sweep runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Original differential and managed HTTP signed sweep restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-normal-commerce-sweep.test.mjs tests/d182-native-multi-sweep.test.mjs | tee "$RUNNER_TEMP/multi-sweep.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-sweep.tap")" = 1
+          done
+
+  multi-showcase-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner source showcase runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Original source log differential and managed HTTP signed showcase restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-unified-commerce-log-source.test.mjs tests/d183-native-multi-showcase.test.mjs | tee "$RUNNER_TEMP/multi-showcase.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-showcase.tap")" = 1
+          done
+
+  multi-gift-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner gift runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Managed HTTP signed gift restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d184-native-multi-gift.test.mjs | tee "$RUNNER_TEMP/multi-gift.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-gift.tap")" = 1
+          done
+
+  multi-gift-variants-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact multi-owner gift variant runtime
+        run: git rev-parse HEAD HEAD^{tree}
+      - name: Original Perl variant differential and managed HTTP signed gift restart
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r2-gift-use-variants.test.mjs tests/d185-native-multi-gift-variants.test.mjs | tee "$RUNNER_TEMP/multi-gift-variants.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/multi-gift-variants.tap")" = 1
+          done
+
+  b71-dragon-race-closure-intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and B71 source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          test "$(git hash-object modern/docs/b-integration-candidates/b71-dragon-race-closure-scope-closure.json)" = "6c32f4b50c49badedfecdb685b8edebf1eac21f0"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/original-r4-dragon-dispatch.mjs)" = "e5faaccac504e620881c9d0e070ceed9bc6fda0d"
+          test "$(git hash-object modern/src/original-r4-dragon-race-closure.mjs)" = "84e2a26d8d72cde3656f532a2dc86575fb724f8b"
+          test "$(git hash-object modern/src/original-r4-dragon-log-rotation.mjs)" = "80441e3ffcf434b047b3531f2088b4666af38c61"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-slime.cgi)" = "2eccc7ccc5bc493596b51542509c0244795abdd0"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dragon.cgi)" = "76bb00f247733630cbcc374a82f693638f653b71"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dr-edit2.cgi)" = "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dr-edit2-entry.cgi)" = "5ddfbd3e330b0f2c6c97122a273588b5e6d3323b"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreada.cgi)" = "01110533ae1a223f687f13b02f0aaeebd30c3155"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreadb.cgi)" = "1b13a1a855490c80c88b0fa117676c68b6440753"
+          test "$(git hash-object modern/tests/original-perl/pinned-drreadc.cgi)" = "f363bcdab6022581976b6b99dd5e095b51f5f238"
+          test "$(git hash-object modern/tests/original-perl/pinned-drwrite.cgi)" = "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee"
+          test "$(git hash-object modern/tests/original-perl/pinned-drlog.cgi)" = "e60cda027c87de25585ee59bf64a4cb24b9d1476"
+          test "$(git hash-object modern/tests/r4-dragon-race-closure-source.test.mjs)" = "c7116f8f5097d81a065330875c1d48bdbbdbc220"
+          test "$(git hash-object modern/tests/r4-dragon-dispatch-source.test.mjs)" = "665a4dca487436d7d670fae46caee0459c1a5ba5"
+          test "$(git hash-object modern/tests/r4-dragon-log-rotation-source.test.mjs)" = "dd606de28eb1d81667cd03a0ddf42beea4cc02cc"
+          test "$(git hash-object modern/src/b-dragon-race-closure-scope.mjs)" = "072f1b22e70b918d17064ed47adce49f42eb2f00"
+          test "$(git hash-object modern/tests/b71-dragon-race-closure-scope.test.mjs)" = "04165b8104d074eec580c3e5f57ddba476f8cc53"
+      - name: Original phase-zero race dispatch, closure and scoped effect differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b71-dragon-race-closure-scope.test.mjs tests/r4-dragon-dispatch-source.test.mjs tests/r4-dragon-log-rotation-source.test.mjs tests/r4-dragon-race-closure-source.test.mjs | tee "$RUNNER_TEMP/b71.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b71.tap")" = 1
+          done
+
+  d191-common-box-publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and reviewed source closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/b-account-postal-scope.mjs)" = "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7"
+          test "$(git hash-object modern/src/original-r4-letter-box.mjs)" = "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db"
+          test "$(git hash-object modern/src/original-r4-postal-views.mjs)" = "8fd9dd30d06a35639bdad2e610e315b438b119a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-letter.cgi)" = "85f616d09a3bf5a76e36169152eff4245e626565"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter-edit.cgi)" = "a0ac79de67a027fc915bba2d1af9cd7031c76c45"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter-form.cgi)" = "7293ab673685b0fa9545f43fb2924fb84ebebc9a"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter.cgi)" = "89a5f523c47d9a4c6659a91ebf310dfac662af07"
+          test "$(git hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+          test "$(git hash-object modern/tests/original-perl/pinned-sub.cgi)" = "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-time.cgi)" = "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f"
+      - name: Controlled physical common box authority and source replay
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d191-common-box-publication.test.mjs | tee "$RUNNER_TEMP/d191.tap"
+          for summary in '# tests 6' '# pass 6' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d191.tap")" = 1
+          done
+
+  d192-common-box-anchor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and original postal adapter
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-account-postal-scope.mjs)" = "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7"
+          test "$(git hash-object modern/src/original-r4-letter-box.mjs)" = "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db"
+          test "$(git hash-object modern/tests/d191-common-box-publication.test.mjs)" = "7ce166c657655b81f87971889a6a871bd6268472"
+      - name: Controlled external monotonic anchor and uncertainty fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d192-common-box-anchor.test.mjs | tee "$RUNNER_TEMP/d192.tap"
+          for summary in '# tests 6' '# pass 6' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d192.tap")" = 1
+          done
+
+  d193-common-box-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved predecessor tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/d191-common-box-publication.test.mjs)" = "7ce166c657655b81f87971889a6a871bd6268472"
+          test "$(git hash-object modern/tests/d192-common-box-anchor.test.mjs)" = "eccec5300ef7a6e097feee445b76d5acf0efcb8d"
+      - name: Controlled offline recovery without transaction resend
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d193-common-box-recovery.test.mjs | tee "$RUNNER_TEMP/d193.tap"
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193.tap")" = 1
+          done
+
+  d193-p3-forge66-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and unchanged genuine player test
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/p3-v2-high-forge-66.test.mjs)" = "ae6f58c0a212c544504128d6c9c5172b6d8ea932"
+          test "$(git hash-object modern/tests/support/p3-high-forge.mjs)" = "187b03899bd092dfa2935d13a81dedf10d103c87"
+          test "$(git hash-object modern/tests/support/p3-genuine-v2-player.mjs)" = "eb5bdac75042b1325971673a0128f6a7022eaec7"
+      - name: Original genuine player diagnostic without altered budget
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/p3-v2-high-forge-66.test.mjs | tee "$RUNNER_TEMP/d193-p3.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193-p3.tap")" = 1
+          done
+
+  d194-identity-bound-common-box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and PR30 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+          test "$(git hash-object modern/tests/e-platform-source-street-identity.test.mjs)" = "5e416be7df5fcc765a9293962fd444cfa24a347b"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
+      - name: Controlled identity-bound physical common publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d194-identity-bound-common-box.test.mjs | tee "$RUNNER_TEMP/d194.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d194.tap")" = 1
+          done
+
+  d195-physical-postal-directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+          test "$(git hash-object modern/tests/original-perl/pinned-login.cgi)" = "1e5963c52a4ca82d75922b5a1ca3b3db14fef436"
+          test "$(git hash-object modern/tests/d194-identity-bound-common-box.test.mjs)" = "f45dedfd8bcf26a48eef0c36556c8f8dbc18baf3"
+      - name: Actual physical directory and common publication
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d195-physical-postal-directory.test.mjs | tee "$RUNNER_TEMP/d195.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d195.tap")" = 1
+          done
+
+  d196-signed-postal-directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/r4-owner-login-publication.test.mjs)" = "c8c8d275632f25e657c12b48a45093be2a9c91bf"
+          test "$(git hash-object modern/tests/d195-physical-postal-directory.test.mjs)" = "2eee9eb6a63c630035f050a74b9a5587ed0e209c"
+          test "$(git hash-object modern/tests/original-perl/pinned-login.cgi)" = "1e5963c52a4ca82d75922b5a1ca3b3db14fef436"
+      - name: Signed account directory and physical composition
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d196-signed-owner-directory.test.mjs tests/d196-signed-postal-directory.test.mjs | tee "$RUNNER_TEMP/d196.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d196.tap")" = 1
+          done
+
+  d197-source-configuration-fence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and preserved source and publisher pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+          test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
+          test "$(git hash-object modern/tests/d196-signed-postal-directory.test.mjs)" = "d506771b5b94dbaa6ef9752a239ff060b79bf890"
+      - name: Physical signed directory source configuration fence
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/d197-source-configuration-fence.test.mjs | tee "$RUNNER_TEMP/d197.tap"
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d197.tap")" = 1
+          done
+
+  d199-physical-dragon-balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and B80 frozen closure
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/period.cgi)" = "6183e88e9dd69a16606a1064c8084e9a1411dbd5"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/src/original-r4-dragon-balance.mjs)" = "a7fb03c98d76d03050397bb72c81f048716b5b85"
+          test "$(git hash-object modern/tests/r4-source-dragon-balance.test.mjs)" = "5a322062f0095ca3d2ad4840cf2dd9399bf28919"
+          test "$(git hash-object modern/tests/original-perl/original-r4-dragon-balance-probe.pl)" = "c87bb942a3e28118cbf3f0049d8211233c2723fa"
+          test "$(git hash-object modern/tests/original-perl/original-r4-dragon-balance.t)" = "453f45ce49144b02cd4aa69abc3777b3033eb03f"
+          test "$(git hash-object modern/src/b-dragon-balance-file-scope.mjs)" = "085e90aa4c60bf639d9e9bf3d0d1b07e2c143390"
+          test "$(git hash-object modern/tests/b80-dragon-balance-file-scope.test.mjs)" = "fcaabee5eb7e7e7413302b9be725e2e3d35bf061"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/src/platform/source-street-identity.mjs)" = "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30"
+      - name: Original source differential and physical observation
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          prove tests/original-perl/original-r4-dragon-balance.t
+          node --test --test-reporter=tap tests/r4-source-dragon-balance.test.mjs tests/b80-dragon-balance-file-scope.test.mjs tests/d199-physical-dragon-balance.test.mjs | tee "$RUNNER_TEMP/d199.tap"
+          for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d199.tap")" = 1
+          done
+
+  d200-period-source-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and selected B82 B83 B84 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-dragon-shop-ledger-log.mjs)" = "fa11c2964557e6484f86c2182f3b636498d31ec0"
+          test "$(git hash-object modern/tests/b82-dragon-shop-ledger-log.test.mjs)" = "db762104e12beb0b2751e9d76e823a050d2aec04"
+          test "$(git hash-object modern/docs/b-integration-candidates/b82-dragon-shop-ledger-log-closure.json)" = "7395aff1085e0040a3aa13bda21ab73dd7b51252"
+          test "$(git hash-object modern/src/b-period-street-log-renewal.mjs)" = "dde702063e4b89e183f5752de3f46eeb66319b7f"
+          test "$(git hash-object modern/tests/b83-period-street-log-renewal.test.mjs)" = "4fc80c08eed522417e24a82f40cdf8d65412eab8"
+          test "$(git hash-object modern/docs/b-integration-candidates/b83-period-street-log-renewal-closure.json)" = "4c3497cfe50679a0c20d5cbfa6a93f6566e3c91c"
+          test "$(git hash-object modern/src/b-period-street-commit-faults.mjs)" = "ec13c3387f02cc93fa4a429b5d061c01d2d3d542"
+          test "$(git hash-object modern/tests/b84-period-street-commit-faults.test.mjs)" = "bf336aad6690ae06ae3b3d7a7d80ffda7bc28456"
+          test "$(git hash-object modern/docs/b-integration-candidates/b84-period-street-commit-faults-closure.json)" = "165a4810e6fceaeb5e3e18448d2d9fd8d1989272"
+          test "$(git hash-object modern/src/b-period-data-write-rows.mjs)" = "99542f0110ad43a4a38f3c79b62e512d35b65a0d"
+          test "$(git hash-object modern/tests/b86-period-data-write-rows.test.mjs)" = "276314c64a410bd8f8714489bacb3dc58833e2e4"
+          test "$(git hash-object modern/docs/b-integration-candidates/b86-period-data-write-rows-closure.json)" = "5f141dda070ec99702094f1861806f1d31e24e22"
+          test "$(git hash-object modern/src/b-period-data-write-output.mjs)" = "1b9b3bec2f4e7dc12ba8a88e9e6f0402b3a95889"
+          test "$(git hash-object modern/tests/b89-period-data-write-output.test.mjs)" = "37cf68dc7cfee6ab84bf060ad4c8793d686e7eb8"
+          test "$(git hash-object modern/docs/b-integration-candidates/b89-period-data-write-output-closure.json)" = "2646bcb0ca27d32e96e3323544671b318550ef6a"
+          test "$(git hash-object modern/tests/b90-period-data-write-os-output.test.mjs)" = "29fea39dad680306a90241e05bdc6afa12109398"
+          test -c /dev/full
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/src/b-period-data-read-identity.mjs)" = "13cd0689dc25877e94aa8dc327bde83f9af3cd0b"
+          test "$(git hash-object modern/tests/b91-period-data-read-identity.test.mjs)" = "938f98b4a010c2b3814cdbe6fb2d4f27fcdcf7c2"
+          test "$(git hash-object modern/docs/b-integration-candidates/b91-period-data-read-identity-closure.json)" = "0a7102335ee8286305e5ddbcb59825376bbab376"
+      - name: Original B50 physical order and source differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          prove tests/original-perl/original-r4-b50-period-disk.t
+          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/b90-period-data-write-os-output.test.mjs tests/b91-period-data-read-identity.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
+          for summary in '# tests 56' '# pass 56' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
+          done
+
+  d201-street-log-disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D candidate and frozen log source
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/tests/original-perl/pinned-log.cgi)" = "0f9143c49d1552233f27754e3937e1cdc2740f0a"
+          test "$(git hash-object modern/tests/original-perl/pinned-drlog.cgi)" = "e60cda027c87de25585ee59bf64a4cb24b9d1476"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/lock.cgi)" = "84382170f1b7f70348c4e2a91bf30b1d1043b964"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/src/b-period-street-log-renewal.mjs)" = "dde702063e4b89e183f5752de3f46eeb66319b7f"
+          test "$(git hash-object modern/src/world-lock-contract.mjs)" = "e7c2ff75128b69cd61097e489c11d194bf4db9a8"
+      - name: Source differential and actual street log disk
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b83-period-street-log-renewal.test.mjs tests/d201-street-log-disk.test.mjs | tee "$RUNNER_TEMP/d201.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d201.tap")" = 1
+          done
+
+  d202-street-commit-disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and B84 B85 source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-period-data-write-prelude.mjs)" = "4ecd1098d5bc8784d30cc82568713a0663f5559b"
+          test "$(git hash-object modern/tests/b85-period-data-write-prelude.test.mjs)" = "e01655daefcbfb7033f6efab7f45bd5de11f8722"
+          test "$(git hash-object modern/src/b-period-street-commit-faults.mjs)" = "ec13c3387f02cc93fa4a429b5d061c01d2d3d542"
+          test "$(git hash-object modern/tests/original-perl/write.cgi)" = "203f33b37511e838800a45b84183af98fcf46e4c"
+          test "$(git hash-object modern/tests/original-perl/lock.cgi)" = "84382170f1b7f70348c4e2a91bf30b1d1043b964"
+      - name: B84 B85 source and actual isolated commit
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b84-period-street-commit-faults.test.mjs tests/b85-period-data-write-prelude.test.mjs tests/d202-street-commit-disk.test.mjs | tee "$RUNNER_TEMP/d202.tap"
+          for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d202.tap")" = 1
+          done

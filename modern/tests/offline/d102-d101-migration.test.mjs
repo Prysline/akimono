@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assertMigratedOwnerWarehouse} from './assert-migrated-owner-warehouse.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {fork} from 'node:child_process';
+import {once} from 'node:events';
+import {createHash} from 'node:crypto';
+import {migrateD101FreshAccount} from '../../scripts/migrate-d80-fresh-account.mjs';
+const oldRoot=process.env.AKIMONO_D101_CHECKOUT;
+const targetRoot=fileURLToPath(new URL('../../../',import.meta.url));
+const sha=b=>createHash('sha256').update(b).digest('hex');
+function launch(root,directory){
+ const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+ const child=fork(path.join(root,'modern/scripts/dev-local-account.mjs'),[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0'},stdio:['ignore','pipe','pipe','ipc']});
+ let stdout='',stderr='';
+ child.stdout.on('data',b=>{stdout+=b});child.stderr.on('data',b=>{stderr+=b});
+ const exited=once(child,'exit');
+ const ready=new Promise((resolve,reject)=>{
+  child.stdout.on('data',()=>{const m=stdout.match(/AKIMONO_ACCOUNT_READY (http:\/\/127\.0\.0\.1:\d+)\n/);if(m)resolve(m[1])});
+  exited.then(([code])=>reject(Error('account process exit '+code)),reject);
+ });
+ ready.catch(()=>{});
+ return {ready,exited,stderr:()=>stderr,async stop(){if(child.connected)child.disconnect();await exited}};
+}
+function client(origin){
+ let cookie='';
+ return async (route,body)=>{
+  const result=await fetch(origin+'/api/account/'+route,{method:body===undefined?'GET':'POST',
+   headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{origin,'content-type':'application/json'})},
+   ...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const issued=result.headers.get('set-cookie');
+  if(issued)cookie=issued.includes('Max-Age=0')?'':issued.split(';')[0];
+  return {status:result.status,body:await result.json()};
+ };
+}
+function snapshot(root){
+ const rows=[];
+ function walk(p,rel){
+  const st=fs.lstatSync(p);
+  if(st.isDirectory()){for(const n of fs.readdirSync(p).sort())walk(path.join(p,n),path.join(rel,n));return}
+  assert.ok(st.isFile()&&st.nlink===1);
+  rows.push([rel,st.mode&0o777,Math.floor(st.mtimeMs/1000),sha(fs.readFileSync(p))]);
+ }
+ walk(root,'');return rows;
+}
+const slots=['world-a.json','world-b.json'];
+const envelopes=dir=>slots.map(n=>JSON.parse(fs.readFileSync(path.join(dir,n),'utf8')));
+test('D102 exact D101 account fresh history migrates offline and retains reserved world and paid assets',{timeout:240000},async t=>{
+ assert.ok(oldRoot,'explicit exact D101 checkout required');
+ const root=fs.mkdtempSync(path.join(tmpdir(),'akimono-d102-migrate-'));
+ const source=path.join(root,'old'),destination=path.join(root,'new');
+ const children=[];
+ const start=(checkout,dir)=>{const p=launch(checkout,dir);children.push(p);return p};
+ t.after(async()=>{for(const p of children)await p.stop();fs.rmSync(root,{recursive:true,force:true})});
+ const old=start(oldRoot,source),call=client(await old.ready);
+ const ok=async(route,body)=>{const x=await call(route,body);assert.equal(x.status,200,route);return x.body};
+ assert.equal((await ok('status')).revision,1);
+ await ok('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'});
+ await ok('login',{ownerName:'owner',password:'old_pw'});
+ await ok('gift',{expectedRevision:3,itemId:79,useId:0,requestedCount:1});
+ await ok('discard',{expectedRevision:4,itemId:9,count:1});
+ const offer=(await ok('commerce')).marketOffers.find(x=>x.itemId===9);assert.ok(offer.canBuy&&offer.price>0);
+ const paid=await ok('buy',{expectedRevision:5,itemId:9,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+ assert.equal(paid.details.totalPaid,offer.price);
+ const before=await ok('commerce');
+ await assert.rejects(migrateD101FreshAccount({oldRoot,source,destination}),/UNSUPPORTED_OR_ACTIVE_SOURCE_LAYOUT/);
+ await old.stop();
+ const original=snapshot(source),records=envelopes(source);
+ const refused=start(targetRoot,source);assert.notEqual((await refused.exited)[0],0);
+ assert.match(refused.stderr(),/ACCOUNT_RECOVERY_REQUIRED/);
+ assert.deepEqual(snapshot(source),original);
+ const result=await migrateD101FreshAccount({oldRoot,source,destination});
+ assert.deepEqual(result,{generation:Math.max(...records.map(x=>x.generation)),slots:2,history:'fresh',sourcePreserved:true});
+ assert.deepEqual(snapshot(source),original);
+ const migrated=envelopes(destination);
+ for(let i=0;i<2;i++){
+  const {checkpointAuth:a,...old}=records[i],{checkpointAuth:b,...next}=migrated[i];
+  assert.notEqual(a,b);assert.deepEqual(next,old);
+ }
+ assert.deepEqual(snapshot(destination).filter(([n])=>!slots.includes(n)),original.filter(([n])=>!slots.includes(n)));
+ const {getAccountWorldRuntimePin,prepareReservedAccountWorld}=await import('../../scripts/dev-local-account.mjs');
+ const current=records.reduce((a,b)=>a.generation>b.generation?a:b),world=JSON.parse(current.world);
+ const receipt=await prepareReservedAccountWorld({directory:destination,worldId:world.worldId,runtimePin:await getAccountWorldRuntimePin(),initialize:false});
+ assert.equal(receipt.generation,current.generation);assert.equal(receipt.revision,before.revision);
+ const next=client(await start(targetRoot,destination).ready);
+ assert.equal((await next('status')).body.revision,before.revision);
+ assert.equal((await next('commerce')).status,401);
+ assert.equal((await next('login',{ownerName:'owner',password:'old_pw'})).status,200);
+ const after=(await next('commerce')).body;
+ assert.equal(after.revision,before.revision+1);assert.equal(after.shop.id,before.shop.id);
+ assert.equal(after.shop.money,before.shop.money);assertMigratedOwnerWarehouse(after.warehouse,before.warehouse,before.shop.id);
+ assert.deepEqual(snapshot(source),original);
+});

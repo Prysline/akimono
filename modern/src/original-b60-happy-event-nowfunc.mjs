@@ -36,9 +36,12 @@ const expected=Object.freeze({
   startMessage,endMessage,
   maxNowSpanSeconds:36000,rankCap:10000,
 });
+const stableReviews=new WeakSet();
+export const isStableHappyEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalB60HappyEvent({
   itemDsl,turnSource,compilerSource,readSource,compiledCatalog,
-}){
+},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable single source identity');
   const e=compiledCatalog?.compiled?.find(x=>x.code===B60_HAPPY_CODE);
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiledCount!==17||
@@ -93,11 +96,13 @@ export function reviewOriginalB60HappyEvent({
   const now=turnSource.indexOf('my $extfile=GetPath($ITEM_DIR,"event-n",$key);',begins);
   if(before<0||exp<before||begins<exp||now<begins)
     fail('source festival timing stage order changed');
-  return Object.freeze({
+  const review=Object.freeze({
     source:B60_HAPPY_SOURCE,...expected,group:e.group,
     scope:'actual original EVENT happy _local_ NOWFUNC one real shop: immediately after start or on active slices; original callback rand(time) source-executed; no other active EVENT/hash PRNG',
     publicGameplay:false,
   });
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 export function isReviewedB60HappyPeriod({period,reviewed,nowSeconds}){
   if(reviewed?.source!==B60_HAPPY_SOURCE||!period||
@@ -165,7 +170,7 @@ export function projectOriginalHappyNow({
     fail('source festival callback contract');
   safe(timespanSeconds,'timespan seconds',1);
   if(timespanSeconds>3600||
-     shop?.id!==1||shop.status!==1||
+     !shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Number.isSafeInteger(shop.rank)||shop.rank<0||shop.rank>10000)
     fail('real source shop rank or time unsupported');
   if(!Array.isArray(randomDraws)||randomDraws.length!==1||

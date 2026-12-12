@@ -2,13 +2,19 @@
  * Explicit isolated source fixture, not a production logging/commit API.
  */
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,lstat,realpath,rename} from 'node:fs/promises';
+import {readFile,writeFile,lstat,realpath,rename,open} from 'node:fs/promises';
+import {constants as fsConstants} from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {reviewStreetLogRenewal,projectStreetLogRenewal} from './b-period-street-log-renewal.mjs';
+import {CORE_LOCK_RETRY,projectCheckedRenameAttempts,projectCheckedOpenAttempts} from './world-lock-contract.mjs';
 import path from 'node:path';
 import os from 'node:os';
 const pins={log:'0f9143c49d1552233f27754e3937e1cdc2740f0a',period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',dsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
-const reviews=new WeakSet();
+const reviews=new WeakSet(),stableReviews=new WeakSet(),streetReviews=new WeakMap();
 const fail=m=>{throw new RangeError('R4 period log: '+m)};
-export function reviewPeriodLog(sources){
+export function reviewPeriodLog(sources,{stableSingleSource=false,includeReviewedStreetRenewal=false}={}){
+  if(typeof includeReviewedStreetRenewal!=='boolean')fail('explicit street log source opt-in');
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable source log identity');
   for(const [k,sha] of Object.entries(pins)){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
@@ -18,7 +24,13 @@ export function reviewPeriodLog(sources){
     const scale=block.match(/^\s*scale\s+([^\r\n#]+)/m)?.[1]?.trim();
     if(id&&scale)scales[id]=scale;
   }
-  const r=Object.freeze({scales:Object.freeze(scales),committable:false});reviews.add(r);return r;
+  const r=Object.freeze({scales:Object.freeze(scales),committable:false});reviews.add(r);if(stableSingleSource)stableReviews.add(r);
+  if(includeReviewedStreetRenewal){
+    const lock=sources.lock;
+    if(typeof lock!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(lock)+'\0').update(lock).digest('hex')!=='84382170f1b7f70348c4e2a91bf30b1d1043b964'||! /\$LOG_EXPIRE_TIME\s*=3600\*36;/.test(sources.config))fail('street renewal lock/expiry source drift');
+    streetReviews.set(r,reviewStreetLogRenewal({log:sources.log,dragonLog:sources.dragonLog,turn:sources.turn}));
+  }
+  return r;
 }
 function check(r){if(!reviews.has(r))fail('source review required')}
 function row(time,mode,id,msg){
@@ -30,7 +42,7 @@ function row(time,mode,id,msg){
  */
 export function projectB50PeriodLogRows({reviewed,shop,town,result,nowSeconds,independentPeriod=false}){
   check(reviewed);
-  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||shop.id!==1||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
+  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop?.id)||shop.id<100||result.shop?.id!==shop.id||!independentPeriod):shop?.id!==1)||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
      (independentPeriod&&(!Number.isSafeInteger(shop.taxtoday)||shop.taxtoday<0||result.town.in!==shop.taxtoday||result.actualCloseEffect||result.dragonLogs!==undefined)))fail('reviewed B50 state required');
   const count=shop.rankingcount+1,p=result.prize,head='本次優勝';
   const scale=reviewed.scales[p.itemId];if(!scale)fail('source prize scale missing');
@@ -49,15 +61,84 @@ export function projectB50PeriodLogRows({reviewed,shop,town,result,nowSeconds,in
   return calls.map(c=>row(nowSeconds,...c));
 }
 async function regular(p){const s=await lstat(p);if(!s.isFile())fail('regular log file required');return s}
+async function maybeEntry(p){try{return await lstat(p)}catch(e){if(e.code==='ENOENT')return null;throw e}}
+async function observeLog(p){
+  const before=await maybeEntry(p);
+  if(before===null)return null;
+  if(!before.isFile()||before.nlink!==1||await realpath(p)!==p)fail('regular unlinked log observation required');
+  const fd=await open(p,fsConstants.O_RDONLY|(fsConstants.O_NOFOLLOW??0)|(fsConstants.O_NONBLOCK??0));
+  try{
+    const same=(a,b)=>a&&b&&['dev','ino','size','mtimeMs','ctimeMs','mode','nlink'].every(k=>a[k]===b[k]);
+    if(!same(before,await fd.stat()))fail('log observation changed');
+    const data=await fd.readFile();
+    if(data.length!==before.size||!same(before,await fd.stat())||!same(before,await maybeEntry(p)))fail('log observation changed');
+    return {text:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data),mtime:Math.floor(before.mtimeMs/1000)};
+  }finally{await fd.close();}
+}
+// Only used by the opt-in isolated street adapter. The original checks
+// existence after rename and retries failed syscalls, not the whole period.
+async function checkedLogRename(from,to){
+  const probes=[];
+  for(let i=0;i<CORE_LOCK_RETRY.checkedRenameAttempts;i++){
+    try{await rename(from,to)}catch{
+      probes.push({renamed:false});
+      await sleep(CORE_LOCK_RETRY.waitAfterFailedRenameMs);continue;
+    }
+    const sourceExists=Boolean(await maybeEntry(from)),destinationExists=Boolean(await maybeEntry(to));
+    probes.push({renamed:true,sourceExists,destinationExists});
+    if(!sourceExists&&destinationExists)return projectCheckedRenameAttempts(probes);
+  }
+  projectCheckedRenameAttempts(probes);fail('checked log rename failed');
+}
+async function checkedLogStage(file,bytes){
+  const probes=[];let fd=null;
+  for(let i=0;i<CORE_LOCK_RETRY.checkedOpenAttempts;i++){
+    try{
+      fd=await open(file,fsConstants.O_WRONLY|fsConstants.O_CREAT|fsConstants.O_TRUNC|(fsConstants.O_NOFOLLOW??0),0o600);
+    }catch{
+      probes.push(false);
+      if(i+1<CORE_LOCK_RETRY.checkedOpenAttempts)await sleep(CORE_LOCK_RETRY.waitAfterFailedOpenMs);
+      continue;
+    }
+    probes.push(true);break;
+  }
+  const observed=projectCheckedOpenAttempts(probes);
+  if(observed.mode!=='success')fail('checked log stage open failed');
+  try{await fd.writeFile(bytes,'utf8')}finally{await fd.close();}
+  return observed;
+}
+async function renewReviewedStreetLog({review,root,stage,rows,nowSeconds}){
+  const names=['log0','log1','log2'];
+  const live=Object.fromEntries(await Promise.all(names.map(async n=>[n,await observeLog(path.join(root,n+'.cgi'))])));
+  const target=path.join(stage,'log0.cgi'),prior=await observeLog(target);
+  const effect=projectStreetLogRenewal({review,now:nowSeconds,expireSeconds:129600,live,stagedText:prior?.text??null,queue:rows});
+  const observations=[];
+  // A later failure never rolls back a completed live rename. No receipt or
+  // automatic retry of RenewLog is produced by this isolated adapter.
+  for(const op of effect.operations){
+    if(op.kind==='rename-live'){
+      observations.push({...op,checked:await checkedLogRename(path.join(root,op.from+'.cgi'),path.join(root,op.to+'.cgi'))});
+    }else{
+      observations.push({kind:op.kind,file:op.file,checked:await checkedLogStage(target,op.text)});
+    }
+  }
+  const actualLive=Object.fromEntries(await Promise.all(names.map(async n=>[n,await observeLog(path.join(root,n+'.cgi'))])));
+  const actualStage=await observeLog(target);
+  for(const n of names)if(JSON.stringify(actualLive[n])!==JSON.stringify(effect.live[n]))fail('street log live readback mismatch');
+  if((actualStage?.text??null)!==effect.stagedText)fail('street log stage readback mismatch');
+  return {bytes:effect.stagedText,rotated:effect.rotated,queue:effect.queue,operations:effect.operations,observations,committable:false,worldStateWritten:false,atomic:false};
+}
 export async function renewPeriodLogDisk({reviewed,directory,rows,nowSeconds}){
   check(reviewed);
-  if(!Number.isSafeInteger(nowSeconds)||nowSeconds<1||!Array.isArray(rows)||!rows.length||rows.some(s=>typeof s!=='string'||!/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/.test(s)))fail('explicit accumulated log rows required');
+  const streetReview=streetReviews.get(reviewed);
+  if(!Number.isSafeInteger(nowSeconds)||nowSeconds<1||!Array.isArray(rows)||(!streetReview&&!rows.length)||rows.some(s=>typeof s!=='string'||!/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/.test(s)))fail('explicit accumulated log rows required');
   const root=await realpath(directory);
   if(path.dirname(root)!==await realpath(os.tmpdir())||!path.basename(root).startsWith('akimono-r4-period-disk-'))fail('isolated sandbox required');
   const stage=path.join(root,'stage');if(!(await lstat(stage)).isDirectory())fail('real stage required');
-  for(const n of ['commit.cgi','stage/log0.cgi']){
+  for(const n of streetReview?['commit.cgi']:['commit.cgi','stage/log0.cgi']){
     try{await lstat(path.join(root,n));fail('pending log or commit')}catch(e){if(e.code!=='ENOENT')throw e}
   }
+  if(streetReview)return renewReviewedStreetLog({review:streetReview,root,stage,rows,nowSeconds});
   const [s0,s1,s2]=[0,1,2].map(n=>path.join(root,'log'+n+'.cgi'));
   await regular(s0);const old=await regular(s1);await regular(s2);
   const rotated=Math.floor(old.mtimeMs/1000)<nowSeconds-129600;
