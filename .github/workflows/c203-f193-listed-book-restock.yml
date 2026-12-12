@@ -1,0 +1,50 @@
+name: C203 exact F193 ordinary listed book restock and restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c203-f193-listed-book-restock.yml'
+      - 'modern/tests/audit/c203-f193-listed-book-restock.mjs'
+permissions:
+  contents: read
+jobs:
+  ordinary-restock:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 36c2ebff46d78d224e7a65fa3800f32a52469378
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent ordinary HTTP listed book restock
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 36c2ebff46d78d224e7a65fa3800f32a52469378
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 063a02c7b5884e26c1ebeb356ed74de3149261f5
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          node --check audit/modern/tests/audit/c203-f193-listed-book-restock.mjs
+          C203_TARGET="$PWD/target" node --test audit/modern/tests/audit/c203-f193-listed-book-restock.mjs 2>&1 | tee "$RUNNER_TEMP/c203.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c203.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c203-f193-listed-book-restock
+          path: |
+            ${{ runner.temp }}/c203.log
+          retention-days: 30
