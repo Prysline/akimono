@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,writeFile,mkdtemp,mkdir,rm,utimes,readdir,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp,mkdir,rm,utimes,readdir,stat,open} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
@@ -379,4 +379,52 @@ test('D204.1 B50 rejects absent or invalid explicit row fixture cap before perio
   assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
   assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),o.initialWorld.lasttime);
  }
+}));
+
+const reviewD205Backup=async()=>reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource,lock:await read('lock.cgi'),detail:sources.detailSource,read:sources.readSource,turn:guildSources.turn},{includeReviewedDataWrite:true,includeReviewedDataWriteRows:true,includeReviewedDataWriteOutput:true});
+for(const first of [true,false])test('D205 B89 actual grouped DataWrite output and original final wire '+(first?'active shop':'zero shops'),()=>fixture(first,async ctx=>{
+ const {args,directory,o}=ctx;
+ args.reviews={...args.reviews,backup:await reviewD205Backup()};
+ args.dataWriteMaxMoney=1000000000;
+ const got=await assertStages(ctx),p=got.play.physicalOutput,q=got.play.outputProjection;
+ const n=first?14:5;
+ assert.deepEqual(p,{attemptedGroups:n,completedGroups:n,completedBytes:Buffer.byteLength(got.play.bytes),closeAttempted:true,closeCompleted:true,publicationAllowed:false});
+ assert.equal(q.printAttempts,n);assert.deepEqual(q.failedPrints,[]);
+ assert.equal(q.closeResult,true);assert.equal(q.durabilityVerified,false);assert.equal(q.turnNextCall,'RenewLog');
+ assert.equal(q.committable,false);assert.equal(q.worldStateWritten,false);
+ await commitB50PeriodDisk({directory,reviewed:reviews.external});
+ equalPlay(await readFile(path.join(directory,'play.cgi'),'utf8'),o.finalPlay);
+}));
+test('D205 controlled third output write exception retains real prefix and denies B50 ready or later effects',async t=>fixture(true,async({directory,o,args})=>{
+ args.reviews={...args.reviews,backup:await reviewD205Backup()};
+ args.dataWriteMaxMoney=1000000000;
+ // Test-only controlled exception after two real writes; not a physical OS
+ // failure or a false Perl return. No product injection API.
+ const probe=await open(path.join(directory,'output-probe'),'wx');
+ const proto=Object.getPrototypeOf(probe),originalWrite=proto.write;
+ await probe.close();await rm(path.join(directory,'output-probe'));
+ let calls=0;
+ t.mock.method(proto,'write',async function(...a){
+   if(Buffer.isBuffer(a[0])&&a[3]===null&&++calls===3)throw Object.assign(new Error('controlled DataWrite write exception'),{code:'EIO'});
+   return originalWrite.apply(this,a);
+ });
+ const prefix=o.staged.play.split('\n').slice(0,3).join('\n')+'\n';
+ try{
+   await assert.rejects(stageB50PeriodDisk(args),e=>{
+     assert.equal(e.cause?.code,'EIO');
+     assert.deepEqual(e.outputProgress,{attemptedGroups:3,completedGroups:2,completedBytes:Buffer.byteLength(prefix),closeAttempted:true,closeCompleted:true,publicationAllowed:false});
+     assert.equal(e.outputSourceObservation,null);
+     assert.equal(e.sourceObservation.reachedSerialization,true);
+     return true;
+   });
+ }finally{t.mock.restoreAll()}
+ assert.equal(calls,3);
+ assert.equal(await readFile(path.join(directory,'stage','play.cgi'),'utf8'),prefix);
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),args.periods.at(-1).nowSeconds);
+ await assert.rejects(stat(path.join(directory,'stage','log0.cgi')),{code:'ENOENT'});
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+ assert.equal((await stat(path.join(directory,'period-attempt'))).isFile(),true);
+ await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
+ await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
 }));

@@ -6,14 +6,16 @@ import {reviewDataWritePrelude,projectDataWritePrelude} from './b-period-data-wr
 import {CORE_LOCK_RETRY} from './world-lock-contract.mjs';
 import {serializePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewDataWriteRows,projectDataWriteRows} from './b-period-data-write-rows.mjs';
+import {reviewDataWriteOutput,projectDataWriteOutput} from './b-period-data-write-output.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import path from 'node:path';
 import os from 'node:os';
 const pins={period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',write:'203f33b37511e838800a45b84183af98fcf46e4c',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
 const files=Object.freeze(['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi']);
-const reviews=new WeakSet(),dataWriteReviews=new WeakMap(),dataWriteRowReviews=new WeakMap();
+const reviews=new WeakSet(),dataWriteReviews=new WeakMap(),dataWriteRowReviews=new WeakMap(),dataWriteOutputReviews=new WeakMap();
 const fail=m=>{throw new RangeError('R4 backup disk: '+m)};
-export function reviewBackupDisk(sources,{includeReviewedDataWrite=false,includeReviewedDataWriteRows=false}={}){
+export function reviewBackupDisk(sources,{includeReviewedDataWrite=false,includeReviewedDataWriteRows=false,includeReviewedDataWriteOutput=false}={}){
+  if(typeof includeReviewedDataWriteOutput!=='boolean'||includeReviewedDataWriteOutput&&!includeReviewedDataWriteRows)fail('explicit DataWrite output review requires row review');
   if(typeof includeReviewedDataWriteRows!=='boolean'||includeReviewedDataWriteRows&&!includeReviewedDataWrite)fail('explicit DataWrite row review requires prelude review');
   if(typeof includeReviewedDataWrite!=='boolean')fail('explicit DataWrite opt-in required');
   for(const [k,sha] of Object.entries(pins)){
@@ -22,6 +24,7 @@ export function reviewBackupDisk(sources,{includeReviewedDataWrite=false,include
   const r=Object.freeze({committable:false});reviews.add(r);
   if(includeReviewedDataWrite)dataWriteReviews.set(r,reviewDataWritePrelude({write:sources.write,lock:sources.lock,config:sources.config}));
   if(includeReviewedDataWriteRows)dataWriteRowReviews.set(r,reviewDataWriteRows({write:sources.write,detail:sources.detail,read:sources.read}));
+  if(includeReviewedDataWriteOutput)dataWriteOutputReviews.set(r,reviewDataWriteOutput({write:sources.write,turn:sources.turn}));
   return r;
 }
 async function rootFor(reviewed,directory){
@@ -110,6 +113,53 @@ async function safeRegular(p){
   if(s.nlink!==1||await realpath(p)!==p)fail('regular unlinked DataWrite file required '+path.basename(p));
   return s;
 }
+/** Split only already validated canonical B50 wire into frozen DataWrite
+ * PRINT groups. This is not a second codec or a caller-supplied sink.
+ */
+function reviewedOutputGroups(bytes,ids){
+  const lines=bytes.slice(0,-1).split('\n');
+  if(!bytes.endsWith('\n')||lines.length!==6+2*ids.length||lines[5]!=='//')fail('DataWrite output layout');
+  const groups=[lines[0]+'\n'+lines[1]+'\n',...lines.slice(2,6).map(x=>x+'\n')];
+  for(let i=0;i<ids.length;i++){
+    const segments=lines[7+2*i].split(':');
+    if(segments.length!==7)fail('DataWrite output row layout');
+    groups.push(lines[6+2*i]+'\n',...segments.map((x,j)=>x+(j<6?':':'')),'\n');
+  }
+  if(groups.join('')!==bytes)fail('DataWrite output wire mismatch');
+  return groups.map(x=>Buffer.from(x,'utf8'));
+}
+/** Real sequential writes on the already opened exclusive stage file.
+ * A Node exception is NOT a normally returning false Perl PRINT/CLOSE.
+ * Preserve completed prefix, attempt close once, never invent unobserved
+ * results or a source continuation. Modern safe stage stops on exception.
+ */
+async function writeReviewedOutput(fd,groups,review,ids){
+  const p={attemptedGroups:0,completedGroups:0,completedBytes:0,closeAttempted:false,closeCompleted:false,publicationAllowed:false};
+  let failure;
+  try{
+    for(const group of groups){
+      p.attemptedGroups++;
+      let offset=0;
+      while(offset<group.length){
+        const {bytesWritten}=await fd.write(group,offset,group.length-offset,null);
+        if(!Number.isSafeInteger(bytesWritten)||bytesWritten<=0||bytesWritten>group.length-offset)fail('invalid DataWrite write progress');
+        offset+=bytesWritten;
+      }
+      p.completedGroups++;p.completedBytes+=group.length;
+    }
+  }catch(e){failure=e}
+  p.closeAttempted=true;
+  try{await fd.close();p.closeCompleted=true}catch(e){if(!failure)failure=e}
+  const physicalOutput=Object.freeze({...p});
+  if(failure){
+    const error=new RangeError('R4 backup disk: DataWrite output interrupted; preserve stage and prior effects',{cause:failure});
+    error.outputProgress=physicalOutput;error.outputSourceObservation=null;throw error;
+  }
+  // Successful completed Node groups can be projected as normally returning
+  // true calls in the source model, not as an actual Perl execution or fsync.
+  const outputProjection=projectDataWriteOutput({review,sortedActiveIds:ids,headerPrintResults:Array(5).fill(true),rowPrintResults:ids.map(id=>({id,results:Array(9).fill(true)})),closeResult:true});
+  return {physicalOutput,outputProjection};
+}
 /** Actual DataWrite backup -> clock -> checked stage open -> write in the
  * existing isolated period executor. Prevalidate the wire and all inputs;
  * never emulate unchecked corrupt backup copies or overwrite existing stage.
@@ -138,6 +188,9 @@ export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeco
   // Validate the projected wire BEFORE any external effects, preserving D203
   // safety. This does not model partial header/row writes on serialization fault.
   const bytes=serializePeriodPlay({reviewed:playReview,townReview,world:stagedWorld});
+  const outputReview=dataWriteOutputReviews.get(reviewed);
+  const outputIds=rowProjection?.rows.map(r=>r.id);
+  const outputGroups=outputReview?reviewedOutputGroups(bytes,outputIds):null;
   const root=await rootFor(reviewed,dir);await noMarker(root);
   const backup=path.join(root,'backup'),clock=path.join(root,'lasttime.cgi'),stage=path.join(root,'stage');
   await directory(stage);await checkDestination(backup);await safeRegular(clock);
@@ -177,11 +230,17 @@ export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeco
   if(!fd)stop('checked DataWrite stage open failed; preserve prior effects');
   // Original proceeds to serialization even if utime failed. In this
   // isolated path retain that effect, but fail closed before any ready receipt.
-  try{await fd.writeFile(bytes,'utf8')}finally{await fd.close()}
+  let output=null;
+  if(outputReview){
+    try{output=await writeReviewedOutput(fd,outputGroups,outputReview,outputIds)}
+    catch(e){e.sourceObservation=observe();throw e}
+  }else{
+    try{await fd.writeFile(bytes,'utf8')}finally{await fd.close()}
+  }
   if(!clockTouched)stop('DataWrite clock touch failed; explicit recovery required');
   if(Math.floor((await safeRegular(clock)).mtimeMs/1000)!==world.lasttime)stop('DataWrite clock readback mismatch');
   const staged=path.join(stage,'play.cgi');await safeRegular(staged);
   if(!(await readFile(staged)).equals(Buffer.from(bytes,'utf8')))fail('DataWrite stage readback mismatch');
   return {backup:{copied,committable:false,sourceObservation:observe(),backupReadbackVerified:copied},
-    play:{bytes,committable:false,worldStateWritten:false,...(rowProjection?{rowProjection,stagedWorld}:{})},exclusiveStageCreation:true};
+    play:{bytes,committable:false,worldStateWritten:false,...(rowProjection?{rowProjection,stagedWorld}:{}),...(output||{})},exclusiveStageCreation:true};
 }

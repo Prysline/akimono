@@ -1,0 +1,43 @@
+{
+  "candidate": "B89 original DataWrite unchecked PRINT/CLOSE observations",
+  "base": "dc8e7a5ec7141d1fcaf3b3e3d60e319da00cb438",
+  "committable": false,
+  "scope": "Normally returning output calls after checked open. Controlled tied sink after actual isolated open; actual frozen DataWrite and exact inc-turn tail with explicitly stubbed later calls. No physical fault, durable stage, codec, publisher or full turn claimed. Retain modern safe gates.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/lock.cgi",
+      "sha": "84382170f1b7f70348c4e2a91bf30b1d1043b964",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-detail.cgi",
+      "sha": "9a83d26fb29edee4032958f1e6de837a250f3384",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-turn.cgi",
+      "sha": "b8a4980275f475a952846a8d6072fad45f8dff50",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-data-write-output.mjs",
+      "sha": "1b9b3bec2f4e7dc12ba8a88e9e6f0402b3a95889",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b89-period-data-write-output.test.mjs",
+      "sha": "37cf68dc7cfee6ab84bf060ad4c8793d686e7eb8",
+      "mode": "100644"
+    }
+  ]
+}
