@@ -94,9 +94,38 @@ export async function openLordBrowser(t,p){
       await id('lord-expose-target').selectOption(String(body.targetShopId));
       page.once('dialog',async dialog=>{await dialog.accept();});
     }else assert.equal(kind,'tax-reset');
-    const pending=page.waitForResponse(r=>r.url()===p.url+route&&r.request().method()==='POST');
-    await id('lord-'+kind).click();
-    const response=await pending;
+    // Capture the exact target POST lifecycle even when response matching
+    // times out. No retry, extra product request, success fallback, or relaxed
+    // assertion; diagnostics are bounded and must not mask the original error.
+    const matches=req=>req.url()===p.url+route&&req.method()==='POST';
+    const lifecycle=[];
+    const record=(event,detail)=>{if(lifecycle.length<16)lifecycle.push({event,...detail});};
+    const onRequest=req=>{if(matches(req))record('request',{});};
+    const onResponse=res=>{if(matches(res.request()))record('response',{status:res.status()});};
+    const onFailure=req=>{if(matches(req))record('requestfailed',{error:req.failure()?.errorText??null});};
+    page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailure);
+    let response;
+    try{
+      const pending=page.waitForResponse(r=>matches(r.request()));
+      [response]=await Promise.all([pending,id('lord-'+kind).click()]);
+    }catch(error){
+      const capture={kind,prior,expected,lifecycle};
+      try{
+        const button=id('lord-'+kind);
+        capture.button={disabled:await button.isDisabled({timeout:2000})};
+        if(kind==='outside'||kind==='outdel'){
+          capture.input=await id('lord-'+kind+'-count').inputValue({timeout:2000});
+          capture.preset=await id('lord-'+kind+'-options').inputValue({timeout:2000});
+        }
+        capture.feedback=await id('feedback').textContent({timeout:2000});
+        capture.visibleTreasury=await id('lord-money').textContent({timeout:2000});
+      }catch(diagnosticError){capture.domError=String(diagnosticError);}
+      t.diagnostic('R4 BROWSER POST FAILURE '+JSON.stringify(capture));
+      if(directory){try{await page.screenshot({path:join(directory,String(++serial).padStart(2,'0')+'-failed-'+kind+'.png'),fullPage:true,timeout:5000});}catch(diagnosticError){t.diagnostic('R4 BROWSER FAILURE SCREENSHOT '+String(diagnosticError));}}
+      throw error;
+    }finally{
+      page.off('request',onRequest);page.off('response',onResponse);page.off('requestfailed',onFailure);
+    }
     assert.deepEqual(response.request().postDataJSON(),expected,'actual browser request and revision');
     const result={status:response.status(),...await response.json()};
     assert.equal(result.status,200);
