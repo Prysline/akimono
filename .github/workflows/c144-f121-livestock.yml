@@ -1,0 +1,50 @@
+name: C145 exact F121 legal livestock precursor and restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c144-f121-livestock.yml'
+permissions:
+  contents: read
+jobs:
+  native-f121-livestock:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 30b4abedb615c06cee46fa6a0d77dd646e46c08e
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F121 native legal livestock precursor and restart
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 30b4abedb615c06cee46fa6a0d77dd646e46c08e
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 4a111aaf9fc1a6ed92adfda0d81e4bb9c92e5727
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c144"
+          echo 'C145 corrected registration fixture; real HTTP legal livestock precursor; strict rejected commands and same-version replay'
+          node --check audit/modern/tests/audit/c144-f121-livestock.mjs
+          node audit/modern/tests/audit/c144-f121-livestock.mjs target 2>&1 | tee "$RUNNER_TEMP/c144/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c144/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c144-f121-livestock
+          path: ${{ runner.temp }}/c144/
+          retention-days: 30

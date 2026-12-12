@@ -1,0 +1,53 @@
+name: C162 exact F149 native source detail and named USE via legal inventory
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c162-f149-native-detail-market.yml'
+      - 'modern/tests/audit/c162-f149-native-detail-market.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b194e257c27e9597e9513a499b19e8a5d2a8f582
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run independent native detail and named USE navigation
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = b194e257c27e9597e9513a499b19e8a5d2a8f582
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = f98f364373721405cfe4e7a65446abce3cd9b3d0
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c162" "$RUNNER_TEMP/c162-pw"
+          npm install --prefix "$RUNNER_TEMP/c162-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c162-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c162-f149-native-detail-market.mjs "$RUNNER_TEMP/c162-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c162-pw/player.mjs"
+          C162_TARGET="$PWD/target" C162_VISUAL="$RUNNER_TEMP/c162" node --test "$RUNNER_TEMP/c162-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c162/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c162/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c162-f149-native-detail-market
+          path: ${{ runner.temp }}/c162/
+          retention-days: 30

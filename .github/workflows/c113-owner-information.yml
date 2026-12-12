@@ -1,0 +1,194 @@
+name: C113 audit - exact A49 fiscal and shelf DTO through F61
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c113-owner-information.yml'
+      - 'modern/tests/audit/c113-owner-information.mjs'
+      - 'modern/tests/audit/c119-f67-live-owner.mjs'
+      - 'modern/tests/audit/c124-f77-live-market.mjs'
+      - 'modern/tests/audit/c126-f86-live-warehouse.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-information:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8702e90a245783b3c8618add40f9217e199e57cb
+          path: a
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7f31e569d88c4ad933dedf8a417b4b18dd0e92e0
+          path: f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees
+        run: |
+          for x in audit a f; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C a rev-parse HEAD)" = 8702e90a245783b3c8618add40f9217e199e57cb
+          test "$(git -C a rev-parse 'HEAD^{tree}')" = f4b091edcf2ecf20e5fec24a515e14c166db6f9e
+          test "$(git -C f rev-parse HEAD)" = 7f31e569d88c4ad933dedf8a417b4b18dd0e92e0
+          test "$(git -C f rev-parse 'HEAD^{tree}')" = be4e3303cdcc25eb9c7bdd5dcdde179031bc7993
+      - name: A49 frozen Perl and exact F54 F55 own tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c113"
+          node --test a/modern/tests/r4-normal-commerce-owner-information.test.mjs | tee "$RUNNER_TEMP/c113/a.log"
+          node --test f/modern/tests/f54-account-owner-balance.test.mjs f/modern/tests/f55-account-owner-showcase.test.mjs | tee "$RUNNER_TEMP/c113/f.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c113/a.log"
+          grep -Fx '# pass 4' "$RUNNER_TEMP/c113/f.log"
+          for x in a f; do grep -Fx '# fail 0' "$RUNNER_TEMP/c113/$x.log"; grep -Fx '# skipped 0' "$RUNNER_TEMP/c113/$x.log"; done
+      - name: Actual A49 DTO through F61 client and renderer
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c113"
+          node --check audit/modern/tests/audit/c113-owner-information.mjs
+          node audit/modern/tests/audit/c113-owner-information.mjs a f | tee "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c113/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c113/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c113-controlled-owner-information
+          path: ${{ runner.temp }}/c113/
+
+  live-f67-owner:
+    if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: F77
+            sha: 3e928f6e6149498bd5cd56e81e37c8dde4cf41b8
+            tree: 34e434bc64396f70ebb3ca0dba398f15fbba8c8a
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: f67
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact ${{ matrix.target }} live committed owner read against frozen Perl
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C f67 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C f67 rev-parse HEAD)" = '${{ matrix.sha }}'
+          test "$(git -C f67 rev-parse 'HEAD^{tree}')" = '${{ matrix.tree }}'
+          test -z "$(git -C f67 status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c119"
+          node --check audit/modern/tests/audit/c119-f67-live-owner.mjs
+          set +e
+          node audit/modern/tests/audit/c119-f67-live-owner.mjs f67 2>&1 | tee "$RUNNER_TEMP/c119/live.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C f67 status --porcelain)"
+          test "$result" = 0
+          grep -Fx '# pass 1' "$RUNNER_TEMP/c119/live.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c119/live.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c119/live.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c119-live-owner-${{ matrix.target }}
+          path: ${{ runner.temp }}/c119/
+
+  live-f77-market:
+    if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3e928f6e6149498bd5cd56e81e37c8dde4cf41b8
+          path: market
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent live A51 source market differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C market rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C market rev-parse HEAD)" = 3e928f6e6149498bd5cd56e81e37c8dde4cf41b8
+          test "$(git -C market rev-parse 'HEAD^{tree}')" = 34e434bc64396f70ebb3ca0dba398f15fbba8c8a
+          test -z "$(git -C market status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c124-market"
+          node --check audit/modern/tests/audit/c124-f77-live-market.mjs
+          node audit/modern/tests/audit/c124-f77-live-market.mjs market | tee "$RUNNER_TEMP/c124-market/live.log"
+          test -z "$(git -C market status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c124-market/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c124-live-market
+          path: ${{ runner.temp }}/c124-market/
+          retention-days: 30
+
+  live-f86-warehouse:
+    if: ${{ github.event_name == 'pull_request' && github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 135ecb1ec5a60cbebe785202d34a47a5002e031f
+          path: market
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent live A52 owner warehouse differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          git -C market rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C market rev-parse HEAD)" = 135ecb1ec5a60cbebe785202d34a47a5002e031f
+          test "$(git -C market rev-parse 'HEAD^{tree}')" = ba6d1a52cbd715ce9caa47c6be0ddce7ed5e5e62
+          test -z "$(git -C market status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c126-warehouse"
+          node --check audit/modern/tests/audit/c126-f86-live-warehouse.mjs
+          node audit/modern/tests/audit/c126-f86-live-warehouse.mjs market | tee "$RUNNER_TEMP/c126-warehouse/live.log"
+          test -z "$(git -C market status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c126-warehouse/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c126-live-warehouse
+          path: ${{ runner.temp }}/c126-warehouse/
+          retention-days: 30

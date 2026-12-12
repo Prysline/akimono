@@ -1,0 +1,52 @@
+name: C189 exact F182 ordinary legal acquisition and restart
+on:
+  push:
+    branches: [work/r0-r1-unified-audit-20261126]
+    paths:
+      - '.github/workflows/c189-f182-ordinary-continuation.yml'
+      - 'modern/tests/audit/c189-f182-ordinary-continuation.mjs'
+permissions:
+  contents: read
+jobs:
+  ordinary-continuation:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6b5804c049b6550c4d82cdfa14e7d2d1d6bf8a62
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact independent ordinary HTTP continuation
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 6b5804c049b6550c4d82cdfa14e7d2d1d6bf8a62
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = c83208aa4a0234af5052d481b00725a5af4f1d36
+          test -z "$(git -C target status --porcelain)"
+          test "$(git -C target hash-object 'custom/inc-item-data.cgi')" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+          test "$(git -C target hash-object 'modern/scripts/dev-local-account.mjs')" = 7e02c6d140339ef55300e991771ef654d4681cdf
+          test "$(git -C target hash-object 'modern/src/r4-account-world-publisher.mjs')" = 4a0e482ba26283e9dd55b8c4b1ce7fa35f391c5f
+          test "$(git -C target hash-object 'modern/src/r4-account-http.mjs')" = 1982c0f29f2d87b6283b73be04ba6b27ab36ed86
+          test "$(git -C target hash-object 'modern/src/original-r4-stable-gift-use.mjs')" = 56e78fc4e28ea289c6bed8cdc8c5506b70ff6bf7
+          test "$(git -C target hash-object 'modern/src/original-r4-stable-showcase-resize-use.mjs')" = 99a4447535f8966c1a15f873a44ad734410fe9dd
+          test "$(git -C target hash-object 'modern/src/local-world-save-store.mjs')" = 3ee319fc3bff4ee61b7e1a51587f48024e539fe1
+          test "$(git -C target hash-object 'modern/src/standard-street-module.mjs')" = 55842ab8eb9bd72e1d2f50d1c6c2c13c1b953339
+          test "$(git -C target hash-object 'modern/src/reviewed-world-time-history.mjs')" = 187e25916f543e4f327feeb4e7024d20642f28ee
+          test "$(git -C target hash-object 'modern/src/r4-stable-owner-sessions.mjs')" = 2e94fae6c8482f5e4a0805a8aa951a0bc47c323f
+          test "$(git -C target hash-object 'modern/tests/original-perl/core-item-s.cgi')" = bf895cb9c4672fe984cc9be352d52a856d3ac4e3
+          test "$(git -C target hash-object 'modern/local-ui/account-entry-client.js')" = 2989ef9a6a7a607d02388c34a852aba95560835c
+          node --check audit/modern/tests/audit/c189-f182-ordinary-continuation.mjs
+          node audit/modern/tests/audit/c189-f182-ordinary-continuation.mjs target | tee "$RUNNER_TEMP/c189.tap"
+          test -z "$(git -C target status --porcelain)"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/c189.tap")" = 1; done
