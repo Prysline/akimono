@@ -46,7 +46,7 @@ test('F200 native owner metric matches actual frozen Perl rank and clean message
  const root=new URL('./original-perl/',import.meta.url);
  const pin=(file,sha)=>{const s=readFileSync(new URL(file,root),'utf8');assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'),sha);return s;};
  const detail=pin('core-detail.cgi','9a83d26fb29edee4032958f1e6de837a250f3384');
- const custom=pin('pinned-custom.cgi','93d7f77df648df0c46e5c4763afd3d2c48654b');
+ const custom=pin('pinned-custom.cgi','93d7f77df648df0c46e5dca4763afd3d2c48654b');
  const locale=pin('core-news-zh_TW.po','a512f6887cee214e66828769a382ad2b18bcd5b3');
  const clean=['綺麗','清潔','普通','不潔','汚屋敷'];
  const labels=Object.fromEntries(clean.map(k=>{const key='msgid '+JSON.stringify(k)+'\nmsgstr ';const i=locale.indexOf(key);assert.ok(i>=0);return [k,JSON.parse(locale.slice(i+key.length).split('\n')[0])];}));

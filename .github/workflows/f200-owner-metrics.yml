@@ -22,9 +22,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD HEAD^{tree}
           test "$(git hash-object modern/local-ui/account-entry.js)" = 7c6628469e98d9a7d4c46870a7a627e17b467311
-          test "$(git hash-object modern/tests/f54-account-owner-balance.test.mjs)" = 458edb6724fb31994f0417ef0d69b52260dc1f02
+          test "$(git hash-object modern/tests/f54-account-owner-balance.test.mjs)" = 15d29fdf001d20491f76d3d7bd60d292d52541b9
           test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = 9a83d26fb29edee4032958f1e6de837a250f3384
-          test "$(git hash-object modern/tests/original-perl/pinned-custom.cgi)" = 93d7f77df648df0c46e5c4763afd3d2c48654b
+          test "$(git hash-object modern/tests/original-perl/pinned-custom.cgi)" = 93d7f77df648df0c46e5dca4763afd3d2c48654b
           test "$(git hash-object modern/tests/original-perl/core-news-zh_TW.po)" = a512f6887cee214e66828769a382ad2b18bcd5b3
           test "$(git hash-object modern/local-ui/assets/image/b.gif)" = aeabd37886179cd321ea5097c673a930cb744af2
           test "$(git hash-object modern/local-ui/assets/image/r.gif)" = ebe84be33e9de8fef015fd598b9c28dd27072d7b
