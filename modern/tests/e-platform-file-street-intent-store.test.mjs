@@ -271,3 +271,40 @@ test('E2.12 disk: activation publication lost after rename preserves v2 bytes an
  assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
  assert.throws(()=>open(directory),{code:'STREET_INTENT_STORE_LOCKED'});
 });
+
+test('E3.7.52 disk: replacement during descriptor read cannot authenticate the displaced registry',async t=>{
+ const directory=await temp(t),outside=await temp(t),s=create(directory);
+ await reserve(s,a);
+ const target=join(directory,file),kept=join(outside,'original'),foreign=join(outside,'foreign');
+ const before=await readFile(target);await writeFile(foreign,'foreign replacement',{mode:0o600});
+ const read=fs.readSync,readAll=fs.readFileSync;let swapped=false;
+ const exchange=fd=>{
+  if(typeof fd==='number'&&!swapped){
+   swapped=true;fs.renameSync(target,kept);fs.renameSync(foreign,target);
+  }
+ };
+ const m1=t.mock.method(fs,'readSync',(fd,...args)=>{const n=read(fd,...args);exchange(fd);return n});
+ const m2=t.mock.method(fs,'readFileSync',(fd,...args)=>{const bytes=readAll(fd,...args);exchange(fd);return bytes});
+ try{assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}
+ finally{m2.mock.restore();m1.mock.restore()}
+ assert.equal(swapped,true);assert.deepEqual(await readFile(kept),before);
+ assert.equal(await readFile(target,'utf8'),'foreign replacement');
+ await assert.rejects(reserve(s,b),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ s.close();
+});
+test('E3.7.52 disk: growth during descriptor read is bounded and fences further writes',async t=>{
+ const directory=await temp(t),s=create(directory);await reserve(s,a);
+ const target=join(directory,file),before=await readFile(target);
+ const read=fs.readSync;let grown=false,requested=0;
+ const tail=Buffer.alloc(1024*1024,32);
+ const m=t.mock.method(fs,'readSync',(fd,buffer,offset,length,position)=>{
+  if(!grown){grown=true;fs.appendFileSync(target,tail)}
+  requested+=length;return read(fd,buffer,offset,length,position);
+ });
+ try{assert.throws(()=>s.listIntents(),{code:'STREET_INTENT_RECOVERY_REQUIRED'})}
+ finally{m.mock.restore()}
+ assert.equal(grown,true);assert.equal(requested,before.length+1);
+ assert.deepEqual(await readFile(target),Buffer.concat([before,tail]));
+ await assert.rejects(reserve(s,b),{code:'STREET_INTENT_RECOVERY_REQUIRED'});
+ s.close();
+});
