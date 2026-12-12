@@ -236,7 +236,9 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    registry.listStreets(context);
    const row=verifiedRow(id),live=livePorts.get(id);
    if(!live?.registration||typeof live.opened.readCommittedSchedule!=='function')fail('D_MANAGED_SERVER_PORTS_UNAVAILABLE');
-   const v=checkedSchedule(row,live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId}));
+   // Activation also reads the actual signed D authority. Use the same
+   // observation/fault fence as schedule planning and source-time execution.
+   const v=readVerifiedLiveSchedule(context,{operatingStreetId:id});
    registry.listStreets(context);
    if(livePorts.get(id)!==live||JSON.stringify(verifiedRow(id))!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');
    const identity=identityOf(row);
