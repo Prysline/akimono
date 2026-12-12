@@ -433,20 +433,22 @@ test('D206 controlled short write then write and close exceptions retain acknowl
  args.reviews={...args.reviews,backup:await reviewD205Backup()};
  args.dataWriteMaxMoney=1000000000;
  const probe=await open(path.join(directory,'output-probe'),'wx');
- const proto=Object.getPrototypeOf(probe),originalWrite=proto.write,originalClose=proto.close;
+ const proto=Object.getPrototypeOf(probe),originalWrite=proto.write;
  await probe.close();await rm(path.join(directory,'output-probe'));
  let calls=0,closeCalls=0,target;
  t.mock.method(proto,'write',async function(...a){
    if(Buffer.isBuffer(a[0])&&a[3]===null){
-     target=this;
+     if(!target){
+       target=this;const originalClose=target.close;
+       t.mock.method(target,'close',async function(...a){
+         closeCalls++;await originalClose.apply(this,a);
+         throw Object.assign(new Error('controlled close rejection after real close'),{code:'EIO'});
+       });
+     }
      if(++calls===3)return originalWrite.call(this,a[0],a[1],1,a[3]);
      if(calls===4)throw Object.assign(new Error('controlled subsequent write rejection'),{code:'ENOSPC'});
    }
    return originalWrite.apply(this,a);
- });
- t.mock.method(proto,'close',async function(...a){
-   if(this===target){closeCalls++;await originalClose.apply(this,a);throw Object.assign(new Error('controlled close rejection after real close'),{code:'EIO'});}
-   return originalClose.apply(this,a);
  });
  const prefix=Buffer.from(o.staged.play.split('\n').slice(0,3).join('\n')+'\n');
  const expected=Buffer.concat([prefix,Buffer.from(o.staged.play).subarray(prefix.length,prefix.length+1)]);
@@ -470,16 +472,21 @@ test('D206 controlled close-only rejection after real writes retains full stage 
  args.reviews={...args.reviews,backup:await reviewD205Backup()};
  args.dataWriteMaxMoney=1000000000;
  const probe=await open(path.join(directory,'output-probe'),'wx');
- const proto=Object.getPrototypeOf(probe),originalWrite=proto.write,originalClose=proto.close;
+ const proto=Object.getPrototypeOf(probe),originalWrite=proto.write;
  await probe.close();await rm(path.join(directory,'output-probe'));
  let calls=0,closeCalls=0,target;
  t.mock.method(proto,'write',async function(...a){
-   if(Buffer.isBuffer(a[0])&&a[3]===null){target=this;calls++;}
+   if(Buffer.isBuffer(a[0])&&a[3]===null){
+     if(!target){
+       target=this;const originalClose=target.close;
+       t.mock.method(target,'close',async function(...a){
+         closeCalls++;await originalClose.apply(this,a);
+         throw Object.assign(new Error('controlled close rejection'),{code:'EIO'});
+       });
+     }
+     calls++;
+   }
    return originalWrite.apply(this,a);
- });
- t.mock.method(proto,'close',async function(...a){
-   if(this===target){closeCalls++;await originalClose.apply(this,a);throw Object.assign(new Error('controlled close rejection'),{code:'EIO'});}
-   return originalClose.apply(this,a);
  });
  let acknowledged;
  try{
