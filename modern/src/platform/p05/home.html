@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="color-scheme" content="light">
+ <title>商人物語・商旅之扉</title>
+ <link rel="stylesheet" href="/platform/p05/home.css">
+ <script type="module" src="/platform/p05/home.js"></script>
+</head>
+<body>
+<div class="site">
+ <header class="head">
+  <h1 class="brand">商人物語</h1>
+  <div class="subtitle">AKIMONO · 商旅之扉</div>
+  <nav class="nav" aria-label="平台導覽">
+   <a href="/" aria-current="page">首頁</a>
+   <span aria-disabled="true" title="遊戲介紹尚未接入">遊戲介紹</span>
+   <a href="#streets">商店街</a>
+   <a href="#news">公告資訊</a>
+   <a href="/platform/register">註冊</a>
+  </nav>
+ </header>
+ <main class="wrap">
+  <div class="hero">
+   <section class="frame" aria-label="商旅主視覺">
+    <div class="visual">
+     <img class="hero-art" src="/platform/p05/hero" alt="商旅示意地圖">
+     <span class="mapnote">示意地圖・非正式地理設定</span>
+    </div>
+   </section>
+   <section class="login" aria-labelledby="ledger-title">
+    <h2 id="ledger-title">商人登記簿</h2>
+    <form id="credentials" method="post" action="/platform/login">
+     <label for="account">主帳號</label>
+     <input id="account" name="loginName" autocomplete="username" required minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\x2d]{2,63}" placeholder="請輸入主帳號">
+     <label for="password">密碼</label>
+     <input id="password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="請輸入密碼">
+     <button id="login-button" class="primary" type="submit" disabled>登入</button>
+    </form>
+    <div id="signed-in" hidden>
+     <p id="identity" class="hint">主帳號已登入</p>
+     <a class="primary" href="/platform/streets">選擇商店街</a>
+     <button id="logout" type="button" class="secondary" disabled>登出主帳號</button>
+    </div>
+    <small id="register-link">初次來訪？ <a href="/platform/register">註冊主帳號</a></small>
+    <p class="hint">主帳號與店主身分分開</p>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <noscript><small>請啟用 JavaScript 使用正式登入與街道目錄。</small></noscript>
+   </section>
+  </div>
+  <section id="streets" aria-labelledby="street-title">
+   <div class="section-title"><h2 id="street-title">探索商店街</h2><span>街道圖鑑</span></div>
+   <p id="street-status" role="status" aria-live="polite">登入主帳號後即可查閱商店街。</p>
+   <div id="street-cards" class="streets" aria-label="可選擇的商店街"></div>
+   <section id="street-selection" class="street-selection" aria-labelledby="selection-title" hidden>
+    <h3 id="selection-title">店鋪歸屬</h3>
+    <p id="binding" aria-live="polite"></p>
+    <a href="/platform/streets">前往既有商店街頁面</a>
+   </section>
+  </section>
+  <aside id="news" class="announcement">
+   <strong>平台告示</strong>
+   <span>公告資料尚未接入。商店街及店鋪歸屬以登入後的實際資料為準。</span>
+  </aside>
+ </main>
+ <footer class="foot">商人物語・商旅之扉</footer>
+</div>
+</body>
+</html>
