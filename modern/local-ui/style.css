@@ -959,3 +959,9 @@ body[data-account-native="1"] .account-shelf-item-link{white-space:nowrap;text-a
 .account-owner-source-metric{display:inline-flex;align-items:center;flex-wrap:wrap;column-gap:4px;row-gap:2px;max-width:100%;vertical-align:middle}
 .account-owner-source-bar{display:inline-flex;width:100px;max-width:100%;height:12px;flex:none;overflow:hidden}
 .account-owner-source-bar img{display:block;flex:0 0 auto;height:12px;max-width:none;image-rendering:pixelated}
+
+/* F201 — desktop source balance metrics remain on the same line; narrow screens retain the F200 wrapping contract. */
+@media(min-width:900px){
+ body[data-account-native="1"] #account-balance-art,.account-native-balance{width:min(100%,540px)}
+ .account-native-balance .account-owner-source-metric{flex-wrap:nowrap;min-width:max-content;white-space:nowrap}
+}

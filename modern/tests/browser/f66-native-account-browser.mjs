@@ -478,8 +478,17 @@ try{
     }
    }
    for(const width of [320,390,640,1280]){await page.setViewportSize({width,height:900});assert.ok(await balanceTable.locator('.account-owner-source-metric').evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth+1)));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+   await page.setViewportSize({width:1280,height:900});
+   const desktopMetrics=await balanceTable.locator('.account-owner-source-metric').evaluateAll(xs=>xs.map(x=>{
+    const bar=x.querySelector('.account-owner-source-bar'),label=x.lastElementChild,cell=x.closest('td');
+    if(!bar||!label||!cell)return false;
+    const a=bar.getBoundingClientRect(),b=label.getBoundingClientRect(),d=cell.getBoundingClientRect();
+    return a.width>=99&&a.width<=101&&b.left>=a.right-1&&b.right<=d.right+1&&Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<=2;
+   }));
+   assert.deepEqual(desktopMetrics,[true,true]);
    if(original)await page.setViewportSize(original);
    assert.equal(await status(origin),state.revision);assert.equal(posts.length,metricPosts);
+   log('F201_BALANCE_DESKTOP_SOURCE_LINE',{bothMetrics:true,barWidth:100,viewport:1280,formalPlayerAcceptance:false});
    log('F200_OWNER_SOURCE_METRICS',{rank:p,garbagePercent:g,bothHosts:true,sourceRasters:true,noMutation:true,widths:[320,390,640,1280],formalPlayerAcceptance:false});
   }
   else{assert.equal(await balanceTable.getByRole('rowheader',{name:'點數',exact:true}).count(),0);assert.equal(await balanceTable.getByRole('rowheader',{name:'本期銷售額',exact:true}).count(),0);}
