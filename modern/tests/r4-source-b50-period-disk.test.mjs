@@ -335,3 +335,35 @@ test('D203 actual checked stage-open failure retains prior backup and clock, ref
  await assert.rejects(stageReviewedDataWriteDisk(call),{code:'ENOENT'});
  assert.equal(await readFile(staged,'utf8'),'prior stage');
 }));
+
+const reviewD204Backup=async()=>reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource,lock:await read('lock.cgi'),detail:sources.detailSource,read:sources.readSource},{includeReviewedDataWrite:true,includeReviewedDataWriteRows:true});
+for(const first of [true,false])test('D204 B86 actual DataWrite row stage and original final wire '+(first?'active shop':'zero shops'),()=>fixture(first,async ctx=>{
+ const {args,directory,o}=ctx;
+ args.reviews={...args.reviews,backup:await reviewD204Backup()};
+ args.dataWriteMaxMoney=1000000000;
+ const got=await assertStages(ctx);
+ assert.equal(got.play.rowProjection.rows.length,first?1:0);
+ assert.equal(got.play.rowProjection.committable,false);
+ assert.equal(got.play.rowProjection.sortRecomputed,false);
+ assert.equal(got.play.rowProjection.identityMapsRecomputed,false);
+ assert.deepEqual(got.world,got.play.stagedWorld);
+ await commitB50PeriodDisk({directory,reviewed:reviews.external});
+ equalPlay(await readFile(path.join(directory,'play.cgi'),'utf8'),o.finalPlay);
+}));
+test('D204 actual capped cash and initialized foundation persist only to stage; invalid cap fails before disk effects',()=>fixture(true,async({directory,o})=>{
+ const reviewed=await reviewD204Backup(),nowSeconds=o.initialWorld.lasttime+3601;
+ const world={...o.initialWorld,lasttime:nowSeconds-1,shops:[{...o.initialWorld.shops[0],money:1000000001,foundation:0}]};
+ const call={reviewed,directory,nowSeconds,world,playReview:reviews.play,townReview:reviews.town};
+ await assert.rejects(stageReviewedDataWriteDisk({...call,maxMoney:25}),/explicit B50 DataWrite row fixture cap/);
+ assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),o.initialWorld.lasttime);
+ assert.deepEqual(await readdir(path.join(directory,'stage')),[]);
+ const got=await stageReviewedDataWriteDisk({...call,maxMoney:1000000000});
+ const row=got.play.rowProjection.rows[0],staged=wire(await readFile(path.join(directory,'stage','play.cgi'),'utf8'));
+ assert.equal(row.capped,true);assert.equal(row.initialized,true);
+ assert.equal(staged.shops[0].money,1000000000);
+ assert.equal(staged.shops[0].foundation,nowSeconds);
+ assert.equal(staged.lasttime,nowSeconds-1);
+ assert.equal(world.shops[0].money,1000000001);assert.equal(world.shops[0].foundation,0);
+ assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
+ await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+}));

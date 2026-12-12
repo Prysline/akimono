@@ -39,7 +39,7 @@ async function expirySnapshot(dir){
   }
   return out;
 }
-export async function stageB50PeriodDisk({directory,reviews,periods,logContext}){
+export async function stageB50PeriodDisk({directory,reviews,periods,logContext,dataWriteMaxMoney}){
   const root=await rootFor(directory),attempt=path.join(root,'period-attempt'),ready=path.join(root,'period-ready');
   if(await exists(attempt)||await exists(ready)||await exists(path.join(root,'commit.cgi')))fail('prior attempt requires explicit recovery; do not replay external effects');
   const context={};
@@ -105,11 +105,13 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
   // period tail has already generated the stable definition each time.
   const guild=await stageGuildFiles({reviewed:reviews.guild,directory:root,periods:guildPeriods});
   const now=periods.at(-1).nowSeconds;
-  const world={...initial,lasttime:now,people,state:town,shops:shop?[shop]:[]};
+  let world={...initial,lasttime:now,people,state:town,shops:shop?[shop]:[]};
   let backup,play;
   if(hasReviewedDataWritePrelude(reviews.backup)){
-    ({backup,play}=await stageReviewedDataWriteDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,world,playReview:reviews.play,townReview:reviews.town}));
+    ({backup,play}=await stageReviewedDataWriteDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,world,playReview:reviews.play,townReview:reviews.town,maxMoney:dataWriteMaxMoney}));
+    if(play.stagedWorld)world=play.stagedWorld;
   }else{
+    if(dataWriteMaxMoney!==undefined)fail('DataWrite row source review required for cap');
     backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
     play=await stagePeriodPlay({...args,world});
   }

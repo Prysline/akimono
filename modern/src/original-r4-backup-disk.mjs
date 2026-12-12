@@ -5,19 +5,23 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {reviewDataWritePrelude,projectDataWritePrelude} from './b-period-data-write-prelude.mjs';
 import {CORE_LOCK_RETRY} from './world-lock-contract.mjs';
 import {serializePeriodPlay} from './original-r4-period-play-file.mjs';
+import {reviewDataWriteRows,projectDataWriteRows} from './b-period-data-write-rows.mjs';
+import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import path from 'node:path';
 import os from 'node:os';
 const pins={period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',write:'203f33b37511e838800a45b84183af98fcf46e4c',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
 const files=Object.freeze(['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi']);
-const reviews=new WeakSet(),dataWriteReviews=new WeakMap();
+const reviews=new WeakSet(),dataWriteReviews=new WeakMap(),dataWriteRowReviews=new WeakMap();
 const fail=m=>{throw new RangeError('R4 backup disk: '+m)};
-export function reviewBackupDisk(sources,{includeReviewedDataWrite=false}={}){
+export function reviewBackupDisk(sources,{includeReviewedDataWrite=false,includeReviewedDataWriteRows=false}={}){
+  if(typeof includeReviewedDataWriteRows!=='boolean'||includeReviewedDataWriteRows&&!includeReviewedDataWrite)fail('explicit DataWrite row review requires prelude review');
   if(typeof includeReviewedDataWrite!=='boolean')fail('explicit DataWrite opt-in required');
   for(const [k,sha] of Object.entries(pins)){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
   const r=Object.freeze({committable:false});reviews.add(r);
   if(includeReviewedDataWrite)dataWriteReviews.set(r,reviewDataWritePrelude({write:sources.write,lock:sources.lock,config:sources.config}));
+  if(includeReviewedDataWriteRows)dataWriteRowReviews.set(r,reviewDataWriteRows({write:sources.write,detail:sources.detail,read:sources.read}));
   return r;
 }
 async function rootFor(reviewed,directory){
@@ -105,11 +109,28 @@ async function safeRegular(p){
  * never emulate unchecked corrupt backup copies or overwrite existing stage.
  * Source observations do not assert atomicity, lock proof, or publication.
  */
-export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeconds,world,playReview,townReview}){
+export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeconds,world,playReview,townReview,maxMoney}){
   const review=dataWriteReviews.get(reviewed);
   if(!review)fail('reviewed DataWrite source opt-in required');
   timestamp(nowSeconds);timestamp(world?.lasttime);
-  const bytes=serializePeriodPlay({reviewed:playReview,townReview,world});
+  // B86 is opt-in for the existing zero/one active B50 fixture only.
+  // The fixture cap must be explicit and equal to the existing reviewed
+  // wire ceiling; no new cap/clock policy or multiplayer authority.
+  const rowReview=dataWriteRowReviews.get(reviewed);
+  let rowProjection=null,stagedWorld=world;
+  if(rowReview){
+    if(maxMoney!==1000000000||!Array.isArray(world.shops)||world.shops.length>1)fail('explicit B50 DataWrite row fixture cap and zero/one active shop required');
+    const sortedRows=world.shops.map(shop=>({
+      ...shop,point:calculateSourceShopPoint(shop),
+    }));
+    rowProjection=projectDataWriteRows({review:rowReview,sortedRows,nowSeconds,maxMoney});
+    stagedWorld={...world,shops:world.shops.map((shop,i)=>({
+      ...shop,point:rowProjection.rows[i].point,money:rowProjection.rows[i].money,foundation:rowProjection.rows[i].foundation,
+    }))};
+  }else if(maxMoney!==undefined)fail('DataWrite row source review required for cap');
+  // Validate the projected wire BEFORE any external effects, preserving D203
+  // safety. This does not model partial header/row writes on serialization fault.
+  const bytes=serializePeriodPlay({reviewed:playReview,townReview,world:stagedWorld});
   const root=await rootFor(reviewed,dir);await noMarker(root);
   const backup=path.join(root,'backup'),clock=path.join(root,'lasttime.cgi'),stage=path.join(root,'stage');
   await directory(stage);await checkDestination(backup);await safeRegular(clock);
@@ -155,5 +176,5 @@ export async function stageReviewedDataWriteDisk({reviewed,directory:dir,nowSeco
   const staged=path.join(stage,'play.cgi');await safeRegular(staged);
   if(!(await readFile(staged)).equals(Buffer.from(bytes,'utf8')))fail('DataWrite stage readback mismatch');
   return {backup:{copied,committable:false,sourceObservation:observe(),backupReadbackVerified:copied},
-    play:{bytes,committable:false,worldStateWritten:false},exclusiveStageCreation:true};
+    play:{bytes,committable:false,worldStateWritten:false,...(rowProjection?{rowProjection,stagedWorld}:{})},exclusiveStageCreation:true};
 }
