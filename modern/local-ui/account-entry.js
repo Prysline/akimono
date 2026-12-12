@@ -224,13 +224,32 @@ function renderAccountIdentityArtwork(commerce){
   host.append(portrait);if(id==='account-owner-art'&&header)header.append(job);else host.append(job);
  }
 }
+// Original GetRankMessage / GetCleanMessage (core-detail.cgi / pinned-custom.cgi).
+// Presentation only, from the same authenticated A49 read; never changes DT.
+function sourceOwnerMetric(kind,value,mobile=false){
+ if(!Number.isSafeInteger(value)||value<0||!['rank','clean'].includes(kind)||(kind==='rank'&&value>10000))return null;
+ const percent=kind==='rank'?Math.trunc(value/100):Math.min(100,Math.trunc(value/50000));
+ const label=kind==='rank'?percent+'%':['漂亮','乾淨','普通','髒亂','垃圾屋'][Math.min(4,Math.trunc(percent/20))];
+ return {label,segments:mobile?[]:[[kind==='rank'?'b':'r',percent],['t',100-percent]].filter(([,width])=>width>0)};
+}
+function renderOwnerMetric(kind,value,mobile=false){
+ const metric=sourceOwnerMetric(kind,value,mobile);
+ const host=element('span');host.className='account-owner-source-metric';
+ if(!metric)return host;
+ if(metric.segments.length){
+  const bar=element('span');bar.className='account-owner-source-bar';bar.setAttribute('aria-hidden','true');
+  for(const [asset,width] of metric.segments){const img=element('img');img.src='/assets/image/'+asset+'.gif';img.width=width;img.height=12;img.alt='';bar.append(img);}
+  host.append(bar);
+ }
+ host.append(element('span',metric.label));return host;
+}
 function renderAccountScene(commerce){
  sceneCommerce=commerce;renderAccountIdentityArtwork(commerce);
  const title=$('account-shop-title');if(title)title.textContent='● '+commerce.shop.shopName+'店鋪';
  const b=commerce.balance,full=b?.source==='r4-frozen-inc-info-owner.v1';
  for(const [id,value] of [['account-status-rank',full?b.rankPosition:null],['account-status-point',full?b.point:null]]){const el=$(id),label=$(id+'-label');if(el){el.hidden=value===null;el.textContent=value===null?'':String(value);}if(label)label.hidden=value===null;}
  for(const [id,value] of [['account-shop-rank',full?'RANK '+b.rankPosition:null],['account-shop-popularity',full?String(b.rank)+'（來源數值）':null],['account-shop-garbage',full?String(b.garbage)+'（來源數值）':null]]){
-  const el=$(id);if(el){el.textContent=value??'';const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=value===null;}
+  const el=$(id);if(el){el.textContent=value??'';if(approvedScene&&full&&id!=='account-shop-rank')el.replaceChildren(renderOwnerMetric(id==='account-shop-popularity'?'rank':'clean',id==='account-shop-popularity'?b.rank:b.garbage,b.mobile));const row=id==='account-shop-rank'?el:$(id+'-row');if(row)row.hidden=value===null;}
  }
  const shelfTitle=$('account-shop-shelf-title');if(shelfTitle)shelfTitle.textContent='● 展示架'+(commerce.showcase?'：現在'+commerce.showcase.rows.length+'個':'')+(commerce.showcase&&b?'：維護費 '+moneyText(b.shelfMaintenance):'');
  if(!approvedScene||!$('account-scene-items'))return;
@@ -1241,7 +1260,7 @@ function renderNativeAccountBalance(parent,commerce){
  name.colSpan=4;name.className='account-balance-name';title.append(name);table.append(title);
  const pair=(left,right=null)=>{
   const row=element('tr');
-  const add=([key,value])=>{const label=element('th',key);label.setAttribute('scope','row');row.append(label,element('td',value));};
+  const add=([key,value])=>{const label=element('th',key);label.setAttribute('scope','row');const cell=element('td');if(typeof value==='string')cell.textContent=value;else cell.append(value);row.append(label,cell);};
   add(left);if(right)add(right);else row.lastChild.colSpan=3;
   table.append(row);
  };
@@ -1252,7 +1271,7 @@ function renderNativeAccountBalance(parent,commerce){
  else pair(['資金',moneyText(commerce.shop.money)]);
  pair(['擁有時間',commerce.ownerClock.label],['創業',b.foundedLabel]);
  if(full){
-  pair(['人氣（來源數值）',String(b.rank)],['垃圾（來源數值）',String(b.garbage)]);
+  pair(['人氣',renderOwnerMetric('rank',b.rank,b.mobile)],['垃圾',renderOwnerMetric('clean',b.garbage,b.mobile)]);
   if(b.mobile){pair(['本期銷售額',moneyText(b.salesToday)],['本期支出',moneyText(b.payToday)]);pair(fee);parent.append(table);return;}
   pair(['本期銷售額',moneyText(b.salesToday)],['前期銷售額',moneyText(b.salesYesterday)]);
   pair(['本期支出',moneyText(b.payToday)],['前期支出',moneyText(b.payYesterday)]);

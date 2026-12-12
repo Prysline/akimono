@@ -465,7 +465,23 @@ try{
   assert.equal(await balanceValue('擁有時間'),state.ownerClock.label);
   assert.equal(await balanceValue('職業'),state.balance.jobName);
   assert.equal(await balanceValue('本期維持費'),state.balance.accruedMaintenance.toLocaleString('zh-TW')+' G + '+state.balance.shelfMaintenance.toLocaleString('zh-TW')+' G');
-  if(ownerInformation){assert.equal(await balanceValue('點數'),String(state.balance.point));assert.equal(await balanceValue('本期銷售額'),state.balance.salesToday.toLocaleString('zh-TW')+' G');}
+  if(ownerInformation){assert.equal(await balanceValue('點數'),String(state.balance.point));assert.equal(await balanceValue('本期銷售額'),state.balance.salesToday.toLocaleString('zh-TW')+' G');
+   const metricPosts=posts.length,original=page.viewportSize();
+   const p=Math.trunc(state.balance.rank/100),g=Math.min(100,Math.trunc(state.balance.garbage/50000));
+   for(const [label,id,asset,n,copy] of [['人氣','account-shop-popularity','b',p,p+'%'],['垃圾','account-shop-garbage','r',g,['漂亮','乾淨','普通','髒亂','垃圾屋'][Math.min(4,Math.trunc(g/20))]]]){
+    const expected=[[asset,n],['t',100-n]].filter(([,w])=>w>0).map(([a,w])=>['/assets/image/'+a+'.gif',w,12]);
+    const cell=balanceTable.getByRole('rowheader',{name:label,exact:true}).locator('xpath=following-sibling::td[1]');
+    for(const host of [cell,page.locator('#'+id)]){
+     assert.equal(await host.textContent(),copy);
+     assert.deepEqual(await host.locator('img').evaluateAll(imgs=>imgs.map(i=>[i.getAttribute('src'),i.width,i.height])),expected);
+     await host.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(i=>i.decode())));
+    }
+   }
+   for(const width of [320,390,640,1280]){await page.setViewportSize({width,height:900});assert.ok(await balanceTable.locator('.account-owner-source-metric').evaluateAll(xs=>xs.every(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth+1)));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+   if(original)await page.setViewportSize(original);
+   assert.equal(await status(origin),state.revision);assert.equal(posts.length,metricPosts);
+   log('F200_OWNER_SOURCE_METRICS',{rank:p,garbagePercent:g,bothHosts:true,sourceRasters:true,noMutation:true,widths:[320,390,640,1280],formalPlayerAcceptance:false});
+  }
   else{assert.equal(await balanceTable.getByRole('rowheader',{name:'點數',exact:true}).count(),0);assert.equal(await balanceTable.getByRole('rowheader',{name:'本期銷售額',exact:true}).count(),0);}
   for(const img of await page.locator('#account-balance-art img').all())await img.evaluate(x=>x.decode());
   const captureSelfPage=async name=>{

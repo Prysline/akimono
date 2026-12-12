@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 const src=readFileSync(new URL('../local-ui/account-entry-client.js',import.meta.url),'utf8');
 const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
@@ -37,4 +39,24 @@ test('F124 scene raw garbage is optional validated owner wire, never guessed fro
  const start=ui.indexOf('function accountSceneBagCount('),end=ui.indexOf('function renderAccountScene(',start);
  assert.ok(start>=0&&end>start);const count=new Function(ui.slice(start,end)+';return accountSceneBagCount')();
  for(const [raw,n] of [[undefined,null],[-1,null],[0,0],[99999,0],[100001,1],[1100001,2],[3100001,4],[5100001,6],[99000000,6]])assert.equal(count(raw),n);
+});
+
+
+test('F200 native owner metric matches actual frozen Perl rank and clean messages including exact thresholds',()=>{
+ const root=new URL('./original-perl/',import.meta.url);
+ const pin=(file,sha)=>{const s=readFileSync(new URL(file,root),'utf8');assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(s)+'\\0').update(s).digest('hex'),sha);return s;};
+ const detail=pin('core-detail.cgi','9a83d26fb29edee4032958f1e6de837a250f3384');
+ const custom=pin('pinned-custom.cgi','93d7f77df648df0c46e5c4763afd3d2c48654b');
+ const locale=pin('core-news-zh_TW.po','a512f6887cee214e66828769a382ad2b18bcd5b3');
+ const clean=['綺麗','清潔','普通','不潔','汚屋敷'];
+ const labels=Object.fromEntries(clean.map(k=>{const key='msgid '+JSON.stringify(k)+'\\nmsgstr ';const i=locale.indexOf(key);assert.ok(i>=0);return [k,JSON.parse(locale.slice(i+key.length).split('\\n')[0])];}));
+ const rankFn=detail.match(/sub GetRankMessage\\n\\{[\\s\\S]*?\\n\\}/)?.[0],cleanFn=custom.match(/sub GetCleanMessage\\n\\{[\\s\\S]*?\\n\\}/)?.[0];assert.ok(rankFn&&cleanFn);
+ const cases=[...([0,1,99,100,5010,9999,10000].map(v=>['rank',v])),...([0,49999,50000,999999,1000000,1999999,2000000,2999999,3000000,3999999,4000000,4999999,5000000,9000000].map(v=>['clean',v]))].flatMap(([k,v])=>[false,true].map(m=>[k,v,m]));
+ const perl='use utf8; use JSON::PP; our ($MOBILE,$IMAGE_URL); $IMAGE_URL="/image"; my $j=JSON::PP->new->utf8; my $input=$j->decode(do{local $/;<STDIN>}); our %labels=%{$input->{labels}}; sub l { return $labels{$_[0]} }\\n'+rankFn+'\\n'+cleanFn+'\\n'+String.raw`my @out; for my $c (@{$input->{cases}}){my($k,$v,$m)=@$c;$MOBILE=$m;my $s=$k eq 'rank'?GetRankMessage($v):GetCleanMessage($v);my @seg;while($s=~m{<img src="/image/([brt])\.gif" width="(\d+)" height="12">}g){push @seg,[$1,0+$2]}$s=~s/<[^>]+>//g;$s=~s/^\s+|\s+$//g;push @out,{label=>$s,segments=>\@seg};} print $j->encode(\@out);`;
+ const expected=JSON.parse(execFileSync('perl',['-e',perl],{input:JSON.stringify({labels,cases}),encoding:'utf8',timeout:5000}));
+ const start=ui.indexOf('function sourceOwnerMetric('),end=ui.indexOf('function renderOwnerMetric(',start);assert.ok(start>=0&&end>start);
+ const metric=new Function(ui.slice(start,end)+';return sourceOwnerMetric')();
+ assert.deepEqual(cases.map(c=>metric(...c)),expected);
+ for(const v of [undefined,null,-1,0.1,'5000',Number.MAX_SAFE_INTEGER+1])assert.equal(metric('rank',v),null);
+ assert.equal(metric('rank',10001),null);assert.equal(metric('other',0),null);
 });

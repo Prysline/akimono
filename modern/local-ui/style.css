@@ -954,3 +954,8 @@ body[data-account-native="1"] .account-shelf-item-link{white-space:nowrap;text-a
  body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table .account-empty-shelf td:nth-child(n+3){display:none}
  body[data-account-native="1"] #account-shelves-rows .account-compact-shelf-table .account-shelf-item-link{white-space:normal}
 }
+
+/* F200 frozen owner popularity/cleanliness; one 100px original raster bar, wrapping label on narrow cells. */
+.account-owner-source-metric{display:inline-flex;align-items:center;flex-wrap:wrap;column-gap:4px;row-gap:2px;max-width:100%;vertical-align:middle}
+.account-owner-source-bar{display:inline-flex;width:100px;max-width:100%;height:12px;flex:none;overflow:hidden}
+.account-owner-source-bar img{display:block;flex:0 0 auto;height:12px;max-width:none;image-rendering:pixelated}
