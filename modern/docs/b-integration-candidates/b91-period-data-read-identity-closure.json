@@ -1,0 +1,23 @@
+{
+  "candidate": "B91 original DataRead ordered identity observation",
+  "base": "7ed5e25c8ad09e4beb45130ec675a289c943f27f",
+  "committable": false,
+  "scope": "Canonical already-observed rows, original point/status and order, nextid and last-wins source map observation only; ambiguous identity not authorized. No credential projection, parser, allocation, runtime auth or publication. Real frozen DataRead/GetDTPoint/AutoVar with isolated no-event file and guarded timeout; no dynamic event or malformed delimiter scope. B16 and D/E safety guards unchanged.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-data-read-identity.mjs",
+      "sha": "13cd0689dc25877e94aa8dc327bde83f9af3cd0b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b91-period-data-read-identity.test.mjs",
+      "sha": "938f98b4a010c2b3814cdbe6fb2d4f27fcdcf7c2",
+      "mode": "100644"
+    }
+  ]
+}
