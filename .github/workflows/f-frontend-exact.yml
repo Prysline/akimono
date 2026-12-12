@@ -387,7 +387,9 @@ jobs:
         run: |
           set -euo pipefail
           node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"
-          for line in '# tests 81' '# pass 81' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
+          # F192 adds the exact E P05 asset test to the existing 81-test glob.
+          test "$(git hash-object modern/tests/e-platform-p05-home.test.mjs)" = aa7e3de544121dfcd149178e79b8c52c6af18bc9
+          for line in '# tests 82' '# pass 82' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
           node --test modern/tests/platform/e-managed-v2-time.mjs | tee "$RUNNER_TEMP/f128-platform-native.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-native.log"; done
           node --test modern/tests/platform/e-master-platform-integration.mjs | tee "$RUNNER_TEMP/f133-platform-master.log"
