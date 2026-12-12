@@ -445,22 +445,23 @@ test('D206 controlled short write then write and close exceptions retain acknowl
          throw Object.assign(new Error('controlled close rejection after real close'),{code:'EIO'});
        });
      }
-     if(++calls===3)return originalWrite.call(this,a[0],a[1],1,a[3]);
-     if(calls===4)throw Object.assign(new Error('controlled subsequent write rejection'),{code:'ENOSPC'});
+     // The stock vector (second PRINT group) is always longer than one byte.
+     if(++calls===2)return originalWrite.call(this,a[0],a[1],1,a[3]);
+     if(calls===3)throw Object.assign(new Error('controlled subsequent write rejection'),{code:'ENOSPC'});
    }
    return originalWrite.apply(this,a);
  });
- const prefix=Buffer.from(o.staged.play.split('\n').slice(0,3).join('\n')+'\n');
+ const prefix=Buffer.from(o.staged.play.split('\n').slice(0,2).join('\n')+'\n');
  const expected=Buffer.concat([prefix,Buffer.from(o.staged.play).subarray(prefix.length,prefix.length+1)]);
  try{
    await assert.rejects(stageB50PeriodDisk(args),e=>{
      assert.equal(e.cause?.code,'ENOSPC');assert.equal(e.outputCloseCause?.code,'EIO');
-     assert.deepEqual(e.outputProgress,{attemptedGroups:3,completedGroups:2,completedBytes:prefix.length,closeAttempted:true,closeCompleted:false,publicationAllowed:false});
+     assert.deepEqual(e.outputProgress,{attemptedGroups:2,completedGroups:1,completedBytes:prefix.length,closeAttempted:true,closeCompleted:false,publicationAllowed:false});
      assert.deepEqual(e.outputFault,{phase:'write',acknowledgedBytes:expected.length,incompleteGroupAcknowledgedBytes:1,writeFailed:true,closeFailed:true,writeErrorCode:'ENOSPC',closeErrorCode:'EIO',durableBytesVerified:false});
      assert.equal(e.outputSourceObservation,null);assert.equal(e.sourceObservation.reachedSerialization,true);return true;
    });
  }finally{t.mock.restoreAll()}
- assert.equal(calls,4);assert.equal(closeCalls,1);
+ assert.equal(calls,3);assert.equal(closeCalls,1);
  assert.deepEqual(await readFile(path.join(directory,'stage','play.cgi')),expected);
  assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
  await assert.rejects(stat(path.join(directory,'stage','log0.cgi')),{code:'ENOENT'});
