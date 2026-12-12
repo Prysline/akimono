@@ -187,6 +187,25 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
   assert.deepEqual(platform.readLiveSchedule(admin,a),after);
  }finally{await writeFile(cSlot,savedC)}
  assert.deepEqual(await bytesC(),committedC);
+ // Reopen C only after the prior activation-first case has finished and
+ // its test-owned bytes are restored. Observe a separate registration-first
+ // fault on A without probing A's schedule or submitting its source time.
+ await handles.at(-2).close();handles.push(await platform.serveStreet(admin,c));
+ assert.deepEqual(await platform.reconcileShop(fresh.token,c),rC);
+ const savedA=await readFile(slot),bindingBefore=platform.selectStreet(fresh.token,a);
+ try{
+  await writeFile(slot,'{');const damagedA=await bytes();
+  await assert.rejects(platform.reconcileShop(fresh.token,a),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+  const status=platform.listStreetRuntimeStatus(admin);
+  assert.deepEqual(status.find(row=>row.operatingStreetId==='street-a'),{...a,state:'active',lifecycleRevision:1,runtimeState:'recovery-required',sourceTimeAvailable:false});
+  assert.equal(status.find(row=>row.operatingStreetId==='street-c').runtimeState,'serving');
+  await assert.rejects(platform.registerShop(fresh.token,a,registration,{ip:'127.0.0.1',userAgent:'controlled E supervisor',mobile:false}),{code:'ACCOUNT_RECOVERY_REQUIRED'});
+  assert.deepEqual(platform.selectStreet(fresh.token,a),bindingBefore);
+  assert.deepEqual(await bytes(),damagedA);assert.deepEqual(await bytesC(),committedC);
+  assert.deepEqual(await platform.reconcileShop(fresh.token,c),rC);
+  assert.deepEqual(platform.readLiveSchedule(admin,c),afterC);
+ }finally{await writeFile(slot,savedA)}
+ assert.deepEqual(await bytes(),committedA);
  await handles.at(-1).close();await handles.at(-2).close();
  t.diagnostic(JSON.stringify({before,after,other,results,beforeC,afterC,httpCommit}));
 });
