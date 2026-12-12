@@ -1,0 +1,107 @@
+{
+  "candidate": "B94 observed postal read bridge",
+  "base": "7b0d17832cfaecaa005586a8837bb925c8bbfe0a",
+  "committable": false,
+  "scope": "Server-private B59 read-only projection of unread/sent/compose/confirm from E bounded observation, D authenticated common box point, trusted owner and directory evidence. No inbox/send/delete, no CAS or publication, no linearizable snapshot or native route. D physical reader and signed publisher used with controlled anchor, owner and directory fixture callbacks in isolated CI; no claim of production signed directory read binding.",
+  "files": [
+    {
+      "path": "modern/src/b-observed-postal-read.mjs",
+      "sha": "54330ee180cd38b9803ad2c0947799dbf4064b0b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b94-observed-postal-read.test.mjs",
+      "sha": "b204d9158d38e450c9facc4ba602bed0cf4057f2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/support/b94-observed-postal-integration.mjs",
+      "sha": "ed0ce49431a4673ca85eb7ca9d239847b64017d8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-postal-scope.mjs",
+      "sha": "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-letter-box.mjs",
+      "sha": "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-postal-views.mjs",
+      "sha": "8fd9dd30d06a35639bdad2e610e315b438b119a0",
+      "mode": "100644"
+    }
+  ],
+  "overlay": {
+    "D": {
+      "head": "a4114eb31cecfff2232d3ae030a9b2bce049ef59",
+      "tree": "04b5a69751fbb5fed742e78a1165d23c661a6b8a",
+      "files": [
+        {
+          "path": "modern/src/b-account-postal-scope.mjs",
+          "sha": "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/original-r4-letter-box.mjs",
+          "sha": "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/original-r4-postal-views.mjs",
+          "sha": "8fd9dd30d06a35639bdad2e610e315b438b119a0",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/platform/source-street-identity.mjs",
+          "sha": "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/r4-common-box-publisher.mjs",
+          "sha": "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/r4-identity-bound-common-box.mjs",
+          "sha": "e3a36b24cfa57ffb46e2997aa1c138f14b00ad39",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/r4-physical-postal-directory.mjs",
+          "sha": "08494291d9e07a030e3cfff4adc726d9e6ae07dc",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/tests/original-perl/pinned-login.cgi",
+          "sha": "1e5963c52a4ca82d75922b5a1ca3b3db14fef436",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/tests/original-perl/pinned-plug-letter.cgi",
+          "sha": "53c33a03bfa8023b259ddb822d6ae238c6e1fee4",
+          "mode": "100644"
+        }
+      ]
+    },
+    "E": {
+      "head": "e4a65eea080eaae9243ab476badf90186dc61847",
+      "tree": "31355bb05d23ab1832ff0f6c69f082c940b02644",
+      "files": [
+        {
+          "path": "modern/src/platform/source-street-identity.mjs",
+          "sha": "ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30",
+          "mode": "100644"
+        },
+        {
+          "path": "modern/src/platform/common-namespace-observation.mjs",
+          "sha": "4bba4987e11887a7e31c11fb2b57795ccac4c632",
+          "mode": "100644"
+        }
+      ]
+    }
+  }
+}
