@@ -1548,13 +1548,17 @@ jobs:
           test "$(git hash-object modern/docs/b-integration-candidates/b89-period-data-write-output-closure.json)" = "2646bcb0ca27d32e96e3323544671b318550ef6a"
           test "$(git hash-object modern/tests/b90-period-data-write-os-output.test.mjs)" = "29fea39dad680306a90241e05bdc6afa12109398"
           test -c /dev/full
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/src/b-period-data-read-identity.mjs)" = "13cd0689dc25877e94aa8dc327bde83f9af3cd0b"
+          test "$(git hash-object modern/tests/b91-period-data-read-identity.test.mjs)" = "938f98b4a010c2b3814cdbe6fb2d4f27fcdcf7c2"
+          test "$(git hash-object modern/docs/b-integration-candidates/b91-period-data-read-identity-closure.json)" = "0a7102335ee8286305e5ddbcb59825376bbab376"
       - name: Original B50 physical order and source differential
         working-directory: modern
         run: |
           set -euo pipefail
           prove tests/original-perl/original-r4-b50-period-disk.t
-          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/b90-period-data-write-os-output.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
-          for summary in '# tests 49' '# pass 49' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/b90-period-data-write-os-output.test.mjs tests/b91-period-data-read-identity.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/d200.tap"
+          for summary in '# tests 56' '# pass 56' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d200.tap")" = 1
           done
 

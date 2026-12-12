@@ -4,6 +4,7 @@
  */
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
+import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
 import {parseTownLine,serializeTownLine} from './original-r4-town-files.mjs';
 import {parseWorldWholesaleLine} from './world-wholesale-codec.mjs';
 import {readFile,writeFile,mkdir,lstat,realpath} from 'node:fs/promises';
@@ -178,4 +179,17 @@ export async function readPeriodPlay({reviewed,townReview,directory}){
   const root=await rootFor(directory);await noMarker(root);
   const p=path.join(root,'play.cgi');if(!(await lstat(p)).isFile())fail('regular live play required');
   return parsePeriodPlay({reviewed,townReview,bytes:new TextDecoder('utf-8',{fatal:true}).decode(await readFile(p))});
+}
+
+/** B91 observation of the same strict, actual live read. Never repairs
+ * the header, authorizes identity/allocation or exports the password index.
+ * No permissive original parser is installed alongside the strict reader.
+ */
+export async function readPeriodPlayWithIdentity({identityReview,...args}){
+  const world=await readPeriodPlay(args);
+  const observedRows=world.shops.map(s=>({
+    id:s.id,name:s.name,status:s.status,point:calculateSourceShopPoint(s),
+  }));
+  const identity=projectDataReadIdentity({review:identityReview,headerNextId:world.nextid,observedRows});
+  return {world,identity};
 }

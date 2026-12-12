@@ -4,7 +4,7 @@
 import {projectOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
 import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
 import {projectR4DragonBalance} from './original-r4-dragon-balance.mjs';
-import {readPeriodPlay,stagePeriodPlay} from './original-r4-period-play-file.mjs';
+import {readPeriodPlay,readPeriodPlayWithIdentity,stagePeriodPlay} from './original-r4-period-play-file.mjs';
 import {parseGuildDefinition,parseGuildEventLedgers,stageGuildFiles,stageStablePeriodGuildDefinition} from './original-r4-guild-files.mjs';
 import {applyGuildPeriod} from './original-r4-guild-ledger-file.mjs';
 import {appendR4CloseShopArchiveSandbox} from './original-r4-close-shop-archive-file.mjs';
@@ -49,7 +49,13 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext,d
     context[k]=logContext[k];
   }
   const args={directory:root,reviewed:reviews.play,townReview:reviews.town};
-  const initial=await readPeriodPlay(args);
+  const admission=Object.hasOwn(reviews,'dataReadIdentity')?
+    await readPeriodPlayWithIdentity({...args,identityReview:reviews.dataReadIdentity}):null;
+  const initial=admission?admission.world:await readPeriodPlay(args);
+  // The original reader raises nextid and overwrites duplicate maps. Keep
+  // that observation separate from modern admission; never silently repair
+  // a header or accept an ambiguous identity before external side effects.
+  if(admission&&(admission.identity.ambiguous||admission.identity.nextId!==initial.nextid))fail('DataRead identity requires explicit recovery');
   if(initial.shops.length!==1||!Array.isArray(periods)||![1,2].includes(periods.length))fail('one active shop and one/two explicit B50 periods required');
   for(const [i,p] of periods.entries())if(p.nowSeconds!==initial.lasttime+(i+1)*129600||typeof p.payoutText!=='string')fail('explicit 36h fixture time and payout required');
   const defs=parseGuildDefinition(await regular(path.join(root,'guild.cgi')));
@@ -118,7 +124,7 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext,d
   const log=await renewPeriodLogDisk({reviewed:reviews.log,directory:root,rows:logRows,nowSeconds:now});
   const receipt=Object.fromEntries(await Promise.all(expectedFiles.map(async n=>[n,await digest(path.join(stage,n))])));
   await writeFile(ready,JSON.stringify(receipt)+'\n',{flag:'wx'});
-  return {steps,guild,backup,play,log,world,committable:false,worldStateWritten:false};
+  return {steps,guild,backup,play,log,world,...(admission?{initialIdentity:admission.identity}:{}),committable:false,worldStateWritten:false};
 }
 export async function commitB50PeriodDisk({directory,reviewed,recover=false}){
   const root=await rootFor(directory),attempt=path.join(root,'period-attempt'),marker=path.join(root,'commit.cgi'),ready=path.join(root,'period-ready'),stage=await realDir(path.join(root,'stage'));

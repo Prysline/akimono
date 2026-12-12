@@ -51,7 +51,8 @@ const probe=name=>JSON.parse(execFileSync('perl',[name],{
 }));
 
 
-import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay,readPeriodPlay} from '../src/original-r4-period-play-file.mjs';
+import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay,readPeriodPlay,readPeriodPlayWithIdentity} from '../src/original-r4-period-play-file.mjs';
+import {reviewDataReadIdentity} from '../src/b-period-data-read-identity.mjs';
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {reviewGuildFiles,parseGuildEventLedgers,parseGuildLedgers,parseGuildDefinition} from '../src/original-r4-guild-files.mjs';
 import {reviewBackupDisk,stageReviewedDataWriteDisk} from '../src/original-r4-backup-disk.mjs';
@@ -499,7 +500,9 @@ test('D206 controlled close-only rejection after real writes retains full stage 
      assert.equal(e.outputSourceObservation,null);assert.equal(e.sourceObservation.reachedSerialization,true);return true;
    });
  }finally{t.mock.restoreAll()}
- assert.equal(calls,14);assert.equal(closeCalls,1);
+ // Original PRINT of an empty user segment is a group, not a write syscall.
+ assert.equal(o.staged.play.split('\n')[7].split(':')[6],'');
+ assert.equal(calls,13);assert.equal(closeCalls,1);
  const actual=await readFile(path.join(directory,'stage','play.cgi'));
  assert.equal(actual.length,acknowledged);equalPlay(actual.toString('utf8'),o.staged.play);
  assert.equal(await readFile(path.join(directory,'play.cgi'),'utf8'),o.initialPlay);
@@ -507,4 +510,46 @@ test('D206 controlled close-only rejection after real writes retains full stage 
  await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
  await assert.rejects(commitB50PeriodDisk({directory,reviewed:reviews.external}),/incomplete stage/);
  await assert.rejects(stageB50PeriodDisk(args),/prior attempt/);
+}));
+
+const b91Review=reviewDataReadIdentity(sources.readSource);
+for(const first of [true,false])test('D207 B91 actual B50 live identity observation and original DataRead reload '+(first?'active':'closed'),()=>fixture(first,async ctx=>{
+ const {args,directory,o}=ctx;
+ args.reviews={...args.reviews,dataReadIdentity:b91Review};
+ const got=await assertStages(ctx);
+ const identity=got.initialIdentity;
+ assert.equal(identity.ambiguous,false);assert.equal(identity.nextId,o.initialWorld.nextid);
+ assert.equal(identity.userCount,1);assert.equal(identity.rows[0].id,o.initialWorld.shops[0].id);
+ assert.equal(identity.identityAuthorized,false);assert.equal(identity.allocationAuthorized,false);
+ assert.equal(identity.credentialIndexProduced,false);assert.equal(identity.committable,false);
+ await commitB50PeriodDisk({directory,reviewed:reviews.external});
+ const actual=await readPeriodPlayWithIdentity({directory,reviewed:reviews.play,townReview:reviews.town,identityReview:b91Review});
+ assert.deepEqual(actual.world,wire(o.finalPlay));
+ const expected=o.reloaded.shops.map(s=>({id:Number(s.id),name:s.name,status:Number(s.status),point:Number(s.point)}));
+ assert.deepEqual(actual.identity.rows,expected);
+ assert.equal(actual.identity.nextId,o.reloaded.nextid);
+ assert.equal(actual.identity.userCount,expected.length);
+ assert.deepEqual(actual.identity.idToIndex,Object.fromEntries(expected.map((s,i)=>[s.id,i])));
+ assert.deepEqual(actual.identity.nameToIndex,Object.fromEntries(expected.map((s,i)=>[s.name,i])));
+ assert.equal(actual.identity.credentialIndexProduced,false);
+ assert.equal(actual.identity.committable,false);
+}));
+test('D207 B91 stale header observed without allocation; B50 admission refuses before any period effects',()=>fixture(true,async({args,directory,o})=>{
+ const p=path.join(directory,'play.cgi'),world=wire(o.initialPlay);
+ world.nextid=world.shops[0].id;
+ const stale=serialize(world);await writeFile(p,stale);
+ const actual=await readPeriodPlayWithIdentity({directory,reviewed:reviews.play,townReview:reviews.town,identityReview:b91Review});
+ assert.equal(actual.world.nextid,world.nextid);
+ assert.equal(actual.identity.nextId,world.nextid+1);
+ assert.equal(actual.identity.allocationAuthorized,false);
+ assert.equal(await readFile(p,'utf8'),stale);
+ for(const review of [b91Review,{}]){
+   await assert.rejects(stageB50PeriodDisk({...args,reviews:{...args.reviews,dataReadIdentity:review}}),/DataRead identity/);
+   assert.equal(await readFile(p,'utf8'),stale);
+   assert.deepEqual(await readdir(path.join(directory,'stage')),[]);
+   assert.deepEqual(await readdir(path.join(directory,'common')),['guild_a.pl']);
+   assert.equal(Math.floor((await stat(path.join(directory,'lasttime.cgi'))).mtimeMs/1000),o.initialWorld.lasttime);
+   await assert.rejects(stat(path.join(directory,'period-attempt')),{code:'ENOENT'});
+   await assert.rejects(stat(path.join(directory,'period-ready')),{code:'ENOENT'});
+ }
 }));
