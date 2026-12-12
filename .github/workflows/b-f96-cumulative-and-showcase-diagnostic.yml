@@ -1,0 +1,90 @@
+name: B exact F96 cumulative and historical showcase diagnostic
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-f96-cumulative-and-showcase-diagnostic.yml'
+      - 'modern/docs/b-integration-candidates/f96-cumulative-read.patch'
+      - 'modern/docs/b-integration-candidates/b07-showcase-refusal-diagnostic.patch'
+permissions:
+  contents: read
+jobs:
+  f96-cumulative:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: bffadc45aacea4e9808e3a009986bc06a6a99f1e
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F96 with independent cumulative test only
+        working-directory: target
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "bffadc45aacea4e9808e3a009986bc06a6a99f1e"
+          test "$(git rev-parse 'HEAD^{tree}')" = "e96f0576924cef30a2aec1e5edf71ce916426d44"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          candidate=../b/modern/docs/b-integration-candidates/f96-cumulative-read.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/r4-account-local-process.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/r4-account-local-process.test.mjs"
+          git write-tree
+          cd modern
+          node --test tests/r4-account-local-process.test.mjs
+  b07-showcase-diagnostic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: 43a94ed8b48990aa2b52aa67a4f2ba9aee34981c
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Original B07 genuine kill-tue with rejection diagnostics only
+        working-directory: target
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "43a94ed8b48990aa2b52aa67a4f2ba9aee34981c"
+          test "$(git rev-parse 'HEAD^{tree}')" = "51571f15e4e1776e0167c29d18413c27f71c6a78"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/r4-normal-commerce-high-point-http.test.mjs)" = "43eb0b70be7fb0cbcf734c191c5da9f697a45942"
+          test "$(git hash-object modern/tests/support/p3-genuine-v2-player.mjs)" = "a7c20398b3ee93bd3747ec09b928b4bd1610f6d5"
+          candidate=../b/modern/docs/b-integration-candidates/b07-showcase-refusal-diagnostic.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/r4-normal-commerce-high-point-http.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/r4-normal-commerce-high-point-http.test.mjs"
+          git write-tree
+          cd modern
+          node --test --test-name-pattern='R4 genuine #65/2 kill-tue' tests/r4-normal-commerce-high-point-http.test.mjs | tee "$RUNNER_TEMP/b07-kill-tue.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/b07-kill-tue.log"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/b07-kill-tue.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/b07-kill-tue.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/b07-kill-tue.log"

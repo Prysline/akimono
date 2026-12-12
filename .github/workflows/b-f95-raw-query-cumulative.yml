@@ -1,0 +1,76 @@
+name: B exact F95 raw query and cumulative external world
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-f95-raw-query-cumulative.yml'
+      - 'modern/docs/b-integration-candidates/f95-raw-query-cumulative.patch'
+permissions:
+  contents: read
+jobs:
+  exact-f95:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: dde46b9ec9f84b487d359c2e731b5fb2e6f18dbb
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin base and apply test-only candidate
+        working-directory: target
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "dde46b9ec9f84b487d359c2e731b5fb2e6f18dbb"
+          test "$(git rev-parse 'HEAD^{tree}')" = "c669f1743b1af4dd894ba61100c4a5d42ca63b4d"
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          candidate=../b/modern/docs/b-integration-candidates/f95-raw-query-cumulative.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/r4-account-local-process.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/r4-account-local-process.test.mjs"
+          git diff --cached --stat
+          git write-tree
+          git hash-object modern/src/r4-account-http.mjs modern/src/r4-account-world-publisher.mjs modern/src/standard-street-module.mjs
+          git hash-object modern/tests/original-perl/pinned-lord-public.cgi modern/tests/original-perl/pinned-army.cgi custom/inc-palace.cgi _config.cgi
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+      - name: Retain all native HTTP tests including raw rejection and cumulative restart
+        working-directory: target/modern
+        run: node --test tests/r4-account-local-process.test.mjs
+      - name: Source and strict client closure
+        working-directory: target/modern
+        run: |
+          node --test tests/r4-source-two-shop-play.test.mjs tests/r4-registration-state.test.mjs tests/r4-lifecycle-header.test.mjs tests/r4-registration-file-order.test.mjs tests/r4-palace-multishop-source.test.mjs tests/r4-street-shop-list-source.test.mjs tests/r4-lord-views-source.test.mjs
+          node --test tests/r4-normal-commerce-wholesale-market.test.mjs tests/f76-account-wholesale-http.test.mjs tests/f80-account-street-lists-client.test.mjs tests/f89-account-market-survey-client.test.mjs tests/f92-account-news-client.test.mjs tests/f94-account-lord-client.test.mjs tests/r4-normal-commerce-owner-warehouse.test.mjs tests/r4-normal-commerce-street-news.test.mjs tests/r4-normal-commerce-news-query.test.mjs
+          node --test --test-name-pattern='F70 controlled|D115 controlled' tests/r4-account-registration-publication.test.mjs
+          node --test --test-name-pattern='D117 controlled' tests/r4-p3-pre-event-overlay.test.mjs
+      - name: Native Chromium three variants and career
+        working-directory: target
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/b-f95-pw"
+          npm install --prefix "$RUNNER_TEMP/b-f95-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/b-f95-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp modern/tests/browser/f66-native-account-browser.mjs "$RUNNER_TEMP/b-f95-pw/account.mjs"
+          node "$RUNNER_TEMP/b-f95-pw/account.mjs"
+          F69_USE_RESULT=1 F67_OWNER_INFORMATION=1 node "$RUNNER_TEMP/b-f95-pw/account.mjs"
+          F77_PUBLIC_MARKET=1 node "$RUNNER_TEMP/b-f95-pw/account.mjs"
+          F81_PLAYWRIGHT_MODULE="$RUNNER_TEMP/b-f95-pw/node_modules/playwright/index.mjs" node --test --test-name-pattern='F81 controlled' modern/tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/b-f95-career.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/b-f95-career.log"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/b-f95-career.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/b-f95-career.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/b-f95-career.log"

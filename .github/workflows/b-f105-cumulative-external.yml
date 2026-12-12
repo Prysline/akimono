@@ -1,0 +1,55 @@
+name: B exact F105 cumulative external views and rankings
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-f105-cumulative-external.yml'
+      - 'modern/docs/b-integration-candidates/f105-cumulative-external-read.patch'
+permissions:
+  contents: read
+jobs:
+  f105-cumulative:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: 6ce0184023ec89d43d4a740d3d83a6948d729094
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate and independent test-only overlay
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "6ce0184023ec89d43d4a740d3d83a6948d729094"
+          test "$(git rev-parse 'HEAD^{tree}')" = "741c2e1484adb3db75613c257124393940e40f9a"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/r4-account-local-process.test.mjs)" = "3dab909fa54a13c39beb9efdfe11382b2a440f07"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-ranking-3.cgi)" = "1803e4a17be304c20fd0776b13b79c36d489a1fc"
+          test "$(git hash-object modern/tests/r4-normal-commerce-news-ranking.test.mjs)" = "9dfa8ef5ee33acdc28dc780bba65987ea11f3c80"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          candidate=../b/modern/docs/b-integration-candidates/f105-cumulative-external-read.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/r4-account-local-process.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/r4-account-local-process.test.mjs"
+          git write-tree
+      - name: Cumulative native HTTP, source clock and restart
+        working-directory: target/modern
+        run: node --test tests/r4-account-local-process.test.mjs
+      - name: Original awards and ranking client and source contracts
+        working-directory: target/modern
+        run: node --test tests/r4-normal-commerce-news-awards.test.mjs tests/f98-account-news-awards-client.test.mjs tests/r4-normal-commerce-news-ranking.test.mjs tests/f103-account-news-ranking-client.test.mjs

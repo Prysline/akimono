@@ -1,0 +1,24 @@
+diff --git a/modern/src/b-account-palace-read.mjs b/modern/src/b-account-palace-read.mjs
+--- a/modern/src/b-account-palace-read.mjs
++++ b/modern/src/b-account-palace-read.mjs
+@@ -11,7 +11,7 @@
+    configSource:sources.palaceConfig,readSource:sources.read});
+  const townReview=reviewTownFiles({custom:sources.custom,read:sources.read,write:sources.write});
+  const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,
+-   detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++   detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
+  const token=Object.freeze({committable:false});
+  reviews.set(token,{palace,townReview,play});return token;
+ }
+diff --git a/modern/src/b-account-lord-read.mjs b/modern/src/b-account-lord-read.mjs
+--- a/modern/src/b-account-lord-read.mjs
++++ b/modern/src/b-account-lord-read.mjs
+@@ -9,7 +9,7 @@
+  const lord=reviewLordViews(sources);
+  const townReview=reviewTownFiles({custom:sources.custom,read:sources.func,write:sources.write});
+  const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.func,detailSource:sources.detail,configSource:sources.config},
+-   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
+  const token=Object.freeze({committable:false});reviews.set(token,{lord,townReview,play});return token;
+ }
+ export function projectAccountLord({review,world,actor=null,guest=false}){

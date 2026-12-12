@@ -1,0 +1,134 @@
+{
+  "candidate": "B77 original slime main info/rd post-dispatch read",
+  "base": "70a79fc2e0e9828ac31d84119b1dfa7cc6851a67",
+  "committable": false,
+  "source": "katelynn620/akimono-core@738d71a2985fd088f2ca90f25145706392ee2365",
+  "scope": "D/E trusted same-request dispatch completion, committed scope and exact postclock, one original dispatch, no IO/session/publication authority; internal source text not trusted HTML",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-news.mjs",
+      "sha": "3909efbfa1442f1d2a51e4254c0c8105ee26b1b5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-public-view.mjs",
+      "sha": "8c2d7f84b17ec3b46ef5715909ca82f126ae4707",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-news-probe.pl",
+      "sha": "cf25390fcc6de5ae8c799c0d71896cc7ea43e2d6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-public-view-probe.pl",
+      "sha": "30bda499335d210187cc91d83d4245606cbbe358",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-info.cgi",
+      "sha": "5c63865d741f4118659f42590a59ffcc76b9bdec",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-rd.cgi",
+      "sha": "9694f6c4d704382c56f66e3e9ecb09fc44a3c119",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadc.cgi",
+      "sha": "f363bcdab6022581976b6b99dd5e095b51f5f238",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit1.cgi",
+      "sha": "e1b7319efb20ff56b5a2a04783906ca3b649bf2e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit2.cgi",
+      "sha": "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime.cgi",
+      "sha": "2eccc7ccc5bc493596b51542509c0244795abdd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime-l.cgi",
+      "sha": "a1f615108e614196255097c03aff13ea0f09081f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-street-shop-page.cgi",
+      "sha": "aa8b04dcec124276cb5b4eeeba650137b4449779",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-dispatch-source.test.mjs",
+      "sha": "665a4dca487436d7d670fae46caee0459c1a5ba5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-news-source.test.mjs",
+      "sha": "4c2a58d08d24ce1b107cf8f0926bda02b71da59a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-public-view-source.test.mjs",
+      "sha": "60ed12793a2b548749872243b812c8461a9fdb95",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-main-view-scope.mjs",
+      "mode": "100644",
+      "sha": "ac9d861dccf85c0bf3a9fae441ce6f9ffdd16692"
+    },
+    {
+      "path": "modern/tests/b77-dragon-main-view-scope.test.mjs",
+      "mode": "100644",
+      "sha": "7d81ef18f1e5d26487db5644a522f911d909568b"
+    }
+  ]
+}

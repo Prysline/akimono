@@ -1,0 +1,95 @@
+diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
+--- a/modern/tests/r4-account-local-process.test.mjs
++++ b/modern/tests/r4-account-local-process.test.mjs
+@@ -1018,4 +1018,91 @@
+  for(const response of [owner,visitor,topic])for(const row of response.json.news.rows)assert.ok(!Object.hasOwn(row,'wire')&&!Object.hasOwn(row,'id'));
+  for(const key of ['ownerCredentials','careerProof','passwordHash','remoteaddr','ownerDirectory'])assert.ok(!JSON.stringify(visitor.json).includes('"'+key+'"'),key);
+  assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,v.revision);
+ });
++
++test('B18 cumulative: D126 native newspaper, street, survey, awards, palace and lord share committed state and restart',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b18-external-'));
++ const children=[];const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
++ t.after(async()=>{for(const child of children)await child.stop();await rm(directory,{recursive:true,force:true});});
++ const first=start(),origin=await first.ready,c=client(origin),guest=client(origin),a='/api/account';
++ const ownerRoutes=['/street-lists','/street-lists?tp=0','/market-survey','/palace','/lord','/news-awards','/news','/news/topic'];
++ const guestRoutes=['/street-lists/public','/market-survey/public','/lord/public','/news-awards/public','/news/public'];
++ const read=async(client,routes,revision)=>{
++   const results=await Promise.all(routes.map(route=>client.call(a+route)));
++   for(const [i,r] of results.entries()){assert.equal(r.status,200,routes[i]);assert.equal(r.json.revision,revision,routes[i]);}
++   return results.map(r=>r.json);
++ };
++ const empty=await read(guest,guestRoutes,1);
++ assert.deepEqual(empty[1].survey.rows,[]);assert.equal(empty[2].leader.kind,'npc');assert.deepEqual(empty[3].awards.rows,[]);assert.deepEqual(empty[4].news.rows,[]);assert.ok(empty[4].news.emptyRow);
++ for(const route of ownerRoutes)assert.equal((await guest.call(a+route)).status,401,route);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const prior=(await c.call(a+'/commerce')).json;
++ assert.equal((await c.call(a+'/showcase',{expectedRevision:prior.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
++ const revision=(await c.call(a+'/status')).json.revision;
++ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
++ const check=async(owner,visitor,rev,baseOrigin)=>{
++   const before=await bytes();
++   const slot=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(slot.world);
++   assert.equal(world.revision,rev);
++   const disk=world.period.disk;
++   assert.equal(disk.source,'r4-independent-source-disk.v1');
++   assert.deepEqual(Object.keys(disk.live).sort(),['guild.cgi','guildbal.cgi','lasttime.cgi','log0.cgi','log1.cgi','log2.cgi','play.cgi']);
++   // The actual signed independent world still has no mutable DTtown mission,
++   // common board, army, dragon, mail or housing authority. Do not fabricate one.
++   assert.equal(disk.live['play.cgi'].bytes.split('\n')[4],'');
++   assert.equal(disk.live['guildbal.cgi'].bytes,'');
++   const o=await read(owner,ownerRoutes,rev),g=await read(visitor,guestRoutes,rev);
++   assert.equal(o[1].guest,false);assert.equal(g[0].guest,true);
++   assert.equal(o[0].products.rows[0].itemId,79);assert.equal(o[1].products.rows[0].itemId,79);
++   assert.equal(g[0].products.rows[0].sourceBuyIntent,null);
++   assert.equal(o[2].survey.rows[0].itemId,79);assert.deepEqual(g[1].survey.rows,o[2].survey.rows);
++   assert.equal(o[3].submissionAvailable,false);assert.equal(o[4].officeAvailable,false);
++   assert.equal((await owner.call(a+'/palace',{expectedRevision:rev})).status,404);
++   assert.equal((await owner.call(a+'/lord',{expectedRevision:rev})).status,404);
++   assert.deepEqual(g[2],{...o[4],guest:true});
++   assert.equal(o[5].guest,false);assert.equal(g[3].guest,true);
++   assert.deepEqual(o[5].awards,g[3].awards);
++   assert.deepEqual(g[3].awards.rows.map(row=>row.key),['most-wins','top-tax','richest','poorest','highest-maintenance','most-garbage','most-popular','least-popular']);
++   for(const row of g[3].awards.rows){
++     assert.equal(row.shopId,world.shops[0].id);assert.equal(row.shopName,'source shop');
++     assert.equal(row.ownerName,'owner');assert.equal(row.icon,'3');
++   }
++   assert.equal(g[3].awards.rows[2].value,g[3].awards.rows[3].value);
++   assert.equal((await visitor.call(a+'/news-awards/public',{})).status,404);
++   assert.equal((await owner.call(a+'/news-awards',{})).status,404);
++   for(const q of ['ownerId=100','page=0','mobile=1'])assert.equal((await rawGet(baseOrigin,a+'/news-awards/public?'+q)).status,404,q);
++   const privateRows=o[6].news.rows.filter(row=>row.private);
++   assert.ok(privateRows.some(row=>row.message.includes('禮物卷')&&row.message.includes('陳列')));
++   assert.ok(g[4].news.rows.every(row=>!row.private));
++   assert.ok(!g[4].news.rows.some(row=>privateRows.some(p=>p.message===row.message)));
++   assert.equal(o[7].news.topic,true);assert.equal(o[7].news.pageRows,10);assert.equal(o[7].news.search,null);
++   const match=await owner.call(a+'/news?keyword='+encodeURIComponent('禮物卷')+'&page=999');
++   assert.equal(match.status,200);assert.equal(match.json.revision,rev);assert.equal(match.json.news.page,0);
++   assert.ok(match.json.news.rows.some(row=>row.private&&row.message.includes('陳列')));
++   const guestMatch=await visitor.call(a+'/news/public?keyword='+encodeURIComponent('禮物卷'));
++   assert.equal(guestMatch.status,200);assert.equal(guestMatch.json.revision,rev);
++   assert.ok(guestMatch.json.news.rows.every(row=>!row.private));
++   assert.ok(!guestMatch.json.news.rows.some(row=>privateRows.some(p=>p.message===row.message)));
++   assert.equal((await owner.call(a+'/news/topic?page=0')).status,404);
++   assert.equal((await visitor.call(a+'/news/public',{})).status,404);
++   for(const q of ['keyword=%','keyword=%00','keyword=a&keyword=b','ownerId=100','page=01'])assert.equal((await rawGet(baseOrigin,a+'/news/public?'+q)).status,404,q);
++   for(const route of guestRoutes)assert.equal((await owner.call(a+route)).status,401,route);
++   for(const route of ['/street-lists/public','/market-survey/public','/news-awards/public','/news/public']){
++     const target=a+route+'?',raw=await rawGet(baseOrigin,target);
++     assert.equal(raw.status,404,target);assert.deepEqual(raw.json,{ok:false,code:'NOT_FOUND'});
++   }
++   assert.deepEqual(await bytes(),before);assert.equal((await owner.call(a+'/status')).json.revision,rev);
++ };
++
++ await check(c,guest,revision,origin);
++ const oldCookie=c.getCookie();await first.stop();
++ const second=start(),nextOrigin=await second.ready;
++ const next=client(nextOrigin),visitor=client(nextOrigin);
++ assert.equal((await next.call(a+'/status')).json.revision,revision);
++ next.setCookie(oldCookie);assert.equal((await next.call(a+'/lord')).status,401);
++ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const nextRevision=(await next.call(a+'/status')).json.revision;
++ assert.equal(nextRevision,revision+1);
++ await check(next,visitor,nextRevision,nextOrigin);
++});

@@ -1,0 +1,41 @@
+{
+  "candidate": "B86 original DataWrite post-SortDT row mutation",
+  "base": "5e4796a960d8df1d0f2aa3aaf7f513bcbb190534",
+  "committable": false,
+  "scope": "Pure observed sorted row mutations only. Actual frozen DataWrite, SortDT, GetDTPoint, AutoVar and OpenAndCheck isolated stage differential. Explicit trusted source NOW_TIME/MAX_MONEY, no new policy or codec; preserve existing safe limits.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/lock.cgi",
+      "sha": "84382170f1b7f70348c4e2a91bf30b1d1043b964",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-detail.cgi",
+      "sha": "9a83d26fb29edee4032958f1e6de837a250f3384",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-data-write-rows.mjs",
+      "sha": "99542f0110ad43a4a38f3c79b62e512d35b65a0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b86-period-data-write-rows.test.mjs",
+      "sha": "276314c64a410bd8f8714489bacb3dc58833e2e4",
+      "mode": "100644"
+    }
+  ],
+  "oracleCorrection": "B87: explicit Perl hashref (+{...}) and typed observation adapter; preserve source semantics and source module. Original B86 raw failure 48861497036/job150253326233 retained.",
+  "diagnostic": "B88: record frozen SortDT input fields, GetDTPoint result, ordered raw output and existing row/wire snapshots; retain all B87 assertions. B87 follow-up raw 48866055363/job150269527528 order disagreements remain unresolved; no expected-value change or runtime change.",
+  "sortOracleCorrection": "B88.1: rename outer lexical $b to $sourceBlock before string eval of frozen SortDT; avoids shadowing Perl sort's special package $b. B88 raw 48895374186/job150372381131 captured correct input/points but incorrect order; independent non-product Perl minimal reproducer confirmed lexical shadowing. Retain prior diagnostic and all original assertions; no runtime/source change."
+}

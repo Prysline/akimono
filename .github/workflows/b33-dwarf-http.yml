@@ -1,0 +1,51 @@
+name: B33 dwarf HTTP DTO exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b33-dwarf-http.yml'
+      - 'modern/src/b-account-dwarf-http.mjs'
+      - 'modern/tests/b33-account-dwarf-http.test.mjs'
+permissions:
+  contents: read
+jobs:
+  dto:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b58-dwarf-notice-effect-closure.json','utf8'));
+          if(m.files.length!==34)throw Error('34 pins required');
+          for(const f of [...m.files,
+            {path:'modern/src/b-account-dwarf-effect.mjs',sha:'1e120bf961f765bd3640a1f941ec6e5933c0ae46',mode:'100644'},
+            {path:'modern/tests/b32-account-dwarf-effect.test.mjs',sha:'eb7d7351e462c90f521eb87edb643199afa1e595',mode:'100644'}]){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: HTTP DTO and full-row source effect (controlled, no native HTTP)
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b32-account-dwarf-effect.test.mjs tests/b33-account-dwarf-http.test.mjs | tee "$RUNNER_TEMP/b33.tap"
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b33.tap")" = 1
+          done
