@@ -176,7 +176,7 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(listedWire.revision,4);assert.equal(listedWire.showcase.rows[0].itemId,79);assert.equal(listedWire.shop.prices[0],11000);
  assert.equal(listedWire.warehouse.rows.find(x=>x.itemId===79).count,5);
  assert.equal(await shelfLink.innerText(),'禮物卷');assert.equal(await shelfLink.locator('img').getAttribute('src'),'/assets/image/item-no-79.png');
- const row=shelf.locator('tr').nth(1);assert.equal(await row.locator('td').nth(2).innerText(),'11,000 G');assert.equal(await row.locator('td').nth(5).innerText(),'5');
+ const row=shelf.locator('tr').nth(1);assert.equal(await row.locator('td').nth(2).innerText(),'11,000 G');assert.equal(await row.locator('td').nth(5).innerText(),'5枚');
  await capture('owner-listed-shelf');const listedPosts=posts.length;
  // F191: the same source row must fit without horizontal scrolling at narrow widths.
  async function compactShelfGeometry(host){
@@ -230,8 +230,12 @@ test('F166 original home visual contract, real navigation and fail-closed login'
   await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="'+target+'"]').click();
   const depletedRow=host.locator('.account-compact-shelf-table tr').nth(1);await depletedRow.waitFor({state:'visible'});
   assert.equal(await depletedRow.locator('.account-shelf-item-link').count(),0);
-  assert.deepEqual(await depletedRow.locator('td').evaluateAll(xs=>[xs[3].textContent,xs[5].textContent,xs[6].textContent,xs[7].textContent]),['10,000 G','0','0','0']);
+  assert.deepEqual(await depletedRow.locator('td').evaluateAll(xs=>[xs[3].textContent,xs[5].textContent,xs[6].textContent,xs[7].textContent]),['10,000 G','0枚','0枚','0枚']);
   assert.equal(await depletedRow.getByRole('button',{name:'停止陳列',exact:true}).count(),1);
+  if(target==='account-shop-scene'){
+   assert.equal(await page.locator('#account-scene-empty').isVisible(),false,'known zero is not unknown stock');
+   assert.equal(await page.locator('#account-scene-items img').count(),0,'frozen DevelopImage suppresses zero stock');
+  }
   await compactShelfGeometry(host);await capture('depleted-'+target);
   assert.equal(await status(),7);assert.equal(posts.length,readPosts);
  }
@@ -240,5 +244,6 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  assert.equal(finalRemoved.status(),200);assert.equal((await finalRemoved.json()).revision,8);await idle();
  assert.equal(await status(),8);assert.deepEqual(posts.slice(3),['/api/account/showcase','/api/account/showcase','/api/account/showcase','/api/account/gift','/api/account/showcase']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
  console.log('F194_DEPLETED_SHELF '+JSON.stringify({sourceStock:0,standardPrice:10000,soldToday:0,soldYesterday:0,filteredWarehouseAbsent:true,allItemSource:true,bothHosts:true,desktopMobile:true,noDetail:true,actualRemoval:true,noExtraReadPost:true,formalPlayerAcceptance:false}));
+ console.log('F195_SOURCE_SHELF_SCALE_AND_SCENE '+JSON.stringify({positive:'5枚',depleted:['0枚','0枚','0枚'],bothHosts:true,knownZeroNotUnknown:true,noSoldOutSprite:true,desktopMobile:true,formalPlayerAcceptance:false}));
 
 });

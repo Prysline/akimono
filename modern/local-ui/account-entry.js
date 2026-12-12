@@ -240,9 +240,11 @@ function renderAccountScene(commerce){
  let unknownStock=false;
  for(const row of commerce.showcase?.rows??[]){
   if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79)continue;
-  // The older reviewed shelf DTO lacks stock. Use the same-revision
-  // validated owner warehouse row, never a locally inferred inventory.
-  const owned=commerce.warehouse?.rows?.find(r=>r.itemId===row.itemId);
+  // The compact shelf DTO lacks stock. A filtered warehouse row can be absent
+  // for a known zero-stock listing. Reuse the same-response owner projection,
+  // never infer stock from absence or from a blocked warehouse.
+  const warehouse=commerce.warehouse;
+  const owned=warehouse?.blocked===false?(warehouse.rows.find(r=>r.itemId===row.itemId)??warehouse.marketItems?.find(r=>r.itemId===row.itemId&&!r.storage)):undefined;
   const stock=Number.isSafeInteger(row.stock)?row.stock:owned?.count;
   if(!Number.isSafeInteger(stock)||stock<0){unknownStock=true;continue;}
   if(stock===0)continue;
@@ -1164,7 +1166,7 @@ function renderAccountShelves(parent,commerce,native=false){
      openAccountSceneDetail(commerce,r.itemId,{itemId:r.itemId,page:accountPage,focus:link});
     });name.replaceChildren(link);
    }
-   const count=field=>Number.isSafeInteger(stock?.[field])?String(stock[field]):'';
+   const count=field=>Number.isSafeInteger(stock?.[field])?String(stock[field])+(sourceItemDetails[r.itemId]?.[0]??''):'';
    const standard=Number.isSafeInteger(stock?.standardPrice)?moneyText(stock.standardPrice):'';
    const tax=r.tax===null?'':moneyText(r.tax)+(r.taxRate===null?'':'（稅率 '+r.taxRate+'%）');
    if(allowsCommerceMutation(commerce,'showcase'))actions.append(remove(r));
@@ -1203,7 +1205,7 @@ function renderAccountShelves(parent,commerce,native=false){
    nameCell.replaceChildren(d);
   }
   if(r.removeLink&&allowsCommerceMutation(commerce,'showcase'))actions.append(remove(r));
-  const values=[moneyText(r.price),moneyText(r.standardPrice),moneyText(r.tax)+'（稅率 '+r.taxRate+'%）',String(r.stock),String(r.soldToday),String(r.soldYesterday)];
+  const values=[moneyText(r.price),moneyText(r.standardPrice),moneyText(r.tax)+'（稅率 '+r.taxRate+'%）',...['stock','soldToday','soldYesterday'].map(field=>String(r[field])+(sourceItemDetails[r.itemId]?.[0]??''))];
   // Frozen inc-sc mobile uses per-cell source labels, not a desktop header.
   const labels=['售價:','標準:','稅額:','庫存:','本售:','昨售:'];
   return ['架'+(r.shelf+1),nameCell,...(mobile?values.map((v,i)=>labels[i]+v):values),actions];
