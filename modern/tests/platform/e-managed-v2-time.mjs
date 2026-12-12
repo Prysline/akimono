@@ -70,6 +70,18 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
  await assert.rejects(platform.submitStreetSourceTime(login.token,args),{code:'PLATFORM_ADMIN_REQUIRED'});
  await assert.rejects(platform.submitStreetSourceTime(admin,{...args,nowSeconds:123}),{code:'INVALID_STREET_TIME_REQUEST'});
  assert.deepEqual(await platform.submitStreetSourceTime(admin,args),{ok:false,code:'SOURCE_TURN_NOT_DUE'});
+ // The lease yields even when uncontended. Mutating a retained private
+ // request after dispatch must not replace either reviewed CAS value.
+ for(const key of ['expectedRevision','expectedGeneration']){
+  const stale={...args,[key]:args[key]+1};
+  const pending=platform.submitStreetSourceTime(admin,stale);
+  stale[key]=args[key];
+  assert.deepEqual(await pending,{ok:false,code:'REVISION_CONFLICT'});
+  const valid={...args};
+  const observed=platform.submitStreetSourceTime(admin,valid);
+  valid[key]++;
+  assert.deepEqual(await observed,{ok:false,code:'SOURCE_TURN_NOT_DUE'});
+ }
  assert.deepEqual(await bytes(),original);
  assert.deepEqual(platform.readLiveSchedule(admin,a),before);
  assert.deepEqual(await wire('POST',route,{data:argsC}),{status:200,body:{ok:false,code:'SOURCE_TURN_NOT_DUE'}});
@@ -97,7 +109,12 @@ test('E managed V2 lease submits actual D source time, isolates stopped street a
   assert.deepEqual(await wire('POST',route,{data:argsC}),{status:200,body:{ok:false,code:'PERSISTENCE_REJECTED'}});
   assert.deepEqual(await bytesC(),originalC);
   assert.deepEqual(platform.readLiveSchedule(admin,c),beforeC);
-  results=await Promise.all([platform.submitStreetSourceTime(admin,args),platform.submitStreetSourceTime(admin,args)]);
+  const queued={...args};
+  const first=platform.submitStreetSourceTime(admin,args),second=platform.submitStreetSourceTime(admin,queued);
+  // Retarget the second request to the anticipated next CAS tuple and peer
+  // after dispatch; its original same-street CAS must still reject.
+  queued.expectedRevision++;queued.expectedGeneration++;queued.operatingStreetId=c.operatingStreetId;
+  results=await Promise.all([first,second]);
   assert.deepEqual(await bytesC(),originalC);
  }finally{await chmod(cDir,0o700)}
  assert.deepEqual(results[0],{ok:true,code:'SOURCE_TURN_COMMITTED',receipt:{...a,worldId:before.worldId,ruleModuleId:before.ruleModuleId,revision:before.worldRevision+1,generation:before.generation+1,reloadVerified:true}});
