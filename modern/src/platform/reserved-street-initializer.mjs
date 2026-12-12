@@ -319,17 +319,19 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
      !Number.isSafeInteger(request.expectedRevision)||request.expectedRevision<1||
      !Number.isSafeInteger(request.expectedGeneration)||request.expectedGeneration<1)fail('INVALID_STREET_TIME_REQUEST');
   if(!enableManagedTime)fail('D_MANAGED_TIME_UNAVAILABLE');
-  const id=request.operatingStreetId;
+  // Capture the reviewed CAS tuple before the asynchronous street lease.
+  // A caller retaining its request object cannot retarget a queued command.
+  const {operatingStreetId:id,expectedRevision,expectedGeneration}=request;
   return intentStore.withStreetLease(id,()=>{
    registry.listStreets(context);
    const row=verifiedRow(id),live=livePorts.get(id);
    if(row.state!=='active')fail('STREET_NOT_ACTIVE');
    if(typeof live?.opened.submitPlatformSourceTime!=='function')fail('D_MANAGED_TIME_UNAVAILABLE');
    const schedule=readVerifiedLiveSchedule(context,{operatingStreetId:id});
-   if(schedule.worldRevision!==request.expectedRevision||schedule.generation!==request.expectedGeneration)
+   if(schedule.worldRevision!==expectedRevision||schedule.generation!==expectedGeneration)
     return Object.freeze({ok:false,code:'REVISION_CONFLICT'});
    const scope=Object.freeze({operatingStreetId:id,worldId:row.worldId,ruleModuleId:row.ruleModuleId,
-    expectedRevision:request.expectedRevision,expectedGeneration:request.expectedGeneration});
+    expectedRevision,expectedGeneration});
    const lease=Object.freeze({});
    timeLeases.set(id,{context,lease,scope,opened:live.opened,row:JSON.stringify(row)});
    try{
