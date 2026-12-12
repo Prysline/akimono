@@ -110,6 +110,8 @@ function warehouseDetail(rows,full=false){
       !plain(r.balance)||!label(r.balance.label)||!(r.balance.percent===null||integer(r.balance.percent))))return null;
  return rows.map(r=>({itemId:r.itemId,storage:r.storage,count:r.count,standardPrice:r.standardPrice,
    compiledCost:r.compiledCost,stockLimit:r.stockLimit,displayedStock:r.displayedStock,
+   // Preserve validated sales from the complete same-owner item projection.
+   ...(integer(r.soldToday)?{soldToday:r.soldToday}:{}),...(integer(r.soldYesterday)?{soldYesterday:r.soldYesterday}:{}),
    marketPrice:r.marketPrice,lowestPrice:r.lowestPrice,highestPrice:r.highestPrice,saleWarning:r.saleWarning,
    balance:{label:r.balance.label,percent:r.balance.percent},...(full?{graphDisplay:{text:r.graphDisplay.text,segments:r.graphDisplay.segments.map(x=>({...x}))}}:{})}));
 }

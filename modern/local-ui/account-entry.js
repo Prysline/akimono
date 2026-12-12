@@ -1146,13 +1146,15 @@ function renderAccountShelves(parent,commerce,native=false){
   });return button;
  };
  if(!full&&native){
-  // The compact native DTO has only price and tax. Other cells may use
-  // the validated same-response warehouse projection; absent data stays blank.
+  // The compact native DTO has only price and tax. Use the validated same-response
+  // owner warehouse projection, including all-item detail for a filtered-out row.
+  // Missing/blocked data remains blank; no default stock or sales is invented.
   const cells=rows.map(r=>{
    const name=element('span',r.itemId?sourceItemName(r.itemId):'無'),actions=element('div');
    if(!r.itemId)return ['架'+(r.shelf+1),name,'','','','','','',actions];
    name.setAttribute('data-account-item-id',String(r.itemId));
-   const stock=commerce.warehouse?.blocked===false?commerce.warehouse.rows.find(w=>w.itemId===r.itemId):undefined;
+   const warehouse=commerce.warehouse;
+    const stock=warehouse?.blocked===false?(warehouse.rows.find(w=>w.itemId===r.itemId)??warehouse.marketItems?.find(w=>w.itemId===r.itemId&&!w.storage)):undefined;
    // Frozen inc-sc links a displayed item only with positive stock. A compact
    // shelf must also have a matching reviewed warehouse detail before opening.
    if(accountSceneDetail(commerce,r.itemId)){

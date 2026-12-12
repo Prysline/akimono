@@ -208,4 +208,37 @@ test('F166 original home visual contract, real navigation and fail-closed login'
  await shelfLink.waitFor({state:'detached'});assert.equal(await status(),5);assert.deepEqual(posts.slice(3),['/api/account/showcase','/api/account/showcase']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
  console.log('F190_SHELF_DETAIL '+JSON.stringify({actualListing:true,actualRemoval:true,sourceStock:5,sourcePrice:11000,readOnlyDetail:true,returnFocus:true,desktopMobile:true,formalPlayerAcceptance:false}));
  console.log('F191_COMPACT_MOBILE_SHELF '+JSON.stringify({widths:[320,390,640],allSourceCellsVisible:true,sourceLabels:true,standaloneReturnFocus:true,mobileActualRemove:true,noExtraReadPost:true,formalPlayerAcceptance:false}));
+ // F194: retain the earlier regression, then re-list and legally exhaust vouchers.
+ const relist=await page.evaluate(async()=>{const r=await fetch('/api/account/showcase',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({expectedRevision:5,shelf:0,itemId:79,per:110,priceOverride:0})});return {status:r.status,body:await r.json()};});
+ assert.equal(relist.status,200);assert.equal(relist.body.revision,6);await page.reload({waitUntil:'domcontentloaded'});await idle();
+ const beforeGift=await page.evaluate(async()=>await(await fetch('/api/account/commerce',{cache:'no-store'})).json());
+ const offer=beforeGift.useOffers.find(o=>o.itemId===79&&o.useId===1);assert.ok(offer?.canUse);
+ await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="account-use"]').click();
+ const gift=page.locator('.account-use-offer').filter({has:page.locator('[data-account-item-id="79"][data-account-use-id="1"]')});
+ await gift.getByRole('button',{name:'查看用途：'+offer.useName,exact:true}).click();
+ if(!offer.singleUseOnly)await gift.locator('input[aria-label="自訂數量"]').fill('1');
+ const giftResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/gift'&&r.request().method()==='POST');
+ await gift.getByRole('button',{name:'使用',exact:true}).click();const gifted=await giftResponse;assert.equal(gifted.status(),200);
+ const receipt=await gifted.json();assert.equal(receipt.revision,7);assert.equal(receipt.details.effectiveCount,1);await idle();
+ const depleted=await page.evaluate(async()=>await(await fetch('/api/account/commerce',{cache:'no-store'})).json());
+ assert.equal(depleted.revision,7);assert.equal(depleted.shop.showcase[0],79);assert.equal(depleted.warehouse.blocked,false);
+ assert.equal(depleted.warehouse.rows.some(x=>x.itemId===79),false);
+ const item=depleted.warehouse.marketItems.find(x=>x.itemId===79);
+ assert.deepEqual([item.count,item.standardPrice,item.soldToday,item.soldYesterday],[0,10000,0,0]);
+ const readPosts=posts.length;
+ for(const [target,host] of [['account-shop-scene',page.locator('#account-shop-shelf-host')],['account-shelves',standalone]]){
+  await page.locator('[data-account-group="self"]').click();await page.locator('[data-account-owner-target="'+target+'"]').click();
+  const depletedRow=host.locator('.account-compact-shelf-table tr').nth(1);await depletedRow.waitFor({state:'visible'});
+  assert.equal(await depletedRow.locator('.account-shelf-item-link').count(),0);
+  assert.deepEqual(await depletedRow.locator('td').evaluateAll(xs=>[xs[3].textContent,xs[5].textContent,xs[6].textContent,xs[7].textContent]),['10,000 G','0','0','0']);
+  assert.equal(await depletedRow.getByRole('button',{name:'停止陳列',exact:true}).count(),1);
+  await compactShelfGeometry(host);await capture('depleted-'+target);
+  assert.equal(await status(),7);assert.equal(posts.length,readPosts);
+ }
+ const finalRemoval=page.waitForResponse(r=>r.url()===origin+'/api/account/showcase'&&r.request().method()==='POST');
+ await standalone.locator('tr').nth(1).getByRole('button',{name:'停止陳列',exact:true}).click();const finalRemoved=await finalRemoval;
+ assert.equal(finalRemoved.status(),200);assert.equal((await finalRemoved.json()).revision,8);await idle();
+ assert.equal(await status(),8);assert.deepEqual(posts.slice(3),['/api/account/showcase','/api/account/showcase','/api/account/showcase','/api/account/gift','/api/account/showcase']);assert.deepEqual(errors,[]);assert.deepEqual(assets,[]);
+ console.log('F194_DEPLETED_SHELF '+JSON.stringify({sourceStock:0,standardPrice:10000,soldToday:0,soldYesterday:0,filteredWarehouseAbsent:true,allItemSource:true,bothHosts:true,desktopMobile:true,noDetail:true,actualRemoval:true,noExtraReadPost:true,formalPlayerAcceptance:false}));
+
 });
