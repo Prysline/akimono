@@ -71,6 +71,28 @@ test('E actual durable two-street catalog with fixed D199 payout observation', {
  assert.throws(()=>a.read(),refusal);
  contexts[0].periodScope.worldId=bindings[0].worldId;
  assert.equal(a.read().ok,true);
+ // A peer payout change during A's confirmation is not an A-local
+ // physical change. No global atomicity or cross-street payout is inferred.
+ let confirmations=0;
+ hook=i=>{if(i===0&&++confirmations===2)write(1,'1\t700\n')};
+ assert.deepEqual(a.read(),resultA);
+ assert.equal(confirmations,2);hook=null;
+ assert.deepEqual(b.read().shopDragonChanges,[{id:2,before:0,after:0},{id:1,before:250,after:950}]);
+ // A local change at the same mtime must not yield a mixed result.
+ confirmations=0;
+ hook=i=>{if(i===0&&++confirmations===2)write(0,'1\t120\n2\t-300\n')};
+ assert.throws(()=>a.read(),refusal);
+ assert.equal(confirmations,2);hook=null;
+ assert.deepEqual(a.read().shopDragonChanges,[{id:2,before:0,after:-300},{id:1,before:250,after:370}]);
+ assert.equal(fs.readFileSync(files[0],'utf8'),'1\t120\n2\t-300\n');
+ // Invalid local bytes are not absence and do not poison a peer reader.
+ write(1,Buffer.from([0xff]));
+ assert.throws(()=>b.read(),refusal);
+ assert.equal(a.read().ok,true);
+ assert.deepEqual(fs.readFileSync(files[1]),Buffer.from([0xff]));
+ write(0,'1\t100\n2\t-300\n');write(1,'1\t900\n');
+ assert.deepEqual(a.read(),resultA);assert.deepEqual(b.read(),resultB);
+ assert.deepEqual(contexts,before);
  // Observe changed deployment while the trusted period callback runs; the
  // D reader and E catalog must refuse; restoration is not automatic reopen.
  hook=i=>{if(i===0)fs.writeFileSync(sourceStreetConfigurationFile,JSON.stringify({...configuration,otherDirs:selections.map(s=>({...s,otherDir:['old_a','old_b']}))}))};
@@ -83,5 +105,5 @@ test('E actual durable two-street catalog with fixed D199 payout observation', {
  assert.equal(reader(0).read().ok,true);assert.equal(reader(1).read().ok,true);
  assert.equal(fs.readFileSync(files[0],'utf8'),'1\t100\n2\t-300\n');
  assert.equal(fs.readFileSync(files[1],'utf8'),'1\t900\n');
- t.diagnostic('E_D199_ACTUAL_CATALOG_PAIRING: '+JSON.stringify({actualDistinctWorlds:true,sourceScopedFiles:true,absentVersusEmpty:true,crossWorldRejected:true,observedConfigFenced:true,reviewedReopen:true,controlledPeriodContext:true,committable:false}));
+ t.diagnostic('E_D199_ACTUAL_CATALOG_PAIRING: '+JSON.stringify({actualDistinctWorlds:true,sourceScopedFiles:true,absentVersusEmpty:true,crossWorldRejected:true,peerChangeIsolated:true,localChangeRejected:true,invalidLocalBytesRejected:true,observedConfigFenced:true,reviewedReopen:true,controlledPeriodContext:true,committable:false}));
 });
