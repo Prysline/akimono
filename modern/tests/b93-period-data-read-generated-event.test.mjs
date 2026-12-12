@@ -30,17 +30,23 @@ sub GetFuncItemNo{die 'unexpected local callback compiler'}
 my $compiler=readSource('inc-makeitem.cgi');
 my $inc=readSource('inc-func.cgi');
 my $dsl=readSource('../../../custom/inc-item-data.cgi');
+sub extractBlock {
+ my($source,$pattern,$label)=@_;
+ $source=~$pattern or die "missing source block: $label";
+ return $1;
+}
 my @blocks=(
- scalar($compiler=~/(^sub GetTime\n\{[\s\S]*?^\}\n)(?=\nsub GetNumber)/m)?$1:die 'GetTime source',
- scalar($compiler=~/(^sub GetNumber\n\{[\s\S]*?^\}\n)(?=\nsub GetTypeNumber)/m)?$1:die 'GetNumber source',
- scalar($compiler=~/(^sub GetItemNumber\n\{[\s\S]*?^\}\n)(?=\nsub GetString)/m)?$1:die 'GetItemNumber source',
- scalar($compiler=~/(^sub GetString\n\{[\s\S]*?^\}\n)(?=\nsub GetDefineString)/m)?$1:die 'GetString source',
- scalar($compiler=~/(^sub OutEventData\n\{[\s\S]*?^\}\n)(?=\nsub GetFuncItemNo)/m)?$1:die 'OutEventData source',
- scalar($inc=~/(^sub GetPath\n\{[\s\S]*?^\}\n)/m)?$1:die 'GetPath source',
- scalar($inc=~/(sub DataRead\n\{.*?)(?=sub GetDTPoint)/s)?$1:die 'DataRead source',
- scalar($inc=~/(sub GetDTPoint\n\{.*?)(?=sub CheckUserPass)/s)?$1:die 'GetDTPoint source',
+ extractBlock($compiler,qr/(^sub GetTime\n\{[\s\S]*?^\}\n)(?=\nsub GetNumber)/m,'GetTime'),
+ extractBlock($compiler,qr/(^sub GetNumber\n\{[\s\S]*?^\}\n)(?=\nsub GetTypeNumber)/m,'GetNumber'),
+ extractBlock($compiler,qr/(^sub GetItemNumber\n\{[\s\S]*?^\}\n)(?=\nsub GetString)/m,'GetItemNumber'),
+ extractBlock($compiler,qr/(^sub GetString\n\{[\s\S]*?^\}\n)(?=\nsub GetDefineString)/m,'GetString'),
+ extractBlock($compiler,qr/(^sub OutEventData\n\{[\s\S]*?^\}\n)(?=\nsub GetFuncItemNo)/m,'OutEventData'),
+ extractBlock($inc,qr/(^sub GetPath\n\{[\s\S]*?^\}\n)/m,'GetPath'),
+ extractBlock($inc,qr/(sub DataRead\n\{.*?)(?=sub GetDTPoint)/s,'DataRead'),
+ extractBlock($inc,qr/(sub GetDTPoint\n\{.*?)(?=sub CheckUserPass)/s,'GetDTPoint'),
  substr($inc,index($inc,'package AutoVar;'))
 );
+die 'extracted routine count drift' unless @blocks==9;
 for my $block(@blocks){eval "package main;no strict;no warnings;\n$block\n1;" or die $@;}
 my($names)=$inc=~/\@DTindexnamelist=\s*qw\s*\(([^)]*)\)/s;
 my($state)=$inc=~/\@STATEnamelist=\s*qw\s*\(([^)]*)\)/s;
