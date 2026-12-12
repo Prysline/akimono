@@ -1,0 +1,97 @@
+name: F198 exact D207 B92 isolated period source closure
+on:
+  push:
+    branches: [work/r4-frontend-ui]
+permissions:
+  contents: read
+jobs:
+  f198-period-closure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F candidate and selected closure pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -c /dev/full
+          test "$(git hash-object modern/docs/b-integration-candidates/b82-dragon-shop-ledger-log-closure.json)" = "7395aff1085e0040a3aa13bda21ab73dd7b51252"
+          test "$(git hash-object modern/docs/b-integration-candidates/b83-period-street-log-renewal-closure.json)" = "4c3497cfe50679a0c20d5cbfa6a93f6566e3c91c"
+          test "$(git hash-object modern/docs/b-integration-candidates/b84-period-street-commit-faults-closure.json)" = "165a4810e6fceaeb5e3e18448d2d9fd8d1989272"
+          test "$(git hash-object modern/docs/b-integration-candidates/b85-period-data-write-prelude-closure.json)" = "9bf2f0ee331416cde8a8d1f0c8c4300f741cd85a"
+          test "$(git hash-object modern/docs/b-integration-candidates/b86-period-data-write-rows-closure.json)" = "5f141dda070ec99702094f1861806f1d31e24e22"
+          test "$(git hash-object modern/docs/b-integration-candidates/b89-period-data-write-output-closure.json)" = "2646bcb0ca27d32e96e3323544671b318550ef6a"
+          test "$(git hash-object modern/docs/b-integration-candidates/b90-period-data-write-os-output-closure.json)" = "4ccbdd62d7360f7f73d09ee772de276a4afaafda"
+          test "$(git hash-object modern/docs/b-integration-candidates/b91-period-data-read-identity-closure.json)" = "0a7102335ee8286305e5ddbcb59825376bbab376"
+          test "$(git hash-object modern/docs/r4-d200-period-payout-order.md)" = "faf0e840cf99f9e7bfccb0f315f9622d56de82c1"
+          test "$(git hash-object modern/docs/r4-d201-street-log-disk.md)" = "c75cb3a723ac89f00198e6a1699d7d26b4525866"
+          test "$(git hash-object modern/src/b-dragon-shop-ledger-log.mjs)" = "fa11c2964557e6484f86c2182f3b636498d31ec0"
+          test "$(git hash-object modern/src/b-period-data-read-identity.mjs)" = "13cd0689dc25877e94aa8dc327bde83f9af3cd0b"
+          test "$(git hash-object modern/src/b-period-data-write-output.mjs)" = "1b9b3bec2f4e7dc12ba8a88e9e6f0402b3a95889"
+          test "$(git hash-object modern/src/b-period-data-write-prelude.mjs)" = "4ecd1098d5bc8784d30cc82568713a0663f5559b"
+          test "$(git hash-object modern/src/b-period-data-write-rows.mjs)" = "99542f0110ad43a4a38f3c79b62e512d35b65a0d"
+          test "$(git hash-object modern/src/b-period-street-commit-faults.mjs)" = "ec13c3387f02cc93fa4a429b5d061c01d2d3d542"
+          test "$(git hash-object modern/src/b-period-street-log-renewal.mjs)" = "dde702063e4b89e183f5752de3f46eeb66319b7f"
+          test "$(git hash-object modern/src/original-period-solo-chain.mjs)" = "9e867853e1310b21912a2227a5de656e5614ec62"
+          test "$(git hash-object modern/src/original-r4-b50-period-disk.mjs)" = "50570e66eb6cee7565a9a20ff7be2d9801888442"
+          test "$(git hash-object modern/src/original-r4-backup-disk.mjs)" = "3636b8befcbcdc02d51e87eed2bdf1488d7967ac"
+          test "$(git hash-object modern/src/original-r4-external-files-sandbox.mjs)" = "878a06d35d324ac6f1c08c68997ce4085e582b69"
+          test "$(git hash-object modern/src/original-r4-period-log-disk.mjs)" = "5249edc7955c77d8818c62e736e83ea0ae4fe64e"
+          test "$(git hash-object modern/src/original-r4-period-play-file.mjs)" = "442d5d0bad59d5ce3c625c10e702998f3aeea9cb"
+          test "$(git hash-object modern/tests/b82-dragon-shop-ledger-log.test.mjs)" = "db762104e12beb0b2751e9d76e823a050d2aec04"
+          test "$(git hash-object modern/tests/b83-period-street-log-renewal.test.mjs)" = "4fc80c08eed522417e24a82f40cdf8d65412eab8"
+          test "$(git hash-object modern/tests/b84-period-street-commit-faults.test.mjs)" = "bf336aad6690ae06ae3b3d7a7d80ffda7bc28456"
+          test "$(git hash-object modern/tests/b85-period-data-write-prelude.test.mjs)" = "e01655daefcbfb7033f6efab7f45bd5de11f8722"
+          test "$(git hash-object modern/tests/b86-period-data-write-rows.test.mjs)" = "276314c64a410bd8f8714489bacb3dc58833e2e4"
+          test "$(git hash-object modern/tests/b89-period-data-write-output.test.mjs)" = "37cf68dc7cfee6ab84bf060ad4c8793d686e7eb8"
+          test "$(git hash-object modern/tests/b90-period-data-write-os-output.test.mjs)" = "29fea39dad680306a90241e05bdc6afa12109398"
+          test "$(git hash-object modern/tests/b91-period-data-read-identity.test.mjs)" = "938f98b4a010c2b3814cdbe6fb2d4f27fcdcf7c2"
+          test "$(git hash-object modern/tests/d201-street-log-disk.test.mjs)" = "c93e617b86b793b768d66f2b92b3df508e57df6a"
+          test "$(git hash-object modern/tests/d202-street-commit-disk.test.mjs)" = "bf48133c11bc3307e6810bde3492e02563a65dd2"
+          test "$(git hash-object modern/tests/r4-source-b50-period-disk.test.mjs)" = "eae2118f475d9b6d460e83c6919e582497f21d58"
+          test "$(git hash-object modern/src/b-dragon-balance-file-scope.mjs)" = "085e90aa4c60bf639d9e9bf3d0d1b07e2c143390"
+          test "$(git hash-object modern/tests/b80-dragon-balance-file-scope.test.mjs)" = "fcaabee5eb7e7e7413302b9be725e2e3d35bf061"
+          test "$(git hash-object modern/docs/b-integration-candidates/b80-dragon-balance-file-scope-closure.json)" = "f8094638fff254608205fc3ee93abaad7b053d60"
+          test "$(git hash-object modern/docs/b-integration-candidates/b92-period-data-read-autovar-closure.json)" = "6578435ed4784ad178c5ac9231e5f7c7275205a1"
+          test "$(git hash-object modern/tests/b92-period-data-read-autovar.test.mjs)" = "b988c8575d0e3f48a4bfb6e1566c2f919a6105c3"
+          test "$(git hash-object modern/tests/original-perl/period.cgi)" = "6183e88e9dd69a16606a1064c8084e9a1411dbd5"
+          test "$(git hash-object modern/tests/original-perl/inc-turn.cgi)" = "b8a4980275f475a952846a8d6072fad45f8dff50"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-log.cgi)" = "0f9143c49d1552233f27754e3937e1cdc2740f0a"
+          test "$(git hash-object modern/tests/original-perl/pinned-drlog.cgi)" = "e60cda027c87de25585ee59bf64a4cb24b9d1476"
+          test "$(git hash-object modern/tests/original-perl/write.cgi)" = "203f33b37511e838800a45b84183af98fcf46e4c"
+          test "$(git hash-object modern/tests/original-perl/lock.cgi)" = "84382170f1b7f70348c4e2a91bf30b1d1043b964"
+          test "$(git hash-object modern/tests/original-perl/core-detail.cgi)" = "9a83d26fb29edee4032958f1e6de837a250f3384"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object modern/tests/original-perl/original-r4-b50-period-disk.t)" = "a464de4166f2345849d24098e6eef71505dedb95"
+          test "$(git hash-object modern/src/world-lock-contract.mjs)" = "e7c2ff75128b69cd61097e489c11d194bf4db9a8"
+          test "$(git hash-object modern/src/world-backup-preflight.mjs)" = "b042953fb08368f77e4dbc9aae6b7d08e2de16d0"
+          test "$(git hash-object modern/src/world-commit-plan.mjs)" = "96146bc92605506e4ae9db8e33e8175c8127ccae"
+      - name: Frozen Perl and isolated actual disk source differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          prove tests/original-perl/original-r4-b50-period-disk.t
+          node --test --test-reporter=tap tests/b82-dragon-shop-ledger-log.test.mjs tests/b83-period-street-log-renewal.test.mjs tests/b84-period-street-commit-faults.test.mjs tests/b86-period-data-write-rows.test.mjs tests/b89-period-data-write-output.test.mjs tests/b90-period-data-write-os-output.test.mjs tests/b91-period-data-read-identity.test.mjs tests/r4-source-b50-period-disk.test.mjs | tee "$RUNNER_TEMP/f198-b50.tap"
+          for summary in '# tests 56' '# pass 56' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f198-b50.tap")" = 1
+          done
+          node --test --test-reporter=tap tests/b83-period-street-log-renewal.test.mjs tests/d201-street-log-disk.test.mjs | tee "$RUNNER_TEMP/f198-log.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f198-log.tap")" = 1
+          done
+          node --test --test-reporter=tap tests/b84-period-street-commit-faults.test.mjs tests/b85-period-data-write-prelude.test.mjs tests/d202-street-commit-disk.test.mjs | tee "$RUNNER_TEMP/f198-commit.tap"
+          for summary in '# tests 13' '# pass 13' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f198-commit.tap")" = 1
+          done
+          node --test --test-reporter=tap tests/b80-dragon-balance-file-scope.test.mjs tests/b92-period-data-read-autovar.test.mjs | tee "$RUNNER_TEMP/f198-source.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/f198-source.tap")" = 1
+          done
