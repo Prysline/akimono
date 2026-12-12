@@ -122,7 +122,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  const serving=new Map(),livePorts=new Map(),timeLeases=new Map(),starting=new Set(),closingStates=new Map(),observedFaults=new Map();
  // A typed D fence is an observation of the existing authority, not E's
  // own persistence or recovery decision. Keep it until this handle closes.
- function observeDTimeFault(id,live,error){
+ function observeDLiveFault(id,live,error){
   if(livePorts.get(id)!==live)return;
   if(error?.code==='ACCOUNT_PUBLICATION_UNCERTAIN')observedFaults.set(id,'publication-uncertain');
   if(error?.code==='ACCOUNT_RECOVERY_REQUIRED'&&!observedFaults.has(id))observedFaults.set(id,'recovery-required');
@@ -202,13 +202,19 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     // Do not publish private ports in the externally usable serving handle.
     livePorts.set(id,Object.freeze({opened,
      registration:managed===null?null:Object.freeze({
-      inspectPlatformRegistration:args=>{requireLive();return opened.inspectPlatformRegistration(args);},
-      registerPlatformOwner:({context,intent,request,body}={})=>{
+      inspectPlatformRegistration:args=>{
+       requireLive();const live=livePorts.get(id);
+       try{return opened.inspectPlatformRegistration(args)}
+       catch(error){observeDLiveFault(id,live,error);throw error}
+      },
+      registerPlatformOwner:async ({context,intent,request,body}={})=>{
        requireLive();
        // The server composition derives the trusted client context. A browser
        // cannot select an IP via registration body or a supplied request.client.
        const client=managed.readClientContext(request);
-       return opened.registerPlatformOwner({context,intent,request:{client},body});
+       const live=livePorts.get(id);
+       try{return await opened.registerPlatformOwner({context,intent,request:{client},body})}
+       catch(error){observeDLiveFault(id,live,error);throw error}
       }
      })}));
     return Object.freeze({operatingStreetId:id,origin:opened.origin,receipt,close});
@@ -371,7 +377,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
        receipt.generation!==scope.expectedGeneration+1)
      fail('D_MANAGED_TIME_RECEIPT_UNVERIFIED');
     return Object.freeze({ok:true,code:result.code,receipt:Object.freeze({...receipt})});
-   }catch(error){observeDTimeFault(id,live,error);throw error}
+   }catch(error){observeDLiveFault(id,live,error);throw error}
    finally{timeLeases.delete(id)}
   });
  }
@@ -383,7 +389,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(typeof live?.opened.readCommittedSchedule!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
   let schedule;
   try{schedule=live.opened.readCommittedSchedule({worldId:row.worldId,ruleModuleId:row.ruleModuleId})}
-  catch(error){observeDTimeFault(row.operatingStreetId,live,error);throw error}
+  catch(error){observeDLiveFault(row.operatingStreetId,live,error);throw error}
   registry.listStreets(context);
   if(livePorts.get(row.operatingStreetId)!==live||JSON.stringify(verifiedRow(row.operatingStreetId))!==JSON.stringify(row))
    fail('STREET_INTENT_CONFLICT');

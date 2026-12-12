@@ -371,7 +371,8 @@ jobs:
           test "$(git hash-object modern/src/platform/registry.mjs)" = c10f68c1105e0ddd8013170eb6c347f69e00a213
           # F196 compatible E3.7.48 CAS capture; retain historical F128 pin 85ac25b13e4debe5f70e76edbbfa9c75415fe2c1.
           # F197 E49 activation recovery fence; F196 exact predecessor 8ea949e81e4a3c61194df45e983a33f108c9645f.
-          test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = eda3d31251a3e27b1b77789784b6bc554af86ff1
+          # F199 E50 live registration fault observation; F197 predecessor eda3d31251a3e27b1b77789784b6bc554af86ff1.
+          test "$(git hash-object modern/src/platform/reserved-street-initializer.mjs)" = 842feae661c75e893d28f376f82187194ac4c779
           test "$(git hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
           test "$(git hash-object modern/tests/e-platform-d-world-isolation.test.mjs)" = 1cc833861fa6775183c199a3e0da6a6e8c05c6ae
           test "$(git hash-object modern/tests/e-platform-due-street-planner.test.mjs)" = a6d584dfdacb8d248d02ef65c9c71068e161d2c6
@@ -384,7 +385,8 @@ jobs:
           test "$(git hash-object modern/tests/e-platform-street-initialization.test.mjs)" = 44d4f74b6a64371d3256df470a81545ebff00043
           # F196 preserves F native HTTP commit/recovery and adds E48 retained-request cases; historical F test a46f7490ccf14543b5ae40cc1cbb6b2c8d63f1f7.
           # F197 adds activation-first corruption checks; F196 test f34338f53f20051f0dde0bc3c814eb89ff913a42.
-          test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = 5de68826562487ae6478133f2007f44792994de9
+          # F199 adds registration-first D fault observation; preserves F197 test 5de68826562487ae6478133f2007f44792994de9.
+          test "$(git hash-object modern/tests/platform/e-managed-v2-time.mjs)" = 3766d7df1783db7704255fbe719ef82c2a6328b8
           node --version
           perl -v
       - name: Exact E30 successor unit, F native managed V2 and master integration
