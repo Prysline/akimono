@@ -7,3 +7,6 @@
 
 ## E3.7.57 — 可信管理端復營必要整合
 保留既有 P05 瀏覽器測試及固定 D111/F 隔離 HTTPS 配對。另以真正 TLS 請求、兩活動街、三主帳號及同一持久 namespace 核證：service close/open 後 active metadata 與 binding 仍存、舊 session 401、未掛載 runtime reconcile 503、普通主帳號不得 serve；可信 admin 重登入後按既有 serve 路由逐街掛回同一 D world，不重新 open/activate。核對原 receipt（含 revision/generation）、異帳號/異街 scope、peer preflight 的實際 revision 及三份 E ledger bytes 不變。這是 E 必要受控整合，不是 C211 的獨立重跑、正式自動復營、owner ingress、OS restart 或公開部署。新增測試待新 CI；原 C211 紅與 P5 資金紅分列、不降斷言。
+
+## E3.7.58 — P05 同瀏覽器主帳號觀察一致性
+原稿、固定資產與既有 API 不變。主帳號 identity 只暫存於該頁記憶體，登入結果／目錄載入前後、選街前後及登出送出前確認同一 accountId；若觀察到不同帳號，清空舊目錄及歸屬、提示重新整理，不對新帳號自動重送或登出。這是有界客戶端觀察，不是原子 session CAS、跨分頁推播或全域授權保證；API 仍唯一判定當次 cookie。真 HTTPS 多分頁受控回歸：第一帳號有店、第二帳號無店、真登入替換共享 cookie，兩舊頁分別選街及登出均未送出 POST，新帳號仍登入、重新整理後正常選街登出。保留原 browser 及 E57 兩測試，新增第三測試待 CI。

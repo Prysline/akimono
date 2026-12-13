@@ -79,8 +79,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/p05-pw" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/p05-pw/node_modules/.bin/playwright" install --with-deps chromium
           E_P05_PLAYWRIGHT_MODULE="$RUNNER_TEMP/p05-pw/node_modules/playwright/index.mjs" E_P05_VISUAL_DIR="$RUNNER_TEMP/p05-visual" node --test --test-reporter=tap modern/tests/platform/e-p05-home-browser.mjs | tee "$RUNNER_TEMP/p05-browser.log"
-          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
+          for line in '# tests 3' '# pass 3' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
           test "$(grep -c '^# E57_RESUME:' "$RUNNER_TEMP/p05-browser.log")" = 1
+          test "$(grep -c '^# E58_TABS:' "$RUNNER_TEMP/p05-browser.log")" = 1
           git diff --exit-code HEAD --
       - uses: actions/upload-artifact@v4
         if: always()
