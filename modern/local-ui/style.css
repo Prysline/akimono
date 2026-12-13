@@ -707,12 +707,13 @@ body[data-account-native="1"] #account-owner-header .status-table td{background:
 .account-stock-table-scroll{max-width:100%;overflow-x:auto;margin:0 auto 8px}
 .account-stock-table-scroll table{max-width:none;font-size:13px;border-spacing:2px;white-space:nowrap}
 .account-stock-table-scroll th{background:#4D5B42;color:#f2eadd;font-weight:400;text-align:left;padding:4px 6px}
-.account-stock-table-scroll td{padding:3px 6px}
-.account-stock-table-scroll .account-native-item-link{display:inline-flex;align-items:center;gap:4px;min-height:32px;text-align:left;white-space:nowrap;color:#4D5B42}
+.account-stock-table-scroll td{padding:2px 6px}
+.account-stock-table-scroll .account-native-item-link{display:inline-flex;align-items:center;gap:3px;min-height:32px;text-align:left;white-space:nowrap;color:#4D5B42}
 .account-stock-table-scroll .account-native-item-link .account-item-art{margin:0;flex:none}
-/* F205: stock.html uses the original 16px item icon, not the detail-page 32px art. */
-body[data-account-native="1"] .account-stock-table-scroll .account-item-art{width:16px;height:16px}
-@media(min-width:641px){body[data-account-native="1"] .account-stock-table-scroll .account-native-item-link{min-height:20px;padding-block:0}}
+/* F207.1: supersede F205's raw IMG.i reading. The supplied Watlas theme
+ * explicitly overrides .watlas-item-icon to 32px; item-type art remains 16px. */
+body[data-account-native="1"] .account-stock-table-scroll .account-item-art{width:32px;height:32px}
+@media(min-width:641px){body[data-account-native="1"] .account-stock-table-scroll .account-native-item-link{min-height:32px;padding-block:0}}
 .account-stock-table-scroll .source-market-graph{display:inline-flex;align-items:center;gap:0;white-space:nowrap}
 #account-warehouse-rows .warehouse-categories button{display:inline-flex;align-items:center;gap:3px;color:#4D5B42}
 #account-warehouse-rows .warehouse-categories img{image-rendering:pixelated;object-fit:contain}
