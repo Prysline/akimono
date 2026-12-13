@@ -1,0 +1,49 @@
+name: B84 street commit fault exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - 'modern/docs/b-integration-candidates/b84-period-street-commit-faults-closure.json'
+      - '.github/workflows/b84-period-street-commit-faults.yml'
+      - 'modern/tests/original-perl/write.cgi'
+      - 'modern/tests/original-perl/lock.cgi'
+      - 'modern/tests/original-perl/inc-turn.cgi'
+      - 'modern/src/world-commit-plan.mjs'
+      - 'modern/src/world-lock-contract.mjs'
+      - 'modern/tests/world-commit-plan.test.mjs'
+      - 'modern/tests/world-lock-contract.test.mjs'
+      - 'modern/src/b-period-street-commit-faults.mjs'
+      - 'modern/tests/b84-period-street-commit-faults.test.mjs'
+permissions:
+  contents: read
+jobs:
+  source-fault:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b84-period-street-commit-faults-closure.json','utf8'));
+          if(m.files.length!==9||new Set(m.files.map(x=>x.path)).size!==9)throw Error('pin count');
+          for(const f of m.files){const a=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();if(a!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);console.log('PIN',f.path,f.sha,f.mode)}
+          JS
+      - name: Frozen commit fault differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b84-period-street-commit-faults.test.mjs | tee "$RUNNER_TEMP/b84.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b84.tap")" = 1
+          done

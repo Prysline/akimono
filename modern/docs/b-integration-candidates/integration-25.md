@@ -1,0 +1,9 @@
+# B25 — exact D134/F116 mercenary facility intake
+
+B24.1 exact e1225d8ac95bbebf023b22443918d89715a91cfb / ed35bd25ad977fce03408f6343741753c14255a6; Actions 47201685719/job144594775063 raw: D133 0323e3add540ce12e1d211e22f06458e4d7e56d2/tree346267e071b27b21deac1d9628276b603153f529, overlay fe52bed44cd3574bbd22f71befacfbadbec179b6; Node22.23.5 Perl5.38.2, 16/16, fail/skip/cancel/todo 0. Source differential 15 plus actual HTTP/ACL/restart 1. Not player acceptance.
+
+D134 5184d9e994b6a9b22ca17a9ba1e062571b0ce442/tree e74a1507c62f7255fc4cb27cc2261560314c5078: all 15 original target pins identical to D133. Reuse original D133 patch, but run new exact tree because history fingerprint changed.
+
+F116 4ecf79352ddeaf3de4a474f3da45125f852e27b9/tree e3c67db0cbed7de2c0a6c4b7383cf9689abbd026: F-specific 3-file patch preserves wholesale market, career change, news, and existing routes. Its publisher, HTTP, entry, play codec and independent disk blobs differ from D133; the F codec permits the existing explicit signed stable-single read. No wholesale replacement or guard relaxation. Both targets overlay the same two existing B runtime blobs, four tests/oracle source files; new CI pins 15 target and 6 B blobs, checks exact 9-path overlay, executes unchanged B24 HTTP/Perl suite. No D/F branch writes. F still needs actual UI intake and C independent acceptance. No army mutation; canHire/canFire display only. New runtime/entry/source fingerprint requires D/E approved offline migration and deployment pairing; no old save or deployment compatibility claim. New paired CI pending at submission.
+
+Other external facilities require real revision-bound common files and D publisher authority. Unknown files are not empty; no additional parallel source migration or second publisher. D128/B19 debt red and all earlier failures remain recorded in B22/B23/B24.1 handoffs.

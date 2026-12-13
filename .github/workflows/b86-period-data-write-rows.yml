@@ -1,0 +1,46 @@
+name: B86 DataWrite rows exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - 'modern/docs/b-integration-candidates/b86-period-data-write-rows-closure.json'
+      - '.github/workflows/b86-period-data-write-rows.yml'
+      - 'modern/tests/original-perl/write.cgi'
+      - 'modern/tests/original-perl/lock.cgi'
+      - 'modern/tests/original-perl/core-detail.cgi'
+      - 'modern/tests/original-perl/inc-func.cgi'
+      - 'modern/src/b-period-data-write-rows.mjs'
+      - 'modern/tests/b86-period-data-write-rows.test.mjs'
+permissions:
+  contents: read
+jobs:
+  source-rows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b86-period-data-write-rows-closure.json','utf8'));
+          if(m.files.length!==6||new Set(m.files.map(x=>x.path)).size!==6)throw Error('pin count');
+          for(const f of m.files){const a=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();if(a!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);console.log('PIN',f.path,f.sha,f.mode)}
+          JS
+      - name: Frozen DataWrite row differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b86-period-data-write-rows.test.mjs | tee "$RUNNER_TEMP/b86.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b86.tap")" = 1
+          done

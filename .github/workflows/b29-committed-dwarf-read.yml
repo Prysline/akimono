@@ -1,0 +1,56 @@
+name: B29 committed dwarf read adapter
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b29-committed-dwarf-read.yml'
+      - 'modern/src/b-account-dwarf-read.mjs'
+      - 'modern/tests/b29-account-dwarf-read.test.mjs'
+      - 'modern/src/original-r4-dwarf-*.mjs'
+permissions:
+  contents: read
+jobs:
+  dwarf-read:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check exact checkout and original source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
+          test "$(git hash-object custom/inc-item-data.cgi)" = "7a18185e98b32aee82ca1ce30d6f3c395157dbcb"
+          test "$(git hash-object custom/inc-rebel-data.cgi)" = "923634e58a05beca9ab004515fc7669d53a1ba3a"
+          test "$(git hash-object modern/src/original-r4-dwarf-delivery.mjs)" = "74f82bd348d066e42f268c4172b7ec9e10b11d05"
+          test "$(git hash-object modern/src/original-r4-dwarf-views.mjs)" = "47bfef064de21c28c146116e7deeb23fb1981c5b"
+          test "$(git hash-object modern/src/original-r4-letter-box.mjs)" = "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db"
+          test "$(git hash-object modern/src/standard-street-model.mjs)" = "c624fbb9f2c141bd539b7dfec86a48d3ba373efc"
+          test "$(git hash-object modern/src/parse-dsl.mjs)" = "1e81a659e8f24ef0e4aa1124adb37e2c47aec234"
+          test "$(git hash-object modern/src/item-limit-model.mjs)" = "01df503fd093c6bb63e1972675c6012b5aef491f"
+          test "$(git hash-object modern/tests/r4-dwarf-delivery-source.test.mjs)" = "f9fe8159e4848ff84287aa8d8dce26cfbe30170a"
+          test "$(git hash-object modern/tests/r4-dwarf-views-source.test.mjs)" = "97ced3ba5166ceea03a19dd80b98944dd1804768"
+          test "$(git hash-object modern/tests/original-perl/original-r4-dwarf-views-probe.pl)" = "6f2ed4a063a8b64bbc46186573d465ab82e3326e"
+          test "$(git hash-object modern/tests/original-perl/pinned-dwarf.cgi)" = "fb5bf73f2064647eb6df8759e33aaae4909bb4c9"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dwarf-edit.cgi)" = "1903e3099c9973bb645e0e2ab2bc1aebbff83ca7"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dwarf-form.cgi)" = "713fb99d8fa7dd934c2dd47517c5547a37d3010b"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-dwarf.cgi)" = "8e8326b53a02805edca2043b0113af3c27837575"
+          test "$(git hash-object modern/tests/original-perl/calc.cgi)" = "586354a9a300e26d0e12a4efa512fa25760e3197"
+          test "$(git hash-object modern/tests/original-perl/inc-func.cgi)" = "e7a8add7b0291901e71fe797783b664dff1568a0"
+          test "$(git hash-object modern/tests/original-perl/pinned-letter.cgi)" = "85f616d09a3bf5a76e36169152eff4245e626565"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter-edit.cgi)" = "a0ac79de67a027fc915bba2d1af9cd7031c76c45"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter-form.cgi)" = "7293ab673685b0fa9545f43fb2924fb84ebebc9a"
+          test "$(git hash-object modern/tests/original-perl/pinned-inc-letter.cgi)" = "89a5f523c47d9a4c6659a91ebf310dfac662af07"
+          test "$(git hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+          test "$(git hash-object modern/tests/original-perl/pinned-sub.cgi)" = "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25"
+      - name: Original differential and controlled committed parcel adapter
+        working-directory: modern
+        run: node --test tests/r4-dwarf-delivery-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/b29-account-dwarf-read.test.mjs

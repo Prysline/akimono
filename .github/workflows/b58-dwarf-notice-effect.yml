@@ -1,0 +1,50 @@
+name: B58 ordered dwarf notice source effect
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b58-dwarf-notice-effect.yml'
+      - 'modern/src/original-r4-dwarf-delivery.mjs'
+      - 'modern/src/b-account-dwarf-read.mjs'
+      - 'modern/tests/r4-dwarf-delivery-source.test.mjs'
+      - 'modern/tests/b58-account-dwarf-notice.test.mjs'
+      - 'modern/docs/b-integration-candidates/b58-dwarf-notice-effect-closure.json'
+permissions:
+  contents: read
+jobs:
+  dwarf-notice-effect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b58-dwarf-notice-effect-closure.json','utf8'));
+          if(m.files.length!==34)throw Error('34 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Frozen NoticeDwarf partial publication and owner scope
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-dwarf-delivery-source.test.mjs tests/b29-account-dwarf-read.test.mjs tests/b58-account-dwarf-notice.test.mjs | tee "$RUNNER_TEMP/b58.tap"
+          for summary in '# tests 16' '# pass 16' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b58.tap")" = 1
+          done

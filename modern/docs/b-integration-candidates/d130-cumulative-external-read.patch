@@ -1,0 +1,109 @@
+diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
+--- a/modern/tests/r4-account-local-process.test.mjs
++++ b/modern/tests/r4-account-local-process.test.mjs
+@@ -1111,4 +1111,105 @@
+  }
+  assert.equal((await guest.call(a+'/news-ranking/public?page=999')).json.ranking.page,0);
+  assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
+ });
++
++test('B14 cumulative: native external reads including awards, ranking, dignity and top share committed state and restart',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b14-external-'));
++ const children=[];const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
++ t.after(async()=>{for(const child of children)await child.stop();await rm(directory,{recursive:true,force:true});});
++ const first=start(),origin=await first.ready,c=client(origin),guest=client(origin),a='/api/account';
++ const ownerRoutes=['/street-lists','/street-lists?tp=0','/market-survey','/news','/news/topic','/palace','/lord','/news-awards','/news-ranking','/news-dignity','/news-top'];
++ const guestRoutes=['/street-lists/public','/market-survey/public','/news/public','/lord/public','/news-awards/public','/news-ranking/public','/news-dignity/public','/news-top/public'];
++ const read=async(client,routes,revision)=>{
++   const results=await Promise.all(routes.map(route=>client.call(a+route)));
++   for(const [i,r] of results.entries()){assert.equal(r.status,200,routes[i]);assert.equal(r.json.revision,revision,routes[i]);}
++   return results.map(r=>r.json);
++ };
++ const empty=await read(guest,guestRoutes,1);
++ assert.deepEqual(empty[1].survey.rows,[]);assert.deepEqual(empty[2].news.rows,[]);assert.equal(empty[3].leader.kind,'npc');assert.deepEqual(empty[4].awards.rows,[]);
++ for(const i of [5,6,7])assert.equal(empty[i].ownerInfo,null);
++ assert.deepEqual(empty[5].ranking.rows,[]);assert.deepEqual(empty[7].ranking.rows,[]);
++ assert.equal(empty[6].ranking.rows.length,6);assert.ok(empty[6].ranking.rows.every(r=>r.shops.length===0));
++ for(const route of ownerRoutes)assert.equal((await guest.call(a+route)).status,401,route);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const prior=(await c.call(a+'/commerce')).json;
++ assert.equal((await c.call(a+'/showcase',{expectedRevision:prior.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
++ const revision=(await c.call(a+'/status')).json.revision;
++ const bytes=()=>Promise.all(['world-a.json','world-b.json'].map(n=>readFile(join(directory,n),'utf8')));
++ const check=async(owner,visitor,rev,baseOrigin)=>{
++   const before=await bytes();
++   const slot=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(slot.world);
++   assert.equal(world.revision,rev);
++   const disk=world.period.disk;
++   assert.equal(disk.source,'r4-independent-source-disk.v1');
++   assert.deepEqual(Object.keys(disk.live).sort(),['guild.cgi','guildbal.cgi','lasttime.cgi','log0.cgi','log1.cgi','log2.cgi','play.cgi']);
++   // The actual signed independent world still has no mutable DTtown mission,
++   // common board, army, dragon, mail or housing authority. Do not fabricate one.
++   assert.equal(disk.live['play.cgi'].bytes.split('\n')[4],'');
++   assert.equal(disk.live['guildbal.cgi'].bytes,'');
++   const o=await read(owner,ownerRoutes,rev),g=await read(visitor,guestRoutes,rev);
++   assert.equal(o[1].guest,false);assert.equal(g[0].guest,true);
++   assert.equal(o[0].products.rows[0].itemId,79);assert.equal(o[1].products.rows[0].itemId,79);
++   assert.equal(g[0].products.rows[0].sourceBuyIntent,null);
++   assert.equal(o[2].survey.rows[0].itemId,79);assert.deepEqual(g[1].survey.rows,o[2].survey.rows);
++   assert.ok(o[3].news.rows.some(r=>r.private&&r.message.includes('陳列')));
++   assert.ok(g[2].news.rows.every(r=>!r.private));assert.equal(o[4].news.topic,true);
++   assert.equal(o[5].submissionAvailable,false);assert.equal(o[6].officeAvailable,false);
++   assert.equal((await owner.call(a+'/palace',{expectedRevision:rev})).status,404);
++   assert.equal((await owner.call(a+'/lord',{expectedRevision:rev})).status,404);
++   assert.deepEqual(g[3],{...o[6],guest:true});
++   assert.equal(o[7].guest,false);assert.equal(g[4].guest,true);
++   assert.deepEqual(o[7].awards,g[4].awards);
++   assert.deepEqual(g[4].awards.rows.map(row=>row.key),['most-wins','top-tax','richest','poorest','highest-maintenance','most-garbage','most-popular','least-popular']);
++   for(const row of g[4].awards.rows){
++     assert.equal(row.shopId,world.shops[0].id);assert.equal(row.shopName,'source shop');
++     assert.equal(row.ownerName,'owner');assert.equal(row.icon,'3');
++   }
++   assert.equal(g[4].awards.rows[2].value,g[4].awards.rows[3].value);
++   for(const [i,kind] of ['ranking','dignity','top'].entries()){
++     const ownerView=o[8+i],publicView=g[5+i],route=a+'/news-'+kind;
++     assert.equal(ownerView.ownerInfo.shopId,world.shops[0].id);
++     assert.equal(ownerView.ownerInfo.money,world.shops[0].money);
++     assert.equal(publicView.ownerInfo,null);
++     if(kind==='dignity'){
++       assert.equal(publicView.ranking.rows.length,6);
++       assert.deepEqual(publicView.ranking,ownerView.ranking);
++     }else{
++       assert.equal(publicView.ranking.rows.length,1);
++       const row=publicView.ranking.rows[0];
++       assert.equal(row.shopId,world.shops[0].id);assert.equal(row.rankPosition,1);
++       assert.equal(row.shopLink,null);assert.equal(Object.hasOwn(row,'money'),false);
++       assert.equal(ownerView.ranking.rows[0].shopLink.kind,kind==='top'?'unavailable-original-handler':'shop-b');
++     }
++     for(const q of ['','ownerId=100','page=-1','page=01','page=9007199254740992','mobile=1','page=0&page=0'])
++       assert.equal((await rawGet(baseOrigin,route+'/public?'+q)).status,404,q);
++     assert.equal((await visitor.call(route+'/public',{})).status,404);
++     assert.equal((await owner.call(route,{})).status,404);
++   }
++   assert.equal((await visitor.call(a+'/news-ranking/public?page=999')).json.ranking.page,0);
++   assert.equal((await visitor.call(a+'/news-awards/public',{})).status,404);
++   assert.equal((await owner.call(a+'/news-awards',{})).status,404);
++   for(const q of ['ownerId=100','page=0','mobile=1'])assert.equal((await rawGet(baseOrigin,a+'/news-awards/public?'+q)).status,404,q);
++   for(const route of guestRoutes)assert.equal((await owner.call(a+route)).status,401,route);
++   for(const route of ['/street-lists/public','/market-survey/public','/news/public','/news-awards/public']){
++     const target=a+route+'?',raw=await rawGet(baseOrigin,target);
++     assert.equal(raw.status,404,target);assert.deepEqual(raw.json,{ok:false,code:'NOT_FOUND'});
++   }
++   assert.deepEqual(await bytes(),before);assert.equal((await owner.call(a+'/status')).json.revision,rev);
++ };
++
++ await check(c,guest,revision,origin);
++ const oldCookie=c.getCookie();await first.stop();
++ const second=start(),nextOrigin=await second.ready;
++ const next=client(nextOrigin),visitor=client(nextOrigin);
++ assert.equal((await next.call(a+'/status')).json.revision,revision);
++ next.setCookie(oldCookie);assert.equal((await next.call(a+'/lord')).status,401);
++ for(const route of ownerRoutes)assert.equal((await next.call(a+route)).status,401,'old session '+route);
++ for(const route of guestRoutes)assert.equal((await next.call(a+route)).status,401,'stale cookie on public '+route);
++ for(const kind of ['dignity','top'])assert.equal((await rawGet(nextOrigin,a+'/news-'+kind+'/public?page=0')).status,404,kind);
++ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const nextRevision=(await next.call(a+'/status')).json.revision;
++ assert.equal(nextRevision,revision+1);
++ await check(next,visitor,nextRevision,nextOrigin);
++});

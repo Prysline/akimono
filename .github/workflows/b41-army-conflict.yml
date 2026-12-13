@@ -1,0 +1,48 @@
+name: B41 stable account army conflict
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b41-army-conflict.yml'
+      - 'modern/src/original-r4-army-conflict.mjs'
+      - 'modern/tests/b41-account-army-conflict-effect.test.mjs'
+      - 'modern/docs/b-integration-candidates/b41-army-conflict-closure.json'
+permissions:
+  contents: read
+jobs:
+  conflict:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b41-army-conflict-closure.json','utf8'));
+          if(m.files.length!==12)throw Error('12 exact pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Conflict raw and stable normal source differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-army-conflict-source.test.mjs tests/b41-account-army-conflict-effect.test.mjs | tee "$RUNNER_TEMP/b41.tap"
+          for summary in '# tests 29' '# pass 29' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b41.tap")" = 1
+          done

@@ -1,0 +1,60 @@
+name: B98 street board message display exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - 'modern/src/b-street-board-message-display.mjs'
+      - 'modern/tests/b98-street-board-message-display.test.mjs'
+      - 'modern/docs/b-integration-candidates/b98-street-board-message-display-closure.json'
+      - '.github/workflows/b98-street-board-message-display.yml'
+      - 'modern/src/b-street-board-views.mjs'
+      - 'modern/src/b-account-board-scope.mjs'
+      - 'modern/src/original-r4-bulletin-boards.mjs'
+      - 'modern/tests/b95-street-board-views.test.mjs'
+      - 'modern/docs/b-integration-candidates/b95-street-board-views-closure.json'
+      - 'modern/tests/original-perl/pinned-gd-bbs.cgi'
+      - 'modern/tests/original-perl/pinned-inc-gd-bbs.cgi'
+      - 'modern/tests/original-perl/pinned-treebbs.cgi'
+      - 'modern/tests/original-perl/pinned-inc-treebbs.cgi'
+      - 'modern/tests/original-perl/pinned-inc-treebbs-edit.cgi'
+      - 'modern/tests/original-perl/pinned-inc-treebbs-view.cgi'
+      - 'modern/tests/original-perl/pinned-inc-dec.cgi'
+      - 'modern/tests/original-perl/pinned-sub.cgi'
+      - 'modern/tests/original-perl/inc-func.cgi'
+      - 'modern/tests/original-perl/pinned-inc-gd.cgi'
+      - 'modern/tests/original-perl/pinned-inc-treebbs-list.cgi'
+      - 'modern/tests/original-perl/pinned-inc-treebbs-all.cgi'
+      - '_config.cgi'
+permissions:
+  contents: read
+jobs:
+  street-board-message-display:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b98-street-board-message-display-closure.json','utf8'));
+          if(m.files.length!==20||new Set(m.files.map(x=>x.path)).size!==20)throw Error('pin count');
+          for(const f of m.files){const a=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();if(a!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);console.log('PIN',f.path,f.sha,f.mode)}
+          JS
+      - name: Original street board auto-link differential
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b98-street-board-message-display.test.mjs | tee "$RUNNER_TEMP/b98.tap"
+          for summary in '# tests 3' '# pass 3' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b98.tap")" = 1
+          done

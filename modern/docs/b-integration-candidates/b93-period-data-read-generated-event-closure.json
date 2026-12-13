@@ -1,0 +1,28 @@
+{
+  "candidate": "B93 generated original event module DataRead evidence",
+  "base": "29c0e80357dcd16c0ece9695769dc6dcb8f9c787",
+  "committable": false,
+  "scope": "Two fixed reviewed Standard Street DSL events; original OutEventData/GetTime/GetNumber/GetItemNumber/GetString/GetPath/DataRead/AutoVar; generated isolated modules, active event and disabled raw-only event, expired timestamp still loaded, require cache. No actual callbacks, runtime admission, game state or publisher changes. Browser diagnostic change separate, not source closure.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-makeitem.cgi",
+      "sha": "1da8cce1e76ad6159325a37faec68efaa82c7f69",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-item-data.cgi",
+      "sha": "7a18185e98b32aee82ca1ce30d6f3c395157dbcb",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b93-period-data-read-generated-event.test.mjs",
+      "sha": "c9df952499d1d67e6b1ea0fa3cfad5b50f495055",
+      "mode": "100644"
+    }
+  ]
+}

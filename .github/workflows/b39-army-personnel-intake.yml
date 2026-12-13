@@ -1,0 +1,85 @@
+name: B39 stable army exact D F intake
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b39-army-personnel-intake.yml'
+      - 'modern/docs/b-integration-candidates/b39-army-personnel-intake.json'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: D
+            ref: bf750c7b3a4ac38e70a5511e7e00aae148ec3899
+          - target: F
+            ref: e26426c2c78825bf3ef9b0d3e7760d00f244b4b3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: delivery
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fixed delivery, source and target then stage only 5 absent files
+        run: |
+          set -euo pipefail
+          git -C delivery rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C delivery rev-parse HEAD)" = "${{ github.sha }}"
+          node --version
+          perl -e 'print "$^V\n"'
+          TARGET="${{ matrix.target }}" node --input-type=module <<'JS'
+          import {readFileSync,lstatSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {resolve} from 'node:path';
+          const m=JSON.parse(readFileSync('delivery/modern/docs/b-integration-candidates/b39-army-personnel-intake.json','utf8'));
+          const target=m.targets[process.env.TARGET],cwd=resolve('target');
+          const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',maxBuffer:16*1024*1024}).trim();
+          const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+          const entry=(ref,p)=>git('ls-tree',ref,'--',p);
+          const expected=f=>f.mode+' blob '+f.sha+'\t'+f.path;
+          check(git('rev-parse','HEAD')===target.head,'target HEAD');
+          check(git('rev-parse','HEAD^{tree}')===target.tree,'target tree');
+          check(git('rev-parse',m.source.head+'^{tree}')===m.source.tree,'source tree');
+          check(git('status','--porcelain=v1','--untracked-files=all')==='','target clean');
+          check(m.files.length===12&&new Set(m.files.map(f=>f.path)).size===12,'manifest size');
+          const missing=[];
+          for(const f of m.files){
+            check(entry(m.source.head,f.path)===expected(f),'source pin '+f.path);
+            if(f.status==='same'){
+              check(entry(target.head,f.path)===expected(f)&&git('hash-object','--',f.path)===f.sha,'shared pin '+f.path);
+            }else{
+              check(f.status==='absent'&&!entry(target.head,f.path)&&lstatSync(resolve(cwd,f.path),{throwIfNoEntry:false})===undefined,'collision '+f.path);
+              missing.push(f.path);
+            }
+            console.log('PIN',f.path,f.sha,f.mode,f.status);
+          }
+          check(missing.length===5,'five absent files');
+          console.log('TARGET',process.env.TARGET,target.head,target.tree,'SOURCE',m.source.head,m.source.tree);
+          git('restore','--source='+m.source.head,'--staged','--worktree','--',...missing);
+          check(JSON.stringify(git('diff','--cached','--name-only').split('\n').sort())===JSON.stringify(missing.sort()),'selected files');
+          check(git('diff','--name-only')===''&&git('ls-files','--others','--exclude-standard')==='','unexpected changes');
+          const overlay=git('write-tree');
+          for(const f of m.files)check(entry(overlay,f.path)===expected(f)&&git('hash-object','--',f.path)===f.sha,'overlay pin '+f.path);
+          console.log('OVERLAY_TREE',overlay,'ADDED',missing.length);
+          JS
+      - name: D or F native imports and exact source effect tests (no native HTTP)
+        working-directory: target/modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-army-personnel-source.test.mjs tests/b37-account-army-personnel-effect.test.mjs | tee "$RUNNER_TEMP/b39.tap"
+          for summary in '# tests 24' '# pass 24' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b39.tap")" = 1
+          done

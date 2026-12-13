@@ -1,0 +1,69 @@
+name: B exact D131 committed debt cumulative external reads
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-d131-committed-debt-cumulative.yml'
+      - 'modern/docs/b-integration-candidates/d131-committed-debt-cumulative.patch'
+permissions:
+  contents: read
+jobs:
+  d131-debt-cumulative:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: 24096d95b7d9fdb167d70ea3923aa4e6809286af
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D131 and additive test-only overlay
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "24096d95b7d9fdb167d70ea3923aa4e6809286af"
+          test "$(git rev-parse 'HEAD^{tree}')" = "c28dd773b5d39665328e515b531c4fb93416084b"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/offline/d128-signed-cash-publication.test.mjs)" = "36e10448a3bfc0abc28478d32c4ccc5fa7534e87"
+          test "$(git hash-object modern/src/b-account-palace-read.mjs)" = "aab3f2295d0a2026cca51dc6fad5313c8ca1059c"
+          test "$(git hash-object modern/src/b-account-lord-read.mjs)" = "8d7890402679e2d7f542fad61d2446f978b25c46"
+          test "$(git hash-object modern/src/original-r4-independent-world-disk.mjs)" = "8af29b7b71a29ab3b516a9e5e00169789c502ca7"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          test "$(git hash-object modern/scripts/dev-local-account.mjs)" = "ca4fa572e37184dd310522aef06cced000912fca"
+          test "$(git hash-object modern/src/r4-account-http.mjs)" = "cae1a783d73ae47d890f06694ba602b7f1193ea3"
+          test "$(git hash-object modern/src/r4-account-world-publisher.mjs)" = "7e79f8fefdffbcd9aea6eda3280382e2d98c67cb"
+          test "$(git hash-object modern/tests/original-perl/core-img.cgi)" = "052f580fdc420c630bb907187d4e2e1382f0c669"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-log.cgi)" = "830196aa4a1b10f26934ec34675a239b19d822f8"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-ownerinfo.cgi)" = "cd05f0a0a65c1d8be7e242d4d92754123ce72b1a"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-ranking-2.cgi)" = "d2228182c15278cb73b68617261ae3ba618fdc46"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-ranking-3.cgi)" = "1803e4a17be304c20fd0776b13b79c36d489a1fc"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-ranking.cgi)" = "874c006b7cb51eebd0ace80916b09266d5986154"
+          test "$(git hash-object modern/tests/original-perl/core-inc-html-top.cgi)" = "65f531659957370efd0ec367679cfd9ad64fb450"
+          test "$(git hash-object modern/tests/original-perl/core-log-view.cgi)" = "d499068d1e8df00abbab71e7bcdbb0b1290daaf2"
+          test "$(git hash-object modern/tests/original-perl/core-news-zh_TW.po)" = "a512f6887cee214e66828769a382ad2b18bcd5b3"
+          test "$(git hash-object modern/tests/original-perl/core-page.cgi)" = "aa8b04dcec124276cb5b4eeeba650137b4449779"
+          test "$(git hash-object modern/tests/original-perl/core-time.cgi)" = "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f"
+          test "$(git hash-object modern/tests/original-perl/pinned-log.cgi)" = "0f9143c49d1552233f27754e3937e1cdc2740f0a"
+          test "$(git hash-object modern/tests/original-perl/sc-s.cgi)" = "0bada620cff769bed782707d61b87e48cce0a58c"
+          candidate=../b/modern/docs/b-integration-candidates/d131-committed-debt-cumulative.patch
+          sha256sum "$candidate"
+          git apply --check "$candidate"
+          git apply "$candidate"
+          git add modern/tests/offline/d128-signed-cash-publication.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/offline/d128-signed-cash-publication.test.mjs"
+          git write-tree
+      - name: Original D131 legal economy and additional native publisher reads
+        working-directory: target/modern
+        run: node --test tests/offline/d128-signed-cash-publication.test.mjs

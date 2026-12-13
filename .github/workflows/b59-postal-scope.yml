@@ -1,0 +1,48 @@
+name: B59 versioned common postal scope
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b59-postal-scope.yml'
+      - 'modern/src/b-account-postal-scope.mjs'
+      - 'modern/tests/b59-account-postal-scope.test.mjs'
+      - 'modern/docs/b-integration-candidates/b59-postal-scope-closure.json'
+permissions:
+  contents: read
+jobs:
+  postal-scope:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and exact pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b59-postal-scope-closure.json','utf8'));
+          if(m.files.length!==18)throw Error('18 pins required');
+          for(const f of m.files){
+            if(execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim()!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original postal differential and versioned common scope
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-letter-box-source.test.mjs tests/r4-postal-views-source.test.mjs tests/b26-account-postal-read.test.mjs tests/b59-account-postal-scope.test.mjs | tee "$RUNNER_TEMP/b59.tap"
+          for summary in '# tests 25' '# pass 25' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b59.tap")" = 1
+          done

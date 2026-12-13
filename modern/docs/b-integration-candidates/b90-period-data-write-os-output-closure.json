@@ -1,0 +1,38 @@
+{
+  "candidate": "B90 actual Linux ENOSPC DataWrite output evidence",
+  "base": "d1a0c304b6ed0b0c62d82759831c2e85ca16f14d",
+  "committable": false,
+  "scope": "Test-only additional evidence for already delivered B89; regular control, /dev/full kernel ENOSPC buffered and explicitly autoflushed. Isolated stage symlink, actual original checked open/DataWrite/SortDT and original turn tail with later calls stubbed. Small probe separate from original PRINT calls; no individual original print return inference, no physical hardware failure, durable stage, real commit, native integration or player claim. No new production authority.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/lock.cgi",
+      "sha": "84382170f1b7f70348c4e2a91bf30b1d1043b964",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-detail.cgi",
+      "sha": "9a83d26fb29edee4032958f1e6de837a250f3384",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-turn.cgi",
+      "sha": "b8a4980275f475a952846a8d6072fad45f8dff50",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b90-period-data-write-os-output.test.mjs",
+      "sha": "29fea39dad680306a90241e05bdc6afa12109398",
+      "mode": "100644"
+    }
+  ]
+}

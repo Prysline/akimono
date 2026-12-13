@@ -1,0 +1,73 @@
+diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
+--- a/modern/tests/r4-account-local-process.test.mjs
++++ b/modern/tests/r4-account-local-process.test.mjs
+@@ -1051,4 +1051,69 @@
+  }
+  assert.equal((await guest.call(a+'/news-ranking/public?page=999')).json.ranking.page,0);
+  assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
+ });
++
++test('B13 controlled signed cash: palace and lord decode the same canonical independent wire',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b13-signed-read-'));
++ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const c=client(await proc.ready),a='/api/account';
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),original=JSON.parse(before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0].world);
++ const {loadNormalCommerceAuditSources}=await import('./support/r4-source-inputs.mjs');
++ const {normalizeLocalSourceText}=await import('../src/local-source-text.mjs');
++ const {createStandardStreetModule}=await import('../src/standard-street-module.mjs');
++ const {reviewAccountStreetLists}=await import('../src/b-account-street-lists.mjs');
++ const {reviewAccountPalace,projectAccountPalace}=await import('../src/b-account-palace-read.mjs');
++ const {reviewPeriodPlay,parsePeriodPlay,serializePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
++ const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
++ const {calculateSourceShopPoint}=await import('../src/original-period-solo-sort.mjs');
++ const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
++ const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
++ const streetModule=createStandardStreetModule({...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true});
++ const streetReview=reviewAccountStreetLists({streetModule,itemDsl:sources.itemDsl,sources:{
++   product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
++   page:await read('./original-perl/pinned-street-shop-page.cgi'),config:sources.originalConfigSource,read:sources.originalDataReadSource}});
++ const palaceSources={view:await read('./original-perl/pinned-palace.cgi'),handler:await read('./original-perl/pinned-palace-s.cgi'),
++   palaceConfig:await read('../../custom/inc-palace.cgi'),read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource};
++ const review=reviewAccountPalace(palaceSources);
++ const townReview=reviewTownFiles({custom:palaceSources.custom,read:palaceSources.read,write:palaceSources.write});
++ const reviewed=reviewPeriodPlay({writeSource:palaceSources.write,incFuncSource:palaceSources.read,detailSource:palaceSources.detail,configSource:palaceSources.config},
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
++ const actor={worldId:original.worldId,streetId:original.streetId,revision:original.revision,shopId:original.shops[0].id,ownerName:original.shops[0].name};
++ const {reviewAccountLord,projectAccountLord}=await import('../src/b-account-lord-read.mjs');
++ const lordReview=reviewAccountLord({public:await read('./original-perl/pinned-lord-public.cgi'),army:await read('./original-perl/pinned-army.cgi'),
++   detail:palaceSources.detail,custom:palaceSources.custom,func:palaceSources.read,config:palaceSources.config,
++   office:await read('./original-perl/pinned-lord-f.cgi'),command:await read('./original-perl/pinned-lord-s.cgi'),
++   calc:await read('./original-perl/calc.cgi'),write:palaceSources.write});
++ const viewPalace=world=>projectAccountPalace({review,streetReview,world,actor});
++ const viewLord=world=>projectAccountLord({review:lordReview,world,actor});
++ const viewGuest=world=>projectAccountLord({review:lordReview,world,guest:true});
++ const expectedPalace=viewPalace(original),expectedLord=viewLord(original),expectedGuest=viewGuest(original);
++ assert.equal(expectedPalace.ok,true);assert.equal(expectedLord.ok,true);assert.equal(expectedGuest.ok,true);
++ // Controlled memory-only wire, derived from the actual signed slot above.
++ // Never inject into server, save store, history or replay.
++ const world=structuredClone(original),shop=world.shops[0];
++ shop.money=-34748;
++ const entry=world.period.disk.live['play.cgi'];
++ const decoded=parsePeriodPlay({reviewed,townReview,bytes:entry.bytes});
++ decoded.shops=[shop];
++ entry.bytes=serializePeriodPlay({reviewed,townReview,world:decoded});
++ assert.equal(parsePeriodPlay({reviewed,townReview,bytes:entry.bytes}).shops[0].money,-34748);
++ const strict=reviewPeriodPlay({writeSource:palaceSources.write,incFuncSource:palaceSources.read,detailSource:palaceSources.detail,configSource:palaceSources.config},
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++ assert.throws(()=>parsePeriodPlay({reviewed:strict,townReview,bytes:entry.bytes}),/invalid integer money/);
++ const snapshot=JSON.stringify(world),failures=[];
++ for(const [name,fn,expected] of [['palace',viewPalace,expectedPalace],['lord',viewLord,expectedLord],['lord-public',viewGuest,expectedGuest]]){
++   try{assert.deepEqual(fn(world),expected,name);}catch(error){failures.push([name,error.message]);}
++ }
++ console.log('B13_SIGNED_READ_FAILURES '+JSON.stringify(failures));
++ assert.equal(JSON.stringify(world),snapshot);
++ assert.deepEqual(await bytes(),before);assert.equal((await c.call(a+'/status')).json.revision,original.revision);
++ assert.deepEqual(failures,[]);
++ assert.throws(()=>projectAccountPalace({review,streetReview,world,actor:{...actor,revision:actor.revision+1}}),/trusted committed play wire/);
++ assert.throws(()=>projectAccountLord({review:lordReview,world,actor:{...actor,revision:actor.revision+1}}),/trusted committed play wire/);
++ assert.equal(expectedPalace.submissionAvailable,false);assert.equal(expectedLord.officeAvailable,false);
++});

@@ -1,0 +1,28 @@
+name: B controlled source view differential
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  source-views:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/work/r4-on-p3-baseline-20261125') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'work/r4-on-p3-baseline-20261125' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate and controlled source tests
+        working-directory: modern
+        run: |
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          node --version
+          perl -e 'print "$^V\n"'
+          node --test tests/r4-guild-member-forms-source.test.mjs tests/r4-guild-personnel-source.test.mjs tests/r4-guild-entry-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/r4-request-board-source.test.mjs tests/r4-shared-house-views-source.test.mjs tests/r4-shared-house-source.test.mjs tests/r4-postal-views-source.test.mjs tests/r4-letter-box-source.test.mjs tests/r4-dwarf-views-source.test.mjs tests/r4-dwarf-delivery-source.test.mjs tests/r4-exchange-views-source.test.mjs tests/r4-bulletin-boards-source.test.mjs tests/r4-wis-source.test.mjs tests/r4-lord-views-source.test.mjs tests/r4-dragon-write-dispatch-source.test.mjs tests/r4-b-enabled-source-closeout.test.mjs tests/r4-street-menu-source.test.mjs
+          node --test tests/r4-guild-peer-buy-form-source.test.mjs

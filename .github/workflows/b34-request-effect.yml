@@ -1,0 +1,49 @@
+name: B34 request board effect exact
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b34-request-effect.yml'
+      - 'modern/src/b-account-request-effect.mjs'
+      - 'modern/tests/b34-account-request-effect.test.mjs'
+      - 'modern/docs/b-integration-candidates/b34-request-closure.json'
+permissions:
+  contents: read
+jobs:
+  source-effect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual checkout and source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain)"
+          node --version
+          perl -e 'print "$^V\n"'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const m=JSON.parse(readFileSync('modern/docs/b-integration-candidates/b34-request-closure.json','utf8'));
+          if(m.files.length!==19||new Set(m.files.map(x=>x.path)).size!==19)throw Error('19 pins required');
+          for(const f of m.files){
+            const actual=execFileSync('git',['ls-tree','HEAD','--',f.path],{encoding:'utf8'}).trim();
+            if(actual!==f.mode+' blob '+f.sha+'\t'+f.path)throw Error('pin drift '+f.path);
+            console.log('PIN',f.path,f.sha,f.mode);
+          }
+          JS
+      - name: Original handler, view differential and full-row effect
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/r4-request-board-source.test.mjs tests/r4-request-board-views-source.test.mjs tests/b34-account-request-effect.test.mjs | tee "$RUNNER_TEMP/b34.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/b34.tap")" = 1
+          done

@@ -1,0 +1,90 @@
+{
+  "source": {
+    "head": "feb0081d8715c8d7f29ab6322d78813188f30e79",
+    "tree": "19814b00d682038c49a518a2d2857db88a020774"
+  },
+  "targets": {
+    "D": {
+      "head": "bf750c7b3a4ac38e70a5511e7e00aae148ec3899",
+      "tree": "3f1e9e5f1401b6b87ac65de6c7d0a04903353f4b"
+    },
+    "F": {
+      "head": "e26426c2c78825bf3ef9b0d3e7760d00f244b4b3",
+      "tree": "3f2a42b3086daaa2ffa8f7d340764cb28b0ff017"
+    }
+  },
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/src/original-r4-army-files.mjs",
+      "sha": "c04fd7806b44ab8dfb802874558d7715022abe09",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/src/original-r4-army-view.mjs",
+      "sha": "2dfbbe217034be78e351de460b0514897fefddb1",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-army-personnel-probe.pl",
+      "sha": "243b2ab6569fd92ea5241dce9cd07e1a26d441db",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-s.cgi",
+      "sha": "6f457b78f530e37aa0ff4074358a57797f5087e2",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army-view.cgi",
+      "sha": "ed89b1213ec236eb224dac048314be4073c30566",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-army.cgi",
+      "sha": "cd29bcbfe52bac84794c4c79426bd559d7616d85",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/r4-army-personnel-source.test.mjs",
+      "sha": "152dd2febe1dddc109babcfca2c6b39dc74c5074",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/src/original-r4-army-personnel.mjs",
+      "sha": "bad80ea4b32089e9a60af2622e7b4f5f31132fce",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/b37-account-army-personnel-effect.test.mjs",
+      "sha": "66d959cea163cc36f5b1aec8425fba51edce0a46",
+      "mode": "100644",
+      "status": "absent"
+    }
+  ]
+}

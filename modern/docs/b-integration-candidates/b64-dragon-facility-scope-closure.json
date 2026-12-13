@@ -1,0 +1,111 @@
+{
+  "sourceHead": "0cf79cdfa242a8eeedac913d99b018ff3b440550",
+  "sourceTree": "f62f4ae87b78629795ee13050cffda183c4358aa",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-ranch-producer.mjs",
+      "sha": "22d6e1ba10a1970f9b5836d2e9cbc3526414c7d8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-facility-producer.mjs",
+      "sha": "7867a4ee79ab080a39b086d06bfefccc07933979",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-log-rotation.mjs",
+      "sha": "80441e3ffcf434b047b3531f2088b4666af38c61",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime-s.cgi",
+      "sha": "458c594aebb933486531c6234e846cae9e98e29f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dras-rcedit.cgi",
+      "sha": "f6a3c3097bcd32cce74d0405c285c521c399668b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dras-stedit.cgi",
+      "sha": "be75e7b69096f1819cf15137b15bd62837e2f484",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dras-jkedit.cgi",
+      "sha": "15bdb1c3c6d039cb6de6dbbfdc04bd02b1fe91da",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drlog.cgi",
+      "sha": "e60cda027c87de25585ee59bf64a4cb24b9d1476",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-ranch-producer-source.test.mjs",
+      "sha": "99f21cf46e03847bfa4060426a01460777bac8e8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-facility-producer-source.test.mjs",
+      "sha": "04693f77e21a332bc99c6168e7e6db880b711bee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-log-rotation-source.test.mjs",
+      "sha": "dd606de28eb1d81667cd03a0ddf42beea4cc02cc",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-write-dispatch-source.test.mjs",
+      "sha": "51fe4be98629bb4afc44fcdf069db78fa29830ba",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-dragon-facility-scope.mjs",
+      "sha": "ba0b52ee5c574f8f41308e3d4f9e50252fd5f54b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b64-account-dragon-facility-scope.test.mjs",
+      "sha": "67624bd9949e6ad2a634560503ec10fcae0f5d71",
+      "mode": "100644"
+    }
+  ]
+}

@@ -1,0 +1,542 @@
+diff --git a/modern/src/r4-account-world-publisher.mjs b/modern/src/r4-account-world-publisher.mjs
+--- a/modern/src/r4-account-world-publisher.mjs
++++ b/modern/src/r4-account-world-publisher.mjs
+@@ -19,8 +19,10 @@
+ import {AccountPublicationUncertainError,AccountRecoveryRequiredError,isAccountLocalWorldSaveStore} from './local-world-save-store.mjs';
+ import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-store.mjs';
+ import {describeOriginalOwnerClock,reviewOriginalOwnerClock,reviewOriginalSettlementMenu} from './original-r4-settlement-menu.mjs';
++import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-street-lists.mjs';
++import {reviewAccountPalace,projectAccountPalace} from './b-account-palace-read.mjs';
+ const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
+-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null}={}){
++export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,streetListSources=null,palaceSources=null}={}){
+   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
+      !streetModule||streetModule.reviewedNormalTime!==true||
+      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
+@@ -34,6 +36,11 @@
+   const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
+   if(ownerClockSources!==null&&!registrationReview)fail();
+   const ownerClock=ownerClockSources===null?null:reviewOriginalOwnerClock({reviewed:reviewOriginalSettlementMenu(ownerClockSources),incMainSource:ownerClockSources.incMainSource,infoSource:ownerClockSources.infoSource},{stableSingleSource:true});
++  if(streetListSources!==null&&!registrationReview)fail();
++  const streetLists=streetListSources===null?null:reviewAccountStreetLists({
++    sources:streetListSources,streetModule,itemDsl:registration.itemDsl});
++  if(palaceSources!==null&&!streetLists)fail();
++  const palaceReview=palaceSources===null?null:reviewAccountPalace(palaceSources);
+   // This opt-in is server construction only. Review tokens never become
+   // request data or history authority. Production startup does not enable it.
+   if(sourceTurn!==null&&(!registrationReview||streetModule.reviewedStableSourceTime!==true||
+@@ -279,6 +286,35 @@
+     return commitInternal({kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
+       itemId:body.itemId,per:body.per,priceOverride:body.priceOverride},{});
+   }
++  function readStreetLists({request,guest=false,filters}={}){
++    assertAvailable();
++    if(!streetLists)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    const world=read();
++    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    if(guest){
++      if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
++      return projectAccountStreetLists({review:streetLists,world,guest:true,filters});
++    }
++    let actor;
++    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
++    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
++       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
++    const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
++    if(!shop)return deny('OWNER_SESSION_DENIED');
++    return projectAccountStreetLists({review:streetLists,world,actor,filters});
++  }
++  function readPalace({request}={}){
++    assertAvailable();
++    if(!palaceReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    const world=read();let actor;
++    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
++    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
++       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
++    const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
++    if(!shop)return deny('OWNER_SESSION_DENIED');
++    if(world.shops.length!==1||shop.guild!=='')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
++    return projectAccountPalace({review:palaceReview,streetReview:streetLists,world,actor});
++  }
+   function readOwnerCommerce({request}={}){
+     assertAvailable();
+     if(!registrationReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+@@ -417,5 +453,5 @@
+     }
+     return commitInternal(command,{records:[...current.ownerCredentials,record]});
+   }
+-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
++  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(sourceTurnReview?{refreshMainSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(palaceReview?{readPalace}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true)?{useOwnerItem}:{})}:{})});
+ }
+diff --git a/modern/src/r4-account-http.mjs b/modern/src/r4-account-http.mjs
+--- a/modern/src/r4-account-http.mjs
++++ b/modern/src/r4-account-http.mjs
+@@ -3,6 +3,7 @@
+  * Startup owns the account store and wires session readers to request DTOs. */
+ import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
+ import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
++import {parseAccountStreetListFilters} from './b-account-street-lists.mjs';
+ const cookieName='akimono_owner';
+ const cookiePrefix=cookieName+'=';
+ const cookieAttrs='; Path=/api/account; HttpOnly; SameSite=Strict';
+@@ -59,14 +60,29 @@
+   try{
+    if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||req.url.includes('?')||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
+-   const path=req.url.slice('/api/account'.length);
++   const streetPath=typeof req.url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
++   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
++   const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
+    const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
+      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
+    // Explicit desktop loopback candidate. No forwarded IP, UA override,
+    // client-controlled mobile bypass, session token in body or generic state.
+    const request={token:token(req),client};
+    if(req.method==='GET'){
++     if(streetPath){
++       if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
++       const filters=parseAccountStreetListFilters(streetPath[2]);
++       if(!filters)return deny(res,404,'NOT_FOUND');
++       const guest=path==='/street-lists/public';
++       if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
++       const result=publisher.readStreetLists({request,guest,filters});
++       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
++     }
++     if(path==='/palace'){
++       if(typeof publisher.readPalace!=='function')return deny(res,404,'NOT_FOUND');
++       const result=publisher.readPalace({request});
++       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
++     }
+      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
+      if(path!=='/commerce')return deny(res,404,'NOT_FOUND');
+      // The aggregate owner room is the reviewed main.cgi entry in the
+diff --git a/modern/scripts/dev-local-account.mjs b/modern/scripts/dev-local-account.mjs
+--- a/modern/scripts/dev-local-account.mjs
++++ b/modern/scripts/dev-local-account.mjs
+@@ -22,10 +22,18 @@
+ import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
+ import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
+ import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
++import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
++import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
+ 
+ const root=new URL('../../',import.meta.url);
+ const sourcePaths={
+  itemDsl:'custom/inc-item-data.cgi',rebelDsl:'custom/inc-rebel-data.cgi',originalConfigSource:'_config.cgi',
++ originalStreetProductSource:'modern/tests/original-perl/pinned-shop-a.cgi',
++ originalStreetShopSource:'modern/tests/original-perl/pinned-shop-b.cgi',
++ originalStreetPageSource:'modern/tests/original-perl/pinned-street-shop-page.cgi',
++ originalPalaceViewSource:'modern/tests/original-perl/pinned-palace.cgi',
++ originalPalaceSubmitSource:'modern/tests/original-perl/pinned-palace-s.cgi',
++ originalPalaceConfigSource:'custom/inc-palace.cgi',
+  originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
+  originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
+  originalDataWriteSource:'modern/tests/original-perl/write.cgi',
+@@ -65,6 +73,11 @@
+ };
+ const SETTINGS_VERSION='standard-street-source-v1';
+ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
++const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,
++ shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource,read:sources.originalDataReadSource});
++const palaceSourceStrings=sources=>({view:sources.originalPalaceViewSource,handler:sources.originalPalaceSubmitSource,
++ palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++ detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
+ async function loadAccountRuntime(){
+ const runtime=checkRuntimeEnvironment();
+ const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
+@@ -75,6 +88,9 @@
+ if(streetModule.capabilities.includes('open-shop')||
+  !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
+  throw Error('account source capabilities missing');
++// Review list and palace sources before touching any world namespace.
++reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
++reviewAccountPalace(palaceSourceStrings(sources));
+ const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
+  readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+ const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
+@@ -234,7 +250,7 @@
+   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
+   loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
+  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,
+-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,
++  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,ownerClockSources,sourceSchedule:scheduleSources(sources),streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),platformRegistration,
+   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
+  let handler,closing,active=0,idle;
+  function requireServing(){
+diff --git a/modern/tests/r4-account-local-process.test.mjs b/modern/tests/r4-account-local-process.test.mjs
+--- a/modern/tests/r4-account-local-process.test.mjs
++++ b/modern/tests/r4-account-local-process.test.mjs
+@@ -497,3 +497,234 @@
+  assert.deepEqual(restarted.readCommittedSchedule(scope),{...scheduled,generation:3,worldRevision:3});
+  await restarted.close();
+ });
++
++test('B integration: committed street lists actual HTTP shelf state, session, save and restart',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-street-lists-'));
++ const children=[];
++ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
++ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const first=start(),origin=await first.ready,c=client(origin),a='/api/account',route=a+'/street-lists';
++ const denied=client(origin);
++ assert.equal((await denied.call(route)).status,401);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ let view=(await c.call(a+'/commerce')).json;
++ const empty=await c.call(route);
++ assert.equal(empty.status,200);
++ assert.deepEqual(empty.json.products.rows,[]);
++ assert.equal(empty.json.shops.groups[0].shopId,view.shop.id);
++ assert.deepEqual(empty.json.shops.groups[0].rows,[]);
++ assert.equal((await c.call(a+'/showcase',{expectedRevision:view.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
++ view=(await c.call(a+'/commerce')).json;
++ assert.equal(view.shop.showcase[0],79);
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n));
++ const bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes();
++ const response=await c.call(route);
++ assert.equal(response.status,200);
++ const dto=response.json;
++ assert.equal(dto.revision,view.revision);
++ assert.equal(dto.scope,'stable-independent-desktop');
++ assert.equal(dto.peerPurchaseAvailable,false);
++ assert.equal(dto.products.committable,false);assert.equal(dto.shops.committable,false);
++ assert.deepEqual(dto.products.itemOptions,[0,79]);
++ assert.equal(dto.products.rows.length,1);
++ assert.equal(dto.shops.groups.length,1);
++ const row=dto.products.rows[0],shopRow=dto.shops.groups[0].rows[0];
++ assert.equal(row.shopId,view.shop.id);
++ assert.equal(row.shopname,'source shop');
++ assert.equal(row.itemId,79);assert.equal(row.price,view.shop.prices[0]);assert.ok(row.stock>0);
++ assert.equal(row.buy,null);assert.equal(shopRow.buy,null);
++ assert.equal(row.sourceBuyIntent.buy,[view.shop.id,0,79].join('!'));
++ assert.equal(shopRow.sourceBuyIntent.bk,'p!0');
++ assert.equal(shopRow.stock,row.stock);assert.equal(shopRow.price,row.price);
++ assert.deepEqual(Object.keys(row).sort(),['buy','guild','itemId','itemType','name','price','rank','scale','shopId','shopname','slot','sold','sourceBuyIntent','stock'].sort());
++ const raw=JSON.stringify(dto);
++ for(const secret of ['ownerName','nowSeconds','money','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','lastlogin'])assert.ok(!raw.includes('"'+secret+'"'),secret);
++ assert.equal((await c.call(route+'?actor=100')).status,404);
++ assert.equal((await c.call(route,{})).status,404);
++ assert.equal((await c.call(route,undefined,{origin:'https://invalid.example'})).status,403);
++ denied.setCookie('akimono_owner='+'0'.repeat(64));
++ assert.equal((await denied.call(route)).status,401);
++ assert.deepEqual(await bytes(),before);
++ assert.equal((await c.call(a+'/status')).json.revision,view.revision);
++ const cookie=c.getCookie();await first.stop();
++ const second=start(),next=client(await second.ready);
++ next.setCookie(cookie);assert.equal((await next.call(route)).status,401);
++ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const after=await next.call(route);assert.equal(after.status,200);
++ assert.equal(after.json.revision,dto.revision+1);
++ assert.deepEqual(after.json.products,dto.products);assert.deepEqual(after.json.shops,dto.shops);
++});
++
++test('B integration: guest and canonical source street list selectors use the committed world',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-street-guest-'));
++ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const origin=await proc.ready,c=client(origin),visitor=client(origin),a='/api/account',route=a+'/street-lists',publicRoute=route+'/public';
++ const initial=await visitor.call(publicRoute);
++ assert.equal(initial.status,200);assert.equal(initial.json.guest,true);assert.deepEqual(initial.json.products.rows,[]);
++ assert.deepEqual(initial.json.shops.groups,[]);assert.equal(initial.json.revision,1);
++ assert.equal((await visitor.call(route)).status,401);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ let commerce=(await c.call(a+'/commerce')).json;
++ assert.equal((await c.call(a+'/showcase',{expectedRevision:commerce.revision,shelf:0,itemId:79,per:100,priceOverride:10000})).status,200);
++ commerce=(await c.call(a+'/commerce')).json;
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n));
++ const bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),owner=await c.call(route),pub=await visitor.call(publicRoute);
++ assert.equal(owner.status,200);assert.equal(pub.status,200);
++ assert.equal(owner.json.guest,false);assert.equal(pub.json.guest,true);
++ assert.equal(pub.json.revision,commerce.revision);assert.equal(pub.json.peerPurchaseAvailable,false);
++ const row=owner.json.products.rows[0],publicRow=pub.json.products.rows[0],id=commerce.shop.id;
++ assert.equal(row.itemId,79);assert.ok(row.stock>0);assert.ok(row.sourceBuyIntent);
++ assert.deepEqual(publicRow,{...row,sourceBuyIntent:null});
++ assert.equal(pub.json.shops.groups[0].rows[0].sourceBuyIntent,null);
++ assert.deepEqual(pub.json.products.shopChoices,[{id,selected:false,name:'source shop'}]);
++ assert.deepEqual(owner.json.products.shopChoices,[]);
++ assert.deepEqual(pub.json.products.itemChoices.map(x=>x.id),[0,79]);
++ assert.equal(pub.json.products.itemChoices[1].name,row.name);
++ assert.deepEqual(pub.json.typeChoices.map(x=>x.id),Array.from({length:11},(_,i)=>i));
++ const type=row.itemType;
++ assert.ok(type>=1&&type<=10);
++ const filtered=await visitor.call(publicRoute+'?tp='+type+'&itn=79&ds='+id+'&senditem='+id+'&productPage=100&shopPage=5');
++ assert.equal(filtered.status,200);assert.equal(filtered.json.products.rows.length,1);
++ assert.equal(filtered.json.products.pageInfo[0],0);
++ assert.deepEqual(filtered.json.shops.pageInfo,[0,0,0,0,0,0]);
++ assert.equal(filtered.json.products.shopChoices[0].selected,true);
++ const other=await c.call(route+'?tp='+(type===1?2:1));
++ assert.equal(other.status,200);assert.deepEqual(other.json.products.rows,[]);
++ assert.deepEqual(other.json.products.itemOptions,[0]);
++ assert.equal(other.json.shops.groups[0].rows.length,1);
++ const missing=await visitor.call(publicRoute+'?itn=1');
++ assert.equal(missing.status,200);assert.deepEqual(missing.json.products.rows,[]);
++ assert.equal((await visitor.call(publicRoute+'?ds=999')).status,400);
++ for(const query of ['tp=11','itn=80','tp=1&tp=2','tp=-1','tp=01','tp=%31','actor=100','guest=1','time=123','ds=9007199254740992','tp=1&','x=0'])
++  assert.equal((await visitor.call(publicRoute+'?'+query)).status,404,query);
++ // Guest route is explicit and never accepts an owner cookie, including
++ // malformed or expired credentials. Existing owner route stays authenticated.
++ assert.equal((await c.call(publicRoute)).status,401);
++ for(const cookie of ['akimono_owner=','akimono_owner=invalid','akimono_owner='+'0'.repeat(64),'akimono_owner='+'0'.repeat(64)+'; akimono_owner=invalid']){
++  visitor.setCookie(cookie);assert.equal((await visitor.call(publicRoute)).status,401);
++ }
++ visitor.setCookie('');
++ assert.equal((await visitor.call(publicRoute,{})).status,404);
++ assert.equal((await visitor.call(publicRoute,undefined,{origin:'https://invalid.example'})).status,403);
++ for(const key of ['ownerName','nowSeconds','money','ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','lastlogin','platformBinding','operationId'])
++  assert.ok(!JSON.stringify(pub.json).includes('"'+key+'"'),key);
++ assert.deepEqual(await bytes(),before);
++ assert.equal((await c.call(a+'/status')).json.revision,commerce.revision);
++});
++
++test('B integration: original palace audience reads signed play wire and hides ungranted mission',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-palace-view-'));
++ const children=[];
++ const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
++ t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const first=start(),origin=await first.ready,c=client(origin),visitor=client(origin),a='/api/account',route=a+'/palace';
++ assert.equal((await visitor.call(route)).status,401);
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const view=(await c.call(a+'/commerce')).json;
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n));
++ const bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),slot=before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0],world=JSON.parse(slot.world);
++ assert.equal(world.period.disk.live['play.cgi'].bytes.split('\n')[4],'');
++ assert.equal(world.revision,view.revision);
++ const response=await c.call(route),dto=response.json;
++ assert.equal(response.status,200);
++ assert.deepEqual(dto,{ok:true,code:'PALACE_VIEW',revision:view.revision,scope:'stable-independent-desktop',
++   shopName:'source shop',ownerName:'owner',point:world.shops[0].point,requiredPoint:20000,
++   audience:'denied',canMeet:false,dignity:null,mission:null,canComplete:false,sourceSubmitVisible:false,submissionAvailable:false});
++ assert.ok(dto.point<20000);
++ // Independent original Perl GetDTPoint / palace.cgi uses the actual
++ // committed shop. Oracle receives a copy only; no save data is changed.
++ const {execFileSync}=await import('node:child_process');
++ const probe=fileURLToPath(new URL('./original-perl/original-r4-palace-multishop-probe.pl',import.meta.url));
++ const oracle=JSON.parse(execFileSync('perl',[probe],{input:JSON.stringify({
++   shops:world.shops,town:{},actorId:world.shops[0].id,sample:0,cachedPoint:world.shops[0].point}),encoding:'utf8',timeout:30000}));
++ assert.equal(oracle.canMeet,Number(dto.canMeet));
++ assert.equal(oracle.canComplete,Number(dto.canComplete));
++ assert.equal(oracle.task,0);assert.equal(oracle.drawCount,0);
++ for(const key of ['ownerCredentials','ownerDirectory','careerProof','remoteaddr','passwordHash','platformBinding','operationId','itemId','townData'])
++   assert.ok(!JSON.stringify(dto).includes('"'+key+'"'),key);
++ for(const query of ['point=20000','evt=5','actor=100','time=123'])
++   assert.equal((await c.call(route+'?'+query)).status,404);
++ assert.equal((await c.call(route,{expectedRevision:view.revision})).status,404);
++ assert.equal((await c.call(a+'/palace-complete',{expectedRevision:view.revision})).status,404);
++ assert.equal((await c.call(route,undefined,{origin:'https://invalid.example'})).status,403);
++ visitor.setCookie('akimono_owner='+'0'.repeat(64));assert.equal((await visitor.call(route)).status,401);
++ assert.deepEqual(await bytes(),before);
++ assert.equal((await c.call(a+'/status')).json.revision,view.revision);
++ const cookie=c.getCookie();await first.stop();
++ const second=start(),next=client(await second.ready);
++ next.setCookie(cookie);assert.equal((await next.call(route)).status,401);
++ assert.equal((await next.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const after=await next.call(route);assert.equal(after.status,200);
++ assert.deepEqual(after.json,{...dto,revision:dto.revision+1});
++});
++
++test('B controlled palace DTO: exact audience threshold, all six source tasks and inventory boundary (not player acquisition)',{timeout:120000},async t=>{
++ const directory=await mkdtemp(join(tmpdir(),'akimono-b-palace-dto-'));
++ const proc=launch(directory);t.after(async()=>{await proc.stop();await rm(directory,{recursive:true,force:true});});
++ const c=client(await proc.ready),a='/api/account';
++ assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
++ assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
++ const files=['world-a.json','world-b.json'].map(n=>join(directory,n)),bytes=()=>Promise.all(files.map(n=>readFile(n,'utf8')));
++ const before=await bytes(),original=JSON.parse(before.map(JSON.parse).sort((a,b)=>b.generation-a.generation)[0].world);
++ const {loadNormalCommerceAuditSources}=await import('./support/r4-source-inputs.mjs');
++ const {normalizeLocalSourceText}=await import('../src/local-source-text.mjs');
++ const {createStandardStreetModule}=await import('../src/standard-street-module.mjs');
++ const {reviewAccountStreetLists}=await import('../src/b-account-street-lists.mjs');
++ const {reviewAccountPalace,projectAccountPalace}=await import('../src/b-account-palace-read.mjs');
++ const {reviewPeriodPlay,parsePeriodPlay,serializePeriodPlay}=await import('../src/original-r4-period-play-file.mjs');
++ const {reviewTownFiles}=await import('../src/original-r4-town-files.mjs');
++ const {calculateSourceShopPoint}=await import('../src/original-period-solo-sort.mjs');
++ const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
++ const read=async p=>normalizeLocalSourceText(await readFile(new URL(p,import.meta.url),'utf8'));
++ const streetModule=createStandardStreetModule({...sources,enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true});
++ const streetReview=reviewAccountStreetLists({streetModule,itemDsl:sources.itemDsl,sources:{
++   product:await read('./original-perl/pinned-shop-a.cgi'),shop:await read('./original-perl/pinned-shop-b.cgi'),
++   page:await read('./original-perl/pinned-street-shop-page.cgi'),config:sources.originalConfigSource,read:sources.originalDataReadSource}});
++ const palaceSources={view:await read('./original-perl/pinned-palace.cgi'),handler:await read('./original-perl/pinned-palace-s.cgi'),
++   palaceConfig:await read('../../custom/inc-palace.cgi'),read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
++   detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource};
++ const review=reviewAccountPalace(palaceSources);
++ const townReview=reviewTownFiles({custom:palaceSources.custom,read:palaceSources.read,write:palaceSources.write});
++ const reviewed=reviewPeriodPlay({writeSource:palaceSources.write,incFuncSource:palaceSources.read,detailSource:palaceSources.detail,configSource:palaceSources.config},
++   {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++ const actor={worldId:original.worldId,streetId:original.streetId,revision:original.revision,shopId:original.shops[0].id,ownerName:original.shops[0].name};
++ const tasks=[[57,300],[68,50],[31,2000],[41,200],[53,200],[47,200]];
++ function fixture(index,owned,rank){
++   // Deliberately controlled memory-only DTO inputs derived from an actual
++   // canonical wire; never injected into CLI, publisher, store or replay.
++   const world=structuredClone(original),shop=world.shops[0],itemId=tasks[index][0];
++   Object.assign(shop,{rank,profitstock:500000,saletoday:0,taxtoday:0,paytoday:0,rankingcount:0});
++   shop.item[itemId-1]=owned;shop.point=calculateSourceShopPoint(shop);
++   const entry=world.period.disk.live['play.cgi'];
++   const parsed=parsePeriodPlay({reviewed,townReview,bytes:entry.bytes});
++   parsed.shops=[shop];parsed.town=index===0?{}:{evt:String(index)};
++   entry.bytes=serializePeriodPlay({reviewed,townReview,world:parsed});
++   return world;
++ }
++ for(const [index,[itemId,count]] of tasks.entries()){
++   const hidden=projectAccountPalace({review,streetReview,world:fixture(index,count,4999),actor});
++   assert.equal(hidden.point,19996);assert.equal(hidden.canMeet,false);assert.equal(hidden.mission,null);
++   for(const owned of [count-1,count]){
++     const world=fixture(index,owned,5000),snapshot=JSON.stringify(world);
++     const dto=projectAccountPalace({review,streetReview,world,actor});
++     assert.equal(dto.point,20000);assert.equal(dto.audience,'granted');assert.equal(dto.canMeet,true);
++     assert.equal(dto.sourceSubmitVisible,true);assert.equal(dto.submissionAvailable,false);
++     assert.equal(dto.canComplete,owned===count);
++     assert.equal(dto.mission.index,index);assert.equal(dto.mission.item.itemId,itemId);
++     assert.equal(dto.mission.count,count);assert.equal(dto.mission.owned,owned);
++     const sourceItem=streetModule.catalog.items.find(x=>x.id===itemId);
++     assert.equal(dto.mission.item.name,sourceItem.name);
++     assert.equal(dto.mission.item.scale,sourceItem.scaleRaw??'個');
++     assert.equal(JSON.stringify(world),snapshot);
++   }
++ }
++ assert.throws(()=>projectAccountPalace({review,streetReview,world:fixture(0,300,5000),actor:{...actor,revision:actor.revision+1}}),/trusted committed play wire/);
++ assert.deepEqual(await bytes(),before);
++ assert.equal((await c.call(a+'/status')).json.revision,original.revision);
++});
+diff --git a/modern/src/b-account-street-lists.mjs b/modern/src/b-account-street-lists.mjs
+new file mode 100644
+--- /dev/null
++++ b/modern/src/b-account-street-lists.mjs
+@@ -0,0 +1,86 @@
++/** B candidate: live read of shop-a/shop-b through D's sole committed world.
++ * No new transaction, storage, account, clock, or peer-purchase authority. */
++import {createHash} from 'node:crypto';
++import {parseDsl} from './parse-dsl.mjs';
++import {reviewStreetShopLists,projectStreetShopList} from './original-r4-street-shop-list.mjs';
++const reviews=new WeakMap();
++const fail=()=>{throw new RangeError('Street lists: trusted source catalog and committed shop required');};
++export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
++ const reviewed=reviewStreetShopLists(sources);
++ // CheckUserPass(1) permits an anonymous request with no credentials;
++ // invalid supplied credentials must not fall back to the guest branch.
++ const read=sources.read;
++ if(typeof read!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(read)+'\0').update(read).digest('hex')!=='e7a8add7b0291901e71fe797783b664dff1568a0')fail();
++ const parsed=parseDsl(itemDsl,'custom/inc-item-data.cgi');
++ const define=parsed.blocks.find(x=>x.kind==='DEFINE');
++ const field=(b,k)=>b?.fields?.[k]?.length===1?b.fields[k][0].value:null;
++ const defaultScale=field(define,'scale');
++ const types=new Map(Array.from({length:11},(_,i)=>[field(define,'type'+i),i]));
++ const entries=streetModule.marketBuyRegistry?.entries, metadata=streetModule.catalog?.items;
++ const blocks=parsed.blocks.filter(x=>x.kind==='ITEM');
++ if(parsed.issues.length||!defaultScale||types.size!==11||types.has(null)||entries?.length!==79||metadata?.length!==79||blocks.length!==79)fail();
++ // The original ITEM[0] is a selector sentinel and has no sort field.
++ // Its adapter-only sort is outside 0..78 and is never used to order items.
++ const catalog=[{no:0,name:'なし',type:0,sort:entries.length,scale:''}];
++ for(const [sort,e] of entries.entries()){
++   const m=metadata.find(x=>x.id===e.itemId), block=blocks[sort];
++   const scale=field(block,'scale')??defaultScale, type=types.get(field(block,'type'));
++   if(!m||e.sort!==sort||Number(field(block,'no'))!==e.itemId||m.name!==e.itemName||m.name!==field(block,'name')||
++      m.scaleRaw!==field(block,'scale')||m.typeRaw!==field(block,'type')||!type||
++      !/^[\p{L}\p{N}]+$/u.test(scale))fail();
++   catalog.push(Object.freeze({no:e.itemId,name:e.itemName,type,sort,scale}));
++ }
++ const token=Object.freeze({committable:false});
++ reviews.set(token,{reviewed,catalog:Object.freeze(catalog),typeChoices:[...types].map(([name,id])=>({id,name}))});return token;
++}
++// HTTP supplies only canonical filters. No actor/time/price/world from query.
++const filterKeys=['productPage','shopPage','tp','itn','ds','senditem'];
++const limits={tp:10,itn:79};
++export function parseAccountStreetListFilters(query){
++ const result=Object.fromEntries(filterKeys.map(k=>[k,0]));
++ if(query===undefined)return result;
++ if(typeof query!=='string'||!query||query.length>256)return null;
++ const seen=new Set();
++ for(const pair of query.split('&')){
++   const match=/^([A-Za-z]+)=(0|[1-9][0-9]*)$/.exec(pair);
++   if(!match||!filterKeys.includes(match[1])||seen.has(match[1]))return null;
++   const [,key,raw]=match,value=Number(raw);
++   if(!Number.isSafeInteger(value)||value>(limits[key]??Number.MAX_SAFE_INTEGER))return null;
++   seen.add(key);result[key]=value;
++ }
++ return result;
++}
++export function projectAccountStreetLists({review,world,actor=null,guest=false,filters=parseAccountStreetListFilters()}){
++ const r=reviews.get(review);
++ if(!r||!Array.isArray(world?.shops)||world.shops.length>1||
++    typeof guest!=='boolean'||!filters||Object.keys(filters).sort().join(',')!==[...filterKeys].sort().join(',')||
++    filterKeys.some(k=>!Number.isSafeInteger(filters[k])||filters[k]<0||filters[k]>(limits[k]??Number.MAX_SAFE_INTEGER)))fail();
++ const s=world.shops[0];
++ // D106 still supports zero/one stable active independent shop, not a
++ // native multi-shop publisher, guild state, or peer-purchase authority.
++ if(s&&(s.status!==1||s.guild!==''||s.id<100))fail();
++ if(guest?actor!==null:(!s||actor?.revision!==world.revision||
++    actor.worldId!==world.worldId||actor.streetId!==world.streetId||
++    s.id!==actor.shopId||s.name!==actor.ownerName))fail();
++ if(filters.ds&&!world.shops.some(x=>x.id===filters.ds))return {ok:false,code:'BAD_REQUEST'};
++ const input={reviewed:r.reviewed,shops:world.shops,catalog:r.catalog,viewerId:guest?0:actor.shopId,
++   guest,mobile:false,sendItem:filters.senditem};
++ const products=projectStreetShopList({...input,mode:'product',page:filters.productPage,tp:filters.tp,itn:filters.itn});
++ const shops=projectStreetShopList({...input,mode:'shop',page:filters.shopPage,ds:filters.ds});
++ const row=({buy,...publicRow})=>({...publicRow,buy:null,sourceBuyIntent:buy});
++ const choices=view=>({itemChoices:view.itemOptions.map(id=>{
++   const item=r.catalog.find(x=>x.no===id);return {id,name:item.name};
++ }),shopChoices:view.shopOptions.map(option=>({...option,name:world.shops.find(s=>s.id===option.id).shopname}))});
++ return {ok:true,code:'STREET_LISTS',revision:world.revision,scope:'stable-independent-desktop',
++   guest,filters:{...filters},typeChoices:r.typeChoices.map(x=>({...x})),peerPurchaseAvailable:false,
++   products:{...products,...choices(products),rows:products.rows.map(row)},
++   shops:{...shops,...choices(shops),groups:shops.groups.map(g=>({...g,rows:g.rows.map(row)}))}};
++}
++
++// Reuse the exact reviewed catalog for other B read adapters. Never expose
++// the compiler or the full source registry as a request-supplied authority.
++export function describeAccountStreetItem(review,itemId){
++ const item=reviews.get(review)?.catalog.find(x=>x.no===itemId&&itemId>0);
++ if(!item)fail();
++ return {itemId:item.no,name:item.name,type:item.type,scale:item.scale};
++}
+diff --git a/modern/src/b-account-palace-read.mjs b/modern/src/b-account-palace-read.mjs
+new file mode 100644
+--- /dev/null
++++ b/modern/src/b-account-palace-read.mjs
+@@ -0,0 +1,42 @@
++/** B candidate: palace audience read from the existing D committed play wire.
++ * No mission command, RNG, asset change, DTtown writer or new publisher. */
++import {reviewOriginalPalaceRules,describeOriginalPalaceForActor} from './original-r4-palace-mission.mjs';
++import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
++import {reviewTownFiles} from './original-r4-town-files.mjs';
++import {describeAccountStreetItem} from './b-account-street-lists.mjs';
++const reviews=new WeakMap();
++const fail=()=>{throw new RangeError('Account palace: trusted committed play wire required');};
++export function reviewAccountPalace(sources){
++ const palace=reviewOriginalPalaceRules({viewSource:sources.view,handlerSource:sources.handler,
++   configSource:sources.palaceConfig,readSource:sources.read});
++ const townReview=reviewTownFiles({custom:sources.custom,read:sources.read,write:sources.write});
++ const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,
++   detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true});
++ const token=Object.freeze({committable:false});
++ reviews.set(token,{palace,townReview,play});return token;
++}
++export function projectAccountPalace({review,streetReview,world,actor}){
++ const r=reviews.get(review),s=world?.shops?.[0];
++ if(!r||world?.shops?.length!==1||!s||s.status!==1||s.guild!==''||
++    s.id<100||actor?.revision!==world.revision||actor.worldId!==world.worldId||
++    actor.streetId!==world.streetId||actor.shopId!==s.id||actor.ownerName!==s.name)fail();
++ const entry=world.period?.disk?.live?.['play.cgi'];
++ if(typeof entry?.bytes!=='string')fail();
++ // D's independent validator binds this exact committed wire to WorldState.
++ // Decode DTtown with the same source codec; do not invent townData or evt.
++ const decoded=parsePeriodPlay({reviewed:r.play,townReview:r.townReview,bytes:entry.bytes});
++ if(decoded.lasttime!==world.nowSeconds||decoded.shops.length!==1||
++    decoded.shops[0].id!==s.id||decoded.shops[0].name!==s.name)fail();
++ const status=describeOriginalPalaceForActor({reviewed:r.palace,townReview:r.townReview,
++   town:decoded.town,shops:world.shops,actorId:actor.shopId});
++ // Original palace.cgi refuses the audience before displaying the task.
++ // Never leak the hidden task to an ineligible owner. The original form is
++ // visible when audience is granted, even if the inventory is insufficient.
++ return {ok:true,code:'PALACE_VIEW',revision:world.revision,scope:'stable-independent-desktop',
++   shopName:s.shopname,ownerName:s.name,point:status.point,requiredPoint:status.requiredPoint,
++   audience:status.canMeet?'granted':'denied',canMeet:status.canMeet,
++   dignity:status.canMeet?status.dignity:null,
++   mission:status.canMeet?{index:status.index,message:status.message,
++     item:describeAccountStreetItem(streetReview,status.itemId),count:status.count,owned:status.owned}:null,
++   canComplete:status.canComplete,sourceSubmitVisible:status.canMeet,submissionAvailable:false};
++}

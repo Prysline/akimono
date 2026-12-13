@@ -1,0 +1,77 @@
+{
+  "sourceHead": "2e8a6d86ef75957ad8b285f20c30a809323c013a",
+  "sourceTree": "42d2db4372edb6a3dcc8c99740e2b21196a9426f",
+  "previousTaxPolicy": "1c03cb2d1fe2700862adbdb0b9e86928520d9543",
+  "files": [
+    {
+      "path": "modern/src/original-r4-lord-tax-policy.mjs",
+      "sha": "ae51d88c60dba5f75edd6f7efd47c64e69132037",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-lord-office-effect.mjs",
+      "sha": "0ac681e64aa15cece52b47c5b94841456bb6db49",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b43-account-lord-office-effect.test.mjs",
+      "sha": "0c62c33468bb57ca312a93d76edb9e46063caeda",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-lord-inside.mjs",
+      "sha": "f4c362787da8fa3a92e5d5884950a25d6ddd5598",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-lord-guard.mjs",
+      "sha": "f9ef01b5231acc437bf6e18122f64bccb1af5f41",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-lord-f.cgi",
+      "sha": "b96734f54267645c080c86d32aca5e778023b50b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-lord-s.cgi",
+      "sha": "8754dabf130a521aa243fc0568910d5f52523362",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-inside-probe.pl",
+      "sha": "6ae8a68392a3dac5330cfc5aa4e41d64f6cada51",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-guard-probe.pl",
+      "sha": "569bc0ab9d4dfda44a582529eae0a2517266a7e2",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-tax-policy-probe.pl",
+      "sha": "b0c234c486b4ae462ce1a59ca5e71ec3669bc1a3",
+      "mode": "100644"
+    }
+  ]
+}

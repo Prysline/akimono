@@ -1,0 +1,76 @@
+name: B exact D124 signed external read regression
+on:
+  push:
+    branches: [work/r4-on-p3-baseline-20261125]
+    paths:
+      - '.github/workflows/b-d124-signed-external-read.yml'
+      - 'modern/docs/b-integration-candidates/d124-signed-read-regression.patch'
+      - 'modern/docs/b-integration-candidates/f101-signed-read-codec.patch'
+permissions:
+  contents: read
+jobs:
+  d124-signed-read:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: f52bf2ff45f26a9817d0ff0722845166b2078631
+          path: target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D124 and independent regression only
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git -C ../b rev-parse HEAD
+          git -C ../b rev-parse 'HEAD^{tree}'
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = "f52bf2ff45f26a9817d0ff0722845166b2078631"
+          test "$(git rev-parse 'HEAD^{tree}')" = "5dbf09c1126f292bd851b6ba51c851456cdf1617"
+          node --version
+          perl -e 'print "$^V\n"'
+          test "$(git hash-object modern/tests/r4-account-local-process.test.mjs)" = "1c0308405e3149dde15d4732fb4d8f211a5bfe9f"
+          test "$(git hash-object modern/src/b-account-palace-read.mjs)" = "6492be39de67b94aa82067dd54c3196f381ee56f"
+          test "$(git hash-object modern/src/b-account-lord-read.mjs)" = "5bded5d73fd09b6c28de77ac7a97766533d2ab21"
+          test "$(git hash-object modern/src/original-r4-independent-world-disk.mjs)" = "8af29b7b71a29ab3b516a9e5e00169789c502ca7"
+          test "$(git hash-object custom/inc-palace.cgi)" = "d8ccf91ccb8978c2de542d5a19db59ca168ec47e"
+          test "$(git hash-object modern/tests/original-perl/pinned-lord-public.cgi)" = "e830d66e520801bd0d75f778a93e17786e7c9fe1"
+          test "$(git hash-object modern/tests/original-perl/pinned-army.cgi)" = "cd29bcbfe52bac84794c4c79426bd559d7616d85"
+          sha256sum ../b/modern/docs/b-integration-candidates/d124-signed-read-regression.patch ../b/modern/docs/b-integration-candidates/f101-signed-read-codec.patch
+          git apply --check ../b/modern/docs/b-integration-candidates/d124-signed-read-regression.patch
+          git apply ../b/modern/docs/b-integration-candidates/d124-signed-read-regression.patch
+          git add modern/tests/r4-account-local-process.test.mjs
+          test "$(git diff --cached --name-only)" = "modern/tests/r4-account-local-process.test.mjs"
+          git write-tree
+      - name: Reproduce exact signed-read failure before changing codec
+        working-directory: target/modern
+        run: |
+          set -euo pipefail
+          if node --test --test-name-pattern='B13 controlled signed cash' tests/r4-account-local-process.test.mjs | tee "$RUNNER_TEMP/b13-before.log"; then
+            echo 'Expected the old read codecs to reject negative cash'; exit 1
+          fi
+          grep -F 'B13_SIGNED_READ_FAILURES [["palace","R4 period play: invalid integer money"],["lord","R4 period play: invalid integer money"],["lord-public","R4 period play: invalid integer money"]]' "$RUNNER_TEMP/b13-before.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/b13-before.log"
+          grep -Fx '# fail 1' "$RUNNER_TEMP/b13-before.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/b13-before.log"
+      - name: Apply only matching independent signed cash read codec flags
+        working-directory: target
+        run: |
+          set -euo pipefail
+          git apply --check ../b/modern/docs/b-integration-candidates/f101-signed-read-codec.patch
+          git apply ../b/modern/docs/b-integration-candidates/f101-signed-read-codec.patch
+          git add modern/src/b-account-palace-read.mjs modern/src/b-account-lord-read.mjs
+          git diff --cached --name-only
+          git write-tree
+      - name: Re-run unchanged regression and all existing native HTTP tests
+        working-directory: target/modern
+        run: node --test tests/r4-account-local-process.test.mjs
+      - name: Unchanged original palace, town and lord source tests
+        working-directory: target/modern
+        run: node --test tests/r4-palace-multishop-source.test.mjs tests/r4-lord-views-source.test.mjs tests/r4-street-shop-list-source.test.mjs

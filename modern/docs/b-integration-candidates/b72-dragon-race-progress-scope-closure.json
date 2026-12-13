@@ -1,0 +1,86 @@
+{
+  "sourceHead": "324d6ccc67dd503861c68c6d1b7baa2180454633",
+  "sourceTree": "7d8b4591fce6c49d48a5dbd9ac0f06e65397c09a",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-dispatch.mjs",
+      "sha": "e5faaccac504e620881c9d0e070ceed9bc6fda0d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-race-progress.mjs",
+      "sha": "85042bcd9d02a101db048883d9ae6978a658ef9c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-slime.cgi",
+      "sha": "2eccc7ccc5bc493596b51542509c0244795abdd0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dr-edit2.cgi",
+      "sha": "4085a0743b1a8e59d2d1eb0da62ca5af222f9f75",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadc.cgi",
+      "sha": "f363bcdab6022581976b6b99dd5e095b51f5f238",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drwrite.cgi",
+      "sha": "0abc25f24ea6bd06576d5d1ba31eeb82419a2fee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drlog.cgi",
+      "sha": "e60cda027c87de25585ee59bf64a4cb24b9d1476",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-race-progress-source.test.mjs",
+      "sha": "8f9eaa01bcb93650b28c92477e2e1078e45b2a43",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dragon-dispatch-source.test.mjs",
+      "sha": "665a4dca487436d7d670fae46caee0459c1a5ba5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-race-progress-scope.mjs",
+      "sha": "a57ad6f966f0411ab69722bc1801f9e5cc86cf4a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b72-dragon-race-progress-scope.test.mjs",
+      "sha": "9433e7dab1f0d830ed6fa24751049392a25b5015",
+      "mode": "100644"
+    }
+  ]
+}

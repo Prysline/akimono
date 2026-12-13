@@ -1,0 +1,49 @@
+{
+  "candidate": "B95 normal street bulletin read views",
+  "base": "076ca92667aa7145032aed8aeb6bbfc3eab3ca9b",
+  "committable": false,
+  "scope": "Original Treelist topic pagination, cut_subject, strict new marker, allread thread and Msgview reply draft, using existing B57 trusted scope and wire parser. Normal contiguous unique rooted articles only; no raw HTML, time formatting, auto-link, archive, posting, IO, auth, common publisher or native route. Oracle calls exact original functions with explicit presentation stubs.",
+  "files": [
+    {
+      "path": "modern/src/b-street-board-views.mjs",
+      "sha": "5723dec1abc8f4c743d9275582b9e335e98e8b39",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b95-street-board-views.test.mjs",
+      "sha": "35e0b903abee6eab78d7b52da5294c3b31ebccf3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-board-scope.mjs",
+      "sha": "477d1fbb43b5f0e9da67d941c100c16de7e82a6f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-bulletin-boards.mjs",
+      "sha": "accaff9f7cbcbe9e45703e6fdf807e503473e6ca",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-list.cgi",
+      "sha": "be119c36717ea8dbc620444970029dd4f27b1d58",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-all.cgi",
+      "sha": "bcc70d4e7e3ec88c3906622b0a481845fce96e10",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-view.cgi",
+      "sha": "5b76a9fed1ea370c8873ca7747580e8cf5266563",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs.cgi",
+      "sha": "6fa25ce01d7ada4f9b7135780c52bcd67733d90b",
+      "mode": "100644"
+    }
+  ],
+  "oracleCorrection": "B96 copies Perl list captures before matching NEW_MARK, retaining all existing differential assertions and requiring every original captured title to be a string. B95 original failing evidence remains recorded."
+}
