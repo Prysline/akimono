@@ -1651,3 +1651,30 @@ jobs:
           for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d208.tap")" = 1
           done
+
+  d211-signed-house-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source and candidate
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object modern/src/b-account-shared-house-read.mjs)" = "9bb4702f074ab90009345d78e296bc4273317d3f"
+      - name: Frozen source read and actual signed local generation
+        working-directory: modern
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap tests/b62-account-shared-house-read.test.mjs | tee "$RUNNER_TEMP/d211-b62.tap"
+          for summary in '# tests 4' '# pass 4' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d211-b62.tap")" = 1
+          done
+          node --test --test-reporter=tap --test-name-pattern='D211 ' tests/r4-account-registration-publication.test.mjs | tee "$RUNNER_TEMP/d211-house.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d211-house.tap")" = 1
+          done
