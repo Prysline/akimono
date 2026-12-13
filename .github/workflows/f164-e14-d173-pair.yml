@@ -35,7 +35,8 @@ jobs:
           test "$(git -C e-candidate hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
           test "$(git -C e-candidate hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
           test "$(git -C e-candidate hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
-          test "$(git -C e-candidate hash-object modern/src/platform/file-street-intent-store.mjs)" = 4e6e2a957eb61c62d34ceb371efbc02f813a4332
+          # F202 E52 current F overlay successor; historical 4e6e2a957eb61c62d34ceb371efbc02f813a4332.
+          test "$(git -C e-candidate hash-object modern/src/platform/file-street-intent-store.mjs)" = 9bdd6787b98f3d1f990eef5eb16946d631bd4b42
           test "$(git -C e-candidate hash-object modern/src/platform/managed-registration-coordinator.mjs)" = edb2b636a00ebbc23791a43df0783e934c337f25
           test "$(git -C e-candidate hash-object modern/src/platform/master-sessions.mjs)" = 9733e4055ae0189269dc3090d47ae435acfb6b73
           test "$(git -C e-candidate hash-object modern/src/platform/owner-binding-resolver.mjs)" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa

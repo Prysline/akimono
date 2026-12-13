@@ -355,7 +355,8 @@ jobs:
           test "$(git hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
           test "$(git hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
           test "$(git hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
-          test "$(git hash-object modern/src/platform/file-street-intent-store.mjs)" = 4e6e2a957eb61c62d34ceb371efbc02f813a4332
+          # F202 exact E52 successor; retain historical F128 4e6e2a957eb61c62d34ceb371efbc02f813a4332.
+          test "$(git hash-object modern/src/platform/file-street-intent-store.mjs)" = 9bdd6787b98f3d1f990eef5eb16946d631bd4b42
           test "$(git hash-object modern/src/platform/managed-registration-coordinator.mjs)" = edb2b636a00ebbc23791a43df0783e934c337f25
           test "$(git hash-object modern/src/platform/master-sessions.mjs)" = 9733e4055ae0189269dc3090d47ae435acfb6b73
           test "$(git hash-object modern/src/platform/owner-binding-resolver.mjs)" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa
@@ -377,7 +378,8 @@ jobs:
           test "$(git hash-object modern/tests/e-platform-d-world-isolation.test.mjs)" = 1cc833861fa6775183c199a3e0da6a6e8c05c6ae
           test "$(git hash-object modern/tests/e-platform-due-street-planner.test.mjs)" = a6d584dfdacb8d248d02ef65c9c71068e161d2c6
           test "$(git hash-object modern/tests/e-platform-file-shop-binding-store.test.mjs)" = fc59555e019333790a5dc4675b15419ef977b011
-          test "$(git hash-object modern/tests/e-platform-file-street-intent-store.test.mjs)" = 09fcd025348142cffea1eb69e89cb38cadf25bf0
+          # F202 E52 adds two descriptor fault cases, historical pin 09fcd025348142cffea1eb69e89cb38cadf25bf0.
+          test "$(git hash-object modern/tests/e-platform-file-street-intent-store.test.mjs)" = 61d71f78b800fad21b4009dbaabbaa0ee7dd847b
           test "$(git hash-object modern/tests/e-platform-http-close.test.mjs)" = 1ea6d9ee050521dc7be65f518cc92e74256dcb45
           test "$(git hash-object modern/tests/e-platform-master-accounts.test.mjs)" = 6579e903e8fff775cac113c7905868c0dbe067f8
           test "$(git hash-object modern/tests/e-platform-owner-scope.test.mjs)" = f8a2f71c432b2581a09771a10caf3cda69f69c4b
@@ -395,7 +397,7 @@ jobs:
           node --test modern/tests/e-platform-*.test.mjs | tee "$RUNNER_TEMP/f128-platform-unit.log"
           # F192 adds the exact E P05 asset test to the existing 81-test glob.
           test "$(git hash-object modern/tests/e-platform-p05-home.test.mjs)" = aa7e3de544121dfcd149178e79b8c52c6af18bc9
-          for line in '# tests 82' '# pass 82' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
+          for line in '# tests 84' '# pass 84' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-unit.log"; done
           node --test modern/tests/platform/e-managed-v2-time.mjs | tee "$RUNNER_TEMP/f128-platform-native.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f128-platform-native.log"; done
           node --test modern/tests/platform/e-master-platform-integration.mjs | tee "$RUNNER_TEMP/f133-platform-master.log"
