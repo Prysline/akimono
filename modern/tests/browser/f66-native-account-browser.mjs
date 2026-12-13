@@ -563,6 +563,25 @@ try{
   await voucherDetails.getByRole('button',{name:'返回倉庫',exact:true}).click();
   assert.equal(await voucherLink.evaluate(el=>el===document.activeElement),true);
   assert.equal(posts.length,beforeDetailPosts);assert.equal(await status(origin),state.revision);
+  // F205: approved stock.html compact 16px art; mobile retains touch targets.
+  const stockViewport=page.viewportSize();
+  const stockIcon=voucherLink.locator('img.account-item-art');
+  assert.equal(await stockIcon.getAttribute('src'),'/assets/image/item-no-79.png');
+  await stockIcon.evaluate(img=>img.decode());
+  for(const width of [320,390,640,1280]){
+   await page.setViewportSize({width,height:900});
+   const geometry=await voucherLink.evaluate(button=>{
+    const icon=button.querySelector('img.account-item-art'),r=icon.getBoundingClientRect();
+    return {width:r.width,height:r.height,buttonHeight:button.getBoundingClientRect().height,documentWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+   });
+   assert.equal(geometry.width,16);assert.equal(geometry.height,16);
+   if(width<=640)assert.ok(geometry.buttonHeight>=44,JSON.stringify(geometry));
+   else assert.ok(geometry.buttonHeight>=20&&geometry.buttonHeight<32,JSON.stringify(geometry));
+   assert.ok(geometry.documentWidth<=geometry.viewport,JSON.stringify(geometry));
+  }
+  if(stockViewport)await page.setViewportSize(stockViewport);
+  assert.equal(posts.length,beforeDetailPosts);assert.equal(await status(origin),state.revision);
+  log('F205_STOCK_SOURCE_ICON',{itemId:79,icon:16,widths:[320,390,640,1280],mobileTouch:44,noMutation:true,formalPlayerAcceptance:false});
   if(ownerInformation){const wireRow=state.warehouse.rows.find(r=>r.itemId===79),graph=itemRow('禮物卷').locator('.source-market-graph');assert.equal(await graph.getAttribute('aria-label'),wireRow.graphDisplay.text);assert.deepEqual(await graph.locator('img').evaluateAll(imgs=>imgs.map(i=>[i.getAttribute('src'),i.width,i.height])),wireRow.graphDisplay.segments.filter(s=>s.kind==='image').map(s=>['/assets/image/'+s.asset,Math.max(0,s.width),s.height]));}
   if(process.env.F122_VISUAL_DIR){
    await mkdir(process.env.F122_VISUAL_DIR,{recursive:true});const original=page.viewportSize(),prefix=ownerInformation?'owner-info':publicMarket?'public-market':'default';
