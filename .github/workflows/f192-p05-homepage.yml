@@ -31,7 +31,8 @@ jobs:
           test "$(git hash-object 'modern/src/platform/p05/assets/street-1.svg')" = d90a0bae09ba49f3dfcd119408a317cab2148ddc
           test "$(git hash-object 'modern/src/platform/p05/assets/street-2.svg')" = a1cd6bd3cfa8c7362d8d3548d98e3b6ddea8a74e
           test "$(git hash-object 'modern/tests/e-platform-p05-home.test.mjs')" = aa7e3de544121dfcd149178e79b8c52c6af18bc9
-          test "$(git hash-object 'modern/tests/platform/e-p05-home-browser.mjs')" = 668b3f4c43f8174f05d3f432e14b9522e8bbb3ce
+          # E57 exact successor, historical P05 browser pin 668b3f4c43f8174f05d3f432e14b9522e8bbb3ce retained.
+          test "$(git hash-object 'modern/tests/platform/e-p05-home-browser.mjs')" = 1be465ba66fce0d01678d69f5240642f4fff6d10
           test "$(git hash-object 'modern/docs/platform/e-p05-homepage.md')" = 8568d944c356d778c113339ea94f28daf110147c
           node --test modern/tests/e-platform-p05-home.test.mjs | tee "$RUNNER_TEMP/p05-assets.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-assets.log"; done
@@ -41,7 +42,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/p05-pw" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/p05-pw/node_modules/.bin/playwright" install --with-deps chromium
           E_P05_PLAYWRIGHT_MODULE="$RUNNER_TEMP/p05-pw/node_modules/playwright/index.mjs" E_P05_VISUAL_DIR="$RUNNER_TEMP/p05-visual" node --test --test-reporter=tap modern/tests/platform/e-p05-home-browser.mjs | tee "$RUNNER_TEMP/p05-browser.log"
-          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
+          test "$(grep -c '^# E57_RESUME:' "$RUNNER_TEMP/p05-browser.log")" = 1
           test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@v4
         if: always()

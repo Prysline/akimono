@@ -92,3 +92,102 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   await context.close();
  }finally{try{await browser?.close()}finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}}
 });
+
+test('E3.7.57 actual HTTPS active-street resume requires fresh administrator attachment and preserves receipt',{timeout:240000},async t=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'e-p05-resume-')));
+ let server;
+ try{
+  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot]=['masters','bindings','streets','worlds'].map(n=>join(root,n));
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])await mkdir(dir,{mode:0o700});
+  const keyPath=join(root,'key.pem'),certPath=join(root,'cert.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+  const key=await readFile(keyPath),cert=await readFile(certPath);
+  const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const origin='https://127.0.0.1:'+port,admin=Object.freeze({});let adminId;
+  const runtimePin=await getAccountWorldRuntimePin();
+  const open=mode=>startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{authorizeAdministrator:c=>c===admin,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,runtimePin,masterMode:mode,bindingMode:mode,metadataMode:mode},resolveAdministrator:id=>id===adminId?admin:null});
+  server=await open('create');
+  function wire(route,{body,cookie}={}){
+   return new Promise((resolve,reject)=>{
+    const bytes=body===undefined?null:JSON.stringify(body);
+    const req=request(origin+'/api/platform/'+route,{ca:cert,rejectUnauthorized:true,servername:'',checkServerIdentity:(_host,peer)=>checkServerIdentity(new URL(origin).hostname,peer),method:bytes===null?'GET':'POST',headers:{Host:new URL(origin).host,Origin:origin,...(cookie?{Cookie:cookie}:{}),...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':'1','Content-Length':Buffer.byteLength(bytes)})}},res=>{
+     const authorized=res.socket?.authorized,chunks=[];res.on('data',x=>chunks.push(x));res.on('error',reject);res.on('aborted',()=>reject(Error('aborted')));
+     res.on('end',()=>{try{assert.equal(authorized,true);resolve({status:res.statusCode,headers:res.headers,body:JSON.parse(Buffer.concat(chunks).toString())})}catch(error){reject(error)}});
+    });req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('timeout')));req.end(bytes);
+   });
+  }
+  async function api(route,body,cookie,status=200){
+   const r=await wire(route,{body,cookie});assert.equal(r.status,status,route+' '+JSON.stringify(r.body));return r.body;
+  }
+  async function login(credentials,accountId){
+   const r=await wire('master/login',{body:credentials});assert.equal(r.status,200);assert.equal(r.body.accountId,accountId);
+   const value=r.headers['set-cookie'][0];assert.match(value,/^__Host-akimono-master=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+   return value.split(';')[0];
+  }
+  const adminCredentials={loginName:'resumeadmin',password:'controlled resume admin password 123'};
+  const ownerCredentials={loginName:'resumeowner',password:'controlled resume owner password 456'};
+  const peerCredentials={loginName:'resumepeer',password:'controlled resume peer password 789'};
+  adminId=(await api('master/register',adminCredentials,undefined,201)).accountId;
+  const ownerId=(await api('master/register',ownerCredentials,undefined,201)).accountId;
+  const peerId=(await api('master/register',peerCredentials,undefined,201)).accountId;
+  assert.equal(new Set([adminId,ownerId,peerId]).size,3);
+  let adminCookie=await login(adminCredentials,adminId),ownerCookie=await login(ownerCredentials,ownerId),peerCookie=await login(peerCredentials,peerId);
+  const a={operatingStreetId:'street-a'},b={operatingStreetId:'street-b'};
+  for(const s of [a,b]){
+   await api('admin/street/open',{...s,settingsVersionId:'standard-street-source-v1'},adminCookie);
+   assert.deepEqual(await api('admin/street/serve',s,adminCookie),{...s,serving:true});
+   assert.deepEqual(await api('admin/street/activate',s,adminCookie),{...s,state:'active',lifecycleRevision:1});
+  }
+  const beforeA=await api('street/select',a,ownerCookie),beforeB=await api('street/select',b,ownerCookie);
+  assert.notEqual(beforeA.worldId,beforeB.worldId);
+  assert.equal(beforeA.registrationState,'unbound');assert.equal(beforeB.registrationState,'unbound');
+  const preflight=await api('shop/registration-revision',a,ownerCookie);
+  assert.equal(preflight.worldId,beforeA.worldId);assert.equal(preflight.operatingStreetId,a.operatingStreetId);
+  const receipt=await api('shop/register',{...a,registration:{expectedRevision:preflight.expectedRevision,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}},ownerCookie);
+  assert.equal(receipt.state,'committed');assert.equal(receipt.accountId,ownerId);assert.equal(receipt.worldId,beforeA.worldId);
+  assert.equal(receipt.receipt.shopId,100);assert.equal(receipt.receipt.revision,preflight.expectedRevision+1);assert.ok(Number.isSafeInteger(receipt.receipt.generation)&&receipt.receipt.generation>0);
+  assert.deepEqual(await api('shop/reconcile',a,ownerCookie),receipt);
+  const bound=await api('street/select',a,ownerCookie);
+  const peerA=await api('street/select',a,peerCookie),peerB=await api('street/select',b,peerCookie);
+  assert.equal(peerA.registrationState,'unbound');assert.equal(peerA.binding,null);assert.equal(peerB.registrationState,'unbound');assert.equal(peerB.binding,null);
+  const revA=await api('shop/registration-revision',a,peerCookie),revB=await api('shop/registration-revision',b,ownerCookie);
+  assert.equal(revA.expectedRevision,receipt.receipt.revision);
+  const ledgerPaths=[join(masterDirectory,'master-accounts.json'),join(bindingDirectory,'shop-bindings.json'),join(metadataDirectory,'street-intents.json')];
+  const ledgerBytes=()=>Promise.all(ledgerPaths.map(file=>readFile(file)));
+  const committedBytes=await ledgerBytes();
+  const oldCookies=[adminCookie,ownerCookie,peerCookie];
+  await server.close();server=undefined;server=await open('open');
+  assert.deepEqual(await ledgerBytes(),committedBytes);
+  for(const cookie of oldCookies)assert.deepEqual(await api('master',undefined,cookie,401),{code:'MASTER_SESSION_REQUIRED'});
+  adminCookie=await login(adminCredentials,adminId);ownerCookie=await login(ownerCredentials,ownerId);peerCookie=await login(peerCredentials,peerId);
+  assert.ok([adminCookie,ownerCookie,peerCookie].every(cookie=>!oldCookies.includes(cookie)));
+  const runtime=async()=>{const rows=await api('admin/runtime',undefined,adminCookie);return rows.sort((x,y)=>x.operatingStreetId.localeCompare(y.operatingStreetId))};
+  const state=(s,attached)=>({...s,state:'active',lifecycleRevision:1,runtimeState:attached?'serving':'not-attached',sourceTimeAvailable:false,ownedByEndpoint:attached});
+  assert.deepEqual(await runtime(),[state(a,false),state(b,false)]);
+  assert.deepEqual(await api('street/select',a,ownerCookie),bound);
+  assert.deepEqual(await api('street/select',b,ownerCookie),beforeB);
+  assert.deepEqual(await api('street/select',a,peerCookie),peerA);
+  assert.deepEqual(await api('shop/reconcile',a,ownerCookie,503),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
+  assert.deepEqual(await api('shop/registration-revision',b,ownerCookie,503),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
+  assert.deepEqual(await api('admin/street/serve',a,oldCookies[0],401),{code:'MASTER_SESSION_REQUIRED'});
+  assert.deepEqual(await api('admin/street/serve',a,ownerCookie,403),{code:'PLATFORM_ADMIN_REQUIRED'});
+  assert.deepEqual(await runtime(),[state(a,false),state(b,false)]);
+  assert.deepEqual(await ledgerBytes(),committedBytes);
+  // Resume the same reserved world, not open/activate another world. No
+  // private flag, new owner admission or implicit startup on reconcile.
+  assert.deepEqual(await api('admin/street/serve',a,adminCookie),{...a,serving:true});
+  assert.deepEqual(await runtime(),[state(a,true),state(b,false)]);
+  assert.deepEqual(await api('shop/reconcile',a,ownerCookie),receipt);
+  assert.deepEqual(await api('street/select',a,ownerCookie),bound);
+  assert.deepEqual(await api('shop/registration-revision',a,peerCookie),revA);
+  assert.deepEqual(await api('street/select',a,peerCookie),peerA);
+  assert.deepEqual(await api('shop/registration-revision',b,ownerCookie,503),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
+  assert.deepEqual(await api('admin/street/serve',b,adminCookie),{...b,serving:true});
+  assert.deepEqual(await runtime(),[state(a,true),state(b,true)]);
+  assert.deepEqual(await api('shop/registration-revision',b,ownerCookie),revB);
+  assert.deepEqual(await api('street/select',b,peerCookie),peerB);
+  assert.deepEqual(await api('shop/reconcile',a,ownerCookie),receipt);
+  assert.deepEqual(await ledgerBytes(),committedBytes);
+  t.diagnostic('E57_RESUME: '+JSON.stringify({stoppedReconcile:503,oldSession:401,ordinaryServe:403,adminServe:true,distinctWorlds:true,receiptRevision:receipt.receipt.revision,receiptGeneration:receipt.receipt.generation,peerRevisionUnchanged:true,otherStreetIsolated:true,threeLedgersUnchanged:true}));
+ }finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}
+});

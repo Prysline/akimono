@@ -74,5 +74,12 @@ if(streets){
    }
   }catch(error){streets.replaceChildren();clear();failure(error)}finally{lock(false)}
  }
+ // A restored authenticated page must never display the previous session's
+ // street/binding snapshot. Clear synchronously and re-authenticate via GET.
+ window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  clear();streets.replaceChildren();document.querySelector('#identity').textContent='';lock(true);say('正在重新確認登入狀態…');
+  location.reload();
+ });
  void load();
 }

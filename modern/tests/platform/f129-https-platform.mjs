@@ -115,7 +115,24 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await page.reload();await page.getByRole('button',{name:'street-a',exact:true}).click();await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
   assert.equal((await wire('/api/platform/street/select',{cookie,body:street})).body.registrationState,'unbound');
   if(process.env.F129_VISUAL_DIR){await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-mobile.png'),fullPage:true});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-desktop.png'),fullPage:true})}
+  // A second real authenticated page holds the previous street/binding view.
+  // Trigger the persisted pageshow branch deterministically (not a claim of
+  // native BFCache eligibility); the reload and expired session are real HTTPS.
+  const stale=await context.newPage(),staleErrors=[];stale.on('pageerror',e=>staleErrors.push(e.message));
+  await stale.goto(origin+'/platform/streets');
+  await stale.getByRole('button',{name:'street-a',exact:true}).click();
+  await stale.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+  const restorePosts=[];stale.on('request',req=>{if(req.method()==='POST')restorePosts.push(req.url())});
   await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  const recheck=stale.waitForResponse(res=>res.url()===origin+'/api/platform/master'&&res.request().method()==='GET');
+  await stale.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  assert.equal((await recheck).status(),401);
+  await stale.waitForURL('**/platform/login');
+  assert.equal(await stale.locator('#streets').count(),0);
+  assert.equal(await stale.locator('#binding').count(),0);
+  assert.deepEqual(restorePosts,[]);assert.deepEqual(staleErrors,[]);
+  await stale.close();
+  console.log('F207_RESTORED_STREET_SESSION: '+JSON.stringify({persistedEvent:'controlled',actualHttpsMaster:401,loginRedirect:true,oldBindingAbsent:true,posts:0,formalPlayerAcceptance:false}));
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);assert.deepEqual(errors,[]);
   await browser.close();browser=null;await server.close();server=await open('open');
   assert.equal((await wire('/api/platform/master',{cookie})).status,401);
