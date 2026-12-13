@@ -1,0 +1,62 @@
+name: C108 audit - exact D buy form and B army DTO into F52
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c108-source-dto.yml'
+      - 'modern/tests/audit/c108-source-dto.mjs'
+  workflow_dispatch:
+jobs:
+  source-dto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+      - uses: actions/checkout@v4
+        with:
+          ref: a0d7b79ec0a729cd35f38449462a2fcb999aee0e
+          path: d
+      - uses: actions/checkout@v4
+        with:
+          ref: 2c5afad2ae00909502f64f3b2361dab13cba2041
+          path: b
+      - uses: actions/checkout@v4
+        with:
+          ref: d84516a636e54f0d2b5ef79fbf2a0d1da9fd3d90
+          path: f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact source trees
+        run: |
+          for x in audit d b f; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C d rev-parse HEAD)" = a0d7b79ec0a729cd35f38449462a2fcb999aee0e
+          test "$(git -C d rev-parse 'HEAD^{tree}')" = 1719fb40e40b2f6bd5d969f3308613c22df7595f
+          test "$(git -C b rev-parse HEAD)" = 2c5afad2ae00909502f64f3b2361dab13cba2041
+          test "$(git -C b rev-parse 'HEAD^{tree}')" = 4a285e715b56e536e6decafde2cfdb739b6e860e
+          test "$(git -C f rev-parse HEAD)" = d84516a636e54f0d2b5ef79fbf2a0d1da9fd3d90
+          test "$(git -C f rev-parse 'HEAD^{tree}')" = 081343c23d759b67b49e12d06467ddf547b64653
+      - name: Original source oracles and exact F tests
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/c108"
+          node --test d/modern/tests/r4-unified-buy-form-source.test.mjs | tee "$RUNNER_TEMP/c108/d.log"
+          node --test b/modern/tests/r4-army-view-source.test.mjs b/modern/tests/r4-army-conflict-source.test.mjs | tee "$RUNNER_TEMP/c108/b.log"
+          node --test f/modern/tests/f51-account-buy-form.test.mjs f/modern/tests/f52-source-army-ui.test.mjs | tee "$RUNNER_TEMP/c108/f.log"
+          for x in d b f; do grep -Fx '# fail 0' "$RUNNER_TEMP/c108/$x.log"; grep -Fx '# skipped 0' "$RUNNER_TEMP/c108/$x.log"; done
+          grep -Fx '# pass 4' "$RUNNER_TEMP/c108/f.log"
+      - name: Actual source DTO through exact F client and renderer (controlled)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/c108"
+          node --check audit/modern/tests/audit/c108-source-dto.mjs
+          node audit/modern/tests/audit/c108-source-dto.mjs d b f | tee "$RUNNER_TEMP/c108/intake.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/c108/intake.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c108/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c108/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c108-controlled-source-dto
+          path: ${{ runner.temp }}/c108/

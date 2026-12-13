@@ -1,0 +1,94 @@
+name: C179 exact E20 D182 independent managed multi-owner sweep
+on:
+  push:
+    branches: [work/r0-r1-unified-audit-20261126]
+    paths:
+      - '.github/workflows/c179-e20-d182-multi-sweep.yml'
+      - 'modern/tests/audit/c179-e20-d182-multi-sweep.mjs'
+permissions:
+  contents: read
+jobs:
+  controlled-pair:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ed5ff51878352075b186bc9c4f020ca582647bfe
+          path: d-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 263bfdc1cc6e2d446a055a1411aa51d530edeb0e
+          path: e-candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independent audit and controlled E/D pair
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C d-core rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d-core rev-parse HEAD)" = ed5ff51878352075b186bc9c4f020ca582647bfe
+          test "$(git -C d-core rev-parse 'HEAD^{tree}')" = 2a8c576d57086e0a33ed7ad2ca2a1da51b2d62c1
+          git -C e-candidate rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C e-candidate rev-parse HEAD)" = 263bfdc1cc6e2d446a055a1411aa51d530edeb0e
+          test "$(git -C e-candidate rev-parse 'HEAD^{tree}')" = 3ed84bf5b2a0127c1c7a5e22c2a9160f3c4118dd
+          test -z "$(git -C d-core status --porcelain)"
+          test -z "$(git -C e-candidate status --porcelain)"
+          test "$(git -C d-core hash-object 'modern/scripts/dev-local-account.mjs')" = 3a37fe8a5bbd0d5b4eb282a75279338c512473d8
+          test "$(git -C d-core hash-object 'modern/src/r4-account-world-publisher.mjs')" = 44ac3c153fc7e160f23540ad781eb0d6720bc8c2
+          test "$(git -C d-core hash-object 'modern/src/r4-account-http.mjs')" = f0602d62f0208d36f9701aa5013942629ea6fd50
+          test "$(git -C d-core hash-object 'modern/src/original-r4-sweep.mjs')" = 9e01e0205f2fa5cff9e262ffa1c5b3b808ea90ac
+          test "$(git -C d-core hash-object 'modern/src/local-world-save-store.mjs')" = 3ee319fc3bff4ee61b7e1a51587f48024e539fe1
+          test "$(git -C d-core hash-object 'modern/src/reviewed-world-time-history.mjs')" = 403eda65bc66e17fc44ac2add28ba3a8d778931d
+          test "$(git -C d-core hash-object 'modern/src/reviewed-ordinary-command-policy.mjs')" = 11be2a6a0adfacdaf102f72f1c7b748734fd810b
+          test "$(git -C d-core hash-object 'modern/src/original-r4-independent-world-disk.mjs')" = 4eec689c55b2f46e6735fc128dbb7b7d9db556b3
+          test "$(git -C d-core hash-object 'modern/src/original-r4-reviewed-world-time.mjs')" = e55cf8f8198569f722d464cfb30dc1a1ff90481e
+          test "$(git -C d-core hash-object 'modern/src/r4-independent-period-disk-store.mjs')" = ea859cd5dd65eb3a2fa916c90669f4f09f661e7b
+          test "$(git -C d-core hash-object 'modern/src/r4-reviewed-wis-subdata.mjs')" = d164b2ddf71854d6e133f1fb8f44888613d4b829
+          test "$(git -C d-core hash-object 'modern/src/standard-street-module.mjs')" = 6c19566482d87b74492591b1d41e42ddc3d35c4a
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/core-item-t.cgi')" = ded6d1efc44003b000e4f76562c6eb4ddcda4b29
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/core-sweep-s.cgi')" = cecf6b31bfb231ca4b98b37082076171b1e9577c
+          test "$(git -C d-core hash-object 'custom/inc-item-data.cgi')" = 7a18185e98b32aee82ca1ce30d6f3c395157dbcb
+          test "$(git -C d-core hash-object '_config.cgi')" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git -C e-candidate hash-object 'modern/src/platform/due-street-planner.mjs')" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
+          test "$(git -C e-candidate hash-object 'modern/src/platform/file-master-account-store.mjs')" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
+          test "$(git -C e-candidate hash-object 'modern/src/platform/file-shop-binding-store.mjs')" = aab88e2df89660d0322c179b8e165192bd14e1d5
+          test "$(git -C e-candidate hash-object 'modern/src/platform/file-street-intent-store.mjs')" = 4e6e2a957eb61c62d34ceb371efbc02f813a4332
+          test "$(git -C e-candidate hash-object 'modern/src/platform/managed-registration-coordinator.mjs')" = edb2b636a00ebbc23791a43df0783e934c337f25
+          test "$(git -C e-candidate hash-object 'modern/src/platform/master-sessions.mjs')" = 9733e4055ae0189269dc3090d47ae435acfb6b73
+          test "$(git -C e-candidate hash-object 'modern/src/platform/owner-binding-resolver.mjs')" = 13ebec3b5f8b975d674863a5da5d31cb7de193fa
+          test "$(git -C e-candidate hash-object 'modern/src/platform/owner-scope.mjs')" = a017a13a5cdd3f28b2b1e8a388a5ec87a3375484
+          test "$(git -C e-candidate hash-object 'modern/src/platform/platform-http.mjs')" = dcd75dc53a3f7a54c1d02a0ecb62a1e87b562cc3
+          test "$(git -C e-candidate hash-object 'modern/src/platform/platform-service.mjs')" = 265832ef36e7465912b61235949e090c80cc13db
+          test "$(git -C e-candidate hash-object 'modern/src/platform/registry.mjs')" = c10f68c1105e0ddd8013170eb6c347f69e00a213
+          test "$(git -C e-candidate hash-object 'modern/src/platform/reserved-street-initializer.mjs')" = 85ac25b13e4debe5f70e76edbbfa9c75415fe2c1
+          test "$(git -C e-candidate hash-object 'modern/src/platform/source-street-identity.mjs')" = e4679f56c7babc3f9c0221af651f968550975e67
+          test "$(git -C e-candidate hash-object 'modern/src/platform/street-initialization.mjs')" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
+          test "$(git -C e-candidate hash-object modern/tests/platform/e-managed-v3-process.mjs)" = f5ea7d54415c9798acc06aa953ce618604ae394b
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          diff -r e-candidate/modern/src/platform d-core/modern/src/platform
+          mkdir d-core/modern/tests/platform
+          cp audit/modern/tests/audit/c179-e20-d182-multi-sweep.mjs d-core/modern/tests/platform/c179.mjs
+          git -C d-core diff --exit-code HEAD --
+          node --check d-core/modern/tests/platform/c179.mjs
+      - name: Run independent controlled actual E master and D sweep
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/c179.mjs | tee "$RUNNER_TEMP/c179.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/c179.tap")" = 1
+          done
+          test "$(grep -c '^# C179_MULTI_SWEEP ' "$RUNNER_TEMP/c179.tap")" = 1
+          git diff --exit-code HEAD --

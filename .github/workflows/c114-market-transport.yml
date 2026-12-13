@@ -1,0 +1,62 @@
+name: C114 audit - A51 public market and B peer transport
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/c114-market-transport.yml'
+      - 'modern/tests/audit/c114-market-transport.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  market-transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0d68ff51376c2228845cbb3046bbc52082292db4
+          path: a
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 9600a1fa0dac9f64388117aeb81d7fb9efd9f574
+          path: b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees
+        run: |
+          for x in audit a b; do git -C "$x" rev-parse HEAD 'HEAD^{tree}'; done
+          test "$(git -C a rev-parse HEAD)" = 0d68ff51376c2228845cbb3046bbc52082292db4
+          test "$(git -C a rev-parse 'HEAD^{tree}')" = f91c8d4576e4a371c2480fd5e855c9cfff89ff56
+          test "$(git -C b rev-parse HEAD)" = 9600a1fa0dac9f64388117aeb81d7fb9efd9f574
+          test "$(git -C b rev-parse 'HEAD^{tree}')" = 280ea53aab8ed53a4f70835937ec29eec784f65a
+      - name: Exact source tests
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c114"
+          node --test a/modern/tests/r4-normal-commerce-wholesale-market.test.mjs | tee "$RUNNER_TEMP/c114/a.log"
+          node --test b/modern/tests/r4-guild-peer-buy-source.test.mjs | tee "$RUNNER_TEMP/c114/b.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c114/a.log"
+          grep -Fx '# pass 31' "$RUNNER_TEMP/c114/b.log"
+          for x in a b; do grep -Fx '# fail 0' "$RUNNER_TEMP/c114/$x.log"; grep -Fx '# skipped 0' "$RUNNER_TEMP/c114/$x.log"; done
+      - name: Independent market and transport
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c114"
+          node --check audit/modern/tests/audit/c114-market-transport.mjs
+          node audit/modern/tests/audit/c114-market-transport.mjs a b | tee "$RUNNER_TEMP/c114/intake.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/c114/intake.log"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/c114/intake.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/c114/intake.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/c114/intake.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c114-controlled-market-transport
+          path: ${{ runner.temp }}/c114/

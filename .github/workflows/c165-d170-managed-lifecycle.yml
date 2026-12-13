@@ -1,0 +1,43 @@
+name: C165 exact D170 managed lifecycle independent
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c165-d170-managed-lifecycle.yml'
+      - 'modern/tests/audit/c165-d170-managed-lifecycle.mjs'
+permissions:
+  contents: read
+jobs:
+  controlled-lifecycle:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 99d9e71ea3f3342c6be90b375e00a8eaa156b55c
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent controlled managed lifecycle
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 99d9e71ea3f3342c6be90b375e00a8eaa156b55c
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 192b4f7cd964616335031889fc922adf1e70de5a
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          node --check audit/modern/tests/audit/c165-d170-managed-lifecycle.mjs
+          C165_TARGET="$PWD/target" node --test audit/modern/tests/audit/c165-d170-managed-lifecycle.mjs 2>&1 | tee "$RUNNER_TEMP/c165.tap"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c165.tap"; done

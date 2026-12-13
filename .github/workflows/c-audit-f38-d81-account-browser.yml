@@ -1,0 +1,201 @@
+name: C95 audit - F38 real Chromium to D81 account HTTP
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  f38-d81-account-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd8d5b609cfb7abcd8bf03f8a6d52e6bce86bda47'
+          path: d81
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '704117f784a7515c3fc4ea7a207440778adda3a2'
+          path: f38
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate trees and isolated real Chromium
+        run: |
+          set -euo pipefail
+          git -C d81 rev-parse HEAD 'HEAD^{tree}'
+          git -C f38 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d81 rev-parse HEAD)" = 'd8d5b609cfb7abcd8bf03f8a6d52e6bce86bda47'
+          test "$(git -C d81 rev-parse 'HEAD^{tree}')" = '59a6b91d3695d08fe0b77f87dc44b19dcc2d2e50'
+          test "$(git -C f38 rev-parse HEAD)" = '704117f784a7515c3fc4ea7a207440778adda3a2'
+          test "$(git -C f38 rev-parse 'HEAD^{tree}')" = '8e09f5fc7a80f0b71ecf72c44755c1d52900658e'
+          test -z "$(git -C d81 status --porcelain)"
+          test -z "$(git -C f38 status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/c95-browser" "$RUNNER_TEMP/c95-pw"
+          npm install --prefix "$RUNNER_TEMP/c95-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c95-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Controlled exact F38 static transport and real D81 account API, no API fixtures
+        run: |
+          set -euo pipefail
+          cat >"$RUNNER_TEMP/c95-pw/account.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {fork} from 'node:child_process';
+          import {once} from 'node:events';
+          import {mkdtemp,rm,readFile} from 'node:fs/promises';
+          import {join,resolve} from 'node:path';
+          import {tmpdir} from 'node:os';
+          import {createHash} from 'node:crypto';
+          import {chromium} from 'playwright';
+          const root=resolve('f38/modern/local-ui'),script=resolve('d81/modern/scripts/dev-local-account.mjs');
+          const directory=await mkdtemp(join(tmpdir(),'c95-account-'));
+          const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('AKIMONO_')));
+          const log=(key,value)=>console.log('C95 '+key+' '+JSON.stringify(value));
+          let child,exited,browser,stage='boot';
+          async function boot(){
+            child=fork(script,[],{env:{...env,AKIMONO_SAVE_DIR:directory,AKIMONO_PORT:'0'},stdio:['ignore','pipe','pipe','ipc']});
+            exited=once(child,'exit');
+            let stdout='',stderr='',timer;
+            child.stderr.on('data',b=>stderr+=b);
+            try{return await Promise.race([new Promise((resolve,reject)=>{
+              child.stdout.on('data',b=>{stdout+=b;const m=stdout.match(/AKIMONO_ACCOUNT_READY (http:\/\/127\.0\.0\.1:\d+)\n/);if(m)resolve(m[1]);});
+              exited.then(([code])=>reject(Error('account process exited '+code+' '+stderr)),reject);
+            }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('boot timeout')),30000);})]);}
+            finally{clearTimeout(timer);}
+          }
+          async function stop(){if(child?.connected)child.disconnect();if(exited)await exited;child=null;exited=null;}
+          const manifest=JSON.parse(await readFile(join(root,'assets/manifest.json'),'utf8'));
+          const paths=new Map([['/','account-entry.html'],['/account-entry.js','account-entry.js'],
+            ['/account-entry-client.js','account-entry-client.js'],['/style.css','style.css'],['/assets/logo.gif','assets/logo.gif']]);
+          const errors=[],posts=[],served=[];
+          async function pageFor(origin,context){
+            const page=await context.newPage();
+            page.on('pageerror',e=>errors.push(e.message));
+            page.on('request',r=>{if(r.method()==='POST')posts.push(new URL(r.url()).pathname);});
+            // Only these exact local UI files are supplied by the isolated test.
+            // No route is installed for /api/account/*; real D81 owns all API traffic.
+            for(const [pathname,file] of paths)await page.route(origin+pathname,async r=>{
+              assert.equal(r.request().method(),'GET');
+              const bytes=await readFile(join(root,file));
+              if(file.startsWith('assets/'))assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.assets[file.slice(7)].sha256);
+              const type=file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'image/gif';
+              served.push(pathname);
+              return r.fulfill({status:200,contentType:type,body:bytes,headers:{'cache-control':'no-store','content-security-policy':"default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+            });
+            await page.goto(origin,{waitUntil:'domcontentloaded'});
+            await page.locator('#account-guest').waitFor({state:'visible'});
+            await page.locator('#account-login input[name=ownerName]').waitFor({state:'visible'});
+            return page;
+          }
+          const status=async origin=>(await(await fetch(origin+'/api/account/status')).json()).revision;
+          const secretFree=async page=>{
+            assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+            assert.ok(!(await page.evaluate(()=>document.cookie)).includes('akimono_owner'));
+            assert.deepEqual(await page.locator('input[type=password]').evaluateAll(a=>a.map(x=>x.value)),['','','','','']);
+          };
+          async function submit(page,origin,form,endpoint,expected){
+            const response=page.waitForResponse(r=>r.url()===origin+'/api/account/'+endpoint&&r.request().method()==='POST');
+            await page.locator(form+' button[type=submit]').click();
+            const r=await response;assert.equal(r.status(),expected);
+            const json=await r.json();assert.equal(json.ok,expected===200);
+            await page.waitForFunction(()=>!document.getElementById('account-refresh').disabled);
+            return json;
+          }
+          async function login(page,origin,password,expected){
+            await page.locator('#account-login input[name=ownerName]').fill('c95owner');
+            await page.locator('#account-login input[name=password]').fill(password);
+            return submit(page,origin,'#account-login','login',expected);
+          }
+          try{
+            let origin=await boot();
+            for(const path of ['/','/account-entry.js','/assets/logo.gif']){
+              const response=await fetch(origin+path);assert.equal(response.status,404);
+              log('ACTUAL_STATIC_ABSENT',{path,status:response.status});
+            }
+            assert.equal(await status(origin),1);
+            browser=await chromium.launch({headless:true});
+            let context=await browser.newContext(),page=await pageFor(origin,context);
+            stage='registration';
+            await page.locator('#account-register input[name=ownerName]').fill('c95owner');
+            await page.locator('#account-register input[name=shopName]').fill('c95 source shop');
+            await page.locator('#account-register select[name=icon]').selectOption('3');
+            await page.locator('#account-register input[name=password]').fill('c95old');
+            await page.locator('#account-register input[name=confirmation]').fill('c95old');
+            assert.equal((await submit(page,origin,'#account-register','register',200)).revision,2);
+            await page.locator('#account-guest').waitFor({state:'visible'});
+            await secretFree(page);
+            stage='login';
+            assert.equal((await login(page,origin,'c95old',200)).revision,3);
+            await page.locator('#account-owner').waitFor({state:'visible'});
+            assert.equal(await page.locator('#account-owner-name').innerText(),'店主：c95owner');
+            assert.equal(await page.locator('#account-shop-name').innerText(),'店名：c95 source shop');
+            const oldCookie=(await context.cookies()).find(c=>c.name==='akimono_owner');
+            assert.ok(oldCookie?.httpOnly);assert.equal(oldCookie.path,'/api/account');assert.equal(oldCookie.sameSite,'Strict');
+            await secretFree(page);
+            stage='password';
+            await page.locator('#account-password input[name=password]').fill('c95new');
+            await page.locator('#account-password input[name=confirmation]').fill('c95new');
+            assert.equal((await submit(page,origin,'#account-password','password',200)).revision,4);
+            await page.locator('#account-guest').waitFor({state:'visible'});
+            assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
+            assert.equal(await page.locator('#account-owner-name').innerText(),'');
+            await secretFree(page);
+            stage='old credential denial';
+            assert.equal((await login(page,origin,'c95old',401)).code,'OWNER_LOGIN_DENIED');
+            assert.equal(await page.locator('#account-guest').isVisible(),false);
+            assert.equal(await status(origin),4);
+            await page.locator('#account-refresh').click();
+            await page.locator('#account-guest').waitFor({state:'visible'});
+            await secretFree(page);
+            stage='new credential login';
+            assert.equal((await login(page,origin,'c95new',200)).revision,5);
+            await page.locator('#account-owner').waitFor({state:'visible'});
+            const owner=await page.locator('#account-owner-name').innerText(),money=await page.locator('#account-money').innerText();
+            assert.equal(owner,'店主：c95owner');
+            await secretFree(page);
+            const retained=(await context.cookies()).find(c=>c.name==='akimono_owner');
+            assert.ok(retained?.httpOnly);
+            await context.close();await stop();
+            stage='restart';
+            origin=await boot();assert.equal(await status(origin),5);
+            context=await browser.newContext();
+            await context.addCookies([{...retained,domain:'127.0.0.1'}]);
+            page=await pageFor(origin,context);
+            assert.equal(await page.locator('#account-owner').isVisible(),false);
+            assert.equal((await login(page,origin,'c95new',200)).revision,6);
+            await page.locator('#account-owner').waitFor({state:'visible'});
+            assert.equal(await page.locator('#account-owner-name').innerText(),owner);
+            assert.equal(await page.locator('#account-money').innerText(),money);
+            await secretFree(page);
+            stage='logout';
+            const response=page.waitForResponse(r=>r.url()===origin+'/api/account/logout'&&r.request().method()==='POST');
+            await page.locator('#account-logout').click();
+            assert.equal((await response).status(),200);
+            await page.locator('#account-guest').waitFor({state:'visible'});
+            assert.equal(await status(origin),6);
+            assert.equal((await context.cookies()).some(c=>c.name==='akimono_owner'),false);
+            await secretFree(page);
+            assert.deepEqual(posts,['register','login','password','login','login','login','logout'].map(x=>'/api/account/'+x));
+            assert.deepEqual(errors,[]);
+            for(const path of paths.keys())assert.ok(served.includes(path),path);
+            log('ACTUAL_ACCOUNT_HTTP',{revision:6,posts:posts.length,privateCookie:true,oldPasswordDenied:true,restartSessionDenied:true,staticTransport:'controlled-exact-files',formalStaticServing:false,formalPlayerAcceptance:false});
+            await context.close();
+          }catch(e){console.error('C95 stage='+stage+' '+e.message);process.exitCode=1;}
+          finally{if(browser)await browser.close();await stop();await rm(directory,{recursive:true,force:true});}
+          NODE
+          node --check "$RUNNER_TEMP/c95-pw/account.mjs"
+          set +e
+          node "$RUNNER_TEMP/c95-pw/account.mjs" 2>&1 | tee "$RUNNER_TEMP/c95-browser/browser.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          test -z "$(git -C d81 status --porcelain)"
+          test -z "$(git -C f38 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c95-f38-d81-account-browser
+          path: ${{ runner.temp }}/c95-browser/
+          retention-days: 30

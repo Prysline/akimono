@@ -1,0 +1,75 @@
+name: C185 exact D188 independent multi-owner request
+on:
+  push:
+    branches: [work/r0-r1-unified-audit-20261126]
+    paths:
+      - '.github/workflows/c185-d188-multi-request.yml'
+      - 'modern/tests/audit/c185-d188-multi-request.mjs'
+permissions:
+  contents: read
+jobs:
+  request-board:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3f23ecdf83d3080ef6fc8767a77601ee39066c98
+          path: d-core
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independent audit and D source
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C d-core rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C d-core rev-parse HEAD)" = 3f23ecdf83d3080ef6fc8767a77601ee39066c98
+          test "$(git -C d-core rev-parse 'HEAD^{tree}')" = 34f60cd9893f736c37d2aaf68b8d1b2cdea16488
+          test -z "$(git -C d-core status --porcelain)"
+          test "$(git -C d-core hash-object 'action.cgi')" = 4b75cd5dc0eabcd629b186e82c59e9c5e187614d
+          test "$(git -C d-core hash-object 'modern/src/b-account-request-effect.mjs')" = 342f5b4a767f8729d059ac77311ad27a387bfc91
+          test "$(git -C d-core hash-object 'modern/src/game-core-contract.mjs')" = 980bb83fade3e5700e915ac2ccd950477244e304
+          test "$(git -C d-core hash-object 'modern/src/local-world-save-store.mjs')" = d554b69749ae43c2e3a6695160f663f6af96adeb
+          test "$(git -C d-core hash-object 'modern/src/original-r4-independent-world-disk.mjs')" = 168f8043cf51612d2bc5e6266b7592b43ae27e28
+          test "$(git -C d-core hash-object 'modern/src/original-r4-request-board.mjs')" = 84c3ec56edfc9977324154cc3fc3bbb9eb2ec127
+          test "$(git -C d-core hash-object 'modern/src/original-r4-reviewed-world-time.mjs')" = fe2e4eca4299031e7c2070d8a0cd63043f8ecc2f
+          test "$(git -C d-core hash-object 'modern/src/r4-account-http.mjs')" = f0602d62f0208d36f9701aa5013942629ea6fd50
+          test "$(git -C d-core hash-object 'modern/src/r4-account-world-publisher.mjs')" = 3cdc0369272372a5ed9d5cafefb26c501b8c6992
+          test "$(git -C d-core hash-object 'modern/src/r4-independent-period-disk-store.mjs')" = b071310fbd8ff4f9b38c5b3bfafb7acfd224b88c
+          test "$(git -C d-core hash-object 'modern/src/r4-owner-credential-record.mjs')" = 1522f41196f3ce923e1abc1504b44963468f9352
+          test "$(git -C d-core hash-object 'modern/src/r4-reviewed-request-publication.mjs')" = 311776d025843c93c7ab9295ca35ccee806fa8fb
+          test "$(git -C d-core hash-object 'modern/src/r4-stable-owner-sessions.mjs')" = 2e94fae6c8482f5e4a0805a8aa951a0bc47c323f
+          test "$(git -C d-core hash-object 'modern/src/reviewed-history-checkpoint-store.mjs')" = 9ac8c4cadc840b62ba49bfdf41769cc72790d42e
+          test "$(git -C d-core hash-object 'modern/src/reviewed-ordinary-command-policy.mjs')" = 8578bb8a87527e5e22af38da383026ad1b6b2666
+          test "$(git -C d-core hash-object 'modern/src/reviewed-world-time-history.mjs')" = 270d962a1793ab74f646a45f87ed2784bf3f1378
+          test "$(git -C d-core hash-object 'modern/src/standard-street-module.mjs')" = 1babaa58edbd6f76db62069d855d0cdf7c3f1bf7
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/calc.cgi')" = 586354a9a300e26d0e12a4efa512fa25760e3197
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/core-main.cgi')" = f4c899ad28eb9a38445a60d3b050048f0a40528b
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/core-name.cgi')" = ae3b3a862fc78b8775795ed88d5d1911861b3d80
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-bride.cgi')" = 18aa0de78bd75eb3c34c2b83139db457af045624
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-inc-html-bride-edit.cgi')" = faed450880743d798c878377fc99ba8755b93fde
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-inc-req.cgi')" = 29de51b7b519fcfcfbd0810a3c180e7357374d34
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-ip.cgi')" = 2624e31edd1966c9535b9dd43dbce003d8ffa9a7
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-login.cgi')" = 1e5963c52a4ca82d75922b5a1ca3b3db14fef436
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-membership-user.cgi')" = 8e817c535d4cd17e68d65f0e2f67846a344b5094
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req-f.cgi')" = a89dddc8cde614bfc08092327f6f251f287b6d8b
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req-l.cgi')" = b4f509eb0066f03b1b3132f802c4a72cd53ec051
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req-s.cgi')" = e2fb94dd67755b274d1706de6e2f28087dc121cb
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/pinned-req.cgi')" = dc0f5308e49bfab09e2dc70efed26070ded7d390
+          test "$(git -C d-core hash-object 'modern/tests/support/r4-source-inputs.mjs')" = 58e5ddb21716bb6a88ad672b9a393fdc529ad946
+          test "$(git -C d-core hash-object 'modern/tests/original-perl/inc-func.cgi')" = e7a8add7b0291901e71fe797783b664dff1568a0
+          cp audit/modern/tests/audit/c185-d188-multi-request.mjs d-core/modern/tests/c185-d188-multi-request.mjs
+          git -C d-core diff --exit-code
+          node --check d-core/modern/tests/c185-d188-multi-request.mjs
+      - name: Run independent interleaved request board
+        run: |
+          cd d-core
+          node --test modern/tests/c185-d188-multi-request.mjs

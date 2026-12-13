@@ -1,0 +1,53 @@
+name: C175 exact latest F native shelf listing and removal
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c175-f169-shelf-table.yml'
+      - 'modern/tests/audit/c175-f169-shelf-table.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 749f91d231ef1b16fffd5be929f52da9741e4e15
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run latest F independent shelf table
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 749f91d231ef1b16fffd5be929f52da9741e4e15
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 2e323331a19ae372593d88882eb26da618d0d856
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c175" "$RUNNER_TEMP/c175-pw"
+          npm install --prefix "$RUNNER_TEMP/c175-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c175-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c175-f169-shelf-table.mjs "$RUNNER_TEMP/c175-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c175-pw/player.mjs"
+          C175_TARGET="$PWD/target" C175_VISUAL="$RUNNER_TEMP/c175" node --test "$RUNNER_TEMP/c175-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c175/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c175/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c175-f169-shelf-table
+          path: ${{ runner.temp }}/c175/
+          retention-days: 30

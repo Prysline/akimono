@@ -1,0 +1,49 @@
+name: C198 exact F188 ordinary repass and restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c198-f188-repass-continuation.yml'
+      - 'modern/tests/audit/c198-f188-repass-continuation.mjs'
+permissions:
+  contents: read
+jobs:
+  ordinary-repass:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ece64f6aecef2f7c08dcf10f9974a5080f253564
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Independent ordinary HTTP repass continuation
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = ece64f6aecef2f7c08dcf10f9974a5080f253564
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = e64f59db02fd305409464a5d4b6ad13aba307bed
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          node --check audit/modern/tests/audit/c198-f188-repass-continuation.mjs
+          C198_TARGET="$PWD/target" node --test audit/modern/tests/audit/c198-f188-repass-continuation.mjs 2>&1 | tee "$RUNNER_TEMP/c198.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c198.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c198-f188-repass-continuation
+          path: ${{ runner.temp }}/c198.log
+          retention-days: 30

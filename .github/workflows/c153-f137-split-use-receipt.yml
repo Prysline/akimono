@@ -1,0 +1,53 @@
+name: C153 exact F137 split warehouse USE receipt and restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c153-f137-split-use-receipt.yml'
+      - 'modern/tests/audit/c153-f137-split-use-receipt.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 82af2019f018df242927e85b7fdc28e112938a23
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run independent split USE navigation and committed receipt
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 82af2019f018df242927e85b7fdc28e112938a23
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 94c8e6a7cf30d1f95f64043539b6be529d3a20af
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c153" "$RUNNER_TEMP/c153-pw"
+          npm install --prefix "$RUNNER_TEMP/c153-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c153-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c153-f137-split-use-receipt.mjs "$RUNNER_TEMP/c153-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c153-pw/player.mjs"
+          C153_TARGET="$PWD/target" C153_VISUAL="$RUNNER_TEMP/c153" node --test "$RUNNER_TEMP/c153-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c153/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c153/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c153-f137-split-use-receipt
+          path: ${{ runner.temp }}/c153/
+          retention-days: 30

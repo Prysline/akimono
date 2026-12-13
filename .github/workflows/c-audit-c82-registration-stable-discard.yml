@@ -1,0 +1,135 @@
+name: C82 audit - D68 registration and stable discard
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  registration-stable-discard:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '1df812b0b720af81d31356b087acab6f74026f62'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin exact D68 candidate and source fixture
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '1df812b0b720af81d31356b087acab6f74026f62'
+          test "$(git rev-parse 'HEAD^{tree}')" = '05a52bcc21ae8f7740fb0ad8b7169ae65a1c52a7'
+          test "$(git hash-object modern/tests/r4-account-registration-publication.test.mjs)" = '39f2c32b466612b96a8c2b66b706c919b0c34f62'
+          test "$(git hash-object modern/src/r4-account-world-publisher.mjs)" = '6d42e7b32fbe726713dc88a99dd62924f23d1fa6'
+          test "$(git hash-object modern/src/original-r4-account-registration-command.mjs)" = '9c85bf7a0bb0d2c1f1a3f68665ada89c1562b946'
+          test "$(git hash-object modern/src/original-r4-discard.mjs)" = 'd4daaa7993ef898c2b8b47904ac365b008c0ca1a'
+          test "$(git hash-object modern/src/r4-stable-owner-sessions.mjs)" = '2e94fae6c8482f5e4a0805a8aa951a0bc47c323f'
+          test "$(git hash-object modern/src/local-world-save-store.mjs)" = '642e4c98fb6487ee292da7ac6cc445473bea88f0'
+          test -z "$(git status --porcelain)"
+      - name: Independent concurrent registration and stable discard with durable account authority
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c82-registration-stable-discard"
+          mkdir -p "$out"
+          original=modern/tests/r4-account-registration-publication.test.mjs
+          copy=modern/tests/c82-registration-stable-discard.mjs
+          test ! -e "$copy"
+          trap 'rm -f "$copy"' EXIT
+          cp "$original" "$copy"
+          printf '\ntest("C82 concurrent initial registration and stable owner discard",{timeout:60000},async t=>{\n const stableDiscard=true;\n' >>"$copy"
+          sed -n '/^ const directory=await mkdtemp(/,/^ publisher=createAccountWorldPublisher(/p' "$original" >>"$copy"
+          cat >>"$copy" <<'NODE'
+            const passwords=['choice_a','choice_b'];
+            const body=password=>({expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password,confirmation:password});
+            const results=await Promise.all(passwords.map(password=>publisher.registerOwner({body:body(password)})));
+            assert.equal(results.filter(x=>x.ok).length,1);
+            const winner=results.findIndex(x=>x.ok),loser=1-winner;
+            assert.equal(results[winner].code,'COMMITTED');
+            assert.equal(results[loser].code,'REVISION_CONFLICT');
+            assert.deepEqual(publisher.status(),{generation:2,revision:2});
+            const registered=openStore().loadCommittedAccountState();
+            assert.equal(registered.generation,2);
+            assert.equal(encodeMemorySnapshot(registered.world),encodeMemorySnapshot(results[winner].world));
+            assert.equal(registered.world.shops.length,1);
+            assert.equal(registered.world.shops[0].id,100);
+            const header=streetModule.readReviewedLifecycleHeader(registered.world);
+            assert.equal(header.nextid,101);
+            assert.equal(registered.ownerCredentials.length,1);
+            assert.equal(registered.ownerCredentials[0].binding.shopId,100);
+            const record=registered.ownerCredentials[0];
+            assert.equal(await verifyOwnerCredential({record,binding:record.binding,password:passwords[winner]}),true);
+            assert.equal(await verifyOwnerCredential({record,binding:record.binding,password:passwords[loser]}),false);
+            const commands=registered.careerProof.commands.filter(c=>c.kind==='register-owner');
+            assert.equal(commands.length,1);
+            assert.equal(commands[0].shopId,100);
+            assert.equal(commands[0].expectedRevision,1);
+            const slots=async()=>Promise.all(['world-a.json','world-b.json'].map(f=>readFile(join(directory,f),'utf8')));
+            const firstSlots=await slots();
+            assert.equal((await publisher.registerOwner({body:body(passwords[loser])})).code,'REVISION_CONFLICT');
+            const login=password=>sessions.issue({credentials:{ownerName:'owner',password}});
+            await assert.rejects(login(passwords[loser]),/login denied/);
+            assert.deepEqual(await slots(),firstSlots);
+            const request=await login(passwords[winner]);
+            assert.deepEqual(publisher.status(),{generation:3,revision:3});
+            const before=publisher.read(),prior=before.shops[0];
+            assert.equal(sessions.resolveAuthenticatedActor({request,world:before}).shopId,100);
+            const discard={expectedRevision:before.revision,itemId:63,count:9};
+            const preSlots=await slots();
+            assert.equal(publisher.discardOwnerItem({body:discard}).code,'OWNER_SESSION_DENIED');
+            assert.equal(publisher.discardOwnerItem({request:{token:'forged-token'},body:discard}).code,'OWNER_SESSION_DENIED');
+            assert.equal(publisher.discardOwnerItem({request,body:{...discard,shopId:1}}).code,'BAD_REQUEST');
+            assert.equal(publisher.discardOwnerItem({request,body:{...discard,expectedRevision:2}}).code,'REVISION_CONFLICT');
+            assert.equal(publisher.commit({kind:'discard-item',shopId:100,...discard}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+            assert.deepEqual(await slots(),preSlots);
+            assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(before));
+            const result=publisher.discardOwnerItem({request,body:discard});
+            assert.equal(result.code,'COMMITTED');
+            assert.deepEqual(publisher.status(),{generation:4,revision:4});
+            const after=result.world,s=after.shops[0];
+            assert.equal(s.id,100);
+            assert.equal(s.item[62],0);
+            assert.equal(result.details.discardedCount,1);
+            assert.equal(result.details.timeSpentSeconds,0);
+            assert.equal(s.money,prior.money);
+            assert.equal(s.time,prior.time);
+            assert.equal(after.nowSeconds,before.nowSeconds);
+            assert.equal(after.market.wholesale[62],before.market.wholesale[62]+1);
+            assert.equal(s.trush,prior.trush+result.details.garbageAdded);
+            assert.deepEqual(streetModule.readReviewedLifecycleHeader(after),header);
+            assert.ok(after.period.disk.live['log0.cgi'].bytes.startsWith([after.nowSeconds,0,1,result.details.originalMessage].join('\t')+'\n'));
+            const recovered=openStore().loadCommittedAccountState();
+            assert.equal(recovered.generation,4);
+            assert.equal(encodeMemorySnapshot(recovered.world),encodeMemorySnapshot(after));
+            assert.deepEqual(recovered.careerProof.commands.at(-1),{kind:'discard-item',shopId:100,...discard});
+            const postSlots=await slots();
+            assert.equal(publisher.discardOwnerItem({request,body:discard}).code,'REVISION_CONFLICT');
+            sessions.revoke(request);
+            assert.equal(publisher.discardOwnerItem({request,body:{...discard,expectedRevision:4}}).code,'OWNER_SESSION_DENIED');
+            assert.deepEqual(await slots(),postSlots);
+            assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(after));
+            const publicWire=JSON.stringify([results,result,recovered.world,recovered.careerProof]);
+            for(const secret of [...passwords,record.hash,request.token,client.ip])assert.ok(typeof secret==='string'&&secret.length>0&&!publicWire.includes(secret),'public data must not contain private fixture value');
+            t.diagnostic('C82_REGISTRATION '+JSON.stringify({competingRegistrations:2,committed:1,conflict:1,stableId:100,nextId:101,registeredGeneration:2,registeredRevision:2,loserCredentialDenied:true,staleRegistrationDenied:true,sourceLoginGeneration:3,discardGeneration:4,discardRevision:4,actualDiscarded:result.details.discardedCount,wholesaleDelta:after.market.wholesale[62]-before.market.wholesale[62],forgedAndRevokedSessionDenied:true,rawAndStaleDenied:true,bothSlotsPreservedOnRejection:true,replay:true,publicSecretFree:true,formalHTTP:false}));
+          });
+          NODE
+          git diff --no-index -- "$original" "$copy" >"$out/addition.diff" || test "$?" = 1
+          node --check "$copy"
+          set +e
+          node --test "$copy" 2>&1 | tee "$out/observation.log"
+          status=$?
+          set -e
+          rm -f "$copy"
+          test "$(git hash-object "$original")" = '39f2c32b466612b96a8c2b66b706c919b0c34f62'
+          test -z "$(git status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c82-registration-stable-discard
+          path: ${{ runner.temp }}/c82-registration-stable-discard/
+          if-no-files-found: warn
+          retention-days: 30

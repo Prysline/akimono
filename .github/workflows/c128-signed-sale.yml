@@ -1,0 +1,50 @@
+name: C128 exact D120 signed sale source diagnostic
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c128-signed-sale.yml'
+      - 'modern/tests/audit/c128-d120-signed-sale.mjs'
+permissions:
+  contents: read
+jobs:
+  signed-sale:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 979794b258fb4980b81141fa833452897451fb3b
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact D120 and frozen source controlled differential
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 979794b258fb4980b81141fa833452897451fb3b
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 966402d0ce8fdeb3398dbb8c62c307936e9ffa50
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c128"
+          node --check audit/modern/tests/audit/c128-d120-signed-sale.mjs
+          node audit/modern/tests/audit/c128-d120-signed-sale.mjs target 2>&1 | tee "$RUNNER_TEMP/c128/signed-sale.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c128/signed-sale.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c128-d120-signed-sale
+          path: ${{ runner.temp }}/c128/
+          retention-days: 30

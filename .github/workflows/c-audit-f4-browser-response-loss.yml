@@ -1,0 +1,600 @@
+name: C87 audit - F27 Chromium actual market and response loss
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  f27-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'baae897431dd7a2d3837265d01ac1baf6b5682e8'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify F27 exact tree and install isolated Chromium harness
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = 'baae897431dd7a2d3837265d01ac1baf6b5682e8'
+          test "$(git rev-parse 'HEAD^{tree}')" = 'a19009833430bada07730aac13ca99e55cd69b43'
+          test "$(git hash-object modern/local-ui/app.js)" = 'fbcf34ab68d05d78abd9f4db670e0f762ea2d17b'
+          test "$(git hash-object modern/local-ui/index.html)" = '4fb46134f331ff1d192de03c01f6325b4689afe4'
+          test "$(git hash-object modern/scripts/dev-local.mjs)" = '4cd9936436e7e46708bbe747384026f0b6bf4655'
+          test -z "$(git status --porcelain)"
+          mkdir -p "$RUNNER_TEMP/c71-browser" "$RUNNER_TEMP/c71-pw"
+          npm install --prefix "$RUNNER_TEMP/c71-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c71-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Chromium actual DOM and HTTP with isolated post-commit response loss
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c71-browser"
+          cat >"$RUNNER_TEMP/c71-pw/test.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {spawn} from 'node:child_process';
+          import {mkdtemp,rm} from 'node:fs/promises';
+          import {join} from 'node:path';
+          import {tmpdir} from 'node:os';
+          import {chromium} from 'playwright';
+          const out=process.env.RUNNER_TEMP+'/c71-browser';
+          const directory=await mkdtemp(join(tmpdir(),'c71-f4-'));
+          const env={...process.env,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:directory,
+            AKIMONO_E2E_FIXED_NOW:'896401',AKIMONO_E2E_DETERMINISTIC_RNG:'0',
+            AKIMONO_REVIEWED_CROSS_PERIOD:'1',AKIMONO_REVIEWED_MARKET_COMMERCE:'1'};
+          const child=spawn(process.execPath,['scripts/dev-local.mjs'],{cwd:'modern',env,stdio:['ignore','pipe','pipe']});
+          let browser,page,stderr='',timer,stage='boot',failures=0;
+          child.stderr.on('data',b=>stderr+=b);
+          const log=(label,data)=>console.log('C71 '+label+' '+JSON.stringify(data));
+          try {
+            const url=await Promise.race([new Promise((resolve,reject)=>{
+              let s='';child.stdout.on('data',b=>{s+=b;const m=s.match(/http:\/\/127\.0\.0\.1:\d+/);if(m)resolve(m[0]);});
+              child.once('error',reject);child.once('exit',code=>reject(Error('server exited '+code+' '+stderr)));
+            }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('startup timeout '+stderr)),30000);})]).finally(()=>clearTimeout(timer));
+            browser=await chromium.launch({headless:true});
+            page=await browser.newPage({viewport:{width:1280,height:900}});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            const state=async()=>await (await fetch(url+'/api/state')).json();
+            const post=async(path,body)=>await (await fetch(url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})).json();
+            const actions=page.locator('#market-result-actions');
+            const msg=()=>page.locator('#feedback').innerText();
+            const revision=s=>s.world.revision;
+            const offer=s=>s.marketOffers.find(o=>o.itemId===10);
+            const snap=s=>({revision:revision(s),money:s.shop.money,owned:s.shop.item[9],history:s.historyCommands});
+            const response=async(path,click)=>{
+              const pending=page.waitForResponse(r=>r.url()===url+path&&r.request().method()==='POST');
+              await click();const r=await pending;const data=await r.json();
+              await page.waitForFunction(()=>!document.getElementById('feedback').textContent.endsWith('處理中…'));
+              return {status:r.status(),data,request:r.request().postDataJSON()};
+            };
+            const ok=async(path,click)=>{
+              const r=await response(path,click);assert.equal(r.data.ok,true,JSON.stringify({path,status:r.status,error:r.data.error,code:r.data.code}));return r;
+            };
+            const market=async()=>{
+              await page.locator('[data-group=trade]').click();
+              const buy=page.locator('[data-market-buy="10"]');
+              for(let n=0;!(await buy.count())&&n<5;n++){
+                const next=page.locator('#market-page-top button').filter({hasText:/^＞$/});
+                if(!(await next.count())||!(await next.isEnabled()))break;
+                await next.click();
+              }
+              await buy.waitFor({state:'visible'});
+              assert.equal(await buy.isEnabled(),true);
+              return buy;
+            };
+            const expectCommand=(r,s)=>{
+              const q=offer(s);
+              assert.deepEqual(r.request,{expectedRevision:revision(s),itemId:10,requestedCount:1,marketShelf:q.shelf,expectedPrice:q.price});
+            };
+            stage='initialize/open';
+            await page.goto(url);
+            await page.waitForFunction(()=>document.getElementById('world-id').textContent==='尚未建立');
+            // Ensure the initial network GET has finished and the UI handler can submit.
+            await page.waitForFunction(()=>document.getElementById('market-offers').textContent.includes('請先建立商店或載入存檔'));
+            await ok('/api/initialize',()=>page.locator('#initialize').click());
+            await page.locator('#owner').fill('C71驗證');
+            await page.locator('#shop-name').fill('C71商店');
+            await ok('/api/open-shop',()=>page.locator('#open-shop button[type=submit]').click());
+            await page.locator('#dev-toggle').click();
+            await page.locator('details').filter({has:page.locator('#advance-time-form')}).locator('summary').click();
+            stage='bounded lawful supply';
+            let s=await state(),ticks=0;
+            while(!(offer(s)?.canBuy&&offer(s).marketStock>=4&&s.world.nowSeconds-s.shop.time>=offer(s).timeSeconds*4)&&ticks<48){
+              await ok('/api/advance-reviewed-time',()=>page.locator('button[data-minutes="60"]').click());
+              s=await state();ticks++;
+            }
+            log('PREREQUISITE',{ticks,quote:offer(s),remaining:s.world.nowSeconds-s.shop.time});
+            assert.ok(offer(s)?.canBuy&&offer(s).marketStock>=4&&s.world.nowSeconds-s.shop.time>=offer(s).timeSeconds*4,'bounded legal source market prerequisite not reached');
+            stage='first purchase and warehouse navigation';
+            let buy=await market(),before=await state();
+            assert.equal(await actions.isVisible(),false);
+            await page.locator('[data-market-count="10"]').fill('1');
+            let r=await ok('/api/buy',()=>buy.click());
+            expectCommand(r,before);
+            let after=await state();
+            assert.equal(revision(after),revision(before)+1);
+            assert.equal(after.shop.item[9],before.shop.item[9]+1);
+            assert.equal(r.data.details.purchasedCount,1);
+            assert.equal(await actions.isVisible(),true);
+            log('REAL_BUY',{before:snap(before),after:snap(after),request:r.request});
+            await page.screenshot({path:out+'/01-buy.png'});
+            await actions.locator('[data-go-tab=stock]').click();
+            assert.equal(await page.locator('#tab-stock').isVisible(),true);
+            assert.equal(await actions.isVisible(),false);
+            assert.equal(await page.locator('[data-open-item="10"]').count(),1);
+            stage='second purchase and continue navigation';
+            buy=await market();before=await state();
+            await page.locator('[data-market-count="10"]').fill('1');
+            r=await ok('/api/buy',()=>buy.click());expectCommand(r,before);
+            after=await state();assert.equal(after.shop.item[9],before.shop.item[9]+1);
+            assert.equal(await actions.isVisible(),true);
+            await actions.locator('[data-go-tab=market]').click();
+            assert.equal(await page.locator('#tab-market').isVisible(),true);
+            assert.equal(await actions.isVisible(),false);
+            stage='real stale CAS rejection';
+            buy=await market();before=await state();
+            await page.locator('[data-market-count="10"]').fill('1');
+            const other=await post('/api/advance-reviewed-time',{expectedRevision:revision(before),minutes:1});
+            assert.equal(other.ok,true);
+            const committed=await state();
+            r=await response('/api/buy',()=>buy.click());expectCommand(r,before);
+            assert.equal(r.data.ok,false);
+            assert.match(await msg(),/遭拒絕.*確認最新畫面/);
+            assert.equal(await actions.isVisible(),false);
+            assert.deepEqual((await state()).world,committed.world);
+            log('REAL_STALE',{status:r.status,request:r.request,after:snap(committed),message:await msg()});
+            await page.screenshot({path:out+'/02-stale.png'});
+            assert.deepEqual(errors,[]);
+            stage='controlled post-commit response loss';
+            // A real upstream purchase is sent exactly once; only its response is
+            // replaced in this isolated browser. No runtime/source/RNG modification.
+            buy=await market();before=await state();
+            await page.locator('[data-market-count="10"]').fill('1');
+            let upstream,requests=0;
+            await page.route('**/api/buy',async route=>{
+              requests++;const real=await route.fetch({maxRetries:0});
+              upstream=await real.json();
+              await route.fulfill({status:502,contentType:'application/json',body:JSON.stringify({error:'Bad Gateway'})});
+            });
+            r=await response('/api/buy',()=>buy.click());expectCommand(r,before);
+            await page.unroute('**/api/buy');
+            after=await state();
+            assert.equal(requests,1);
+            assert.equal(upstream?.ok,true);
+            assert.equal(upstream.details.purchasedCount,1);
+            assert.equal(revision(after),revision(before)+1);
+            assert.equal(after.shop.item[9],before.shop.item[9]+1);
+            assert.equal(await actions.isVisible(),false);
+            const message=await msg();
+            log('CONTROLLED_RESPONSE_LOSS',{requests,upstreamCode:upstream.code,visibleStatus:r.status,before:snap(before),after:snap(after),message});
+            await page.screenshot({path:out+'/03-response-loss.png'});
+            try {
+              assert.match(message,/結果未能確認.*勿直接重試/);
+              assert.doesNotMatch(message,/遭拒絕|已由伺服器確認完成/);
+            }catch(e){failures++;console.error('C71 STRICT RESPONSE LOSS FAIL',e.message);}
+            // Reload is observation only, not an automatic retry.
+            await page.reload();
+            await page.waitForFunction(n=>document.getElementById('revision').textContent===String(n),revision(after));
+            assert.deepEqual((await state()).world,after.world);
+            assert.deepEqual(errors,[]);
+            log('COMPLETE',{realNavigationAndCAS:true,controlledResponseLossPass:failures===0});
+            assert.equal(failures,0,'strict response loss contract failed');
+          }catch(e){
+            console.error('C71 stage='+stage,e);
+            if(page)await page.screenshot({path:out+'/failure.png'}).catch(()=>{});
+            process.exitCode=1;
+          }finally{
+            clearTimeout(timer);
+            if(browser)await browser.close();
+            if(child.exitCode===null&&child.signalCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill();});
+            await rm(directory,{recursive:true,force:true});
+          }
+          NODE
+          node --check "$RUNNER_TEMP/c71-pw/test.mjs"
+          set +e
+          node "$RUNNER_TEMP/c71-pw/test.mjs" 2>&1 | tee "$out/browser.log"
+          status=$?
+          set -e
+          test "$(git hash-object modern/local-ui/app.js)" = 'fbcf34ab68d05d78abd9f4db670e0f762ea2d17b'
+          test "$(git hash-object modern/local-ui/index.html)" = '4fb46134f331ff1d192de03c01f6325b4689afe4'
+          test -z "$(git status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c87-f27-browser-evidence
+          path: ${{ runner.temp }}/c71-browser/
+          if-no-files-found: warn
+          retention-days: 30
+
+  f29-map-browser:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: F29 exact tree and unchanged source-map unit tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = 'd18946e571a236f07706cfc6176f917b2ddb5a3d'
+          test "$(git rev-parse 'HEAD^{tree}')" = '82134a4eb16da47442e9fe79a8ea8ab2541403ad'
+          test -z "$(git status --porcelain)"
+          node --test modern/tests/f28-source-map-ui.test.mjs
+          mkdir -p "$RUNNER_TEMP/c90-map" "$RUNNER_TEMP/c90-pw"
+          npm install --prefix "$RUNNER_TEMP/c90-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c90-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real Chromium absent server DTO and assets; isolated fixture raster states
+        run: |
+          set -euo pipefail
+          cat >"$RUNNER_TEMP/c90-pw/map.mjs" <<'NODE'
+          import assert from 'node:assert/strict';
+          import {spawn} from 'node:child_process';
+          import {mkdtemp,rm,readFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import {join} from 'node:path';
+          import {tmpdir} from 'node:os';
+          import {chromium} from 'playwright';
+          const out=join(process.env.RUNNER_TEMP,'c90-map'),dir=await mkdtemp(join(tmpdir(),'c90-map-'));
+          const fixtureFile=await readFile('modern/tests/f28-source-map-ui.test.mjs','utf8');
+          const start=fixtureFile.indexOf('const town=()=>'),end=fixtureFile.indexOf('const flatten=',start);
+          assert.ok(start>=0&&end>start);
+          const {town,home}=new Function(fixtureFile.slice(start,end)+';return {town,home};')();
+          const manifest=JSON.parse(await readFile('modern/local-ui/assets/manifest.json','utf8'));
+          const child=spawn(process.execPath,['scripts/dev-local.mjs'],{cwd:'modern',env:{...process.env,AKIMONO_PORT:'0',AKIMONO_SAVE_DIR:dir,AKIMONO_E2E_FIXED_NOW:'896401',AKIMONO_E2E_DETERMINISTIC_RNG:'0'},stdio:['ignore','pipe','pipe']});
+          let browser,page,timer,stderr='',stage='boot';
+          child.stderr.on('data',b=>stderr+=b);
+          const log=(k,v)=>console.log('C90 '+k+' '+JSON.stringify(v));
+          try{
+            const url=await Promise.race([new Promise((resolve,reject)=>{let s='';child.stdout.on('data',b=>{s+=b;const m=s.match(/http:\/\/127\.0\.0\.1:\d+/);if(m)resolve(m[0]);});child.once('error',reject);child.once('exit',c=>reject(Error('exit '+c+' '+stderr)));}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('boot timeout '+stderr)),30000);})]).finally(()=>clearTimeout(timer));
+            const getState=async()=>await(await fetch(url+'/api/state')).json();
+            const initial=await getState();
+            assert.equal(Object.hasOwn(initial,'townScenery'),false);
+            assert.equal(Object.hasOwn(initial,'hometownView'),false);
+            // The exact F29 dev-local server does not publish the asset manifest.
+            // Preserve the real HTTP integration gap separately from browser fixture rendering.
+            for(const key of ['image/map/mapsignslime.png','image/map/house1b.png']){
+              const res=await fetch(url+'/assets/'+key);
+              log('ACTUAL_ASSET_HTTP',{key,status:res.status,formalAssetIntegration:false});
+              assert.equal(res.status,404,'F29 exact static route baseline changed');
+            }
+            browser=await chromium.launch({headless:true});
+            const errors=[],writes=[],served=new Map(),failed=[];
+            async function open(mode){
+              const p=await browser.newPage({viewport:{width:1280,height:900}});
+              p.on('pageerror',e=>errors.push(e.message));
+              p.on('request',r=>{if(r.method()!=='GET'&&r.method()!=='HEAD')writes.push(r.method()+' '+r.url());});
+              if(mode!=='actual'){
+                await p.route('**/api/state',async route=>{
+                  const real=await route.fetch(),body=await real.json();
+                  const t=town(),h=home();
+                  if(mode==='malformed'){t.slots[0].assets[1]='../../outside.png';h.tiles[1].link.form=102;}
+                  await route.fulfill({response:real,json:{...body,townScenery:t,hometownView:h}});
+                });
+              }
+              if(mode!=='actual')await p.route('**/assets/**',async r=>{
+                const u=new URL(r.request().url()),key=u.pathname.slice('/assets/'.length);
+                assert.equal(u.origin,url);
+                if(mode==='failure'&&key==='image/map/mapsignslime.png'){
+                  failed.push(key);return r.fulfill({status:404,contentType:'text/plain',body:'controlled single raster failure'});
+                }
+                const expected=Object.hasOwn(manifest.assets,key)?manifest.assets[key]:null;
+                if(!expected)return r.fulfill({status:404,contentType:'text/plain',body:'not in committed manifest'});
+                const bytes=await readFile(join('modern/local-ui/assets',key));
+                assert.equal(createHash('sha256').update(bytes).digest('hex'),expected.sha256,key);
+                served.set(key,expected.sha256);
+                return r.fulfill({status:200,contentType:key.endsWith('.gif')?'image/gif':'image/png',body:bytes});
+              });
+              const stateResponse=p.waitForResponse(r=>r.url()===url+'/api/state');
+              await p.goto(url,{waitUntil:'domcontentloaded'});await stateResponse;
+              await p.waitForFunction(()=>document.getElementById('world-id').textContent==='尚未建立'&&document.getElementById('market-offers').textContent.includes('請先建立商店或載入存檔'));
+              return p;
+            }
+            stage='actual absent DTO';
+            page=await open('actual');
+            assert.equal(await page.locator('#town-tab').isDisabled(),true);
+            assert.equal(await page.locator('#hometown-tab').isDisabled(),true);
+            assert.equal(await page.locator('#home-town-link').isDisabled(),true);
+            assert.equal(await page.locator('#town-map table,#hometown-map table').count(),0);
+            log('ACTUAL_ABSENT_DTO',{bothDisabled:true,formalDTOIntegration:false});
+            await page.close();
+            stage='malformed DTO';
+            page=await open('malformed');
+            assert.equal(await page.locator('#town-tab').isDisabled(),true);
+            assert.equal(await page.locator('#hometown-tab').isDisabled(),true);
+            assert.equal(await page.locator('#town-map table,#hometown-map table').count(),0);
+            await page.close();
+            stage='controlled one raster fails';
+            page=await open('failure');
+            await page.locator('[data-group=info]').click();
+            await page.locator('#town-tab').click();
+            const arena=page.locator('#town-map [data-source-label="競技場"]');
+            await arena.waitFor({state:'visible'});
+            await page.waitForFunction(()=>{const a=document.querySelector('#town-map [data-source-label="競技場"]');return a&&a.querySelectorAll('img').length===2&&[...a.querySelectorAll('img')].every(i=>i.complete);});
+            const images=await arena.locator('img').evaluateAll(imgs=>imgs.map(i=>({src:i.getAttribute('src'),width:i.naturalWidth,complete:i.complete})));
+            log('CONTROLLED_PARTIAL_RASTERS',images);
+            assert.deepEqual(images.map(i=>[i.src,i.width]),[['/assets/image/map/mapsignslime.png',0],['/assets/image/map/house1b.png',112]]);
+            assert.ok(failed.includes('image/map/mapsignslime.png'));
+            assert.ok(served.has('image/map/house1b.png'));
+            assert.equal(await arena.locator('.source-map-label').isVisible(),true);
+            assert.equal(await arena.isDisabled(),true);
+            assert.equal(await arena.getAttribute('aria-label'),'競技場');
+            await page.screenshot({path:join(out,'01-partial-failure.png')});
+            log('CONTROLLED_PARTIAL_FAILURE',{label:await arena.innerText(),loaded:1,failed:1});
+            await page.close();
+            stage='controlled healthy raster and guest navigation';
+            page=await open('healthy');
+            await page.locator('[data-group=info]').click();await page.locator('#town-tab').click();
+            await page.waitForFunction(()=>{const imgs=[...document.querySelectorAll('#town-map img,#hometown-map img')];return imgs.length>0&&imgs.every(i=>i.complete&&i.naturalWidth>0);});
+            assert.equal(await page.locator('#town-map tr').count(),7);
+            assert.equal(await page.locator('#hometown-map tr').count(),7);
+            assert.equal(await page.locator('#town-map [data-source-label="競技場"] .source-map-label').isVisible(),false);
+            assert.equal(await page.locator('#town-map button:not([disabled])').count(),2);
+            assert.equal(await page.locator('#hometown-map button:not([disabled])').count(),0);
+            assert.ok((await page.locator('#town-map').innerText()).includes('<玩家>'));
+            assert.equal(await page.locator('#town-map img[title="原文 <b>"]').count(),1);
+            assert.equal(await page.locator('#town-map b').count(),0);
+            const assets=await page.evaluate(()=>[...new Set([...document.querySelectorAll('#town-map img,#hometown-map img')].map(i=>i.getAttribute('src')).concat([...document.querySelectorAll('#town-map td.source-map-road,#hometown-map td.source-map-road')].map(e=>e.style.backgroundImage.slice(5,-2))))]);
+            for(const asset of assets){
+              assert.ok(asset.startsWith('/assets/image/map/'),asset);
+              const expected=manifest.assets[asset.slice(8)];assert.ok(expected,asset);
+              // Fetch through the same controlled browser route, not the unsupported real server.
+              const res=await page.evaluate(async a=>{const r=await fetch(a);return {status:r.status,bytes:Array.from(new Uint8Array(await r.arrayBuffer()))};},asset);
+              assert.equal(res.status,200,asset);
+              assert.equal(createHash('sha256').update(Buffer.from(res.bytes)).digest('hex'),expected.sha256,asset);
+              assert.equal(served.get(asset.slice(8)),expected.sha256,asset);
+            }
+            await page.screenshot({path:join(out,'02-town.png')});
+            await page.locator('#town-map button[aria-label="市場"]').click();assert.equal(await page.locator('#tab-market').isVisible(),true);
+            await page.locator('[data-group=info]').click();await page.locator('#town-tab').click();
+            await page.locator('#town-map button[aria-label="圖書館"]').click();assert.equal(await page.locator('#tab-library').isVisible(),true);
+            await page.locator('[data-group=facility]').click();await page.locator('#hometown-tab').click();
+            assert.equal(await page.locator('#tab-hometown').isVisible(),true);
+            await page.screenshot({path:join(out,'03-hometown.png')});
+            assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+            assert.deepEqual(await getState(),initial);
+            log('CONTROLLED_HEALTHY',{assetsVerified:assets.length,townRows:7,hometownRows:7,enabledGuestLinks:2,writes:0,pageErrors:0,formalPlayerAcceptance:false,formalDTOIntegration:false,formalAssetIntegration:false,assetTransport:'controlled-manifest-route'});
+          }catch(e){console.error('C90 stage='+stage,e);if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});process.exitCode=1;}
+          finally{clearTimeout(timer);if(browser)await browser.close();if(child.exitCode===null&&child.signalCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill();});await rm(dir,{recursive:true,force:true});}
+          NODE
+          node --check "$RUNNER_TEMP/c90-pw/map.mjs"
+          set +e
+          node "$RUNNER_TEMP/c90-pw/map.mjs" 2>&1 | tee "$RUNNER_TEMP/c90-map/browser.log"
+          status=$?
+          set -e
+          test -z "$(git status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c92-f29-map-browser-controlled-assets
+          path: ${{ runner.temp }}/c90-map/
+          if-no-files-found: warn
+          retention-days: 30
+
+  f38-b-source-dto:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/checkout@v4
+        with:
+          ref: '704117f784a7515c3fc4ea7a207440778adda3a2'
+          path: c92-f38
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact candidate pair and run original independent B source oracles
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          git -C c92-f38 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          test "$(git rev-parse 'HEAD^{tree}')" = '4a285e715b56e536e6decafde2cfdb739b6e860e'
+          test "$(git -C c92-f38 rev-parse HEAD)" = '704117f784a7515c3fc4ea7a207440778adda3a2'
+          test "$(git -C c92-f38 rev-parse 'HEAD^{tree}')" = '8e09f5fc7a80f0b71ecf72c44755c1d52900658e'
+          node --test modern/tests/r4-town-scenery-source.test.mjs modern/tests/r4-shared-house-views-source.test.mjs
+      - name: Cross actual source-projected DTO with unchanged F38 validation and manifest
+        run: |
+          set -euo pipefail
+          export C91_F_ROOT="$PWD/c92-f38"
+          out="$RUNNER_TEMP/c91-dto"; mkdir -p "$out"
+          town=modern/tests/c91-town-dto.mjs
+          home=modern/tests/c91-home-dto.mjs
+          test ! -e "$town" && test ! -e "$home"
+          trap 'rm -f "$town" "$home"' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('modern/tests')
+          common=r"""
+          import {join} from 'node:path';
+          const froot=process.env.C91_F_ROOT;
+          const app=readFileSync(join(froot,'modern/local-ui/app.js'),'utf8');
+          const manifest=JSON.parse(readFileSync(join(froot,'modern/local-ui/assets/manifest.json'),'utf8'));
+          const logic=app.slice(app.indexOf('function sourceMapAsset('),app.indexOf('function syncSourceMaps('));
+          assert.ok(logic.length>1000);
+          function node(tag){return {tag,children:[],style:{},dataset:{},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v},addEventListener(k,fn){this[k]=fn}};}
+          const {sourceMapModel,renderSourceMap}=new Function('document',logic+';return {sourceMapModel,renderSourceMap};')({createElement:node});
+          const flatten=n=>[n,...n.children.flatMap(flatten)];
+          const checkDTO=(kind,dto)=>{
+            const model=sourceMapModel(kind,dto);
+            console.log('C91_DTO '+JSON.stringify({kind,accepted:!!model,stage:dto.road??dto.roadAssets,assets:(dto.tiles??dto.slots).flatMap(t=>t.assets??[t.asset]),bubbles:(dto.bubbles??dto.characters).length,committable:dto.committable}));
+            assert.ok(model,'F38 rejects actual B DTO with source oracle already matched');
+            const host=node('div');renderSourceMap(host,model,()=>{});
+            const all=flatten(host);
+            assert.equal(all.filter(n=>n.tag==='tr').length,7);
+            const historical=(dto.tiles??[]).filter(t=>t.asset==='map/house20.png');
+            const missing=all.filter(n=>n.dataset.missingAsset==='map/house20.png');
+            assert.equal(missing.length,historical.length,'historical tile count');
+            for(const n of missing){
+              assert.equal(n.style.minWidth,'128px');
+              assert.equal(flatten(n).filter(x=>x.tag==='img').length,0,'do not invent a replacement raster');
+              assert.ok(n.children.some(x=>x.className==='source-map-label'&&x.textContent&&!x.hidden),'historical label remains visible');
+              assert.equal(n.disabled,true,'historical link not wired');
+            }
+            const imgs=all.filter(n=>n.tag==='img');
+            for(const n of imgs){const a=manifest.assets[n.src.slice(8)];assert.ok(a,n.src);assert.deepEqual([n.width,n.height],[a.width,a.height],n.src);}
+            for(const n of all.filter(n=>n.style.backgroundImage)){const a=manifest.assets[n.style.backgroundImage.slice('url("/assets/'.length,-2)];assert.ok(a,n.style.backgroundImage);}
+            assert.equal(all.filter(n=>n.tag==='button'&&!n.disabled).length,kind==='town'?2:0);
+          };
+          """
+          def once(s,a,b):
+              assert s.count(a)==1,a
+              return s.replace(a,b,1)
+          s=(root/'r4-town-scenery-source.test.mjs').read_text()
+          s=once(s,"  return got;","  checkDTO('town',got);\n  return got;")
+          (root/'c91-town-dto.mjs').write_text(common+s)
+          s=(root/'r4-shared-house-views-source.test.mjs').read_text()
+          s=once(s,"  assert.equal(JSON.stringify(input),before);return got;","  assert.equal(JSON.stringify(input),before);if(got.tiles)checkDTO('hometown',got);return got;")
+          s+="\n// Additional controlled wire boundary only: reader permits reform 0, not proof of lawful built-house creation.\ntest('C91 controlled built historical row with reform 0: original oracle versus F38',()=>{compare({view:'town',brideBytes:house.replace(/,a\\n$/,',0\\n')+pending});});\n"
+          (root/'c91-home-dto.mjs').write_text(common+s)
+          PY
+          node --check "$town"; node --check "$home"
+          git diff --no-index modern/tests/r4-town-scenery-source.test.mjs "$town" >"$out/town.diff" || test "$?" = 1
+          git diff --no-index modern/tests/r4-shared-house-views-source.test.mjs "$home" >"$out/home.diff" || test "$?" = 1
+          set +e
+          node --test "$town" "$home" 2>&1 | tee "$out/source-dto.log"
+          status=$?
+          set -e
+          rm -f "$town" "$home"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(git -C c92-f38 status --porcelain)"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c92-b-f38-source-dto
+          path: ${{ runner.temp }}/c91-dto/
+          if-no-files-found: warn
+          retention-days: 30
+
+  f38-b-postal-dto:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '704117f784a7515c3fc4ea7a207440778adda3a2'
+          path: c96-f38
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact B and F38 source candidates and unchanged postal tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          git -C c96-f38 rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '2c5afad2ae00909502f64f3b2361dab13cba2041'
+          test "$(git rev-parse 'HEAD^{tree}')" = '4a285e715b56e536e6decafde2cfdb739b6e860e'
+          test "$(git -C c96-f38 rev-parse HEAD)" = '704117f784a7515c3fc4ea7a207440778adda3a2'
+          test "$(git -C c96-f38 rev-parse 'HEAD^{tree}')" = '8e09f5fc7a80f0b71ecf72c44755c1d52900658e'
+          node --test modern/tests/r4-postal-views-source.test.mjs
+          node --test c96-f38/modern/tests/f34-source-postal-ui.test.mjs
+      - name: Actual B postal DTO after frozen Perl oracle, exact F38 validator and render
+        run: |
+          set -euo pipefail
+          export C96_F_ROOT="$PWD/c96-f38"
+          out="$RUNNER_TEMP/c96-postal"; mkdir -p "$out"
+          target=modern/tests/c96-postal-dto.mjs
+          test ! -e "$target"
+          trap 'rm -f "$target"' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('modern/tests/r4-postal-views-source.test.mjs')
+          s=p.read_text()
+          common=r"""
+          import {join} from 'node:path';
+          const froot=process.env.C96_F_ROOT;
+          const app=readFileSync(join(froot,'modern/local-ui/app.js'),'utf8');
+          const logic=app.slice(app.indexOf('function sourcePostalModel('),app.indexOf('function syncSourcePostal('));
+          assert.ok(logic.length>1000);
+          function node(tag){return {tag,children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]},setAttribute(k,v){this[k]=v}};}
+          const {sourcePostalModel,renderSourcePostal}=new Function('document',logic+';return {sourcePostalModel,renderSourcePostal};')({createElement:node});
+          const flatten=n=>[n,...n.children.flatMap(flatten)];
+          function checkF(dto){
+            const before=JSON.stringify(dto),model=sourcePostalModel(dto);
+            console.log('C96_DTO '+JSON.stringify({view:dto.view,rows:dto.rows.map(x=>x.no),reason:dto.reason,recipientColumns:dto.recipientColumns??null,accepted:!!model,committable:dto.committable}));
+            assert.ok(model,'F38 rejects B source postal DTO');
+            const host=node('div');renderSourcePostal(host,model);const all=flatten(host);
+            assert.equal(JSON.stringify(dto),before);
+            assert.equal(all.filter(n=>n.tag==='form'||n.tag==='script'||n.tag==='a').length,0);
+            assert.ok(all.filter(n=>['input','select','button'].includes(n.tag)).every(n=>n.disabled===true));
+            const letters=all.filter(n=>n.className==='postal-letter');
+            assert.equal(letters.length,dto.rows.length);
+            for(const [i,row] of dto.rows.entries()){
+              const nodes=flatten(letters[i]);
+              assert.ok(nodes.some(n=>n.tag==='input'&&n.name==='del_'+row.no&&n.value==='1'&&n.disabled));
+              assert.ok(nodes.some(n=>n.textContent==='「'+row.title+'」'));
+              assert.ok(nodes.some(n=>n.textContent===row.msg));
+              assert.ok(nodes.some(n=>typeof n.textContent==='string'&&n.textContent.includes(row.timeLabel)&&n.textContent.includes(row.peer.name)));
+            }
+            const fields=dto.forms.flatMap(f=>f.fields),selects=fields.filter(f=>f.type==='select');
+            if(selects.length){
+              const columns=all.filter(n=>n.className==='postal-recipient-column');
+              assert.equal(columns.length,2);
+              for(let i=0;i<2;i++)assert.deepEqual(flatten(columns[i]).filter(n=>n.tag==='select').map(n=>n.name),selects.filter(f=>f.column===i).map(f=>f.name));
+              for(const f of selects){
+                const select=all.find(n=>n.tag==='select'&&n.name===f.name);
+                assert.deepEqual(select.children.map(o=>({value:Number(o.value),label:o.textContent,selected:o.selected})),f.options);
+              }
+              assert.deepEqual(all.filter(n=>n.colSpan===2).map(n=>n.children[0].name),['title','msg']);
+              for(const f of fields.filter(x=>x.type==='text'))assert.ok(all.some(n=>n.tag==='input'&&n.name===f.name&&n.size===f.size&&n.value===f.value));
+            }
+            if(dto.preview){
+              assert.ok(all.some(n=>n.textContent==='收件者：'+dto.preview.recipient.name+'（'+dto.preview.recipient.townLabel+'）'));
+              assert.ok(all.some(n=>n.textContent==='標題：「'+dto.preview.title+'」'));
+              assert.ok(all.some(n=>n.textContent==='內容：'+dto.preview.msg));
+              for(const f of fields.filter(x=>x.type==='submit'))assert.ok(all.some(n=>n.tag==='button'&&n.textContent===f.value&&n.disabled));
+            }
+            if(dto.reason)assert.ok(all.some(n=>n.textContent===dto.reason));
+            if(dto.remaining===0&&dto.view==='compose'){
+              assert.ok(all.some(n=>n.textContent==='請刪除已寄出的信件。'));
+              assert.ok(!all.some(n=>['input','select'].includes(n.tag)));
+            }
+          }
+          """
+          a=" assert.equal(JSON.stringify(input),before);return {got,want};"
+          assert s.count(a)==1
+          s=s.replace(a," assert.equal(JSON.stringify(input),before);checkF(got);return {got,want};",1)
+          s+="\n// Controlled reviewed B safety adaptation: unknown recipient must remain noncommittable.\ntest('C96 unknown recipient B safety DTO is read-only in F38',()=>{const got=projectPostalView({...base,review,view:'confirm',selection:{other:999},msg:'信'});assert.equal(got.reason,'存在しない店舗です。');checkF(got);});\n"
+          Path('modern/tests/c96-postal-dto.mjs').write_text(common+s)
+          PY
+          node --check "$target"
+          git diff --no-index modern/tests/r4-postal-views-source.test.mjs "$target" >"$out/postal.diff" || test "$?" = 1
+          set +e
+          node --test "$target" 2>&1 | tee "$out/postal.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          rm -f "$target"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -z "$(git -C c96-f38 status --porcelain)"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c96-b-f38-postal-source-dto
+          path: ${{ runner.temp }}/c96-postal/
+          retention-days: 30

@@ -1,0 +1,50 @@
+name: C140 exact F116 native real wall-clock Turn
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c140-f116-natural-clock.yml'
+permissions:
+  contents: read
+jobs:
+  native-f116-natural-clock:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 4ecf79352ddeaf3de4a474f3da45125f852e27b9
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F116 native real wall-clock Turn
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 4ecf79352ddeaf3de4a474f3da45125f852e27b9
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = e3c67db0cbed7de2c0a6c4b7383cf9689abbd026
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c140"
+          echo 'C140 real wall time, no injected clock or data; strict original due Turn'
+          node --check audit/modern/tests/audit/c140-f116-natural-clock.mjs
+          node audit/modern/tests/audit/c140-f116-natural-clock.mjs target 2>&1 | tee "$RUNNER_TEMP/c140/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c140/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c140-f116-natural-clock
+          path: ${{ runner.temp }}/c140/
+          retention-days: 30

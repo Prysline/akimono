@@ -1,0 +1,182 @@
+name: C105 audit - D70 D71 historical replay first divergence
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  account-history:
+    if: ${{ github.event.number == 26 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/r0-r1-unified-audit-20261126' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '82a85dc561a6fb03198deb151e524873d73fc63d'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pin exact D71 and historical D70
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git rev-parse HEAD)" = '82a85dc561a6fb03198deb151e524873d73fc63d'
+          test "$(git rev-parse 'HEAD^{tree}')" = '465d1d24b0aface95b90d7221b6de1c00c200add'
+          test "$(git hash-object modern/tests/r4-account-registration-publication.test.mjs)" = 'f0765fdc478d2d3e715c3a8a9e3746415fec40ed'
+          test -z "$(git status --porcelain)"
+      - name: Generate and read historical account saves without rewriting slots
+        run: |
+          set -euo pipefail
+          export C105_PRIVATE="$(mktemp -d "$RUNNER_TEMP/c105-private.XXXXXX")"
+          oldroot="$RUNNER_TEMP/c105-d70"
+          oldtest="$oldroot/modern/tests/c105-old-writer.mjs"
+          oldread="$oldroot/modern/tests/c105-old-reader.mjs"
+          newread=modern/tests/c105-new-reader.mjs
+          test ! -e "$oldroot" && test ! -e "$newread"
+          trap 'rm -f "$newread" "$oldtest" "$oldread"; git worktree remove --force "$oldroot" 2>/dev/null || true; rm -rf "$C105_PRIVATE"' EXIT
+          git worktree add --detach "$oldroot" '35046c65f0666697d128195f53f0abe0760c92f8'
+          test "$(git -C "$oldroot" rev-parse 'HEAD^{tree}')" = 'fd9a390874382370c0f7da8494f1424254804ca7'
+          test "$(git -C "$oldroot" hash-object modern/tests/r4-account-registration-publication.test.mjs)" = '0477a2b8a288960d87063d58c5fe9293c1f6bc09'
+          python3 - "$oldroot" <<'PY'
+          import sys
+          from pathlib import Path
+          old=Path(sys.argv[1])/'modern/tests'
+          new=Path('modern/tests')
+          name='r4-account-registration-publication.test.mjs'
+          shared=r"""
+          import {cp,chmod,writeFile,readdir,lstat} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const privateRoot=process.env.C105_PRIVATE;
+          const digest=x=>createHash('sha256').update(x).digest('hex');
+          const recordHash=s=>digest(JSON.stringify([s.generation,encodeMemorySnapshot(s.world),s.ownerCredentials,s.ownerDirectory,s.careerProof]));
+          const slotHashes=async directory=>Promise.all(['world-a.json','world-b.json'].map(async n=>digest(await readFile(join(directory,n)))));
+          const saveExpected=async (name,store)=>{const s=store.loadCommittedAccountState();await writeFile(join(privateRoot,name+'.json'),JSON.stringify({generation:s.generation,hash:recordHash(s)}),{mode:0o600});};
+          const inventory=async(directory,relative='')=>{
+            const rows=[];
+            for(const n of (await readdir(join(directory,relative))).sort()){
+              const rel=join(relative,n),p=join(directory,rel),s=await lstat(p);
+              assert.ok(!s.isSymbolicLink(),'unexpected symlink');
+              if(s.isDirectory()){rows.push([rel,'directory',s.mode&0o777]);rows.push(...await inventory(directory,rel));}
+              else{assert.ok(s.isFile()&&s.nlink===1,'unexpected file type');rows.push([rel,'file',s.mode&0o777,Math.floor(s.mtimeMs/1000),digest(await readFile(p))]);}
+            }
+            return rows;
+          };
+          const copyState=async(name,directory)=>{
+            const dest=join(privateRoot,name),before=await inventory(directory);
+            await cp(directory,dest,{recursive:true,preserveTimestamps:true});await chmod(dest,0o700);
+            assert.equal(digest(JSON.stringify(await inventory(dest))),digest(JSON.stringify(before)),'copy must preserve private file bytes, mode and source mtime');
+            await writeFile(join(privateRoot,name+'.inventory'),digest(JSON.stringify(before)),{mode:0o600});
+          };
+          """
+          def once(s,a,b):
+              assert s.count(a)==1, a
+              return s.replace(a,b,1)
+          base=(old/name).read_text()
+          writer=once(base,"for(const mode of ['registration','discard','sweep'])","for(const mode of ['discard'])")
+          anchor=" assert.equal(sessions.resolveAuthenticatedActor({request,world:publisher.read()}).shopId,100);"
+          writer=once(writer,anchor,anchor+"\n await saveExpected('before-discard',openStore());")
+          anchor="   assert.equal(publisher.discardOwnerItem({request,body:discardBody}).code,'REVISION_CONFLICT');"
+          writer=once(writer,anchor,anchor+"\n   await saveExpected('after-discard',openStore());await copyState('after-discard',directory);")
+          anchor=" assert.equal(openStore().loadCommittedAccountState().generation,stableSweep?7:stableDiscard?5:4);"
+          writer=once(writer,anchor,anchor+"\n await saveExpected('after-password',openStore());await copyState('after-password',directory);")
+          (old/'c105-old-writer.mjs').write_text(shared+writer)
+          reader=r"""
+           const expected=JSON.parse(await readFile(join(privateRoot,sample+'.json'),'utf8'));
+           const previous=JSON.parse(await readFile(join(privateRoot,(sample==='after-discard'?'before-discard':'after-discard')+'.json'),'utf8'));
+           const hashes=await slotHashes(directory),initialInventory=digest(JSON.stringify(await inventory(directory)));
+           assert.equal(initialInventory,await readFile(join(privateRoot,sample+'.inventory'),'utf8'),'saved source file metadata before read');
+           // Both controlled runtimes use the same predetermined test identity
+           // from their original registration tests. No actual runtime identity
+           // substitution; do not use this diagnostic on real account saves.
+           const {decodeMemorySnapshot}=await import('../src/game-core-contract.mjs');
+           for(const slot of ['world-a.json','world-b.json']){
+             const record=JSON.parse(await readFile(join(directory,slot),'utf8'));
+             checkpointStore.verifyAccountRecord(record);
+             const world=decodeMemorySnapshot(record.world),proof=JSON.parse(record.careerProof);
+             assert.equal(proof.anchorKind,'fresh');
+             const hasDiscard=proof.commands.some(c=>c.kind==='discard-item');
+             let replayOk=true,reason=null;
+             try{verifyReviewedWorldHistory({world,proof,generation:record.generation,checkpointStore,...historyPolicy});}
+             catch(e){
+               replayOk=false;
+               // Record bounded error class only, not world data or private wire.
+               reason=/full replayed WorldState differs/.test(e.message)?'full-world-replay-differs':'other-source-replay-rejection';
+             }
+             periodDiskStore.verify(world);
+             const repo=createSourceReviewedMemoryWorldAdapter({initialWorld:decodeMemorySnapshot(proof.anchor),streetModule});
+             for(const command of proof.commands){
+               assert.equal(historyPolicy.isOrdinaryCommand(command),true);
+               assert.equal(historyPolicy.verifyOrdinaryDraws(repo.read(),command),true);
+               const result=executeMemoryCommand({repository:repo,streetModule,command});
+               assert.equal(result.ok,true,'actual ordinary replay command must succeed');
+             }
+             const actual=repo.read(),exact=encodeMemorySnapshot(actual)===record.world;
+             assert.equal(exact,replayOk);
+             const expectedRows=world.period.disk.live['log0.cgi'].bytes.trimEnd().split('\n');
+             const actualRows=actual.period.disk.live['log0.cgi'].bytes.trimEnd().split('\n');
+             const delta=[];
+             for(let i=0;i<Math.max(expectedRows.length,actualRows.length);i++){
+               if(expectedRows[i]===actualRows[i])continue;
+               const a=expectedRows[i]?.split('\t')??[],b=actualRows[i]?.split('\t')??[];
+               delta.push({index:i,oldOwnerId:Number(a[2]),newOwnerId:Number(b[2]),sameOtherColumns:a.length===4&&b.length===4&&a[0]===b[0]&&a[1]===b[1]&&a[3]===b[3]});
+             }
+             t.diagnostic('C105_REPLAY_GATE '+JSON.stringify({reader:process.env.C105_READER,sample,slot,generation:record.generation,authentication:true,diskVerification:true,hasDiscard,replayOk,reason,logDelta:delta}));
+             if(process.env.C105_READER==='D70'||!hasDiscard){
+               assert.equal(replayOk,true);assert.deepEqual(delta,[]);
+             }else{
+               assert.equal(replayOk,false);
+               assert.equal(reason,'full-world-replay-differs');
+               assert.equal(delta.length,1);
+               assert.deepEqual({...delta[0],index:0},{index:0,oldOwnerId:1,newOwnerId:100,sameOtherColumns:true});
+             }
+           }
+           const store=openStore(),status=store.status();
+           let state,error=null;
+           try {state=store.loadCommittedAccountState();}catch(e){error=e;}
+           let classification;
+           if(error){
+             assert.equal(status.available,false);assert.equal(status.unreadable,true);
+             assert.match(error.message,/no authenticated account generation/);
+             classification='load-rejected';
+           }else if(state.generation===expected.generation){
+             assert.equal(recordHash(state),expected.hash);assert.equal(status.recoveryWarning,false);
+             classification='latest-exact';
+           }else{
+             assert.equal(state.generation,previous.generation);assert.equal(recordHash(state),previous.hash);
+             assert.equal(status.recoveryWarning,true);classification='older-generation-fallback';
+           }
+           assert.deepEqual(await slotHashes(directory),hashes);
+           assert.equal(digest(JSON.stringify(await inventory(directory))),initialInventory,'read must not alter any source files or slot metadata');
+           if(process.env.C105_READER==='D70')assert.equal(classification,'latest-exact');
+           t.diagnostic('C105_ACCOUNT_HISTORY '+JSON.stringify({reader:process.env.C105_READER,sample,classification,expectedGeneration:expected.generation,loadedGeneration:state?.generation??null,recoveryWarning:status.recoveryWarning,unreadable:status.unreadable,slotBytesPreserved:true,sourceInventoryPreserved:true,formalCompatibilityDecision:false}));
+           assert.equal(classification,'latest-exact','historical generation must load exactly; no fallback or refusal accepted');
+          });
+          """
+          for path,filename in [(old,'c105-old-reader.mjs'),(new,'c105-new-reader.mjs')]:
+              source=(path/name).read_text()
+              start=source.index("for(const mode of [")
+              end=source.index(" const repo=createSourceReviewedMemoryWorldAdapter")
+              prefix=source[:start]+"""for(const sample of ['after-discard','after-password'])test('C105 account old save '+sample,async t=>{
+           const mode='discard';
+          """+source[source.index(" const stableDiscard=",start):end]
+              line=" const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));"
+              prefix=once(prefix,line," const directory=join(privateRoot,sample);")
+              (path/filename).write_text(shared+prefix+reader)
+          PY
+          node --check "$oldtest"
+          node --check "$oldread"
+          node --check "$newread"
+          node --test "$oldtest"
+          C105_READER=D70 node --test "$oldread"
+          set +e
+          C105_READER=D71 node --test "$newread"
+          result=$?
+          set -e
+          C105_READER=D70 node --test "$oldread"
+          node --test modern/tests/r4-account-registration-publication.test.mjs
+          rm -f "$newread" "$oldtest" "$oldread"
+          test -z "$(git status --porcelain)"
+          test -z "$(git -C "$oldroot" status --porcelain)"
+          exit "$result"

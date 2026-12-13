@@ -1,0 +1,53 @@
+name: C147 exact F124 mobile player and desktop restart
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c147-f124-mobile-player.yml'
+      - 'modern/tests/audit/c147-f124-mobile-player.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile-player:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d81a173a8b75191604407c8c94bf47ded01e6ede
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run independent real touch player, then desktop restart
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = d81a173a8b75191604407c8c94bf47ded01e6ede
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 63fbe83a30dc0a7dc21eff53212ff8116c96e8f5
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c147" "$RUNNER_TEMP/c147-pw"
+          npm install --prefix "$RUNNER_TEMP/c147-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/c147-pw/node_modules/.bin/playwright" install --with-deps chromium
+          cp audit/modern/tests/audit/c147-f124-mobile-player.mjs "$RUNNER_TEMP/c147-pw/player.mjs"
+          node --check "$RUNNER_TEMP/c147-pw/player.mjs"
+          C147_TARGET="$PWD/target" C147_VISUAL="$RUNNER_TEMP/c147" node --test "$RUNNER_TEMP/c147-pw/player.mjs" 2>&1 | tee "$RUNNER_TEMP/c147/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c147/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c147-f124-mobile-player
+          path: ${{ runner.temp }}/c147/
+          retention-days: 30

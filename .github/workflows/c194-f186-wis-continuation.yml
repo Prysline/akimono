@@ -1,0 +1,49 @@
+name: C194 exact F186 ordinary WIS boundary and managed reopen
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c194-f186-wis-continuation.yml'
+      - 'modern/tests/audit/c194-f186-wis-continuation.mjs'
+permissions:
+  contents: read
+jobs:
+  wis-continuation:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c9de8ecdbfda6e41b416d0eae5cc565705a66766
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Separate ordinary HTTP and controlled V3 WIS evidence
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = c9de8ecdbfda6e41b416d0eae5cc565705a66766
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 3fc853996a60516dacc05e7f74603b8201ce93bf
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          node --check audit/modern/tests/audit/c194-f186-wis-continuation.mjs
+          C194_TARGET="$PWD/target" node --test audit/modern/tests/audit/c194-f186-wis-continuation.mjs 2>&1 | tee "$RUNNER_TEMP/c194.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c194.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c194-f186-wis
+          path: ${{ runner.temp }}/c194.log
+          retention-days: 30

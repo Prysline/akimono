@@ -1,0 +1,50 @@
+name: C141 exact F119 army through legal commerce
+on:
+  push:
+    branches:
+      - 'work/r0-r1-unified-audit-20261126'
+    paths:
+      - '.github/workflows/c141-f119-army-commerce.yml'
+permissions:
+  contents: read
+jobs:
+  native-f119-army-commerce:
+    if: github.repository == 'Prysline/akimono' && github.ref == 'refs/heads/work/r0-r1-unified-audit-20261126'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 30cdd69835805a6a2eaef0d0e3d15689deb3507f
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact F119 native army through legal commerce
+        run: |
+          set -euo pipefail
+          git -C audit rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C target rev-parse HEAD 'HEAD^{tree}'
+          test "$(git -C target rev-parse HEAD)" = 30cdd69835805a6a2eaef0d0e3d15689deb3507f
+          test "$(git -C target rev-parse 'HEAD^{tree}')" = 1c978a4c753b86d486fa03186cbd627f198c2ce6
+          test -z "$(git -C target status --porcelain)"
+          node -v
+          perl -v
+          mkdir -p "$RUNNER_TEMP/c141"
+          echo 'C141 real HTTP commerce and original Perl quote; all save files unchanged on reads'
+          node --check audit/modern/tests/audit/c141-f119-army-commerce.mjs
+          node audit/modern/tests/audit/c141-f119-army-commerce.mjs target 2>&1 | tee "$RUNNER_TEMP/c141/live.log"
+          test -z "$(git -C target status --porcelain)"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/c141/live.log"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c141-f119-army-commerce
+          path: ${{ runner.temp }}/c141/
+          retention-days: 30
