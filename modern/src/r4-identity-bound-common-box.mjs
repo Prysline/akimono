@@ -72,7 +72,7 @@ function compose({
  let running=false,first=null,firstSigned=null;
  const localize=options.localize;
  if(typeof localize!=='function')fail();
- function checkedContext(scope){
+ function checkedContext(scope,unreadOnly=false){
   if(!running)fail();
   const before=observe();
   if(first===null)first=before;
@@ -81,10 +81,22 @@ function compose({
   if(readDirectory){
    if(!ctx||Object.hasOwn(ctx,'directory'))fail();
    const signed=readCommittedDirectory?guarded(()=>signedDirectory(before,ctx,readCommittedDirectory)):null;
-   ctx.directory=guarded(()=>readDirectory({identity:before,namespace:scope.namespace,version:scope.version}));
+   if(unreadOnly){
+    // Frozen ReadLetter computes NeverR from the box and the current
+    // owner's source town/id. ReadLetterName is a separate operation.
+    // Keep signed scopes, local active membership and all observation
+    // fences; do not require or infer any physical name-directory rows.
+    if(!signed||!Array.isArray(ctx.world?.shops))failSigned();
+    const local=signed[before.streets.findIndex(m=>m.operatingStreetId===before.source.operatingStreetId)];
+    const active=ctx.world.shops.filter(s=>s?.status===1);
+    if(!local||local.shops.length!==active.length||
+       active.some(s=>!local.shops.some(x=>x.id===s.id&&x.name===s.shopname)))failSigned();
+    ctx.directory={status:'unknown'};
+   }else ctx.directory=guarded(()=>readDirectory({identity:before,namespace:scope.namespace,version:scope.version}));
    if(signed){
     const confirmed=guarded(()=>signedDirectory(before,ctx,readCommittedDirectory));
-    if(!isDeepStrictEqual(signed,confirmed)||signed.some((s,i)=>!isDeepStrictEqual(s.shops,ctx.directory.entries[i].file.shops))||
+    if(!isDeepStrictEqual(signed,confirmed)||
+       (!unreadOnly&&signed.some((s,i)=>!isDeepStrictEqual(s.shops,ctx.directory.entries[i].file.shops)))||
        (firstSigned!==null&&!isDeepStrictEqual(firstSigned,signed)))failSigned();
     firstSigned=signed;
    }
@@ -125,9 +137,10 @@ function compose({
    if(before.point.version!==expectedVersion)failRead();
    const scope={namespace:before.point.namespace,version:expectedVersion};
    first=before.directory;
-   const ctx=checkedContext({...scope,phase:'observed-read'});
+   const unreadOnly=body.command.kind==='unread';
+   const ctx=checkedContext({...scope,phase:'observed-read'},unreadOnly);
    const committedBox=guarded(()=>publisher.readCommitted());
-   const confirmed=checkedContext({...scope,phase:'observed-confirm'});
+   const confirmed=checkedContext({...scope,phase:'observed-confirm'},unreadOnly);
    if(!isDeepStrictEqual(ctx,confirmed))failRead();
    const after=observation.read(selection);
    // All observations are bounded comparisons, not a joint snapshot or

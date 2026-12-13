@@ -1640,11 +1640,14 @@ jobs:
           test "$(git hash-object modern/src/r4-common-box-publisher.mjs)" = "e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73"
           test "$(git hash-object modern/src/r4-physical-postal-directory.mjs)" = "08494291d9e07a030e3cfff4adc726d9e6ae07dc"
           test "$(git hash-object modern/src/b-account-postal-scope.mjs)" = "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7"
+          test "$(git hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = "53c33a03bfa8023b259ddb822d6ae238c6e1fee4"
+          test "$(git hash-object modern/tests/d208-native-observed-postal-read.test.mjs)" = "0b9a51909ef1c566345b34ca6c602af24619f2ba"
+          test "$(git hash-object _config.cgi)" = "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0"
       - name: Native private read path and preserved B94 projection
         working-directory: modern
         run: |
           set -euo pipefail
-          node --test --test-reporter=tap tests/b94-observed-postal-read.test.mjs tests/d208-native-observed-postal-read.test.mjs | tee "$RUNNER_TEMP/d208.tap"
-          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+          node --test --test-reporter=tap tests/b94-observed-postal-read.test.mjs tests/d208-native-observed-postal-read.test.mjs tests/d209-unread-without-name-directory.test.mjs | tee "$RUNNER_TEMP/d208.tap"
+          for summary in '# tests 11' '# pass 11' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
             test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d208.tap")" = 1
           done
