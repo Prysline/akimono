@@ -48,13 +48,14 @@ function readVerified(file){
  let raw;
  try{
   const st=fs.fstatSync(fd);
-  if(!st.isFile()||st.dev!==first.dev||st.ino!==first.ino||st.size!==first.size||st.nlink!==1||
-     (process.platform!=='win32'&&(st.mode&0o077)!==0))fail('UNSAFE_MASTER_ACCOUNT_FILE');
+  const same=(a,b)=>b.isFile()&&!b.isSymbolicLink()&&
+   ['dev','ino','size','mode','nlink','uid','gid','mtimeMs','ctimeMs'].every(k=>a[k]===b[k]);
+  if(!same(first,st))fail('UNSAFE_MASTER_ACCOUNT_FILE');
   // Bound the read even if an external process grows the file after lstat.
   const bytes=Buffer.alloc(first.size+1);let length=0;
   while(length<bytes.length){const n=fs.readSync(fd,bytes,length,bytes.length-length,null);if(n===0)break;length+=n}
   const after=fs.fstatSync(fd);
-  if(length!==first.size||after.size!==first.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs)fail('UNSAFE_MASTER_ACCOUNT_FILE');
+  if(length!==first.size||!same(st,after)||!same(after,fs.lstatSync(file)))fail('UNSAFE_MASTER_ACCOUNT_FILE');
   raw=bytes.subarray(0,length).toString('utf8');
   if(!Buffer.from(raw,'utf8').equals(bytes.subarray(0,length)))fail('INVALID_MASTER_ACCOUNT_STORE');
  }finally{fs.closeSync(fd)}
