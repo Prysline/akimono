@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {mkdtempSync,writeFileSync,chmodSync,symlinkSync,linkSync,rmSync,realpathSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -145,4 +146,32 @@ test('E source directory identity: peer disappearance on confirmation fails clos
    id===a.operatingStreetId?active(a):++peerReads===1?active(b):null});
  assert.throws(()=>reader.readDirectoryIdentity(select(a)),{code:'SOURCE_STREET_BINDING_CONFLICT'});
  assert.equal(peerReads,2);
+});
+
+test('E3.7.56 source configuration: named file exchanged during final parent observation fails closed',t=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),'akimono-source-parent-race-')));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const dir=join(root,'config');mkdirSync(dir,{mode:0o700});
+ const file=join(dir,'source.json'),kept=join(root,'original.json'),replacement=join(root,'replacement.json');
+ const configuration={version:1,bindings:[a,b],otherDirs:[{...select(a),otherDir:['old_b','old_a']}]};
+ const foreign={...configuration,otherDirs:[{...select(a),otherDir:['old_a','old_b']}]};
+ const originalBytes=JSON.stringify(configuration),foreignBytes=JSON.stringify(foreign);
+ writeFileSync(file,originalBytes,{mode:0o600});writeFileSync(replacement,foreignBytes,{mode:0o600});
+ assert.deepEqual(readSourceStreetConfiguration(file),{bindings:configuration.bindings,otherDirs:configuration.otherDirs});
+ const stat=fs.lstatSync;let parentReads=0,swapped=false;
+ const m=t.mock.method(fs,'lstatSync',(name,...args)=>{
+  const result=stat(name,...args);
+  if(name===dir&&++parentReads===2){
+   fs.renameSync(file,kept);fs.renameSync(replacement,file);swapped=true;
+  }
+  return result;
+ });
+ try{assert.throws(()=>readSourceStreetConfiguration(file),{code:'INVALID_SOURCE_STREET_CONFIGURATION'})}
+ finally{m.mock.restore()}
+ assert.equal(swapped,true);
+ assert.equal(fs.readFileSync(kept,'utf8'),originalBytes);
+ assert.equal(fs.readFileSync(file,'utf8'),foreignBytes);
+ // A deliberate new observation may read the replacement; the rejected
+ // observation must not return the old topology as if still current.
+ assert.deepEqual(readSourceStreetConfiguration(file),{bindings:foreign.bindings,otherDirs:foreign.otherDirs});
 });

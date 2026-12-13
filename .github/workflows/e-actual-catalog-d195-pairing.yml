@@ -58,7 +58,7 @@ jobs:
           test "$(git -C common-core hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
           test "$(git -C common-core hash-object modern/tests/original-perl/pinned-time.cgi)" = e164091d4dc6de084bb4770e0b9b4bf6005d9f3f
           test "$(git -C common-core hash-object modern/tests/original-perl/pinned-login.cgi)" = 1e5963c52a4ca82d75922b5a1ca3b3db14fef436
-          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = de50e6f6fb23a6b857900af82aee0e0792478616
           test ! -e street-core/modern/src/platform
           test ! -e street-core/modern/tests/platform
           cp -a e-candidate/modern/src/platform street-core/modern/src/

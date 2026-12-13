@@ -38,7 +38,7 @@ export function readSourceStreetConfiguration(file){
   if(!parent.isDirectory()||!privateMode(parent)||!entry.isFile()||!privateMode(entry)||entry.nlink!==1)fail(code);
   fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0)|(fs.constants.O_NONBLOCK??0));
   const before=fs.fstatSync(fd);
-  const same=(a,b)=>a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mode===b.mode&&a.nlink===b.nlink&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
+  const same=(a,b)=>a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mode===b.mode&&a.nlink===b.nlink&&a.uid===b.uid&&a.gid===b.gid&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
   if(!before.isFile()||!same(entry,before)||before.size<1||before.size>limit)fail(code);
   const buf=Buffer.alloc(before.size+1);
   let size=0,n;
@@ -48,6 +48,9 @@ export function readSourceStreetConfiguration(file){
   if(!parentAfter.isDirectory()||!privateMode(parentAfter)||parent.dev!==parentAfter.dev||
      parent.ino!==parentAfter.ino||parent.mode!==parentAfter.mode||parent.uid!==parentAfter.uid||
      parent.gid!==parentAfter.gid)fail(code);
+  // The parent/path checks can themselves span a named-file replacement.
+  // Recheck the descriptor and then the named file before accepting bytes.
+  if(!same(before,fs.fstatSync(fd))||!same(before,fs.lstatSync(file)))fail(code);
   const json=new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,size));
   const parsed=JSON.parse(json);
   rejectDuplicateConfigurationKeys(json,code);
