@@ -191,3 +191,76 @@ test('E3.7.57 actual HTTPS active-street resume requires fresh administrator att
   t.diagnostic('E57_RESUME: '+JSON.stringify({stoppedReconcile:503,oldSession:401,ordinaryServe:403,adminServe:true,distinctWorlds:true,receiptRevision:receipt.receipt.revision,receiptGeneration:receipt.receipt.generation,peerRevisionUnchanged:true,otherStreetIsolated:true,threeLedgersUnchanged:true}));
  }finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}
 });
+
+test('E3.7.58 P05 stale tabs cannot act on an observed different master account',{timeout:240000},async t=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'e-p05-tabs-')));
+ let server,browser,context;
+ try{
+  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot]=['masters','bindings','streets','worlds'].map(n=>join(root,n));
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])await mkdir(dir,{mode:0o700});
+  const keyPath=join(root,'key.pem'),certPath=join(root,'cert.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+  const key=await readFile(keyPath),cert=await readFile(certPath);
+  const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const origin='https://127.0.0.1:'+port,admin=Object.freeze({});let adminId;
+  const runtimePin=await getAccountWorldRuntimePin();
+  server=await startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{authorizeAdministrator:c=>c===admin,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,runtimePin,masterMode:'create',bindingMode:'create',metadataMode:'create'},resolveAdministrator:id=>id===adminId?admin:null});
+  const {chromium}=await import(pathToFileURL(process.env.E_P05_PLAYWRIGHT_MODULE).href);
+  browser=await chromium.launch({headless:true});
+  context=await browser.newContext({ignoreHTTPSErrors:true});
+  async function api(route,body,status=200){
+   const response=await context.request.fetch(origin+'/api/platform/'+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,...(body===undefined?{}:{'X-Akimono-Csrf':'1','Content-Type':'application/json'})},...(body===undefined?{}:{data:body})});
+   const data=await response.json();assert.equal(response.status(),status,route+' '+JSON.stringify(data));return data;
+  }
+  const first={loginName:'firstmaster',password:'controlled first password 123'};
+  const second={loginName:'secondmaster',password:'controlled second password 456'};
+  adminId=(await api('master/register',first,201)).accountId;
+  const secondId=(await api('master/register',second,201)).accountId;assert.notEqual(adminId,secondId);
+  assert.equal((await api('master/login',first)).accountId,adminId);
+  const street={operatingStreetId:'street-a'};
+  await api('admin/street/open',{...street,settingsVersionId:'standard-street-source-v1'});
+  await api('admin/street/serve',street);await api('admin/street/activate',street);
+  const revision=await api('shop/registration-revision',street);
+  const receipt=await api('shop/register',{...street,registration:{expectedRevision:revision.expectedRevision,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}});
+  assert.equal(receipt.state,'committed');
+  const a=await context.newPage(),b=await context.newPage(),errors=[];
+  for(const page of [a,b]){
+   page.on('pageerror',error=>errors.push(error.message));
+   await page.goto(origin);await page.getByRole('button',{name:/street-a/}).waitFor();
+   await page.getByRole('button',{name:/street-a/}).click();
+   await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+  }
+  const observed=[];
+  for(const page of [a,b])page.on('request',req=>{
+   if(req.method()==='POST'&&/\/api\/platform\/(street\/select|master\/logout)$/.test(req.url()))observed.push(req.url());
+  });
+  // Another real tab logs in as a distinct master, replacing the shared
+  // browser cookie through the existing endpoint. No mocked API response.
+  const switcher=await context.newPage();await switcher.goto(origin);await switcher.locator('#logout:enabled').waitFor();
+  const switched=await switcher.evaluate(async credentials=>{
+   const response=await fetch('/api/platform/master/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(credentials)});
+   return {status:response.status,body:await response.json()};
+  },second);
+  assert.equal(switched.status,200);assert.equal(switched.body.accountId,secondId);
+  assert.equal((await api('master')).accountId,secondId);
+  assert.equal((await api('street/select',street)).registrationState,'unbound');
+  await a.getByRole('button',{name:/street-a/}).click();
+  await a.locator('#notice').getByText(/MASTER_SESSION_CHANGED/).waitFor();
+  await b.locator('#logout:enabled').click();
+  await b.locator('#notice').getByText(/MASTER_SESSION_CHANGED/).waitFor();
+  for(const page of [a,b]){
+   assert.equal(await page.locator('#street-cards .street').count(),0);
+   assert.equal(await page.locator('#street-selection').isHidden(),true);
+   assert.equal(await page.locator('#binding').textContent(),'');
+   assert.match(await page.locator('#street-status').textContent(),/重新整理/);
+  }
+  assert.deepEqual(observed,[]);
+  assert.equal((await api('master')).accountId,secondId);
+  await a.reload();await a.getByRole('button',{name:/street-a/}).click();
+  await a.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await a.locator('#logout:enabled').click();await a.locator('#login-button:enabled').waitFor();
+  assert.equal((await context.cookies()).some(c=>c.name==='__Host-akimono-master'),false);
+  await api('master',undefined,401);assert.deepEqual(errors,[]);
+  t.diagnostic('E58_TABS: '+JSON.stringify({differentMasters:true,firstCommittedSecondUnbound:true,staleSelectionPosts:0,staleLogoutPosts:0,oldCardsCleared:true,secondSessionPreserved:true,freshSelectAndLogout:true}));
+ }finally{try{await context?.close()}finally{try{await browser?.close()}finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}}}
+});
