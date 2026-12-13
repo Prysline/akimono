@@ -1,0 +1,163 @@
+{
+  "candidate": "B99 trusted street bulletin date presentation bridge",
+  "base": "46f6dad746b8323feef0fa218c60cca2fab482f0",
+  "committable": false,
+  "scope": "B98 validated list/detail/thread projection reuses existing original-r4-exchange-views date labels only, exact JST config. No third formatter, no wall clock, no legacy form/raw tokens exposed, no authority. Related index does not gain date labels.",
+  "files": [
+    {
+      "path": "modern/src/b-street-board-date-display.mjs",
+      "sha": "e99ee9b4a46732c9df64ce09018f33507bc261cb",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b99-street-board-date-display.test.mjs",
+      "sha": "62f5aa9ce06d7841074c7aa78df32e8d728b8dee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-street-board-message-display.mjs",
+      "sha": "c62663ddc5043b32e8881d11d68894c837be0c40",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b98-street-board-message-display.test.mjs",
+      "sha": "a77d429731afd11c5d0d76ab885af4feb0583abd",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-street-board-views.mjs",
+      "sha": "5723dec1abc8f4c743d9275582b9e335e98e8b39",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-board-scope.mjs",
+      "sha": "477d1fbb43b5f0e9da67d941c100c16de7e82a6f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-bulletin-boards.mjs",
+      "sha": "accaff9f7cbcbe9e45703e6fdf807e503473e6ca",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b95-street-board-views.test.mjs",
+      "sha": "35e0b903abee6eab78d7b52da5294c3b31ebccf3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/b-integration-candidates/b95-street-board-views-closure.json",
+      "sha": "dcea92810d9ff6cc30782acd66b063f7d24fc5d9",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-gd-bbs.cgi",
+      "sha": "976e620a6370d752d98502d64eeb11273e4a1ada",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-gd-bbs.cgi",
+      "sha": "739f18dc9ca645d3f53da9555496b71c5e95575a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-treebbs.cgi",
+      "sha": "aec953b1c482972d8c524999f3d3043bb87dcb4b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs.cgi",
+      "sha": "6fa25ce01d7ada4f9b7135780c52bcd67733d90b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-edit.cgi",
+      "sha": "406b388c0c2f9a45b2d68dfbdfbe0a660dc9603c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-view.cgi",
+      "sha": "5b76a9fed1ea370c8873ca7747580e8cf5266563",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dec.cgi",
+      "sha": "af3f9ef6bd7123d9667675843b68678c181cabee",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-sub.cgi",
+      "sha": "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-gd.cgi",
+      "sha": "fc29abc74d79ee282b86a05a5fa56d9ffd35aa2c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-list.cgi",
+      "sha": "be119c36717ea8dbc620444970029dd4f27b1d58",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-treebbs-all.cgi",
+      "sha": "bcc70d4e7e3ec88c3906622b0a481845fce96e10",
+      "mode": "100644"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/b-integration-candidates/b98-street-board-message-display-closure.json",
+      "sha": "a23d434456a4f46af8b838b13a162e97283b8767",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-exchange-views.mjs",
+      "sha": "cc595063c221d030fae37dcdef95625fbdd18b48",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-wis.mjs",
+      "sha": "18be457bc822187422962a2126a0f880732d423c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-street-shop-page.cgi",
+      "sha": "aa8b04dcec124276cb5b4eeeba650137b4449779",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-wis.cgi",
+      "sha": "9cf103e681229dd765c04465a41aa4975d9d7fac",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-menu.cgi",
+      "sha": "53e8e64f1b3c1d0eeb67104cc3377b50996c4187",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-exchange-views-source.test.mjs",
+      "sha": "b14c54792664e526dacc2c653b69d79ba43e4c3d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-exchange-views-probe.pl",
+      "sha": "d30369e194eed6dc025bdcb0e01ba63f2f85083b",
+      "mode": "100644"
+    }
+  ]
+}
