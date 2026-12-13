@@ -77,3 +77,27 @@ test('E3.7 master ledger refuses dirty creation and fences modified bytes withou
  assert.throws(()=>createFileMasterAccountStore({directory:d,mode:'open'}),{code:'INVALID_MASTER_ACCOUNT_STORE'});
  assert.equal(fs.readFileSync(file,'utf8'),raw);
 });
+
+test('E3.7.54 master: replacement after final descriptor stat cannot return an authenticated identity',async t=>{
+ const d=directory(),outside=directory();let store;
+ t.after(()=>{try{store?.close()}finally{fs.rmSync(d,{recursive:true,force:true});fs.rmSync(outside,{recursive:true,force:true})}});
+ store=createFileMasterAccountStore({directory:d,mode:'create'});
+ const a=await store.register(credentials()),file=join(d,'master-accounts.json');
+ const before=fs.readFileSync(file),kept=join(outside,'original'),foreign=join(outside,'replacement');
+ fs.writeFileSync(foreign,'foreign registry',{mode:0o600});
+ const stat=fs.fstatSync;let calls=0,swapped=false;
+ const m=t.mock.method(fs,'fstatSync',(fd,...args)=>{
+  const result=stat(fd,...args);
+  // Authenticate checks the ledger twice, before and after the KDF.
+  // Exchange only after the final descriptor stat of the second read.
+  if(++calls===4){fs.renameSync(file,kept);fs.renameSync(foreign,file);swapped=true}
+  return result;
+ });
+ try{await assert.rejects(store.authenticate(credentials()),{code:'MASTER_ACCOUNT_RECOVERY_REQUIRED'})}
+ finally{m.mock.restore()}
+ assert.equal(swapped,true);assert.deepEqual(fs.readFileSync(kept),before);
+ assert.equal(fs.readFileSync(file,'utf8'),'foreign registry');
+ assert.throws(()=>store.readAccount(a.accountId),{code:'MASTER_ACCOUNT_RECOVERY_REQUIRED'});
+ await assert.rejects(store.register(credentials('second')),{code:'MASTER_ACCOUNT_RECOVERY_REQUIRED'});
+ assert.equal(fs.readFileSync(file,'utf8'),'foreign registry');
+});
