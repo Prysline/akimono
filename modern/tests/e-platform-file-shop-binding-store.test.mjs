@@ -96,3 +96,37 @@ test('E3 metadata changed during temp fsync is never overwritten',async t=>{
  assert.throws(()=>s.close(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
  assert.throws(()=>open('open'),{code:'SHOP_BINDING_STORE_LOCKED'});
 });
+
+test('E3.7.53 binding: displaced committed ledger cannot authenticate a stale binding',async t=>{
+ const {open,dir}=setup(t),outside=setup(t).dir,s=open('create');
+ const row=await lease(s,a,()=>s.reserve(a));
+ await lease(s,a,()=>s.recordCommitted(ident(row),receipt(row)));
+ const target=path.join(dir,'shop-bindings.json'),kept=path.join(outside,'original'),foreign=path.join(outside,'foreign');
+ const before=fs.readFileSync(target);fs.writeFileSync(foreign,'foreign replacement',{mode:0o600});
+ const read=fs.readSync,readAll=fs.readFileSync;let swapped=false;
+ const exchange=fd=>{
+  if(typeof fd==='number'&&!swapped){swapped=true;fs.renameSync(target,kept);fs.renameSync(foreign,target)}
+ };
+ const m1=t.mock.method(fs,'readSync',(fd,...args)=>{const n=read(fd,...args);exchange(fd);return n});
+ const m2=t.mock.method(fs,'readFileSync',(fd,...args)=>{const bytes=readAll(fd,...args);exchange(fd);return bytes});
+ try{assert.throws(()=>s.listIntents(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'})}
+ finally{m2.mock.restore();m1.mock.restore()}
+ assert.equal(swapped,true);assert.deepEqual(fs.readFileSync(kept),before);
+ assert.equal(fs.readFileSync(target,'utf8'),'foreign replacement');
+ await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
+ s.close();
+});
+test('E3.7.53 binding: pending ledger growth during read is bounded and prevents receipt recording',async t=>{
+ const {open,dir}=setup(t),s=open('create');
+ const row=await lease(s,a,()=>s.reserve(a)),target=path.join(dir,'shop-bindings.json'),before=fs.readFileSync(target);
+ const read=fs.readSync,tail=Buffer.alloc(1024*1024,32);let grown=false,requested=0;
+ const m=t.mock.method(fs,'readSync',(fd,buffer,offset,length,position)=>{
+  if(!grown){grown=true;fs.appendFileSync(target,tail)}
+  requested+=length;return read(fd,buffer,offset,length,position);
+ });
+ try{assert.throws(()=>s.listIntents(),{code:'SHOP_BINDING_RECOVERY_REQUIRED'})}finally{m.mock.restore()}
+ assert.equal(grown,true);assert.equal(requested,before.length+1);
+ assert.deepEqual(fs.readFileSync(target),Buffer.concat([before,tail]));
+ await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
+ s.close();
+});
