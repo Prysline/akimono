@@ -1,0 +1,211 @@
+/** Server-private E composition for F. No HTTP transport, D game session
+ * issuance, time submission or save mutation outside existing D ports.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {isIP} from 'node:net';
+import {isDeepStrictEqual} from 'node:util';
+import {createFileMasterAccountStore} from './file-master-account-store.mjs';
+import {createMasterSessions} from './master-sessions.mjs';
+import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
+import {createCommonNamespaceObservationReader} from './common-namespace-observation.mjs';
+import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
+import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
+import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
+import {createManagedRegistrationCoordinator} from './managed-registration-coordinator.mjs';
+const fail=code=>{throw Object.assign(new Error(code),{code})};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&d.enumerable&&Object.hasOwn(d,'value')});
+const within=(a,b)=>a===b||a.startsWith(b.endsWith(path.sep)?b:b+path.sep);
+const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
+function validateDirectories(dirs){
+ for(const dir of dirs){
+  if(typeof dir!=='string'||!path.isAbsolute(dir)||path.resolve(dir)!==dir||fs.realpathSync(dir)!==dir)fail('PLATFORM_PRIVATE_DIRECTORY_REQUIRED');
+  const s=fs.lstatSync(dir);
+  if(!s.isDirectory()||s.isSymbolicLink()||(process.platform!=='win32'&&(s.mode&0o077)!==0))fail('PLATFORM_PRIVATE_DIRECTORY_REQUIRED');
+ }
+ for(let i=0;i<dirs.length;i++)for(let j=i+1;j<dirs.length;j++)
+  if(within(dirs[i],dirs[j])||within(dirs[j],dirs[i]))fail('PLATFORM_NAMESPACES_OVERLAP');
+}
+function clientContext(client){
+ if(!exact(client,['ip','userAgent','mobile'])||typeof client.ip!=='string'||!isIP(client.ip)||
+    typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
+ return Object.freeze({...client});
+}
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation}={}){
+ if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
+ if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
+  fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
+ validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
+ const catalogReader=Object.freeze({}),requests=new WeakMap();
+ let accounts,bindings,initializer,sessions,coordinator,resolver;
+ let sourceConfiguration={bindings:sourceStreetBindings===undefined?[]:sourceStreetBindings,otherDirs:sourceStreetOtherDirs===undefined?[]:sourceStreetOtherDirs};
+ if(sourceStreetConfigurationFile!==undefined){
+  if(sourceStreetBindings!==undefined||sourceStreetOtherDirs!==undefined)fail('SOURCE_STREET_CONFIGURATION_CONFLICT');
+  if(typeof sourceStreetConfigurationFile!=='string'||!path.isAbsolute(sourceStreetConfigurationFile)||path.resolve(sourceStreetConfigurationFile)!==sourceStreetConfigurationFile)fail('INVALID_SOURCE_STREET_CONFIGURATION');
+  const configDir=path.dirname(sourceStreetConfigurationFile);
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])
+   if(within(configDir,dir)||within(dir,configDir))fail('PLATFORM_NAMESPACES_OVERLAP');
+  sourceConfiguration=readSourceStreetConfiguration(sourceStreetConfigurationFile);
+ }
+ // The file-backed deployment configuration is a startup contract, not
+ // a hot reload or a mutable source of identity. Detect observed drift
+ // before and after every private source read; fence this service instance.
+ let sourceConfigurationFenced=false;
+ function checkSourceConfiguration(){
+  if(sourceStreetConfigurationFile===undefined)return;
+  if(sourceConfigurationFenced)fail('SOURCE_STREET_CONFIGURATION_CHANGED');
+  try{
+   if(isDeepStrictEqual(readSourceStreetConfiguration(sourceStreetConfigurationFile),sourceConfiguration))return;
+  }catch{/* missing, unsafe or unreadable configuration is also a fence */}
+  sourceConfigurationFenced=true;
+  fail('SOURCE_STREET_CONFIGURATION_CHANGED');
+ }
+ function observeSourceConfiguration(action){
+  checkSourceConfiguration();
+  // A failing trusted callback can also change the reviewed configuration.
+  // Preserve its error when unchanged; fence observed drift even on failure.
+  try{return action();}finally{checkSourceConfiguration();}
+ }
+ const sourceIdentity=createSourceStreetIdentityReader({...sourceConfiguration,readActiveStreet:id=>initializer.readActiveStreet(id)});
+ const commonObservation=commonNamespaceObservation===undefined?null:createCommonNamespaceObservationReader({configuration:commonNamespaceObservation,readDirectoryIdentity:sourceIdentity.readDirectoryIdentity});
+ try{
+  accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
+  sessions=createMasterSessions({accounts});
+  bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
+  initializer=createReservedStreetInitializer({
+   authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
+   metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,enableManagedMultiOwnerLifecycle,
+   managedRegistration:{
+    authorizeIntent:args=>coordinator.authorizeIntent(args),
+    readClientContext:request=>{
+     const entry=requests.get(request);
+     if(!entry?.client||!sessions.resolve(entry.token))fail('MASTER_SESSION_REQUIRED');
+     return entry.client;
+    }
+   }
+  });
+  resolver=createPlatformOwnerBindingResolver({
+   readMasterIdentity:request=>{const entry=requests.get(request);return entry?sessions.resolve(entry.token):null},
+   readActiveStreet:initializer.readActiveStreet,intentStore:bindings
+  });
+  coordinator=createManagedRegistrationCoordinator({intentStore:bindings,resolveScope:resolver.resolveScope,readPublisher:initializer.readManagedRegistrationPort});
+ }catch(error){
+  // Never delete or reinitialize a partially created namespace. An uncertain
+  // ledger may retain its lock for inspection under the existing protocol.
+  for(const part of [initializer,bindings,sessions,accounts])try{part?.close()}catch{}
+  throw error;
+ }
+ let closed=false,inflight=0,closeError;
+ function ready(){if(closed)fail('PLATFORM_SERVICE_CLOSED')}
+ async function run(action){ready();inflight++;try{return await action()}finally{inflight--}}
+ function request(token,client=null){
+  ready();
+  if(!sessions.resolve(token))fail('MASTER_SESSION_REQUIRED');
+  const handle=Object.freeze({});
+  requests.set(handle,{token,client});return handle;
+ }
+ function selection(input){
+  if(!exact(input,['operatingStreetId'])||!street(input.operatingStreetId))fail('INVALID_STREET_SELECTION');
+  return Object.freeze({...input});
+ }
+ function describe(handle,input){
+  const selected=selection(input),args={request:handle,...selected};
+  const scope=resolver.resolveScope(args);
+  if(!scope)fail('PLATFORM_REGISTRATION_SCOPE_DENIED');
+  const row=bindings.listIntents().find(r=>r.accountId===scope.accountId&&r.operatingStreetId===scope.operatingStreetId);
+  if(row&&row.worldId!==scope.worldId)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+  const binding=resolver.readAuthenticatedBinding(args);
+  if(row?.state==='committed'&&!binding)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+  return Object.freeze({operatingStreetId:scope.operatingStreetId,worldId:scope.worldId,
+   settingsVersionId:scope.settingsVersionId,lifecycleRevision:scope.lifecycleRevision,
+   registrationState:row?.state??'unbound',binding});
+ }
+ // Server-private observation for the existing registration operation. A
+ // lifecycle revision is not a game revision, and a stopped active street
+ // must not yield a usable registration preflight. This is not admission.
+ function readShopRegistrationRevision(token,input){
+  const handle=request(token),selected=selection(input);
+  const before=describe(handle,selected);
+  if(before.registrationState==='committed')fail('PLATFORM_SHOP_ALREADY_BOUND');
+  const schedule=initializer.readVerifiedLiveSchedule(catalogReader,selected);
+  const after=describe(handle,selected);
+  if(before.worldId!==after.worldId||before.settingsVersionId!==after.settingsVersionId||
+     before.lifecycleRevision!==after.lifecycleRevision||before.registrationState!==after.registrationState||
+     schedule.worldId!==after.worldId)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
+  return Object.freeze({operatingStreetId:after.operatingStreetId,worldId:after.worldId,expectedRevision:schedule.worldRevision});
+ }
+ function close(){
+  if(closed){if(closeError)throw closeError;return}
+  if(inflight)fail('PLATFORM_SERVICE_BUSY');
+  // Existing initializer refuses while any D handle is live.
+  initializer.close();
+  closed=true;sessions.close();
+  // Attempt both releases even if one ledger requires operator recovery.
+  let error;
+  for(const part of [bindings,accounts])try{part.close()}catch(e){error??=e}
+  if(error){closeError=error;throw error}
+ }
+ // Trusted deployment code alone receives this service. A future HTTP adapter
+ // must derive client context from transport and never dispatch arbitrary
+ // method names or pass request bodies as administrator context.
+ return Object.freeze({
+  registerMaster:credentials=>run(()=>accounts.register(credentials)),
+  loginMaster:credentials=>run(()=>sessions.login(credentials)),
+  logoutMaster:token=>{ready();return sessions.logout(token)},
+  readMaster:token=>{ready();return sessions.resolve(token)},
+  listStreets:token=>{
+   const handle=request(token);
+   return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
+  },
+  selectStreet:(token,input)=>describe(request(token),input),
+  readShopRegistrationRevision,
+  registerShop:(token,input,body,trustedClient)=>run(()=>{
+   const handle=request(token,clientContext(trustedClient));
+   return coordinator.register({request:handle,selection:selection(input),body});
+  }),
+  reconcileShop:(token,input)=>run(()=>{
+   const handle=request(token);
+   return coordinator.reconcile({request:handle,selection:selection(input)});
+  }),
+  openStreet:(context,input)=>run(()=>initializer.openStreet(context,input)),
+  serveStreet:(context,input)=>run(()=>initializer.serveVerifiedStreet(context,input)),
+  activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
+  listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
+  readSourceStreetIdentity:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   return observeSourceConfiguration(()=>sourceIdentity.read(input));
+  },
+  readSourceStreetDirectoryIdentity:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   return observeSourceConfiguration(()=>sourceIdentity.readDirectoryIdentity(input));
+  },
+  // Private D composition port. Return only the actual active catalog row
+  // after the reviewed E binding and current row agree. No game revision,
+  // actor, clock, file evidence, common lease or mutation authority.
+  readSourceStreetCatalogRow:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   const selected=selection(input);
+   return observeSourceConfiguration(()=>{
+    const identity=sourceIdentity.read(selected),row=initializer.readActiveStreet(selected.operatingStreetId);
+    if(!exact(row,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
+       row.operatingStreetId!==identity.operatingStreetId||row.worldId!==identity.worldId||
+       row.ruleModuleId!==identity.ruleModuleId||row.lifecycleRevision!==identity.lifecycleRevision||
+       row.settingsVersionId!=='standard-street-source-v1'||row.state!=='active')
+     fail('SOURCE_STREET_BINDING_CONFLICT');
+    return Object.freeze({...row});
+   });
+  },
+  readCommonNamespaceObservation:(context,input)=>{
+   ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED');
+   if(!commonObservation)fail('COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE');
+   return observeSourceConfiguration(()=>commonObservation.read(input));
+  },
+  listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
+  planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
+  submitStreetSourceTime:(context,input)=>run(()=>initializer.submitStreetSourceTime(context,input)),
+  readLiveSchedule:(context,input)=>{ready();return initializer.readVerifiedLiveSchedule(context,input)},
+  readStoppedSchedule:(context,input)=>run(()=>initializer.readVerifiedStoppedSchedule(context,input)),
+  close
+ });
+}

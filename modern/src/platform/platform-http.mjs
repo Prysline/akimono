@@ -1,0 +1,260 @@
+/** E browser transport. A trusted HTTPS ingress forwards the configured Host
+ * to this loopback-only listener; it must not expose D private origins.
+ * No D session issuance or gameplay forwarding; source time is delegated to D.
+ */
+import {createServer} from 'node:http';
+import {isIP} from 'node:net';
+const cookie='__Host-akimono-master';
+const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const street=s=>typeof s==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(s);
+const selection=o=>{if(!exact(o,['operatingStreetId'])||!street(o.operatingStreetId))fail(400,'INVALID_STREET_SELECTION');return o};
+function readCookie(req){
+ const pairs=(req.headers.cookie??'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(cookie+'='));
+ if(pairs.length!==1)return null;
+ const token=pairs[0].slice(cookie.length+1);
+ return /^[a-f0-9]{64}$/.test(token)?token:null;
+}
+const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
+const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
+const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE']);
+const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE','PLATFORM_SHOP_ALREADY_BOUND','PLATFORM_REGISTRATION_SCOPE_CHANGED']);
+const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
+const dRecovery=new Set(['ACCOUNT_PUBLICATION_UNCERTAIN','ACCOUNT_RECOVERY_REQUIRED']);
+function safeError(error){
+ if(error?.publicCode)return [error.status,error.publicCode];
+ const c=error?.code;
+ if(c==='MASTER_SESSION_REQUIRED')return [401,c];
+ if(dRecovery.has(c))return [503,c];
+ if(inputError.has(c))return [400,c];
+ if(unavailable.has(c))return [503,c];
+ if(conflict.has(c))return [409,c];
+ if(forbidden.has(c))return [403,c];
+ return [500,'PLATFORM_REQUEST_FAILED'];
+}
+async function readJson(req){
+ if(req.headers['content-type']!=='application/json')fail(415,'JSON_REQUIRED');
+ if(req.headers['content-encoding'])fail(415,'UNSUPPORTED_CONTENT_ENCODING');
+ const len=req.headers['content-length'];
+ if(len!==undefined&&(!/^\d+$/.test(len)||Number(len)>8192))fail(413,'BODY_TOO_LARGE');
+ const chunks=[];let total=0;
+ for await(const chunk of req){
+  total+=chunk.length;
+  if(total>8192){ // Do not retain or parse oversized input.
+   fail(413,'BODY_TOO_LARGE');
+  }
+  chunks.push(chunk);
+ }
+ const bytes=Buffer.concat(chunks),raw=bytes.toString('utf8');
+ if(!Buffer.from(raw,'utf8').equals(bytes))fail(400,'INVALID_JSON');
+ try{return JSON.parse(raw)}catch{fail(400,'INVALID_JSON')}
+}
+function send(res,status,data){
+ if(res.destroyed||res.writableEnded)return;
+ res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+ res.end(JSON.stringify(data));
+}
+/** F ingress must reserve the raw platform namespace before other routers,
+ * with no URL rewriting. Unknown platform paths are rejected by E itself. */
+export function isPlatformHttpRequest(req){
+ const path=req.url;
+ return typeof path==='string'&&(path==='/api/platform'||path.startsWith('/api/platform/')||path.startsWith('/api/platform?'));
+}
+/** One endpoint instance per platform service. The trusted F ingress owns TLS,
+ * listener bounds/timeouts and non-platform routing; E owns all platform
+ * authentication, admission, dispatch and managed-handle lifecycle. */
+export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator=()=>null}={}){
+ const origin=new URL(publicOrigin);
+ if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
+ const handles=new Map(),buckets=new Map(),adminBusy=new Set();let inflight=0,closing=false,stopPromise,drained;
+ // Bounded fixed-window counters. Never trust forwarded client headers.
+ let epoch=0,globalCount=0,last=0;
+ function limit(ip){
+  const now=Math.max(last,Date.now());last=now;
+  const window=Math.floor(now/60000);
+  if(window!==epoch){epoch=window;buckets.clear();globalCount=0}
+  const count=buckets.get(ip)??0;
+  if(globalCount>=240||count>=60||(!buckets.has(ip)&&buckets.size>=256))fail(429,'PLATFORM_RATE_LIMIT');
+  buckets.set(ip,count+1);globalCount++;
+ }
+ // Separate smaller bound on password KDF admission; shared with all clients.
+ const authTimes=[];
+ function authLimit(){
+  const now=Math.max(last,Date.now());last=now;
+  while(authTimes.length&&authTimes[0]<=now-60000)authTimes.shift();
+  if(authTimes.length>=20)fail(429,'PLATFORM_AUTH_RATE_LIMIT');
+  authTimes.push(now);
+ }
+ const routes=new Map([
+  ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
+  ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],
+  ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
+  ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
+  ['POST /api/platform/shop/registration-revision','registration-revision'],
+  ['GET /api/platform/admin/streets','intents'],['GET /api/platform/admin/runtime','runtime'],['POST /api/platform/admin/street/open','open'],
+  ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
+  ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
+  ['POST /api/platform/admin/street/source-time','source-time']
+ ]);
+ const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time']);
+ async function dispatch(req,res){
+  if(closing)fail(503,'PLATFORM_STOPPING');
+  const ip=req.socket.remoteAddress;
+  if(!isIP(ip))fail(403,'CLIENT_REQUIRED');
+  limit(ip);
+  if(req.headers.host!==origin.host)fail(403,'HOST_DENIED');
+  if(req.headers.origin!==undefined&&req.headers.origin!==publicOrigin)fail(403,'ORIGIN_DENIED');
+  const route=routes.get(req.method+' '+req.url);
+  if(!route)fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  if(req.method==='POST'&&(req.headers.origin!==publicOrigin||req.headers['x-akimono-csrf']!=='1'))fail(403,'CSRF_REQUIRED');
+  if(req.method==='GET'&&(req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0))fail(400,'UNEXPECTED_BODY');
+  const token=readCookie(req);
+  if(route==='register'||route==='login'){
+   authLimit();
+   const body=await readJson(req);
+   if(!exact(body,['loginName','password']))fail(400,'INVALID_MASTER_CREDENTIALS');
+   if(route==='register')return [201,await platform.registerMaster(body)];
+   const login=await platform.loginMaster(body);
+   if(!login)fail(401,'INVALID_MASTER_LOGIN');
+   if(token)platform.logoutMaster(token);
+   setCookie(res,login.token);
+   return [200,{accountId:login.accountId,expiresAt:login.expiresAt}];
+  }
+  const identity=platform.readMaster(token);
+  if(!identity)fail(401,'MASTER_SESSION_REQUIRED');
+  if(route==='identity')return [200,identity];
+  if(route==='streets')return [200,platform.listStreets(token)];
+  const body=req.method==='POST'?await readJson(req):null;
+  // The body may take time to arrive. Recheck session before acting.
+  if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
+  if(route==='logout'){
+   if(!exact(body,[]))fail(400,'INVALID_BODY');
+   platform.logoutMaster(token);setCookie(res,'');return [200,{loggedOut:true}];
+  }
+  if(route==='select')return [200,platform.selectStreet(token,selection(body))];
+  if(route==='reconcile')return [200,await platform.reconcileShop(token,selection(body))];
+  // Existing registration preflight: authenticated observation only, never
+  // a receipt, admission or a substitute for D's eventual CAS.
+  if(route==='registration-revision')return [200,platform.readShopRegistrationRevision(token,selection(body))];
+  if(route==='shop'){
+   if(!exact(body,['operatingStreetId','registration']))fail(400,'INVALID_BODY');
+   const userAgent=req.headers['user-agent']??'';
+   if(typeof userAgent!=='string'||userAgent.length>512)fail(400,'INVALID_CLIENT');
+   return [200,await platform.registerShop(token,selection({operatingStreetId:body.operatingStreetId}),body.registration,
+    {ip,userAgent,mobile:/Mobile|Android|iPhone/i.test(userAgent)})];
+  }
+  if(!adminRoutes.has(route))fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  // Only deployment code maps an authenticated opaque accountId to a
+  // trusted administrator context. Request fields cannot select a role.
+  const context=resolveAdministrator(identity.accountId);
+  if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
+  if(route==='intents')return [200,platform.listOpeningIntents(context)];
+  if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
+  if(route==='due')return [200,platform.planDueStreets(context)];
+  // Validate before taking a bounded per-street admission slot. Independent
+  // streets must remain operable while another street is slow or failing.
+  if(route==='open'){
+   if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
+  }else if(route==='source-time'){
+   if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
+      !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
+  }else selection(body);
+  const id=body.operatingStreetId;
+  if(adminBusy.has(id))fail(409,'PLATFORM_ADMIN_BUSY');
+  adminBusy.add(id);
+  try{
+   if(route==='open'){
+    const result=await platform.openStreet(context,body);
+    return [200,{state:result.state,operatingStreetId:body.operatingStreetId}];
+   }
+   if(route==='source-time'){
+    const result=await platform.submitStreetSourceTime(context,body);
+    return [200,result];
+   }
+   const selected=body;
+   if(route==='serve'){
+    const handle=await platform.serveStreet(context,selected);
+    handles.set(id,handle);
+    return [200,{operatingStreetId:id,serving:true}];
+   }
+   if(route==='activate'){
+    const result=await platform.activateStreet(context,selected);
+    return [200,{operatingStreetId:id,state:result.state,lifecycleRevision:result.lifecycleRevision}];
+   }
+   // Check trusted E authority again before closing any owned D handle.
+   platform.listOpeningIntents(context);
+   const handle=handles.get(id);
+   if(!handle)fail(409,'PLATFORM_STREET_NOT_OWNED');
+   await handle.close();handles.delete(id);
+   return [200,{operatingStreetId:id,serving:false}];
+  }finally{adminBusy.delete(id)}
+ }
+ async function handle(req,res){
+  if(closing){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_STOPPING'});req.resume();return}
+  if(inflight>=16){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_BUSY'});req.resume();return}
+  inflight++;
+  try{const [status,data]=await dispatch(req,res);send(res,status,data)}
+  catch(error){
+   const [status,code]=safeError(error);
+   if(!req.complete){res.setHeader('Connection','close');req.resume()}
+   send(res,status,dRecovery.has(code)?{ok:false,code,retryable:false}:{code});
+  }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
+ }
+ function beginClose(){closing=true}
+ function close(){
+  beginClose();
+  if(!stopPromise)stopPromise=(async()=>{
+   // Socket closure is not proof that asynchronous publication finished.
+   // Drain disconnected requests before releasing any D handle or ledger.
+   if(inflight)await new Promise(resolve=>{drained=resolve});
+   // A failed street close must not prevent other owned streets from closing.
+   // Retain the uncertain handle and reject shutdown; never delete its lock.
+   // Start all independent closes before awaiting any one street. A slow
+   // street must not prevent healthy streets from beginning shutdown.
+   const results=await Promise.allSettled([...handles].map(async ([id,handle])=>{
+    await handle.close();handles.delete(id);
+   }));
+   const failures=results.filter(result=>result.status==='rejected').map(result=>result.reason);
+   if(failures.length)throw new AggregateError(failures,'PLATFORM_STREET_CLOSE_FAILED');
+  })();
+  return stopPromise;
+ }
+ return Object.freeze({handle,beginClose,close});
+}
+
+export async function startPlatformHttp(options={}){
+ const endpoint=createPlatformHttpEndpoint(options);
+ const server=createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000},endpoint.handle);
+ server.setTimeout(15000,socket=>socket.destroy());
+ server.keepAliveTimeout=1000;
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve()})});
+ let stopPromise;
+ function close(){
+  if(!stopPromise){
+   endpoint.beginClose();
+   stopPromise=(async()=>{
+    await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+    await endpoint.close();
+   })();
+  }
+  return stopPromise;
+ }
+ return Object.freeze({origin:'http://127.0.0.1:'+server.address().port,close});
+}
+
+/** Trusted process entry for F: explicit namespace modes and reviewed runtime
+ * pin are still required. No automatic directory creation or migration. */
+export async function startPlatformServer({serviceOptions,publicOrigin,resolveAdministrator}={}){
+ // Loading the transport alone must not import or launch an old D CLI.
+ const {createPlatformService}=await import('./platform-service.mjs');
+ const platform=createPlatformService(serviceOptions);
+ let transport;
+ try{transport=await startPlatformHttp({platform,publicOrigin,resolveAdministrator})}
+ catch(error){platform.close();throw error}
+ let stopping;
+ return Object.freeze({origin:transport.origin,close(){
+  if(!stopping)stopping=(async()=>{await transport.close();platform.close()})();
+  return stopping;
+ }});
+}

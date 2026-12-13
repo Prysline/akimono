@@ -1,0 +1,94 @@
+name: E actual catalog D198 signed scope controlled pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-actual-catalog-d198.mjs'
+      - '.github/workflows/e-actual-catalog-d198-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  actual-catalog-d198:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: street-core
+      - uses: actions/checkout@v4
+        with:
+          ref: 74a6229f58cb0a728c7da59a5c8c927e5e65112f
+          path: common-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independent fixed trees
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C street-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C street-core rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C street-core rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          test "$(git -C street-core hash-object modern/scripts/dev-local-account.mjs)" = 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          git -C common-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C common-core rev-parse HEAD)" = 74a6229f58cb0a728c7da59a5c8c927e5e65112f
+          test "$(git -C common-core rev-parse HEAD^{tree})" = f9e78162999856751181a06de351ac8a8375ffc0
+          test "$(git -C common-core hash-object _config.cgi)" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git -C common-core hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          test "$(git -C common-core hash-object modern/src/r4-common-box-publisher.mjs)" = e70710775e53c0e1acc12c7b7a7fa9a9d49d8c73
+          test "$(git -C common-core hash-object modern/src/r4-identity-bound-common-box.mjs)" = e3a36b24cfa57ffb46e2997aa1c138f14b00ad39
+          test "$(git -C common-core hash-object modern/src/r4-physical-postal-directory.mjs)" = 08494291d9e07a030e3cfff4adc726d9e6ae07dc
+          test "$(git -C common-core hash-object modern/tests/d194-identity-bound-common-box.test.mjs)" = f45dedfd8bcf26a48eef0c36556c8f8dbc18baf3
+          test "$(git -C common-core hash-object modern/tests/d195-physical-postal-directory.test.mjs)" = 2eee9eb6a63c630035f050a74b9a5587ed0e209c
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-letter.cgi)" = 85f616d09a3bf5a76e36169152eff4245e626565
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-inc-letter-edit.cgi)" = a0ac79de67a027fc915bba2d1af9cd7031c76c45
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-inc-letter-form.cgi)" = 7293ab673685b0fa9545f43fb2924fb84ebebc9a
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-inc-letter.cgi)" = 89a5f523c47d9a4c6659a91ebf310dfac662af07
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = 53c33a03bfa8023b259ddb822d6ae238c6e1fee4
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-sub.cgi)" = 33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25
+          test "$(git -C common-core hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-time.cgi)" = e164091d4dc6de084bb4770e0b9b4bf6005d9f3f
+          test "$(git -C common-core hash-object modern/tests/original-perl/pinned-login.cgi)" = 1e5963c52a4ca82d75922b5a1ca3b3db14fef436
+          test "$(git -C common-core hash-object modern/src/r4-account-world-publisher.mjs)" = 477a2381fab0e8f7192c0608399bc19d6a21485f
+          test "$(git -C common-core hash-object modern/tests/d196-signed-owner-directory.test.mjs)" = 86708ab50b1205761c48aac6b0822d0c3ba8ce9f
+          test "$(git -C common-core hash-object modern/tests/d196-signed-postal-directory.test.mjs)" = d506771b5b94dbaa6ef9752a239ff060b79bf890
+          test "$(git -C common-core hash-object modern/tests/d197-source-configuration-fence.test.mjs)" = 67d428586aad0179f1d61d92d2e1a51390e65041
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          test ! -e street-core/modern/src/platform
+          test ! -e street-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform street-core/modern/src/
+          mkdir street-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-actual-catalog-d198.mjs street-core/modern/tests/platform/
+          git -C street-core diff --exit-code HEAD --
+          git -C common-core diff --exit-code HEAD --
+      - name: Original D194 through D198 focused tests
+        working-directory: common-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d194-identity-bound-common-box.test.mjs modern/tests/d195-physical-postal-directory.test.mjs modern/tests/d196-signed-owner-directory.test.mjs modern/tests/d196-signed-postal-directory.test.mjs modern/tests/d197-source-configuration-fence.test.mjs | tee "$RUNNER_TEMP/d198.tap"
+          for summary in '# tests 19' '# pass 19' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d198.tap")" = 1
+          done
+          git diff --exit-code HEAD --
+      - name: Actual E catalog with D198 signed scope and configuration fences
+        working-directory: street-core
+        env:
+          E_D198_ROOT: ${{ github.workspace }}/common-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-actual-catalog-d198.mjs | tee "$RUNNER_TEMP/e198.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e198.tap")" = 1
+          done
+          test "$(grep -c '^# E_D198_ACTUAL_CATALOG_PAIRING:' "$RUNNER_TEMP/e198.tap")" = 1
+          git diff --exit-code HEAD --
+          git -C ../common-core diff --exit-code HEAD --

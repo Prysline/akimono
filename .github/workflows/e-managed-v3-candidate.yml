@@ -1,0 +1,54 @@
+name: E managed V3 controlled process candidate
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-v3-process.mjs'
+      - '.github/workflows/e-managed-v3-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  d173-e-v3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 4085ca7029bcc8bee03560a5e433319ba3462386
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact E and D173 pairing and overlay only E platform
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = 4085ca7029bcc8bee03560a5e433319ba3462386
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 87d109ed026f137052bbbc0cd62f6efe12c9f158
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = c63dd72310fe916222e66b2902bf445fa4dc7439
+          test "$(git -C d-core hash-object modern/src/r4-account-world-publisher.mjs)" = b3aae573a8c34438707bb0641c74e842473221fc
+          test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v3-process.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D V3 source login gate and E actual process integration
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d171-managed-multi-owner.test.mjs modern/tests/platform/e-managed-v3-process.mjs | tee "$RUNNER_TEMP/e-v3.tap"
+          for summary in '# tests 2' '# pass 2' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-v3.tap")" = 1
+          done
+          git diff --exit-code HEAD --

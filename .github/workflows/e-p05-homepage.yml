@@ -1,0 +1,90 @@
+name: E P05 approved homepage actual browser
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/e-platform-p05-home.test.mjs'
+      - 'modern/tests/platform/e-p05-home-browser.mjs'
+      - '.github/workflows/e-p05-homepage.yml'
+permissions:
+  contents: read
+jobs:
+  p05-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: d
+      - uses: actions/checkout@v4
+        with:
+          ref: 744d3b1f87cca2bd6be481a074e497cd8cea448e
+          path: f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact trees and F-only compatibility overlay
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e rev-parse HEAD HEAD^{tree}
+          test "$(git -C e rev-parse HEAD)" = "$E_HEAD"
+          git -C d rev-parse HEAD HEAD^{tree}
+          test "$(git -C d rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C d rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          test "$(git -C d hash-object modern/scripts/dev-local-account.mjs)" = 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          git -C f rev-parse HEAD HEAD^{tree}
+          test "$(git -C f rev-parse HEAD)" = 744d3b1f87cca2bd6be481a074e497cd8cea448e
+          test "$(git -C f rev-parse HEAD^{tree})" = 2f6c3fc9ad7f36878d3210d0d7a5b761ef42b1a9
+          test "$(git -C f hash-object modern/src/f-platform-https.mjs)" = 58299e6719bc2a1e9b1c63eea6028c1c098e974a
+          test "$(git -C f hash-object modern/local-ui/platform-player.js)" = a8c93d511604d6c153a9fba0c42e22a1abb272f4
+          test "$(git -C f hash-object modern/local-ui/platform-player.css)" = 82807a6b938cf77b88b954aab770af0aa76f5683
+          test "$(git -C f hash-object modern/local-ui/assets/manifest.json)" = f9625a37815a117b5065350f4e32459d21a6d25a
+          test "$(git -C d hash-object modern/local-ui/assets/logo.gif)" = 1caee4a048d0fa197ec7350fcbb285d43d54f9e0
+          test ! -e d/modern/src/platform
+          test ! -e d/modern/tests/platform
+          cp -a e/modern/src/platform d/modern/src/
+          mkdir d/modern/tests/platform
+          cp e/modern/tests/platform/e-p05-home-browser.mjs d/modern/tests/platform/
+          for file in modern/src/f-platform-https.mjs modern/local-ui/platform-player.js modern/local-ui/platform-player.css modern/local-ui/assets/manifest.json; do
+            test ! -e "d/$file"
+            cp "f/$file" "d/$file"
+          done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p='d/modern/src/f-platform-https.mjs';
+          let s=fs.readFileSync(p,'utf8');
+          const anchor=" const server=createServer({key,cert,minVersion:'TLSv1.2'";
+          if(s.split(anchor).length!==2)throw Error('F overlay anchor mismatch');
+          s="import {readP05HomepageFiles} from './platform/p05-home.mjs';\n"+s.replace(anchor," for(const [route,file] of readP05HomepageFiles())files.set(route,file);\n"+anchor);
+          fs.writeFileSync(p,s);
+          JS
+          git -C d diff --exit-code HEAD --
+          git -C f diff --exit-code HEAD --
+          git -C e diff --exit-code HEAD --
+      - name: Approved asset and route contract
+        working-directory: e
+        run: node --test modern/tests/e-platform-p05-home.test.mjs
+      - name: Actual HTTPS E API and responsive browser
+        working-directory: d
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/p05-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/p05-pw/node_modules/.bin/playwright" install --with-deps chromium
+          E_P05_PLAYWRIGHT_MODULE="$RUNNER_TEMP/p05-pw/node_modules/playwright/index.mjs" E_P05_VISUAL_DIR="$RUNNER_TEMP/p05-visual" node --test --test-reporter=tap modern/tests/platform/e-p05-home-browser.mjs | tee "$RUNNER_TEMP/p05-browser.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
+          git diff --exit-code HEAD --
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e-p05-homepage-evidence
+          path: |
+            ${{ runner.temp }}/p05-browser.log
+            ${{ runner.temp }}/p05-visual/*.png

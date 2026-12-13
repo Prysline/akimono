@@ -1,0 +1,83 @@
+name: E actual catalog D199 physical dragon payout controlled pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-actual-catalog-d199.mjs'
+      - '.github/workflows/e-actual-catalog-d199-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  actual-catalog-d199:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: street-core
+      - uses: actions/checkout@v4
+        with:
+          ref: de4d539f24e071e94b4e67dd1bef5c3709d6df82
+          path: common-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact independent fixed trees
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C street-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C street-core rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C street-core rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          test "$(git -C street-core hash-object modern/scripts/dev-local-account.mjs)" = 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          git -C common-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C common-core rev-parse HEAD)" = de4d539f24e071e94b4e67dd1bef5c3709d6df82
+          test "$(git -C common-core rev-parse HEAD^{tree})" = 391e82098eb907992551f0779a4034ea5bc5e664
+          test "$(git -C common-core hash-object _config.cgi)" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git -C common-core hash-object modern/src/b-dragon-balance-file-scope.mjs)" = 085e90aa4c60bf639d9e9bf3d0d1b07e2c143390
+          test "$(git -C common-core hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          test "$(git -C common-core hash-object modern/src/r4-physical-dragon-balance.mjs)" = 05d3c5977f629446626e770b9083b2588c54e95a
+          test "$(git -C common-core hash-object modern/tests/b80-dragon-balance-file-scope.test.mjs)" = fcaabee5eb7e7e7413302b9be725e2e3d35bf061
+          test "$(git -C common-core hash-object modern/tests/d199-physical-dragon-balance.test.mjs)" = de4b70e5621e68345fcdbb7b9c3f5802b542242a
+          test "$(git -C common-core hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git -C common-core hash-object modern/tests/original-perl/inc-turn.cgi)" = b8a4980275f475a952846a8d6072fad45f8dff50
+          test "$(git -C common-core hash-object modern/tests/original-perl/period.cgi)" = 6183e88e9dd69a16606a1064c8084e9a1411dbd5
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          test ! -e street-core/modern/src/platform
+          test ! -e street-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform street-core/modern/src/
+          mkdir street-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-actual-catalog-d199.mjs street-core/modern/tests/platform/
+          git -C street-core diff --exit-code HEAD --
+          git -C common-core diff --exit-code HEAD --
+      - name: Original B80 and D199 focused tests
+        working-directory: common-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/b80-dragon-balance-file-scope.test.mjs modern/tests/d199-physical-dragon-balance.test.mjs | tee "$RUNNER_TEMP/d199.tap"
+          for summary in '# tests 10' '# pass 10' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d199.tap")" = 1
+          done
+          git diff --exit-code HEAD --
+      - name: Actual E catalog with D199 physical payout observation
+        working-directory: street-core
+        env:
+          E_D199_ROOT: ${{ github.workspace }}/common-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-actual-catalog-d199.mjs | tee "$RUNNER_TEMP/e199.tap"
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e199.tap")" = 1
+          done
+          test "$(grep -c '^# E_D199_ACTUAL_CATALOG_PAIRING:' "$RUNNER_TEMP/e199.tap")" = 1
+          git diff --exit-code HEAD --
+          git -C ../common-core diff --exit-code HEAD --

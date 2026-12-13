@@ -1,0 +1,67 @@
+name: E common observation D193 controlled pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-common-observation-d193.mjs'
+      - '.github/workflows/e-common-observation-d193-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  d193-e-common-observation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: d615b87c8576edaffe5d9ab215286fcde82e1b0c
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact fixed D193 and E candidate
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = d615b87c8576edaffe5d9ab215286fcde82e1b0c
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 4679a845edd133b4c5674076e3fd8fb2b2f79f18
+          test "$(git -C d-core hash-object modern/src/r4-common-box-publisher.mjs)" = 8d032418e7aac67c5c1f004042460e69e0e0bcdf
+          test "$(git -C d-core hash-object modern/tests/d193-common-box-recovery.test.mjs)" = 6ca371a352c3d15233bd7c42e1a851e43367985e
+          test "$(git -C d-core hash-object _config.cgi)" = 87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0
+          test "$(git -C d-core hash-object modern/tests/original-perl/inc-func.cgi)" = e7a8add7b0291901e71fe797783b664dff1568a0
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-inc-letter-edit.cgi)" = a0ac79de67a027fc915bba2d1af9cd7031c76c45
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-inc-letter-form.cgi)" = 7293ab673685b0fa9545f43fb2924fb84ebebc9a
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-inc-letter.cgi)" = 89a5f523c47d9a4c6659a91ebf310dfac662af07
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-letter.cgi)" = 85f616d09a3bf5a76e36169152eff4245e626565
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-plug-letter.cgi)" = 53c33a03bfa8023b259ddb822d6ae238c6e1fee4
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-sub.cgi)" = 33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25
+          test "$(git -C d-core hash-object modern/tests/original-perl/pinned-time.cgi)" = e164091d4dc6de084bb4770e0b9b4bf6005d9f3f
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          mkdir d-core/modern/src/platform d-core/modern/tests/platform
+          cp e-candidate/modern/src/platform/common-namespace-observation.mjs e-candidate/modern/src/platform/source-street-identity.mjs d-core/modern/src/platform/
+          cp e-candidate/modern/tests/platform/e-common-observation-d193.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D193 and actual E reader controlled pairing
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d193-common-box-recovery.test.mjs | tee "$RUNNER_TEMP/d193.tap"
+          node --test --test-reporter=tap modern/tests/platform/e-common-observation-d193.mjs | tee "$RUNNER_TEMP/e-common.tap"
+          for summary in '# tests 7' '# pass 7' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/d193.tap")" = 1
+          done
+          for summary in '# tests 1' '# pass 1' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-common.tap")" = 1
+          done
+          test "$(grep -c '^# E_D193_COMMON_OBSERVATION_PAIRING:' "$RUNNER_TEMP/e-common.tap")" = 1
+          git diff --exit-code HEAD --
