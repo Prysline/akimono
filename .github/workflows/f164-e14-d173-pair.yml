@@ -50,7 +50,8 @@ jobs:
           # F199 current F E50 successor, preserving F197 predecessor eda3d31251a3e27b1b77789784b6bc554af86ff1.
           test "$(git -C e-candidate hash-object modern/src/platform/reserved-street-initializer.mjs)" = 842feae661c75e893d28f376f82187194ac4c779
           # Historical E14 overlay source pin: e4679f56c7babc3f9c0221af651f968550975e67; current F exact E30 successor.
-          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30
+          # F206 exact E56 current F overlay successor; historical ba2630bcbd93e1f51bbbf34d6d1fd056c5cedc30.
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = de50e6f6fb23a6b857900af82aee0e0792478616
           test "$(git -C e-candidate hash-object modern/src/platform/street-initialization.mjs)" = 0b21bcb482ec2b78337b1aa9d21c9da9d6213636
           test "$(git -C e-candidate hash-object modern/tests/platform/e-managed-v3-process.mjs)" = 6b14c6822bf041eeb063e2f18b7a3e7806c4173e
           echo 'HISTORICAL D173 CORE OVERLAY WITH F182 E30 SOURCE SUCCESSOR; not native F V3 or formal player acceptance'
