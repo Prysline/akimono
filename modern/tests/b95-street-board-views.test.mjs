@@ -41,7 +41,10 @@ if($v eq 'list'){
  Treelist();$out{topicCount}=0+$i;move_list();
  my @rows;
  while($disp=~/no=(\d+)&reno=[^&]*&oya=[^&]*&mode=msgview&page=\d+">([^<]*)<\/a>([^\n]*)/g){
-  push @rows,[0+$1,$2,($3=~/NEW_MARK/?JSON::PP::true:JSON::PP::false)];
+  # Copy the outer captures before another regex can reset Perl's $1..$3.
+  my ($number,$subject,$tail)=(0+$1,"$2","$3");
+  my $isnew=($tail=~/NEW_MARK/?JSON::PP::true:JSON::PP::false);
+  push @rows,[$number,$subject,$isnew];
  }
  $out{rows}=\@rows;
  my @nav=map{0+$_}($disp=~/name=page value="(\d+)"/g);$out{nav}=\@nav;
@@ -60,6 +63,7 @@ test('B95 actual original Treelist counts topics not rows, source cut and strict
  for(const page of [0,10,20]){
   const f=fixture('list',page),a=run(f),p=oracle(f);
   assert.equal(a.topicCount,p.topicCount);assert.equal(a.topicCount,12);
+  assert.ok(p.rows.every(r=>typeof r[1]==='string'),'original list oracle must retain every captured title');
   assert.deepEqual(a.rows.map(r=>[r.number,r.subjectText.replace(/</g,'&lt;').replace(/>/g,'&gt;'),r.isNew]),p.rows);
   assert.deepEqual([a.previousPage,a.nextPage].filter(x=>x!==null),p.nav);
   assert.deepEqual(a.pages,[0,10]);

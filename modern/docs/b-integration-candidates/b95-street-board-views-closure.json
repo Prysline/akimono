@@ -11,7 +11,7 @@
     },
     {
       "path": "modern/tests/b95-street-board-views.test.mjs",
-      "sha": "0351229186d72a2640a640259dccc61a5b70313d",
+      "sha": "35e0b903abee6eab78d7b52da5294c3b31ebccf3",
       "mode": "100644"
     },
     {
@@ -44,5 +44,6 @@
       "sha": "6fa25ce01d7ada4f9b7135780c52bcd67733d90b",
       "mode": "100644"
     }
-  ]
+  ],
+  "oracleCorrection": "B96 copies Perl list captures before matching NEW_MARK, retaining all existing differential assertions and requiring every original captured title to be a string. B95 original failing evidence remains recorded."
 }
