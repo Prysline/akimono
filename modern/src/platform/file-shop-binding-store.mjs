@@ -73,9 +73,18 @@ function readVerified(file){
  let raw;
  try{
   const st=fs.fstatSync(fd);
-  if(!st.isFile()||st.dev!==first.dev||st.ino!==first.ino||st.size!==first.size||st.nlink!==1||
+  const same=(a,b)=>a.dev===b.dev&&a.ino===b.ino&&a.size===b.size&&a.mode===b.mode&&
+   a.nlink===b.nlink&&a.uid===b.uid&&a.gid===b.gid&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
+  if(!st.isFile()||!same(first,st)||st.nlink!==1||st.size>MAX_BYTES||
      (process.platform!=='win32'&&(st.mode&0o077)!==0))fail('UNSAFE_SHOP_BINDING_FILE');
-  raw=fs.readFileSync(fd,'utf8');
+  // Bound reads to the inspected size plus one byte. A concurrent grow,
+  // replacement or metadata change must not authenticate stale descriptor bytes.
+  const bytes=Buffer.alloc(st.size+1);
+  let size=0,n;
+  while(size<bytes.length&&(n=fs.readSync(fd,bytes,size,bytes.length-size,null))>0)size+=n;
+  if(size!==st.size||!same(st,fs.fstatSync(fd))||!same(st,fs.lstatSync(file)))
+   fail('UNSAFE_SHOP_BINDING_FILE');
+  raw=bytes.subarray(0,size).toString('utf8');
  }finally{fs.closeSync(fd)}
  if(Buffer.byteLength(raw)>MAX_BYTES)fail('SHOP_BINDING_STORE_TOO_LARGE');
  const wire=JSON.parse(raw);

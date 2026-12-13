@@ -34,7 +34,8 @@ jobs:
           test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
           test "$(git -C e-candidate hash-object modern/src/platform/due-street-planner.mjs)" = 8b5fa30106a028a8557a8d86e6a7d10c1f9b374a
           test "$(git -C e-candidate hash-object modern/src/platform/file-master-account-store.mjs)" = b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b
-          test "$(git -C e-candidate hash-object modern/src/platform/file-shop-binding-store.mjs)" = aab88e2df89660d0322c179b8e165192bd14e1d5
+          # F203 E53 current F overlay successor; historical aab88e2df89660d0322c179b8e165192bd14e1d5.
+          test "$(git -C e-candidate hash-object modern/src/platform/file-shop-binding-store.mjs)" = 21d09078bd6856537d91ae0154cdd4bd5d7c11a1
           # F202 E52 current F overlay successor; historical 4e6e2a957eb61c62d34ceb371efbc02f813a4332.
           test "$(git -C e-candidate hash-object modern/src/platform/file-street-intent-store.mjs)" = 9bdd6787b98f3d1f990eef5eb16946d631bd4b42
           test "$(git -C e-candidate hash-object modern/src/platform/managed-registration-coordinator.mjs)" = edb2b636a00ebbc23791a43df0783e934c337f25
