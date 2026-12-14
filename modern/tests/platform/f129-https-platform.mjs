@@ -153,8 +153,27 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   }
   await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
   await page.locator('[name=loginName]').fill(secondCredentials.loginName);await page.locator('[name=password]').fill(secondCredentials.password);
-  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
-  await page.getByRole('button',{name:'street-a',exact:true}).click();
+  // Preserve the failing sequence, capture actual account/route responses without
+  // logging credentials, cookie values or account identifiers.
+  const observations=[];
+  const observe=async res=>{
+   const route=new URL(res.url()).pathname;
+   if(!['/api/platform/master/login','/api/platform/master','/api/platform/streets'].includes(route))return;
+   try{
+    const data=await res.json();
+    observations.push({route,status:res.status(),secondAccount:data?.accountId===secondRegistration.body.accountId,code:data?.code,
+     rows:Array.isArray(data)?data.map(row=>({street:row.operatingStreetId,state:row.registrationState,bindingPresent:!!row.binding,bindingMatches:row.binding?.accountId===secondRegistration.body.accountId})):undefined});
+   }catch(error){observations.push({route,status:res.status(),decodeFailed:true})}
+  };
+  page.on('response',observe);
+  try{
+   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+   await page.getByRole('button',{name:'street-a',exact:true}).click();
+  }catch(error){
+   const snapshot=await page.evaluate(()=>({path:location.pathname,notice:document.querySelector('#notice')?.textContent,identity:document.querySelector('#identity')?.textContent,streets:document.querySelector('#streets')?.textContent,logoutDisabled:document.querySelector('#logout')?.disabled}));
+   console.log('F209_1_SECOND_ACCOUNT_DIAGNOSTIC: '+JSON.stringify({observations,snapshot}));throw error;
+  }finally{page.off('response',observe)}
+  console.log('F209_1_SECOND_ACCOUNT_DIAGNOSTIC: '+JSON.stringify({observations,streetButtonReached:true}));
   await page.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
   await oldSelect.getByRole('button',{name:'street-a',exact:true}).click();
   await oldSelect.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
