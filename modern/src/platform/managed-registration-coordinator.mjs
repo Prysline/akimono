@@ -99,5 +99,35 @@ export function createManagedRegistrationCoordinator({intentStore,resolveScope,r
    }finally{calls.delete(context)}
   });
  }
- return Object.freeze({authorizeIntent,register:args=>run(args??{},false),reconcile:args=>run(args??{},true)});
+ // Server-private read of an already committed E binding and the same D
+ // durable receipt. No reservation, reconciliation, credential or session
+ // issuance. The opaque context exists only for the synchronous D inspection.
+ async function observeCommitted({request,selection}={}){
+  if(!exact(selection,['operatingStreetId'])||!street(selection.operatingStreetId))fail('INVALID_STREET_SELECTION');
+  const first=scope(request,selection.operatingStreetId);
+  return intentStore.withBindingLease(first.accountId,first.operatingStreetId,()=>{
+   const s=scope(request,first.operatingStreetId);
+   if(!same(first,s,scopeKeys))fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
+   const row=intentStore.listIntents().find(r=>r.accountId===s.accountId&&r.operatingStreetId===s.operatingStreetId);
+   if(!row||row.state!=='committed')fail('PLATFORM_COMMITTED_BINDING_REQUIRED');
+   if(row.worldId!==s.worldId)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+   const publisher=readPublisher(s);
+   if(!publisher||typeof publisher.inspectPlatformRegistration!=='function')fail('D_MANAGED_REGISTRATION_UNAVAILABLE');
+   const intent=Object.freeze({...pick(row,identityKeys),ruleModuleId:s.ruleModuleId,settingsVersionId:s.settingsVersionId});
+   const context=Object.freeze({}),c={request,scope:s,publisher,intent};
+   calls.set(context,c);
+   try{
+    current(c);
+    const found=publisher.inspectPlatformRegistration({context,intent});
+    if(found===null)fail('D_PLATFORM_RECEIPT_MISSING');
+    const receipt=checkedReceipt(found,intent),after=current(c);
+    if(after.state!=='committed'||!same(row.receipt,receipt,metadataReceiptKeys)||
+       !same(after.receipt,receipt,metadataReceiptKeys))fail('D_PLATFORM_RECEIPT_CONFLICT');
+    return Object.freeze({accountId:s.accountId,operatingStreetId:s.operatingStreetId,worldId:s.worldId,
+     settingsVersionId:s.settingsVersionId,lifecycleRevision:s.lifecycleRevision,shopId:receipt.shopId,
+     bindingRevision:1});
+   }finally{calls.delete(context)}
+  });
+ }
+ return Object.freeze({authorizeIntent,register:args=>run(args??{},false),reconcile:args=>run(args??{},true),observeCommitted});
 }

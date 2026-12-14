@@ -38,6 +38,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }
  assert.equal(platform.listStreets(login.token).length,2);
  assert.equal(platform.selectStreet(login.token,a).registrationState,'unbound');
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(account.accountId,a),{code:'MASTER_SESSION_REQUIRED'});
  // The read is scoped to a live street and an authenticated master, not an
  // admin token, arbitrary world selection or a fabricated lifecycle revision.
  for(const selection of [a,b]){
@@ -59,6 +61,19 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(platform.selectStreet(peerLogin.token,s).registrationState,'unbound');
   assert.equal(platform.selectStreet(peerLogin.token,s).binding,null);
  }
+ const expectedOwnerBinding=(s,r)=>Object.freeze({accountId:account.accountId,...s,worldId:r.worldId,
+  settingsVersionId:'standard-street-source-v1',lifecycleRevision:1,shopId:100,bindingRevision:1});
+ for(const [s,r] of [[a,ra],[b,rb]]){
+  const proof=await platform.readCommittedOwnerBinding(login.token,s);
+  assert.deepEqual(proof,expectedOwnerBinding(s,r));assert.ok(Object.isFrozen(proof));
+  await assert.rejects(platform.readCommittedOwnerBinding(peerLogin.token,s),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
+ }
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,{...a,worldId:rb.worldId}),{code:'INVALID_STREET_SELECTION'});
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,{...a,shopId:100}),{code:'INVALID_STREET_SELECTION'});
+ const revoked=await platform.loginMaster(credentials);
+ const queuedObservation=platform.readCommittedOwnerBinding(revoked.token,a);
+ assert.equal(platform.logoutMaster(revoked.token),true);
+ await assert.rejects(queuedObservation,{code:'PLATFORM_REGISTRATION_SCOPE_DENIED'});
  assert.deepEqual(await Promise.all([a,b,a,b].map(s=>platform.registerShop(login.token,s,body,client))),[ra,rb,ra,rb]);
  assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
  const observed=platform.readShopRegistrationRevision(peerLogin.token,a);
@@ -68,6 +83,7 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:observed.expectedRevision,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
  assert.equal(denied.state,'denied');assert.equal(denied.code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
  assert.equal(platform.selectStreet(peerLogin.token,a).registrationState,'pending');
+ await assert.rejects(platform.readCommittedOwnerBinding(peerLogin.token,a),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
  assert.equal(platform.selectStreet(peerLogin.token,b).registrationState,'unbound');
  assert.deepEqual(platform.readShopRegistrationRevision(peerLogin.token,a),observed);
  const plan=platform.planDueStreets(admin);assert.equal(plan.due.length+plan.deferred.length,2);
@@ -78,6 +94,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.ok(!rawMaster.includes(secret));assert.ok(!rawBinding.includes(secret));
  }
  for(const h of handles)await h.close();
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
+ assert.equal(await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8'),rawBinding);
  assert.throws(()=>platform.readSourceStreetIdentity(admin,a),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
  assert.throws(()=>platform.readSourceStreetCatalogRow(admin,a),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
  assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE'});
@@ -178,7 +196,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.throws(()=>platform.readSourceStreetCatalogRow(freshPeer.token,b),{code:'PLATFORM_ADMIN_REQUIRED'});
  assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
  assert.throws(()=>platform.readShopRegistrationRevision(freshPeer.token,a),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(fresh.token,a),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
  for(const s of [a,b])handles.push(await platform.serveStreet(admin,s));
+ assert.deepEqual(await platform.readCommittedOwnerBinding(fresh.token,a),expectedOwnerBinding(a,ra));
+ assert.deepEqual(await platform.readCommittedOwnerBinding(fresh.token,b),expectedOwnerBinding(b,rb));
  assert.deepEqual(platform.readShopRegistrationRevision(freshPeer.token,a),observed);
  assert.deepEqual(await platform.reconcileShop(fresh.token,a),ra);
  assert.deepEqual(await platform.reconcileShop(fresh.token,b),rb);
@@ -188,6 +210,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8'),rawBinding);
  assert.equal(platform.logoutMaster(fresh.token),true);
  await assert.rejects(platform.reconcileShop(fresh.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(fresh.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ t.diagnostic('E62_BINDING_OBSERVATION: '+JSON.stringify({twoDistinctWorlds:true,unboundDenied:true,pendingDenied:true,queuedRevocationDenied:true,stoppedDenied:true,reopenedReceiptVerified:true,ledgerUnchanged:true,ownerSessionIssued:false}));
  assert.equal(platform.selectStreet(freshPeer.token,a).registrationState,'pending');
  // Exercise the real HTTP transport against the same persisted service.
  const publicOrigin='https://platform.example.test';
@@ -205,6 +229,7 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   const loginRoute='/api/platform/master/login',selectRoute='/api/platform/street/select',revisionRoute='/api/platform/shop/registration-revision';
   assert.equal((await call('POST',revisionRoute,{data:a})).status,401);
   assert.equal((await call('GET','/api/platform/streets')).status,401);
+  assert.equal((await call('POST','/api/platform/shop/owner-binding',{data:a})).status,404);
   assert.equal((await call('POST',loginRoute,{data:credentials,origin:'https://evil.example'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,csrf:'0'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,host:'evil.example'})).status,403);

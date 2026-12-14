@@ -160,6 +160,19 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   },
   selectStreet:(token,input)=>describe(request(token),input),
   readShopRegistrationRevision,
+  // Trusted server composition only, never an HTTP route or a D actor grant.
+  // The result is an observation; D must independently authorize any later
+  // login and bind it to the same live world/shop.
+  readCommittedOwnerBinding:(token,input)=>run(async()=>{
+   const handle=request(token),selected=selection(input);
+   const observed=await coordinator.observeCommitted({request:handle,selection:selected});
+   const after=describe(handle,selected);
+   if(after.registrationState!=='committed'||after.worldId!==observed.worldId||
+      after.settingsVersionId!==observed.settingsVersionId||after.lifecycleRevision!==observed.lifecycleRevision||
+      after.binding?.accountId!==observed.accountId||after.binding?.shopId!==observed.shopId||
+      after.binding?.bindingRevision!==observed.bindingRevision)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
+   return observed;
+  }),
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));
    return coordinator.register({request:handle,selection:selection(input),body});
