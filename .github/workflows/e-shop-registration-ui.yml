@@ -1,0 +1,68 @@
+name: E shop registration actual existing F page
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-shop-registration-*.mjs'
+      - '.github/workflows/e-shop-registration-ui.yml'
+permissions:
+  contents: read
+jobs:
+  shop-registration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: d
+      - uses: actions/checkout@v4
+        with:
+          ref: ec2242fe3ea2aafa99f5c13a86666c5aaf8954d2
+          path: f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact reviewed F210 / D111 and E integration candidate
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e rev-parse HEAD HEAD^{tree}
+          test "$(git -C e rev-parse HEAD)" = "$E_HEAD"
+          git -C d rev-parse HEAD HEAD^{tree}
+          test "$(git -C d rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C d rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          git -C f rev-parse HEAD HEAD^{tree}
+          test "$(git -C f rev-parse HEAD)" = ec2242fe3ea2aafa99f5c13a86666c5aaf8954d2
+          test "$(git -C f rev-parse HEAD^{tree})" = 28e7138a77f939338934f5121f739c76d9f3764c
+          test "$(git -C f hash-object modern/src/f-platform-https.mjs)" = 6dde689466293691bc7004490241dc0033f64d14
+          test "$(git -C f hash-object modern/local-ui/platform-player.js)" = 99e6a1885e5b4307a12dc37b828ea89233a527c4
+          test ! -e d/modern/src/platform
+          test ! -e d/modern/tests/platform
+          cp -a e/modern/src/platform d/modern/src/
+          mkdir d/modern/tests/platform
+          cp e/modern/tests/platform/e-shop-registration-browser.mjs d/modern/tests/platform/
+          for file in modern/src/f-platform-https.mjs modern/local-ui/platform-player.js modern/local-ui/platform-player.css modern/local-ui/assets/manifest.json; do
+            test ! -e "d/$file"
+            cp "f/$file" "d/$file"
+          done
+          node e/modern/tests/platform/e-shop-registration-overlay.mjs d/modern/src/f-platform-https.mjs d/modern/local-ui/platform-player.js
+          git -C d diff --exit-code HEAD --
+          git -C f diff --exit-code HEAD --
+          git -C e diff --exit-code HEAD --
+      - name: Actual browser and D111 receipt
+        working-directory: d
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/shop-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/shop-pw/node_modules/.bin/playwright" install --with-deps chromium
+          E_P05_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-shop-registration-browser.mjs | tee "$RUNNER_TEMP/shop-ui.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/shop-ui.log"; done
+          test "$(grep -c '^# E61_SHOP_UI:' "$RUNNER_TEMP/shop-ui.log")" = 1
+          git diff --exit-code HEAD --
