@@ -108,10 +108,29 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   const session=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(session?.secure&&session.httpOnly);assert.equal(session.sameSite,'Strict');
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('__Host-akimono-master'));
   assert.equal((await page.request.get(origin+'/api/platform/admin/streets')).status(),403);
-  // The fresh controlled world starts at revision 1 (E/D native contract).
-  // Exercise the real E registration wire, not a player form or guessed live revision.
-  const response=await page.request.post(origin+'/api/platform/shop/register',{headers:{Origin:origin,'X-Akimono-Csrf':'1','Content-Type':'application/json'},data:{...street,registration:{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}}});
-  assert.equal(response.status(),200);assert.equal((await response.json()).state,'committed');
+  // Use the actual player's registration preflight rather than sending a
+  // guessed game revision. A selected street/lifecycle revision is not CAS.
+  const playerMasterResponse=await page.request.get(origin+'/api/platform/master');
+  assert.equal(playerMasterResponse.status(),200);
+  const playerMaster=await playerMasterResponse.json();
+  const playerHeaders={Origin:origin,'X-Akimono-Csrf':'1','Content-Type':'application/json'};
+  const preflightResponse=await page.request.post(origin+'/api/platform/shop/registration-revision',{headers:playerHeaders,data:street});
+  assert.equal(preflightResponse.status(),200);
+  const preflight=await preflightResponse.json();
+  assert.equal(preflight.operatingStreetId,street.operatingStreetId);
+  assert.match(preflight.worldId,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  assert.equal(preflight.expectedRevision,1); // preserve original fresh-world oracle
+  const response=await page.request.post(origin+'/api/platform/shop/register',{headers:playerHeaders,data:{...street,registration:{expectedRevision:preflight.expectedRevision,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}}});
+  assert.equal(response.status(),200);
+  const registeredShop=await response.json();
+  assert.equal(registeredShop.state,'committed');
+  assert.equal(registeredShop.accountId,playerMaster.accountId);
+  assert.equal(registeredShop.operatingStreetId,street.operatingStreetId);
+  assert.equal(registeredShop.worldId,preflight.worldId);
+  assert.equal(registeredShop.receipt.worldId,preflight.worldId);
+  assert.equal(registeredShop.receipt.revision,preflight.expectedRevision+1);
+  assert.equal(registeredShop.receipt.generation,2);
+  assert.ok(Number.isSafeInteger(registeredShop.receipt.shopId)&&registeredShop.receipt.shopId>=100);
   await page.reload();await page.getByRole('button',{name:'street-a',exact:true}).click();await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
   assert.equal((await wire('/api/platform/street/select',{cookie,body:street})).body.registrationState,'unbound');
   if(process.env.F129_VISUAL_DIR){await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-mobile.png'),fullPage:true});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-desktop.png'),fullPage:true})}
@@ -134,6 +153,14 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await stale.close();
   console.log('F207_RESTORED_STREET_SESSION: '+JSON.stringify({persistedEvent:'controlled',actualHttpsMaster:401,loginRedirect:true,oldBindingAbsent:true,posts:0,formalPlayerAcceptance:false}));
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);assert.deepEqual(errors,[]);
+  // Keep the registration/restore scenario and the cross-account scenario
+  // in separate real rate-limit windows on the same live server/world.
+  // F209.1 recorded a genuine 429 at the end of their combined burst. Do
+  // not alter the server clock, quotas, auth policy or retry an operation.
+  const priorRateWindow=Math.floor(Date.now()/60000);
+  await new Promise(resolve=>setTimeout(resolve,(priorRateWindow+1)*60000-Date.now()+100));
+  assert.ok(Math.floor(Date.now()/60000)>priorRateWindow);
+  console.log('F210_REAL_RATE_WINDOW: '+JSON.stringify({newWindow:true,clockInjected:false,quotaChanged:false}));
   // Keep two old account pages open, then change the shared HTTPS cookie.
   const secondCredentials={loginName:'playertwo',password:'controlled second password 789'};
   const secondRegistration=await wire('/api/platform/master/register',{body:secondCredentials});assert.equal(secondRegistration.status,201);
@@ -198,6 +225,12 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await browser.close();browser=null;await server.close();server=await open('open');
   assert.equal((await wire('/api/platform/master',{cookie})).status,401);
   const relogin=await wire('/api/platform/master/login',{body:{loginName:'playerone',password:'controlled player password 456'}});assert.equal(relogin.status,200);
-  assert.equal((await wire('/api/platform/street/select',{cookie:relogin.headers['set-cookie'][0].split(';')[0],body:street})).body.registrationState,'committed');
+  assert.equal(relogin.body.accountId,playerMaster.accountId);
+  const reopened=await wire('/api/platform/street/select',{cookie:relogin.headers['set-cookie'][0].split(';')[0],body:street});
+  assert.equal(reopened.status,200);
+  assert.equal(reopened.body.registrationState,'committed');
+  assert.equal(reopened.body.worldId,preflight.worldId);
+  assert.deepEqual(reopened.body.binding,{accountId:playerMaster.accountId,operatingStreetId:street.operatingStreetId,worldId:preflight.worldId,shopId:registeredShop.receipt.shopId,bindingRevision:1});
+  console.log('F210_REGISTRATION_CLOSURE: '+JSON.stringify({actualRevisionPreflight:true,revision:registeredShop.receipt.revision,generation:registeredShop.receipt.generation,committedBindingReloaded:true,otherMasterUnbound:true,ownerIngress:false,formalPlayerAcceptance:false}));
  }finally{try{await browser?.close();await server?.close()}finally{await rm(root,{recursive:true,force:true})}}
 });
