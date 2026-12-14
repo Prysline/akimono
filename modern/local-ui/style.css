@@ -314,3 +314,212 @@ footer{margin-top:12px;font-size:10px}
   white-space:nowrap
 }
 .discard-section #discard-count{width:72px}
+
+#library-list{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#library-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+
+/* F7: 050330 supplied preview-assets/market/theme.css palette.
+ * Presentation only: retain existing DOM, compact frame, responsive scroll,
+ * player/developer visibility, focus and server-backed controls. */
+:root{
+  color:#302D28;background:#E3DBCD;
+  --link:#4D5B42;--line:#a99d8e;--row:#F0E9DB;
+  --highlight:#E3DBCD;--note:#ECE3D4;
+}
+.site-heading{border-bottom-color:#a99d8e}
+.site-heading h1,.town-name,.location-line,.menu-sub .sub-caption{color:#302D28}
+.heading-top,.help-text,.page-intro,.muted,.local-note,#save-status,footer{color:#665d50}
+.menu-main button:hover:not(:disabled),.menu-sub button:hover:not(:disabled),
+.text-link:hover:not(:disabled){color:#A65E4D}
+.menu-main button.selected,.menu-sub button.selected{
+  background:#4D5B42;color:#f2eadd
+}
+.menu-main button.selected:hover:not(:disabled),.menu-sub button.selected:hover:not(:disabled){
+  color:#fff4d7
+}
+.section{background:#F0E9DB;border-color:#a99d8e}
+.section-title{background:#E3DBCD;color:#302D28;border-bottom-color:#a99d8e}
+.section-title::before,.sub-title::before{color:#4D5B42}
+.setup summary{background:#E3DBCD;color:#302D28}
+table{background:#b8ad9d}
+td,th{color:#302D28}
+tbody tr:nth-child(even)>td{background:#ECE3D4}
+thead th,.status-table th,.shop-info-table th,.shop-turnover-table th,
+#tab-shop .shelf-table th,.shelf-table th,.item-detail-table th,
+.balance-table th,.warehouse-table th,.game-columns th{
+  background:#4D5B42;color:#f2eadd
+}
+.status-table strong{color:#302D28}
+input,select,textarea{background:#f0eadf;color:#302D28;border-color:#93897b}
+button.primary,button.secondary,.disabled-feature button{
+  color:#f2eadd;background:#4D5B42;border-color:#3D4835;box-shadow:none
+}
+button.primary:hover:not(:disabled),button.secondary:hover:not(:disabled){
+  color:#302D28;background:#ECE3D4
+}
+button:disabled{color:#665d50!important;background-color:#E3DBCD}
+.menu-main button:disabled,.menu-sub button:disabled{background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,
+summary:focus-visible,.text-link:focus-visible{outline:2px solid #4D5B42;outline-offset:2px}
+.shop-icon-cell{background:#F0E9DB}
+.portrait-placeholder{background:#ECE3D4;color:#665d50;border-color:#a99d8e}
+.feedback{border-left-color:#4D5B42}
+.feedback.error{border-left-color:#A65E4D}
+.feedback.error p{color:#874438}
+.save-details,footer{border-top-color:#a99d8e}
+
+/* END F7 palette */
+
+/* F8 street entrance: reference index.html / theme.css home-brand geometry.
+ * The logo is text until the authorized same-origin raster service exists. */
+.street-home{text-align:center}
+.street-home h2{font-size:18px;margin:3px 0 8px;color:#302D28}
+.street-home-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;font-size:13px}
+.street-home-brand{display:flex;align-items:center;justify-content:center;gap:14px;width:min(100%,543px);min-height:120px;margin:10px auto;flex-wrap:wrap}
+.street-home-logo-fallback{display:grid;place-items:center;min-width:120px;min-height:92px;font-weight:bold;color:#4D5B42;border:1px solid #a99d8e}
+.street-home-entry{max-width:100%;text-align:left}
+.street-home-entry h3{font-size:14px;margin:0;color:#4D5B42}
+.street-home-entry p{margin:5px 0}
+.street-home-pending{color:#665d50}
+
+/* F9: C scene geometry and inventory layer; raster loading pending D.
+ * Text remains available while the approved images are not served. */
+.shop-c-view{width:min(100%,333px);margin:10px auto}
+.shop-c-view-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:12px}
+.shop-c-frame{position:relative;width:min(100%,304px);min-height:192px;margin:auto;border:1px solid #8e816b;background:#E3DBCD}
+.shop-c-frame .shop-c-stock{position:absolute;right:10px;top:18px}
+.shop-c-frame .shop-c-items{position:absolute;left:10px;right:10px;top:89px;display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.shop-c-frame .shop-c-items>*{max-width:100%;font-size:12px;overflow-wrap:anywhere}
+.shop-c-frame .shop-c-empty{position:absolute;left:0;right:0;top:89px;text-align:center;margin:0;color:#665d50}
+
+/* F11 source sweep form, compact original layout. */
+.sweep-form{justify-content:center;align-items:center;gap:5px;margin:12px auto}
+.sweep-form label{flex-direction:row;align-items:center}
+#sweep-status{text-align:center}
+#sweep-result .sub-title{text-align:center}
+
+/* F13: approved raster layers; source shop-c.css positions and 16px item icons.
+ * Fallback text stays visible until each same-origin image actually loads. */
+.street-home-art{width:100%;max-width:543px}
+.street-home-logo{display:block;width:100%;height:auto}
+.shop-c-frame{isolation:isolate;border:0;outline:1px solid #8e816b}
+.shop-c-frame .shop-c-background,.shop-c-frame .shop-c-counter{
+  position:absolute;inset:0;width:100%;height:192px;pointer-events:none
+}
+.shop-c-frame .shop-c-background{z-index:0}
+.shop-c-frame .shop-c-counter{z-index:1}
+.shop-c-frame .shop-c-stock{z-index:2;right:10px;top:18px;min-height:52px}
+.shop-c-frame .shop-c-items{z-index:2;left:calc(50% - 78px);right:auto;width:156px;top:89px;gap:4px}
+.shop-c-frame .shop-c-empty{z-index:2}
+.shop-c-frame .shop-c-items>.has-source-raster{
+  flex:0 0 16px;width:16px;height:16px;padding:0;border:0;background:none
+}
+.shop-c-item-image{display:block;width:16px;height:16px;object-fit:contain}
+
+/* F14: original C scene positions (304x192 + 29px mailbox margin).
+ * Preserve source pixel geometry on narrow screens using local horizontal scroll. */
+.shop-c-overview{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.shop-c-overview-info{min-width:0;max-width:100%}
+.shop-c-view{width:333px;max-width:100%;min-width:0;margin:10px 0}
+.shop-c-scroll{overflow-x:auto;padding:1px 29px 1px 1px}
+.shop-c-frame{width:304px;min-width:304px;height:192px;min-height:192px;margin:0}
+.shop-c-frame .shop-c-clerk{position:absolute;left:133px;top:54px;z-index:1;pointer-events:none}
+.shop-c-frame .shop-c-counter{z-index:2}
+.shop-c-frame .shop-c-stock{left:247px;right:auto;top:18px;width:47px;height:52px;min-height:0;z-index:3}
+.shop-c-stock>button{width:100%;height:100%;padding:0}
+.shop-c-stock.has-source-background>button{border:0;background:none}
+.shop-c-stock.has-source-background>button>span,
+.shop-c-fixture.has-source-fixture>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.shop-c-frame .shop-c-fixture{position:absolute;z-index:3;padding:0;border:0;background:none;font-size:10px;line-height:1.2}
+.shop-c-frame .shop-c-fixture:disabled{opacity:1}
+.shop-c-mail{left:309px;bottom:1px;width:21px;overflow:visible}
+.shop-c-news{left:52px;top:35px;width:24px}
+.shop-c-dwarf{left:211px;top:35px;width:32px}
+.shop-c-fixture-image{display:block;max-width:none}
+.shop-c-frame .shop-c-items{left:74px;top:89px;width:156px;z-index:3}
+.shop-c-frame .shop-c-empty{z-index:3}
+
+/* F15/F16: stock, showcase, market and item detail use the preview's 32px icons
+ * beside the existing text. Hidden/failed rasters never reserve layout space. */
+.source-item-icon{display:inline-block;width:32px;height:32px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:3px}
+
+/* F17 source balance values stay compact and readable. */
+#tab-balance .balance-table td{overflow-wrap:anywhere}
+
+/* F18 source visual money/garbage props; no simulation. Bottom row fills first. */
+.shop-c-gold{position:absolute;left:242px;top:77px;display:grid;grid-template-columns:repeat(3,14px);grid-auto-rows:10px;pointer-events:none;z-index:3}
+.shop-c-gold-image{width:14px;height:12px}
+.shop-c-bags{position:absolute;left:244px;top:115px;display:grid;grid-template-columns:repeat(3,19px);grid-template-rows:repeat(2,27px);column-gap:1px;background:none;border:0;padding:0;z-index:3}
+.shop-c-bag-image{width:19px;height:27px;grid-row:2}
+.shop-c-bag-image:nth-child(4),.shop-c-bag-image:nth-child(5),.shop-c-bag-image:nth-child(6){grid-row:1}
+
+/* F22 original selling category links; blocked stock keeps a clear sweep entry. */
+.warehouse-categories{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;margin:8px auto}
+.warehouse-categories button[aria-pressed=true]{font-weight:bold}
+#stock-blocked{text-align:center}
+#stock-projection-status:empty{display:none}
+
+/* F23 source supply/demand graph uses the actual 1×12 bar raster and projected lengths. */
+.source-market-graph{display:inline-flex;align-items:center;white-space:nowrap;vertical-align:middle;gap:0}
+.source-market-bar{height:12px;max-width:none;object-fit:fill;flex:none}
+.source-market-graph>span{padding:0 2px}
+#item-sale-warning{text-align:center}
+
+/* F24 original 48×48 portrait and 32×48 job imagery. */
+.source-owner-portrait{display:inline-block;width:48px;height:48px;object-fit:contain;image-rendering:pixelated}
+.source-owner-job{display:inline-block;width:32px;height:48px;object-fit:contain;image-rendering:pixelated}
+.header-job-art{float:left;line-height:0;margin:0 4px 0 0}
+.site-heading::after{content:'';display:block;clear:both}
+.owner-help-art{float:left;line-height:0;margin-right:6px}
+#owner-help::after{content:'';display:block;clear:both}
+.balance-identity-art{display:flex;justify-content:center;align-items:center;gap:8px;margin:3px 0}
+
+.survey-table{white-space:nowrap}
+#survey-page-top,#survey-page-bottom{display:flex;justify-content:center;gap:4px;margin:5px auto}
+
+/* F26: keep the original sweep hotspot visible before the asset loads or if it fails. */
+.shop-c-bag-fallback{position:absolute;left:0;bottom:0;white-space:nowrap;background:#fff;color:#333;text-decoration:underline;font-size:12px}
+
+/* F28 source scenery, no demo controls or inferred town state. */
+.source-map-scroll{max-width:100%;overflow-x:auto}
+table.source-map-scene{border-collapse:collapse;border-spacing:0;width:max-content;max-width:none;margin:8px auto;background:#a7b58c url("/assets/preview-assets/map/grass.png") repeat}
+.source-map-scene tr,.source-map-scene td{background-color:transparent;border:0;padding:0;text-align:center;vertical-align:bottom}
+.source-map-scene td.source-map-road{height:32px;min-width:32px;background-repeat:repeat;vertical-align:middle}
+.source-map-tile{display:inline-flex;align-items:flex-end;justify-content:center;position:relative;min-height:80px;padding:0;border:0;background:transparent;color:#302d28;font:inherit;white-space:nowrap}
+.source-map-tile:disabled{opacity:1;cursor:default}
+.source-map-image{image-rendering:pixelated;max-width:none;object-fit:contain;vertical-align:middle}
+.source-map-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#f0e9dbdd;padding:0 3px;font-size:11px;white-space:nowrap}
+
+/* F29: labels remain an image-loading fallback, not an always-on map overlay. */
+.source-map-label[hidden],#town-status:empty,#hometown-status:empty{display:none}
+
+/* F31 source staff roll stays visible from every page, independent of account state. */
+.staff-intro{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}
+.staff-credits{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:12px auto;width:fit-content;max-width:100%;text-align:left}
+.staff-credits dt{font-weight:bold}.staff-credits dd{margin:0;overflow-wrap:anywhere}
+footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
+@media(max-width:360px){.staff-credits{grid-template-columns:1fr;gap:2px}.staff-credits dd{margin-bottom:6px}}
+
+/* F32 frozen transparent spacer geometry and board time. */
+.source-map-spacer{display:inline-block;height:16px;flex:none;vertical-align:middle}
+.source-map-board-time{font-size:11px;align-self:flex-end;white-space:nowrap}
+
+/* F33 revised source town.html: palace sprite with its paired decorative shadow. */
+.source-map-palace-shadow{position:relative;display:inline-block;vertical-align:baseline;isolation:isolate;background:transparent}
+.source-map-palace-shadow>img{display:block}
+.source-map-palace-shadow-ready::before{content:"";position:absolute;left:0;bottom:0;width:calc(100% + 8px);height:80px;background:url("/assets/preview-assets/map/shadows/consul.png") left bottom no-repeat;pointer-events:none;z-index:-1}
+
+/* F34 source postal list and inline letter content. No client-side mutation. */
+.postal-nav{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.postal-letter{text-align:left;max-width:500px;margin-inline:auto}
+.postal-letter-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.postal-letter-body{width:60%;min-width:min(100%,240px);margin:6px auto;padding:6px;background:#f0e9db;border:1px solid #a99d8e;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.postal-field{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:5px auto;justify-content:center}
+.postal-field input,.postal-field select{max-width:100%}
+
+/* F36 original NewLform: ordered recipient columns, title/message span. */
+.postal-compose-table{margin:6px auto;border-collapse:collapse;max-width:100%;text-align:left}
+.postal-compose-table th,.postal-compose-table td{padding:3px 5px;vertical-align:top}
+.postal-compose-table th{font-weight:bold;white-space:nowrap}
+.postal-compose-table .postal-field{justify-content:flex-start;margin:2px 0}
+.postal-compose-table input,.postal-compose-table select{max-width:100%}

@@ -15,7 +15,9 @@ const rewards=Object.freeze([
   ['挑剔的朗姆酒',1],['時髦的靴子',1],
 ]);
 const safe=(n,key,min=0)=>{if(!Number.isSafeInteger(n)||n<min)fail(key);return n;};
-export function reviewOriginalTopPrize({itemDsl,model,originalAddItemSource,periodSource}){
+const stableReviews=new WeakSet();
+export function reviewOriginalTopPrize({itemDsl,model,originalAddItemSource,periodSource},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean')fail('explicit stable single source identity');
   if(typeof itemDsl!=='string'||typeof originalAddItemSource!=='string'||
      typeof periodSource!=='string')fail('all original sources required');
   const pos=itemDsl.indexOf('@@FUNCUPDATE');
@@ -64,11 +66,13 @@ export function reviewOriginalTopPrize({itemDsl,model,originalAddItemSource,peri
   if(!periodSource.includes('$DT[0]->{rankingcount}++;')||
      !periodSource.includes('UpdateResetBefore() if defined(&UpdateResetBefore);'))
     fail('source top rank counter or callback order changed');
-  return Object.freeze({
+  const reviewed=Object.freeze({
     source:B45_PRIZE_SOURCE,position:1,
     topChoices:Object.freeze(sourceRewards),
     scope:'original single-shop top-1 prize and rankingcount only; no complete period or world writes',
   });
+  if(stableSingleSource)stableReviews.add(reviewed);
+  return reviewed;
 }
 /**
  * The original first increments rank 1 winner count, then calls
@@ -81,7 +85,7 @@ export function projectOriginalTopPrize({shop,reviewed,drawMillionths}){
     fail('original source prize review missing');
   safe(drawMillionths,'source random draw');
   if(drawMillionths>=1000000)fail('rand must be below 1');
-  if(!shop||shop.id!==1||shop.status!==1||
+  if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
      (shop.showcasecount!==undefined&&shop.showcasecount!==1))
     fail('source one-shop top rank state');

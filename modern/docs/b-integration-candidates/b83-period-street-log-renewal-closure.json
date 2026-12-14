@@ -1,0 +1,63 @@
+{
+  "candidate": "B83 original street RenewLog source intent",
+  "base": "fd2dafdbad7dee766595a32d3009622a792a3ff5",
+  "committable": false,
+  "scope": "Reuse exact dragon renewal algorithm solely for street log0/1/2, preserve stage precedence, missing files and @LOG. No filesystem or authority. Actual frozen street Perl oracle with controlled IO fault.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/pinned-log.cgi",
+      "sha": "0f9143c49d1552233f27754e3937e1cdc2740f0a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drlog.cgi",
+      "sha": "e60cda027c87de25585ee59bf64a4cb24b9d1476",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-turn.cgi",
+      "sha": "b8a4980275f475a952846a8d6072fad45f8dff50",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-log-rotation.mjs",
+      "sha": "80441e3ffcf434b047b3531f2088b4666af38c61",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-dragon-shop-ledger-log.mjs",
+      "sha": "fa11c2964557e6484f86c2182f3b636498d31ec0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b82-dragon-shop-ledger-log.test.mjs",
+      "sha": "db762104e12beb0b2751e9d76e823a050d2aec04",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-balance.mjs",
+      "sha": "a7fb03c98d76d03050397bb72c81f048716b5b85",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/period.cgi",
+      "sha": "6183e88e9dd69a16606a1064c8084e9a1411dbd5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-period-street-log-renewal.mjs",
+      "sha": "dde702063e4b89e183f5752de3f46eeb66319b7f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b83-period-street-log-renewal.test.mjs",
+      "sha": "4fc80c08eed522417e24a82f40cdf8d65412eab8",
+      "mode": "100644"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# D86 — stable single-source ordinary EVENT review (pure candidate)
+
+Existing support/getmoney/getpop, theft/robbery, loto, happy reviewers gain explicit WeakSet-backed stable ID >=100 scope. Default ID1 stays unchanged, all numerical rules and draw order untouched. Composite requires all four exact stable reviews and rejects guild/rebel external context. Original Perl harness changes only controlled festival input ID to 100, executing original callbacks/17-key hash; compare all effects, log order and draws. Existing numeric formatter stub remains explicitly not final source locale/currency logging. No normal-time controller, account HTTP, CAS, save or live clock capability is opened. CI pending.

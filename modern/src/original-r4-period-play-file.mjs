@@ -1,7 +1,10 @@
 /** B-50-specific play wire: explicit full 32/11 fields, one or zero shops.
+ * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
+import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
+import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
 import {parseTownLine,serializeTownLine} from './original-r4-town-files.mjs';
 import {parseWorldWholesaleLine} from './world-wholesale-codec.mjs';
 import {readFile,writeFile,mkdir,lstat,realpath} from 'node:fs/promises';
@@ -21,11 +24,12 @@ function decimal(v,crossPeriod=false){
   if(!pattern.test(s)||!Number.isSafeInteger(Math.trunc(Number(s)))||Number(s)<0)fail('invalid costtoday decimal');
   return s;
 }
-function field(v,k,crossPeriod=false){
+const fieldMin=(k,signedCash)=>k==='profitstock'||(k==='money'&&signedCash)?-Number.MAX_SAFE_INTEGER:0;
+function field(v,k,crossPeriod=false,signedCash=false){
   if(textFields.has(k)||crossPeriod&&k==='job')return safeText(v,k);
   if(k==='rankingyesterday'&&v==='')return '';
   if(k==='costtoday')return decimal(v,crossPeriod);
-  return String(integer(v,k,k==='profitstock'?-Number.MAX_SAFE_INTEGER:0));
+  return String(integer(v,k,fieldMin(k,signedCash)));
 }
 const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
 function wireMap(m,k,crossPeriod=false){
@@ -62,26 +66,57 @@ function sparseWire(world){
   if(!Array.isArray(world.wholesale)||world.wholesale.length!==79||p.stock.some((v,i)=>v!==world.wholesale[i]))fail('sparse wholesale numeric view mismatch');
   return p.originalCsv;
 }
-export function reviewPeriodPlay(sources,{crossPeriod=false,ordinaryMultiShelf=false}={}){
+export function reviewPeriodPlay(sources,{crossPeriod=false,ordinaryMultiShelf=false,twoShopSource=false,stableSingleSource=false,stableMultiSource=false,signedCash=false}={}){
+  // Signed settlement is an explicit wire opt-in, including the separately
+  // reviewed stable-multi layout. Neither option grants publication authority.
+  if(typeof signedCash!=='boolean'||signedCash&&!crossPeriod)fail('explicit independent signed settlement cash wire review only');
+  if(typeof twoShopSource!=='boolean'||twoShopSource&&crossPeriod)fail('isolated two-shop source review only');
+  // New candidate is deliberately separate from every live account review.
+  // Frozen new.cgi checks MAX_USER; DataWrite orders all active rows.
+  // This reviews the source wire only, not registration/time/CAS.
+  if(typeof stableMultiSource!=='boolean'||stableMultiSource&&
+     (!crossPeriod||!ordinaryMultiShelf||twoShopSource||stableSingleSource))
+    fail('explicit isolated stable multi-shop source review only');
+  if(stableMultiSource&&!/\$MAX_USER\s*=\s*50;/.test(sources.configSource))
+    fail('frozen registration capacity drift');
+  // This opt-in only reviews canonical one-store wire with a source-assigned ID.
+  // It does not grant registration, lifecycle commands, multi-shop time or CAS.
+  if(typeof stableSingleSource!=='boolean'||stableSingleSource&&(!crossPeriod||twoShopSource))fail('isolated stable single-shop source review only');
   if(typeof crossPeriod!=='boolean'||typeof ordinaryMultiShelf!=='boolean'||ordinaryMultiShelf&&!crossPeriod)fail('explicit cross-period wire opt-in');
   // DataWrite joins the actual arrays; DataRead splits both full arrays.
   // This only extends ordinary disk encoding, not the single-shelf time gate.
   if(ordinaryMultiShelf&&(!sources.writeSource.includes('join(",",@{$DT->{showcase}})')||!sources.writeSource.includes('join(",",@{$DT->{price}})')||!sources.incFuncSource.includes('@DT{qw(showcase price)}=map{[split(/,/,$_)]}@list[0,1];')))fail('source showcase wire drift');
   const data=reviewR4DataWriteFiles(sources);
-  const r=Object.freeze({shopFields:data.shopFields,stateFields:data.stateFields,committable:false,crossPeriod,ordinaryMultiShelf});reviews.add(r);return r;
+  const r=Object.freeze({shopFields:data.shopFields,stateFields:data.stateFields,committable:false,crossPeriod,ordinaryMultiShelf,...(signedCash?{signedCash:true}:{}),...(twoShopSource?{twoShopSource:true}:{}),...(stableSingleSource?{stableSingleSource:true}:{}),...(stableMultiSource?{stableMultiSource:true}:{})});reviews.add(r);return r;
 }
 function check(r){if(!reviews.has(r))fail('source review required')}
+function sourceOrderedShops(world){
+  const ids=new Set(),names=new Set(),nextid=integer(world.nextid,'nextid',1);
+  const ranked=world.shops.map(s=>{
+    if(!plain(s)||s.status!==1)fail('two-shop source requires active shops');
+    const id=integer(s.id,'id',1),name=safeText(s.name,'name');
+    if(!name||ids.has(id)||names.has(name)||id>=nextid)fail('ambiguous shop identity or nextid');
+    ids.add(id);names.add(name);
+    const prior=s.rankingyesterday===''?0:integer(s.rankingyesterday,'rankingyesterday');
+    const point=calculateSourceShopPoint(Object.fromEntries(
+      ['rank','profitstock','saletoday','taxtoday','paytoday','rankingcount'].map(k=>[k,integer(s[k],k,k==='profitstock'?-Number.MAX_SAFE_INTEGER:0)])));
+    return {s,prior:prior!==0,point};
+  });
+  // SortDT prefers a prior ranking, then descending point. Stable ties retain
+  // input row order; no artificial ID tie-break or cached point authority.
+  return ranked.sort((a,b)=>Number(b.prior)-Number(a.prior)||b.point-a.point).map(x=>x.s);
+}
 export function serializePeriodPlay({reviewed,townReview,world}){
   check(reviewed);
-  if(!plain(world)||!plain(world.events)||(!reviewed.crossPeriod&&Object.keys(world.events).length!==0)||!Array.isArray(world.shops)||world.shops.length>1)fail('explicit empty EVENT and zero/one active shop required');
+  if(!plain(world)||!plain(world.events)||(!reviewed.crossPeriod&&Object.keys(world.events).length!==0)||!Array.isArray(world.shops)||world.shops.length>(reviewed.stableMultiSource?50:reviewed.twoShopSource?2:1))fail(reviewed.stableMultiSource?'reviewed stable multi active shop count required':reviewed.twoShopSource?'explicit empty EVENT and reviewed active shop count required':'explicit empty EVENT and zero/one active shop required');
   const lines=[String(integer(world.lasttime,'lasttime',1)),
     [integer(world.people,'people'),integer(world.nextid,'nextid',1),safeText(world.blockip,'blockip'),integer(world.taxRate,'taxRate'),reviewed.stateFields.map(k=>integer(world.state?.[k],k)).join(':')].join(','),
     reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',79),reviewed.crossPeriod?eventWire(world.events):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
-  if(world.shops.length){
-    const s=world.shops[0];
+  for(const s of (reviewed.twoShopSource||reviewed.stableMultiSource?sourceOrderedShops(world):world.shops)){
     const shelves=integer(s.showcasecount,'showcasecount',1);
-    if(s.status!==1||integer(s.id,'id',1)!==1||integer(s.foundation,'foundation',1)<1||integer(s.money,'money')>1000000000||shelves>(reviewed.ordinaryMultiShelf?8:1))fail('unreviewed B50 shop');
-    lines.push(reviewed.shopFields.map(k=>field(s[k],k,reviewed.crossPeriod)).join(','));
+    if((reviewed.stableSingleSource||reviewed.stableMultiSource)&&integer(s.id,'id',1)>=integer(world.nextid,'nextid',1))fail('stable shop ID requires canonical nextid');
+    if(s.status!==1||(!reviewed.twoShopSource&&!reviewed.stableSingleSource&&!reviewed.stableMultiSource&&integer(s.id,'id',1)!==1)||(reviewed.stableMultiSource&&integer(s.id,'id',1)<100)||integer(s.foundation,'foundation',1)<1||integer(s.money,'money',fieldMin('money',reviewed.signedCash))>1000000000||shelves>(reviewed.ordinaryMultiShelf?8:1))fail('unreviewed B50 shop');
+    lines.push(reviewed.shopFields.map(k=>field(s[k],k,reviewed.crossPeriod,reviewed.signedCash)).join(','));
     lines.push([wireArray(s.showcase,'showcase',shelves),wireArray(s.price,'price',shelves),wireArray(s.item,'item',79),...['itemyesterday','itemtoday','exp','user'].map(k=>wireMap(s[k],k,reviewed.crossPeriod))].join(':'));
   }
   return lines.join('\n')+'\n';
@@ -97,14 +132,14 @@ export function parsePeriodPlay({reviewed,townReview,bytes}){
   check(reviewed);
   if(typeof bytes!=='string'||!bytes.endsWith('\n'))fail('invalid play bytes');
   const rows=bytes.slice(0,-1).split('\n');
-  if(![6,8].includes(rows.length)||(!reviewed.crossPeriod&&rows[3]!=='')||rows[5]!=='//')fail('unreviewed play layout or EVENT');
+  if(!(reviewed.stableMultiSource?rows.length>=6&&rows.length<=106&&rows.length%2===0:(reviewed.twoShopSource?[6,8,10]:[6,8]).includes(rows.length))||(!reviewed.crossPeriod&&rows[3]!=='')||rows[5]!=='//')fail('unreviewed play layout or EVENT');
   const h=rows[1].split(',');if(h.length!==5)fail('world header');
   const values=h[4].split(':');if(values.length!==11)fail('state fields');
   const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k)])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],79).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
-  if(rows.length===8){
-    const cols=rows[6].split(',');if(cols.length!==32)fail('shop fields');
-    const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,k==='profitstock'?-Number.MAX_SAFE_INTEGER:0)]));
-    const parts=rows[7].split(':');if(parts.length!==7)fail('shop segments');
+  for(let row=6;row<rows.length;row+=2){
+    const cols=rows[row].split(',');if(cols.length!==32)fail('shop fields');
+    const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,fieldMin(k,reviewed.signedCash))]));
+    const parts=rows[row+1].split(':');if(parts.length!==7)fail('shop segments');
     s.status=1;
     for(const [i,k] of ['showcase','price','item'].entries())s[k]=parts[i].split(',').map(v=>integer(v,k));
     for(const [i,k] of ['itemyesterday','itemtoday','exp','user'].entries())s[k]=readMap(parts[i+3],k,reviewed.crossPeriod);
@@ -114,13 +149,16 @@ export function parsePeriodPlay({reviewed,townReview,bytes}){
   // except town hash ordering (semantic map, never Perl order equivalence).
   const canonical=serializePeriodPlay({reviewed,townReview,world}).split('\n');const raw=bytes.split('\n');
   canonical[4]=raw[4];
-  if(reviewed.crossPeriod&&rows.length===8){
+  if(reviewed.crossPeriod&&(rows.length===8||reviewed.stableMultiSource)){
+    for(let row=6;row<rows.length;row+=2){
     // Numeric hash keys may be emitted in any Perl order; compare semantics,
     // not JS property enumeration order. Validate all pairs above first.
-    const cols=canonical[6].split(','),sourceCols=raw[6].split(',');
-    cols[reviewed.shopFields.indexOf('costtoday')]=sourceCols[reviewed.shopFields.indexOf('costtoday')];canonical[6]=cols.join(',');
-    const seg=canonical[7].split(':'),original=raw[7].split(':');
-    for(let i=3;i<7;i++)seg[i]=original[i];canonical[7]=seg.join(':');
+    const cols=canonical[row].split(','),sourceCols=raw[row].split(',');
+    cols[reviewed.shopFields.indexOf('costtoday')]=sourceCols[reviewed.shopFields.indexOf('costtoday')];canonical[row]=cols.join(',');
+    if(canonical[row]!==raw[row])fail('noncanonical play wire');
+    const seg=canonical[row+1].split(':'),original=raw[row+1].split(':');
+    for(let i=3;i<7;i++)seg[i]=original[i];canonical[row+1]=seg.join(':');
+    }
   }
   if(canonical.join('\n')!==bytes)fail('noncanonical play wire');
   return world;
@@ -141,4 +179,17 @@ export async function readPeriodPlay({reviewed,townReview,directory}){
   const root=await rootFor(directory);await noMarker(root);
   const p=path.join(root,'play.cgi');if(!(await lstat(p)).isFile())fail('regular live play required');
   return parsePeriodPlay({reviewed,townReview,bytes:new TextDecoder('utf-8',{fatal:true}).decode(await readFile(p))});
+}
+
+/** B91 observation of the same strict, actual live read. Never repairs
+ * the header, authorizes identity/allocation or exports the password index.
+ * No permissive original parser is installed alongside the strict reader.
+ */
+export async function readPeriodPlayWithIdentity({identityReview,...args}){
+  const world=await readPeriodPlay(args);
+  const observedRows=world.shops.map(s=>({
+    id:s.id,name:s.name,status:s.status,point:calculateSourceShopPoint(s),
+  }));
+  const identity=projectDataReadIdentity({review:identityReview,headerNextId:world.nextid,observedRows});
+  return {world,identity};
 }

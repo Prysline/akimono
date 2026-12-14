@@ -1,0 +1,418 @@
+/** Explicit desktop loopback account entry. No legacy ID1 API or reset. */
+import http from 'node:http';
+import fs from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
+import {checkRuntimeEnvironment} from '../src/runtime-environment.mjs';
+import {createStandardStreetModule} from '../src/standard-street-module.mjs';
+import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/original-period-world-seed.mjs';
+import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
+import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
+import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
+import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
+import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
+import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
+import {createCommittedOwnerCredentialReader,createCredentialOwnerAuthenticator} from '../src/r4-owner-credential-record.mjs';
+import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
+import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from '../src/r4-committed-account-schedule.mjs';
+import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
+import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
+import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
+import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
+import {reviewAccountPalace} from '../src/b-account-palace-read.mjs';
+import {reviewAccountLord} from '../src/b-account-lord-read.mjs';
+import {reviewAccountArmy} from '../src/b-account-army-read.mjs';
+import {reviewOriginalStreetNews} from '../src/original-r4-news-view.mjs';
+import {reviewOriginalNewsAwards} from '../src/original-r4-news-awards.mjs';
+import {reviewOriginalNewsInformation} from '../src/original-r4-news-ranking.mjs';
+
+const root=new URL('../../',import.meta.url);
+const sourcePaths={
+ itemDsl:'custom/inc-item-data.cgi',rebelDsl:'custom/inc-rebel-data.cgi',originalConfigSource:'_config.cgi',
+ originalPalaceViewSource:'modern/tests/original-perl/pinned-palace.cgi',
+ originalPalaceSubmitSource:'modern/tests/original-perl/pinned-palace-s.cgi',
+ originalPalaceConfigSource:'custom/inc-palace.cgi',
+ originalStreetProductSource:'modern/tests/original-perl/pinned-shop-a.cgi',
+ originalStreetShopSource:'modern/tests/original-perl/pinned-shop-b.cgi',
+ originalStreetPageSource:'modern/tests/original-perl/pinned-street-shop-page.cgi',
+ originalLordPublicSource:'modern/tests/original-perl/pinned-lord-public.cgi',
+ originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
+ originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
+ originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
+ originalArmyFacilitySource:'modern/tests/original-perl/pinned-army-view.cgi',
+ originalAdminInitSource:'modern/tests/original-perl/core-inc-admin-func.cgi',
+ originalDataReadSource:'modern/tests/original-perl/inc-func.cgi',
+ originalDataWriteSource:'modern/tests/original-perl/write.cgi',
+ originalTurnSource:'modern/tests/original-perl/inc-turn.cgi',
+ originalRequestIndexSource:'index.cgi',
+ originalRequestActionSource:'action.cgi',
+ originalRequestBuyViewSource:'modern/tests/original-perl/core-buy-view.cgi',
+ originalRequestItemFormSource:'modern/tests/original-perl/core-item-form.cgi',
+ originalRequestItemSubmitSource:'modern/tests/original-perl/core-item-submit.cgi',
+ originalWholeSource:'modern/tests/original-perl/whole.cgi',
+ originalCompilerSource:'modern/tests/original-perl/inc-makeitem.cgi',
+ originalBuySource:'modern/tests/original-perl/buy-s.cgi',
+ originalBuyItemSource:'modern/tests/original-perl/item.cgi',
+ originalBuyCalcSource:'modern/tests/original-perl/calc.cgi',
+ originalMarketSource:'modern/tests/original-perl/market.cgi',
+ originalItemSource:'modern/tests/original-perl/item.cgi',
+ originalDetailSource:'modern/tests/original-perl/core-detail.cgi',
+ originalPeriodSource:'modern/tests/original-perl/period.cgi',
+ originalUseSource:'modern/tests/original-perl/use.cgi',
+ originalItemHelperSource:'modern/tests/original-perl/core-inc-item.cgi',
+ originalNewSource:'modern/tests/original-perl/new.cgi',
+ originalCustomSource:'modern/tests/original-perl/pinned-custom.cgi',
+ originalLogSource:'modern/tests/original-perl/pinned-log.cgi',
+ originalNewsViewSource:'modern/tests/original-perl/core-log-view.cgi',
+ originalNewsHtmlSource:'modern/tests/original-perl/core-inc-html-log.cgi',
+ originalNewsTimeSource:'modern/tests/original-perl/core-time.cgi',
+ originalNewsAwardSource:'modern/tests/original-perl/core-inc-html-ranking-3.cgi',
+ originalNewsRankingSource:'modern/tests/original-perl/core-inc-html-ranking.cgi',originalNewsTopSource:'modern/tests/original-perl/core-inc-html-top.cgi',
+ originalNewsDignitySource:'modern/tests/original-perl/core-inc-html-ranking-2.cgi',originalNewsOwnerInfoSource:'modern/tests/original-perl/core-inc-html-ownerinfo.cgi',
+ originalWholesaleImageSource:'modern/tests/original-perl/core-img.cgi',
+ originalShowcaseSource:'modern/tests/original-perl/sc-s.cgi',
+ coreLocaleSource:'modern/tests/original-perl/pinned-core-zh_TW.po',localLocaleSource:'locale/zh_TW.po',localeLoaderSource:'custom/inc-locale.cgi',
+ originalMembershipSource:'modern/tests/original-perl/pinned-membership-user.cgi',
+ originalLoginSource:'modern/tests/original-perl/pinned-login.cgi',
+ originalIpSource:'modern/tests/original-perl/pinned-ip.cgi',
+ originalLoginMainSource:'modern/tests/original-perl/core-main.cgi',
+ originalNameSource:'modern/tests/original-perl/core-name.cgi',
+ originalStockViewSource:'modern/tests/original-perl/core-stock.cgi',
+ originalMarketSurveySource:'modern/tests/original-perl/core-shop-c.cgi',
+ originalWholesalePageSource:'modern/tests/original-perl/core-page.cgi',
+ originalWholesaleLocaleSource:'modern/tests/original-perl/core-news-zh_TW.po',
+ originalItemDetailViewSource:'modern/tests/original-perl/core-item-detail.cgi',
+ originalShowcaseViewSource:'modern/tests/original-perl/core-inc-sc.cgi',
+ originalBalanceViewSource:'modern/tests/original-perl/core-balance.cgi',
+ originalInfoViewSource:'modern/tests/original-perl/core-inc-info.cgi',
+ originalUseSubmitSource:'modern/tests/original-perl/core-item-s.cgi',
+ originalDiscardFormSource:'modern/tests/original-perl/core-inc-item-throw.cgi',
+ originalDiscardSubmitSource:'modern/tests/original-perl/core-item-t.cgi',
+ originalSweepFormSource:'modern/tests/original-perl/core-sweep.cgi',
+ originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
+ originalWisSource:'modern/tests/original-perl/pinned-wis.cgi',originalWisMenuSource:'custom/inc-menu.cgi',
+};
+const SETTINGS_VERSION='standard-street-source-v1';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,
+ shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource,read:sources.originalDataReadSource});
+const palaceSourceStrings=sources=>({view:sources.originalPalaceViewSource,handler:sources.originalPalaceSubmitSource,
+ palaceConfig:sources.originalPalaceConfigSource,read:sources.originalDataReadSource,write:sources.originalDataWriteSource,
+ detail:sources.originalDetailSource,custom:sources.originalCustomSource,config:sources.originalConfigSource});
+const lordSourceStrings=s=>({public:s.originalLordPublicSource,army:s.originalArmySource,detail:s.originalDetailSource,custom:s.originalCustomSource,func:s.originalDataReadSource,config:s.originalConfigSource,office:s.originalLordOfficeSource,command:s.originalLordCommandSource,calc:s.originalBuyCalcSource,write:s.originalDataWriteSource});
+const armySourceStrings=s=>({view:s.originalArmyFacilitySource,army:s.originalArmySource,calc:s.originalBuyCalcSource,
+ config:s.originalConfigSource,turn:s.originalTurnSource,write:s.originalDataWriteSource,read:s.originalDataReadSource,
+ detail:s.originalDetailSource,custom:s.originalCustomSource});
+const newsSourceStrings=sources=>({newsViewSource:sources.originalNewsViewSource,newsHtmlSource:sources.originalNewsHtmlSource,newsPageSource:sources.originalWholesalePageSource,newsTimeSource:sources.originalNewsTimeSource,logSource:sources.originalLogSource,configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,ownerMainSource:sources.originalLoginMainSource,readSource:sources.originalDataReadSource,localeSource:sources.originalWholesaleLocaleSource});
+const awardSourceStrings=s=>({newsSource:s.originalNewsViewSource,awardSource:s.originalNewsAwardSource,readSource:s.originalDataReadSource,detailSource:s.originalDetailSource,customSource:s.originalCustomSource,configSource:s.originalConfigSource,localeSource:s.originalWholesaleLocaleSource});
+const rankingSourceStrings=s=>({...awardSourceStrings(s),rankingSource:s.originalNewsRankingSource,topSource:s.originalNewsTopSource,dignitySource:s.originalNewsDignitySource,ownerInfoSource:s.originalNewsOwnerInfoSource,pageSource:s.originalWholesalePageSource,timeSource:s.originalNewsTimeSource,imageSource:s.originalWholesaleImageSource,itemDsl:s.itemDsl,compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,turnSource:s.originalTurnSource});
+async function loadAccountRuntime(){
+const runtime=checkRuntimeEnvironment();
+const sources=Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
+const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
+ enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
+ enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
+ enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
+ wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
+if(streetModule.capabilities.includes('open-shop')||
+ !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
+ throw Error('account source capabilities missing');
+ reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
+ reviewAccountPalace(palaceSourceStrings(sources));
+ reviewAccountLord(lordSourceStrings(sources));
+ reviewAccountArmy(armySourceStrings(sources));
+ reviewOriginalStreetNews(newsSourceStrings(sources));
+ reviewOriginalNewsAwards(awardSourceStrings(sources));
+ reviewOriginalNewsInformation(rankingSourceStrings(sources));
+const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
+ readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
+const historyPolicy={streetModule,createInitialWorld,isOrdinaryCommand:c=>isReviewedOrdinaryCommand(c,streetModule),
+ verifyOrdinaryDraws:(_world,c)=>!Object.hasOwn(c,'randomDraws')};
+const identity=fingerprintReviewedCheckpointRuntime({sourceDirectory:fileURLToPath(new URL('modern/src/',root)),
+ entrypoint:fileURLToPath(import.meta.url),sources:['D80-account-local.v1',...Object.values(sources)]});
+if(identity.interpreter!==runtime.interpreter)throw Error('native interpreter changed during account startup');
+return {sources,streetModule,createInitialWorld,historyPolicy,identity};
+}
+
+// Trusted deployment discovery, never request input. The fingerprint includes
+// source bytes, executable policy and Node version; interpreter is pinned too.
+export async function getAccountWorldRuntimePin(){
+ const {identity}=await loadAccountRuntime();
+ return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:'standard-street',...identity});
+}
+
+async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true}){
+ const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime();
+ if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
+    !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||
+    runtimePin.settingsVersionId!==SETTINGS_VERSION||runtimePin.ruleModuleId!==streetModule.id||
+    runtimePin.sourceFingerprint!==identity.sourceFingerprint||runtimePin.interpreter!==identity.interpreter))
+   throw Error('ACCOUNT_WORLD_SOURCE_PIN_MISMATCH');
+ directory=path.resolve(directory);
+ if(!initialize){
+  try{fs.lstatSync(directory);}catch(error){if(error.code==='ENOENT')return null;throw error;}
+ }
+// One local process owns the account publisher. Crash leaves a lock for
+// explicit operator inspection; never steal it or remove it on startup.
+if(initialize){try{fs.mkdirSync(directory,{mode:0o700});}catch(error){if(error.code!=='EEXIST')throw error;}}
+const stat=fs.lstatSync(directory);
+if(!stat.isDirectory()||stat.isSymbolicLink()||(process.platform!=='win32'&&(stat.mode&0o077)!==0))
+ throw Error('account save directory must be real and private');
+const lock=path.join(directory,'.account-server-lock');
+fs.mkdirSync(lock,{mode:0o700});
+let ownsLock=true;
+function release(){if(ownsLock){fs.rmdirSync(lock);ownsLock=false;}}
+try{
+ const checkpointStore=createReviewedHistoryCheckpointStore({directory,...identity,crossPeriod:true});
+ const periodDiskStore=createIndependentPeriodDiskStore({directory});
+ const saveStore=createLocalWorldSaveStore({directory,accountMode:true,historyReplay:{checkpointStore,periodDiskStore,
+  verify:({world,proof,generation})=>verifyReviewedWorldHistory({world,proof,generation,checkpointStore,...historyPolicy})}});
+ const status=saveStore.status();
+ if(status.recoveryWarning||status.unreadable)throw new AccountRecoveryRequiredError();
+ if(!status.available){
+  // Missing slots with existing key, disk generation or unrelated data
+  // are not a fresh world. Do not create a replacement key or slot.
+  if(fs.readdirSync(directory).some(name=>name!=='.account-server-lock'))throw new AccountRecoveryRequiredError();
+  if(!initialize){release();return null;}
+  const initialWorld=createInitialWorld({worldId:worldId??randomUUID(),nowSeconds:Math.floor(Date.now()/1000)});
+  const seed=createSourceReviewedMemoryWorldAdapter({initialWorld,streetModule});
+  const initial=executeMemoryCommand({repository:seed,streetModule,command:{kind:'initialize-source-market',expectedRevision:0}});
+  if(!initial.ok)throw Error('original market initialization rejected');
+  saveStore.save(initial.world,{expectedGeneration:0,careerProof:beginReviewedWorldHistory(initial.world),ownerCredentials:[],ownerDirectory:[]});
+ }
+ const committed=saveStore.loadCommittedAccountState();
+ const loadedStatus=saveStore.status();
+ if(loadedStatus.recoveryWarning||loadedStatus.unreadable||loadedStatus.generation!==committed.generation||
+    committed.world.streetId!==streetModule.id||(worldId!==null&&committed.world.worldId!==worldId))
+  throw new AccountRecoveryRequiredError();
+ // A reserved world after its first generation must retain both slots.
+ // Missing backup must not be treated as a completed E initialization.
+ if(worldId!==null){
+  if(committed.generation>1&&['world-a.json','world-b.json'].some(n=>!fs.existsSync(path.join(directory,n))))
+   throw new AccountRecoveryRequiredError();
+  // A lone generation 1 is legitimate only for a pristine bootstrap. If
+  // the newest generation disappeared, residual staged files, later disk
+  // digests or history must not be mistaken for a fresh initialized world.
+  // This detects surviving evidence, not rollback of the entire namespace.
+  if(committed.generation===1){
+   const matches=(dir,names)=>JSON.stringify(fs.readdirSync(dir).sort())===JSON.stringify([...names].sort());
+   if(committed.world.revision!==1||committed.world.shops.length!==0||
+      !matches(directory,['.account-server-lock','world-b.json',CHECKPOINT_DIRECTORY,PERIOD_DISK_DIRECTORY])||
+      !matches(path.join(directory,CHECKPOINT_DIRECTORY),['key'])||
+      !matches(path.join(directory,PERIOD_DISK_DIRECTORY),[independentPeriodDiskDigest(committed.world)]))
+    throw new AccountRecoveryRequiredError();
+  }
+  // The world store syncs its own directory. The parent namespace entry
+  // must also be durable before E can record its initialization receipt.
+  if(process.platform!=='win32'){
+   try{
+    const fd=fs.openSync(path.dirname(directory),fs.constants.O_RDONLY|(fs.constants.O_DIRECTORY??0)|(fs.constants.O_NOFOLLOW??0));
+    try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   }catch{throw new AccountPublicationUncertainError(committed.generation,committed.world.revision);}
+  }
+ }
+ const receipt=Object.freeze({worldId:committed.world.worldId,ruleModuleId:streetModule.id,
+   settingsVersionId:SETTINGS_VERSION,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
+ return {sources,streetModule,historyPolicy,checkpointStore,saveStore,committed,receipt,release};
+ }catch(error){
+  // Keep the shared namespace lock on an uncertain E publication. No
+  // automatic retry may convert an unconfirmed durable result to success.
+  if(worldId===null||!(error instanceof AccountPublicationUncertainError))release();
+  throw error;
+ }
+}
+
+// E calls only from a trusted server-private namespace mapping under its
+// street lease. This uses the same lock, bootstrap and authenticated store
+// as the account CLI. No world or private credential data is returned.
+function checkReservedNamespace({directory,worldId,initialize}){
+ if(typeof directory!=='string'||!path.isAbsolute(directory)||path.resolve(directory)!==directory||
+    !worldId||typeof initialize!=='boolean')
+  throw Error('ACCOUNT_WORLD_EXPLICIT_RESERVATION_REQUIRED');
+ const parent=path.dirname(directory),st=fs.lstatSync(parent);
+ if(!st.isDirectory()||st.isSymbolicLink()||fs.realpathSync(parent)!==parent||
+    (process.platform!=='win32'&&(st.mode&0o077)!==0))
+  throw Error('account reservation parent must be real and private');
+}
+
+export async function prepareReservedAccountWorld({directory,worldId,runtimePin,initialize}={}){
+ checkReservedNamespace({directory,worldId,initialize});
+ const opened=await openAccountWorld({directory,worldId,runtimePin,initialize});
+ if(opened===null)return null;
+ try{return opened.receipt;}finally{opened.release();}
+}
+function scheduleSources(sources){
+ return {readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,
+  configSource:sources.originalConfigSource,turnSource:sources.originalTurnSource};
+}
+// Server-private stopped-world inspection. An active publisher instead
+// uses its own synchronous readCommittedSchedule under the existing lock.
+export async function readReservedAccountWorldSchedule({directory,worldId,runtimePin}={}){
+ checkReservedNamespace({directory,worldId,initialize:false});
+ const opened=await openAccountWorld({directory,worldId,runtimePin,initialize:false});
+ if(opened===null)return null;
+ try{
+  return projectCommittedAccountSchedule({reviewed:reviewCommittedAccountSchedule(scheduleSources(opened.sources)),
+   snapshot:opened.committed,streetModule:opened.streetModule});
+ }finally{opened.release();}
+}
+
+// E2.10 candidate lifecycle: share exactly one startup path with CLI.
+// The optional D106 platformRegistration is supplied only by the trusted
+// reserved-world supervisor, never read from env or player HTTP.
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,enableReviewedMultiOwnerLifecycle=false}){
+const env=process.env;
+if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
+ throw Error('account mode rejects fixture and legacy modes');
+if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
+let server,opened;
+try{
+ const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
+ opened=await openAccountWorld({directory,worldId,runtimePin,initialize});
+ if(opened===null)throw new AccountRecoveryRequiredError();
+ const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
+ const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
+ let publisher;
+ const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
+ const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource:sources.originalLoginSource,
+  readWorld:()=>publisher.read(),authenticateOwner:createCredentialOwnerAuthenticator({readCredentialRecord:reader,readCredentials:r=>r.credentials}),
+  readSessionToken:r=>r.token,publishAuthenticatedLogin:ticket=>publisher.publishAuthenticatedLogin(ticket)});
+ const source={mainSource:sources.originalLoginMainSource,configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,
+  writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,
+  detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
+  loginSource:sources.originalLoginSource,ipSource:sources.originalIpSource,membershipSource:sources.originalMembershipSource,nameSource:sources.originalNameSource};
+ // Replay support is shared by all open/inspect paths. Only explicit V2
+ // composition receives this source clock and the private lease-gated port.
+ // In particular neither ordinary HTTP nor due inspection can trigger it.
+ const sourceTurn=platformTime===null?null:{clock:()=>Math.floor(Date.now()/1000),sources:{
+  ...scheduleSources(sources),actionSource:sources.originalRequestActionSource,routeSources:{
+   index:sources.originalRequestIndexSource,main:sources.originalLoginMainSource,item:sources.originalItemDetailViewSource,
+   stock:sources.originalStockViewSource,balance:sources.originalBalanceViewSource,sweep:sources.originalSweepFormSource,
+   'sweep-s':sources.originalSweepSubmitSource,buy:sources.originalRequestBuyViewSource,'buy-s':sources.originalBuySource,
+   'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
+   'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
+ publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
+  // Capture the server request clock in the existing reviewed registration command.
+  // No client timestamp, scheduler, extra world authority or Turn trigger.
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
+  passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
+ let handler,closing,active=0,idle;
+ function requireServing(){
+  if(closing)throw Object.assign(Error('Account server is closing or closed'),{code:'ACCOUNT_SERVER_CLOSING'});
+ }
+ function finish(){
+  if(--active===0&&idle){const resolve=idle;idle=null;resolve();}
+ }
+ // Both HTTP and trusted private asynchronous operations share admission
+ // and drain accounting. Socket close alone is not a CAS/KDF barrier.
+ server=http.createServer((req,res)=>{
+  if(!handler||closing){res.writeHead(503);res.end();return;}
+  active++;
+  Promise.resolve().then(()=>handler(req,res)).catch(()=>{
+   if(res.headersSent)res.destroy();else {res.writeHead(500);res.end();}
+  }).finally(finish);
+ });
+ server.listen(port,'127.0.0.1');await once(server,'listening');
+ const origin='http://127.0.0.1:'+server.address().port;
+ const accountHandler=createAccountHttpHandler({publisher,sessions,origin});
+ handler=(req,res)=>staticEntry({req,res,origin})||accountHandler(req,res);
+ function close(){
+  if(!closing)closing=(async()=>{
+   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+   if(active)await new Promise(resolve=>{idle=resolve;});
+   opened.release();
+  })();
+  return closing;
+ }
+ function readCommittedSchedule(scope){
+  requireServing();return publisher.readCommittedSchedule(scope);
+ }
+ function submitPlatformSourceTime(args){
+  requireServing();return publisher.submitPlatformSourceTime(args);
+ }
+ function inspectPlatformRegistration(args){
+  requireServing();return publisher.inspectPlatformRegistration(args);
+ }
+ async function registerPlatformOwner(args){
+  requireServing();active++;
+  try{return await publisher.registerPlatformOwner(args);}
+  finally{finish();}
+ }
+ // Never expose raw publisher, saveStore, session authority or mutable world.
+ // Schedule/managed receipt methods exist only on the trusted private handle.
+ return Object.freeze({origin,receipt:opened.receipt,close,
+  ...(worldId!==null?{readCommittedSchedule}:{}),
+  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner}:{}),
+  ...(platformTime!==null?{submitPlatformSourceTime}:{})});
+}catch(error){
+ if(server?.listening)await new Promise(resolve=>server.close(resolve));
+ opened?.release();throw error;
+}
+
+}
+// E owns the namespace lease and genuine platform admission callback.
+// Starting an already-reserved world never bootstraps or repairs it.
+export async function startReservedAccountServer({directory,worldId,runtimePin,port=0,platformRegistration=null}={}){
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration});
+}
+// D111 versioned, server-private managed factory. Presence of this exact
+// export is the capability contract, not a substitute for the independently
+// reviewed runtime pin. No unmanaged fallback and no extra authority.
+function requireManagedRegistration(platformRegistration){
+ const keys=['operatingStreetId','settingsVersionId','authorizeIntent'];
+ const denied=()=>Object.assign(Error('Explicit managed registration configuration required'),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
+ if(!platformRegistration||Object.getPrototypeOf(platformRegistration)!==Object.prototype||
+    Reflect.ownKeys(platformRegistration).length!==keys.length)throw denied();
+ for(const k of keys){
+  const d=Object.getOwnPropertyDescriptor(platformRegistration,k);
+  if(!d?.enumerable||!Object.hasOwn(d,'value'))throw denied();
+ }
+ const platform=Object.freeze({...platformRegistration});
+ if(typeof platform.operatingStreetId!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(platform.operatingStreetId)||
+    platform.settingsVersionId!==SETTINGS_VERSION||typeof platform.authorizeIntent!=='function')throw denied();
+ return platform;
+}
+export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
+ const platform=requireManagedRegistration(platformRegistration);
+ return startReservedAccountServer({directory,worldId,runtimePin,port,platformRegistration:platform});
+}
+// Versioned opt-in, server-private only. E still owns actual operating lease
+// and trigger decision. V1 and ordinary CLI do not acquire a time submit port.
+function requireManagedTime(platformTime){
+ const d=platformTime&&Object.getOwnPropertyDescriptor(platformTime,'authorizeLease');
+ if(!platformTime||Object.getPrototypeOf(platformTime)!==Object.prototype||
+    Reflect.ownKeys(platformTime).length!==1||!d?.enumerable||typeof d.value!=='function')
+  throw Object.assign(Error('Explicit managed time lease configuration required'),{code:'PLATFORM_MANAGED_TIME_REQUIRED'});
+ return Object.freeze({authorizeLease:d.value});
+}
+export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+ const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time});
+}
+// V3 is an explicit server-private lifecycle capability. V1/V2 and CLI
+// retain the original default gate. Multi-owner Turn and commerce remain
+// independently guarded; a valid managed registration is not a time grant.
+export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+ const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ checkReservedNamespace({directory,worldId,initialize:false});
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,
+  enableReviewedMultiOwnerLifecycle:true});
+}
+async function runAccountServer(){
+ const env=process.env;
+ if(!env.AKIMONO_SAVE_DIR?.trim())throw Error('account mode requires explicit AKIMONO_SAVE_DIR');
+ const started=await startAccountServer({directory:env.AKIMONO_SAVE_DIR,port:Number(env.AKIMONO_PORT??'4173')});
+ const stop=()=>{started.close().catch(error=>{console.error(error);process.exitCode=1;});};
+ process.once('SIGINT',stop);process.once('SIGTERM',stop);
+ // Supervisor disconnect is a graceful process lifecycle, not a game API.
+ if(process.connected)process.once('disconnect',stop);
+ console.log('AKIMONO_ACCOUNT_READY '+started.origin);
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await runAccountServer();

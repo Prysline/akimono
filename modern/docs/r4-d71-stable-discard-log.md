@@ -1,0 +1,7 @@
+# D71 — stable ID discard log attribution correction
+
+Parent D70 35046c65f0666697d128195f53f0abe0760c92f8 / fd9a390874382370c0f7da8494f1424254804ca7. Raw D68/D69/D70 full CI confirmed checkout trees exactly match, JS1484/1485/1486 all pass, Perl2829 each, fail/skip/cancel/todo0. Runs 46281133097 / 46281300796 / 46281739021. Actual checkout a1f6678dde68a3a2ca5be34b6347dd50e13697c0 / 77413ff2b89f7e5401f0d97a933c7c8c875607c1 / 98d923abcb5360580d1af119bf47278379fc39b9.
+
+Source defect found on re-reading core-item-t.cgi ded6d1efc44003b000e4f76562c6eb4ddcda4b29 and pinned-log.cgi 0f9143c49d1552233f27754e3937e1cdc2740f0a: original PushLog(0,$DT->{id},$ret), PushLog writes actual id, ReadLog filters owner id or zero. D68 checked receipt identity but emitted literal 1 in durable log; owner ID100 could not see it. Existing D68 test incorrectly expected 1. Change only exact already-validated receipt ID in the wire and regression expectation; preserve ID1 mode, source stock, garbage, time, pricing, ACL, CAS, log order. Add owner-log selection assertion. C82 old exact-candidate result remains historical, notify C for independent corrected expectation. No UI or source modifications.
+
+New CI pending. Old unreleased D68–D70 account save histories containing ID1 discard logs may fail exact replay after this source correction. No silent migration, rewrite or bypass authorized; preserve original slots, review compatibility separately before release. No claim of formal HTTP/owner log view/real player acceptance. No user decision needed for source attribution correction.

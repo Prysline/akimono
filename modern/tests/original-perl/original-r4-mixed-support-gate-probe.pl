@@ -845,6 +845,9 @@ my @happyCases;
 my @festivalStock=@lotoStock;$festivalStock[10]=3;
 my $festivalShop={%$lotoShop,item=>\@festivalStock,money=>100000,
   rank=>5000};
+# D86 changes only controlled oracle input identity; all original source
+# callback bodies and hash/RNG execution remain untouched.
+$festivalShop->{id}=100 if @ARGV&&$ARGV[0] eq '--stable-ordinary';
 my $festivalStart=step(name=>'happy-start-now-with-seven-support-instant-loto',
   begin=>1000000,wantedStarts=>{map{($_=>1)}@targets},
   supportStarts=>{getmoney=>1,getpop=>1},

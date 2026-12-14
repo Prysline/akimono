@@ -1,0 +1,174 @@
+{
+  "schema": "akimono.d-source-intake.v1",
+  "batch": "D174",
+  "parent": "4085ca7029bcc8bee03560a5e433319ba3462386",
+  "scope": "Source closure only; no publisher, HTTP, global common authority or formal player acceptance.",
+  "donorCurrent": {
+    "head": "b1f67097e0653b04da080f573c352636edb450f6",
+    "tree": "c5b28c449b5d468c72b13363e4ecd37e99f812cc"
+  },
+  "verifiedHistorical": [
+    {
+      "id": "B43",
+      "head": "4bcb33a7fe24487d8e5b389bb4e1faa19322ec95",
+      "tree": "403b804c74cbad31986800e096ad7281e3dbfbff",
+      "run": 47422834662,
+      "job": 145355565428,
+      "tests": 5
+    },
+    {
+      "id": "B47",
+      "head": "80faf701a2b4657cefade0a08d05e5006b589295",
+      "tree": "19302be6dbd41265ff4a5da3a4f210072e45f174",
+      "run": 47424378542,
+      "job": 145360925621,
+      "tests": 6
+    }
+  ],
+  "files": [
+    {
+      "path": "modern/src/original-r4-lord-tax-policy.mjs",
+      "sha": "ae51d88c60dba5f75edd6f7efd47c64e69132037",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/src/b-account-lord-office-effect.mjs",
+      "sha": "0ac681e64aa15cece52b47c5b94841456bb6db49",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/b43-account-lord-office-effect.test.mjs",
+      "sha": "0c62c33468bb57ca312a93d76edb9e46063caeda",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/src/original-r4-lord-inside.mjs",
+      "sha": "f4c362787da8fa3a92e5d5884950a25d6ddd5598",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/src/original-r4-lord-guard.mjs",
+      "sha": "f9ef01b5231acc437bf6e18122f64bccb1af5f41",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-lord-f.cgi",
+      "sha": "b96734f54267645c080c86d32aca5e778023b50b",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-lord-s.cgi",
+      "sha": "8754dabf130a521aa243fc0568910d5f52523362",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-inside-probe.pl",
+      "sha": "6ae8a68392a3dac5330cfc5aa4e41d64f6cada51",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-guard-probe.pl",
+      "sha": "569bc0ab9d4dfda44a582529eae0a2517266a7e2",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-lord-tax-policy-probe.pl",
+      "sha": "b0c234c486b4ae462ce1a59ca5e71ec3669bc1a3",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/src/original-r4-dragon-owner-detail-view.mjs",
+      "sha": "a44266dcc5683f7dd407329ee303048c977e13e0",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/b47-dragon-owner-detail-identity.test.mjs",
+      "sha": "5fcddf2fdbb82d2e15f76195987619c0d32daa1c",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/r4-dragon-owner-detail-source.test.mjs",
+      "sha": "ada7266aa6bc2429acbac26e3613ff96254f17a3",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-detail.cgi",
+      "sha": "9a551012de3a3f380288010fe402a14e6ce096c0",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dragon-pr.cgi",
+      "sha": "6dd166a653715e3aa24bb303dff399b0299012b1",
+      "mode": "100644",
+      "status": "absent"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dragon.cgi",
+      "sha": "76bb00f247733630cbcc374a82f693638f653b71",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreada.cgi",
+      "sha": "01110533ae1a223f687f13b02f0aaeebd30c3155",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-drreadb.cgi",
+      "sha": "1b13a1a855490c80c88b0fa117676c68b6440753",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644",
+      "status": "same"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dragon-owner-detail-probe.pl",
+      "sha": "89002acae03fa7f50e1ecd7943713ab3a5340032",
+      "mode": "100644",
+      "status": "absent"
+    }
+  ]
+}

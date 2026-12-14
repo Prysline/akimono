@@ -1,0 +1,110 @@
+{
+  "batch": "B59",
+  "parent": "bc599762dd3d4f8b7390a76f992c54b45311b4d5",
+  "parentTree": "0b8a05619e69afed183b00f679878c4ed7402b49",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-postal-read.mjs",
+      "sha": "9d53191a707bfd36e1345db30c852f28478c8dad",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-letter-box.mjs",
+      "sha": "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-postal-views.mjs",
+      "sha": "8fd9dd30d06a35639bdad2e610e315b438b119a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b26-account-postal-read.test.mjs",
+      "sha": "7e3ce883c02b4d03b4fbf573f852b84de4dca7a5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-postal-views-probe.pl",
+      "sha": "3fb309b1da38c35394c4e40c772e4e911d5c17f5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter-edit.cgi",
+      "sha": "a0ac79de67a027fc915bba2d1af9cd7031c76c45",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter-form.cgi",
+      "sha": "7293ab673685b0fa9545f43fb2924fb84ebebc9a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter.cgi",
+      "sha": "89a5f523c47d9a4c6659a91ebf310dfac662af07",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-letter.cgi",
+      "sha": "85f616d09a3bf5a76e36169152eff4245e626565",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-plug-letter.cgi",
+      "sha": "53c33a03bfa8023b259ddb822d6ae238c6e1fee4",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-sub.cgi",
+      "sha": "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-letter-box-source.test.mjs",
+      "sha": "e015781d59a88787790aa13770111c39487c1a2b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-postal-views-source.test.mjs",
+      "sha": "c130078d546b52a22a55261c234984eff931c5da",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-postal-scope.mjs",
+      "sha": "113bbe64bc5dc35da0f4822358cee0c7ded9cfa7",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b59-account-postal-scope.test.mjs",
+      "sha": "b785eab7cba34995a4e45f9fac8c4082026dcc61",
+      "mode": "100644"
+    }
+  ],
+  "tests": [
+    "tests/r4-letter-box-source.test.mjs",
+    "tests/r4-postal-views-source.test.mjs",
+    "tests/b26-account-postal-read.test.mjs",
+    "tests/b59-account-postal-scope.test.mjs"
+  ],
+  "expectedTests": 25,
+  "requirements": [
+    "Private E/D real namespace/version/source town binding, exact box status/bytes/mtime and complete ordered OtherDir directory observations with source file digest/mtime and sanitized public rows; digest is a trusted observation not recomputed here; never pass raw user.cgi containing credentials",
+    "Preserve actual directory iteration order; compare local membership without forcing WorldState order; incomplete directory fails closed, raw Perl partial rendering not implemented",
+    "D sole authenticated publisher with global recheck, original early mutation CoLock vs late inbox CoLock, history and replay; no stale overwrite or hidden retry",
+    "Source normal send/delete/read and compose/confirm only; F render fields as text; no submission capability until D actual entry; prior B26 adapter remains compatible"
+  ]
+}

@@ -1,0 +1,13 @@
+# D82 — stable account #13 book-work candidate
+
+Parent `d8d5b609cfb7abcd8bf03f8a6d52e6bce86bda47` / tree `59a6b91d3695d08fe0b77f87dc44b19dcc2d2e50`. D81 CI 46464473779 still in progress at preparation; log endpoint returned BlobNotFound. Do not claim a pass.
+
+Exact #13/0–1 rules reuse the existing source compiler and common USE core. The opt-in account route uses the existing server-resolved actor and CAS/replay policy, rejects injected fields and RNG, retains legal zero-price book purchase and source time clipping. The pinned helper/config/log bridge follows A43: literal backslash currency prefix, source mode 0 and 3 in reverse PushLog order. Legacy ID1 callback formatting and gift-only route remain unchanged. The new process regression verifies purchase, both USEs, clipping, income, no consumption, stale and denied requests, disk logs and restart. CI pending; controlled local-process integration is not formal player acceptance. No historical save fingerprint relaxation.
+
+## D83 correction — source acquisition dependency
+
+The D82 new process test incorrectly assumed #13 exists at world bootstrap. Original admin init writes a blank wholesale line; existing P5 source test explicitly asserts #13 marketStock=0 and waits for PLUS. Stable-account normal time is still denied by design. D83 replaces the impossible positive process sequence with actual HTTP empty-market/unowned/ACL/injection/restart refusal and a separate controlled shared-core test with explicit book holding, both USEs, clipping, peddle timing, exact log rows and forged receipt rejection. No source assets or clock are injected into the real account publisher or saved world. Positive stable-account legal acquisition, HTTP payout, disk publication and restart remain unverified until stable normal-time integration. Retain D82 original test in Git history; no prior passing assertion removed. No source, production runtime, save guard or CI policy modified in D83.
+
+## D84 — stable-ID pre-EVENT prerequisite (candidate only)
+
+Reuse the source-reviewed SortDT capability for a controlled one-shop stable ID >=100; default ID1 review remains unchanged. Add a genuine Perl differential for ID100, empty original wholesale, 60 minutes, original natural sale / callbacks / SortDT / all PLUS, including #13 replenishment. Explicitly noncommittable; no account time or EVENT/CAS/disk authorization changed. The ID fixture is not formal account acquisition. Correct D83 process test: original GetWholeStore hides empty shelves rather than supplying an empty quote. Direct attempted buy remains a denial. CI pending; do not claim green.

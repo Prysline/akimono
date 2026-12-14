@@ -1,0 +1,3 @@
+# D89 stable independent source crossing candidate (not committed)
+
+Extend exact one-shop top prize / period chain and period log review with explicit stable ID scope. Ordinary source dignity and expiry review required; no guild, dragon, closure writes, external backup or tech-loss authority. Pair stable sort, EVENT and period reviews; use actual shop ID rather than hardcoded 1. Existing legacy ID1 remains default. Controlled ID100 source boundary and residual compare to actual Perl, assert actual private prize log target and deny mixed review. No formal account time/CAS/disk write, no multi-shelf or historical compatibility claim. Focused workflow includes D89 without replacing original full CI.

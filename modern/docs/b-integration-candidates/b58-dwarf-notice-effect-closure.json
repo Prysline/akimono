@@ -1,0 +1,205 @@
+{
+  "batch": "B58.1",
+  "parent": "0b36d32a68a55dd37eb0bc00050090288c6615d4",
+  "parentTree": "b685de364184e0178700b99bdc8414781966b1e9",
+  "scope": "Source-equivalent ordered NoticeDwarf common publish before tax refusal, private D intake; existing local-only API unchanged",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-item-data.cgi",
+      "sha": "7a18185e98b32aee82ca1ce30d6f3c395157dbcb",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-rebel-data.cgi",
+      "sha": "923634e58a05beca9ab004515fc7669d53a1ba3a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-dwarf-read.mjs",
+      "sha": "90ec8f2261c23906ffbc1c2b3c2fff23884aec2d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-postal-read.mjs",
+      "sha": "9d53191a707bfd36e1345db30c852f28478c8dad",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/item-limit-model.mjs",
+      "sha": "01df503fd093c6bb63e1972675c6012b5aef491f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dwarf-delivery.mjs",
+      "sha": "74f82bd348d066e42f268c4172b7ec9e10b11d05",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-dwarf-views.mjs",
+      "sha": "47bfef064de21c28c146116e7deeb23fb1981c5b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-letter-box.mjs",
+      "sha": "09c73711c3ffd2961b7f6ec4473a2b7b1aad14db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-postal-views.mjs",
+      "sha": "8fd9dd30d06a35639bdad2e610e315b438b119a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/parse-dsl.mjs",
+      "sha": "1e81a659e8f24ef0e4aa1124adb37e2c47aec234",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/standard-street-model.mjs",
+      "sha": "c624fbb9f2c141bd539b7dfec86a48d3ba373efc",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b26-account-postal-read.test.mjs",
+      "sha": "7e3ce883c02b4d03b4fbf573f852b84de4dca7a5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b29-account-dwarf-read.test.mjs",
+      "sha": "fd3736b8344c9534dec3072baa74f89f8fc803ec",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-dwarf-views-probe.pl",
+      "sha": "6f2ed4a063a8b64bbc46186573d465ab82e3326e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-postal-views-probe.pl",
+      "sha": "3fb309b1da38c35394c4e40c772e4e911d5c17f5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-dwarf.cgi",
+      "sha": "fb5bf73f2064647eb6df8759e33aaae4909bb4c9",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dwarf-edit.cgi",
+      "sha": "1903e3099c9973bb645e0e2ab2bc1aebbff83ca7",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dwarf-form.cgi",
+      "sha": "713fb99d8fa7dd934c2dd47517c5547a37d3010b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-dwarf.cgi",
+      "sha": "8e8326b53a02805edca2043b0113af3c27837575",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter-edit.cgi",
+      "sha": "a0ac79de67a027fc915bba2d1af9cd7031c76c45",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter-form.cgi",
+      "sha": "7293ab673685b0fa9545f43fb2924fb84ebebc9a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-letter.cgi",
+      "sha": "89a5f523c47d9a4c6659a91ebf310dfac662af07",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-letter.cgi",
+      "sha": "85f616d09a3bf5a76e36169152eff4245e626565",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-plug-letter.cgi",
+      "sha": "53c33a03bfa8023b259ddb822d6ae238c6e1fee4",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-sub.cgi",
+      "sha": "33c767f434d7d6f0c5e9e0c9a291472b3a0f3b25",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dwarf-delivery-source.test.mjs",
+      "sha": "f9fe8159e4848ff84287aa8d8dce26cfbe30170a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-dwarf-views-source.test.mjs",
+      "sha": "97ced3ba5166ceea03a19dd80b98944dd1804768",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-letter-box-source.test.mjs",
+      "sha": "e015781d59a88787790aa13770111c39487c1a2b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-postal-views-source.test.mjs",
+      "sha": "c130078d546b52a22a55261c234984eff931c5da",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b58-account-dwarf-notice.test.mjs",
+      "sha": "ccbb712d56d610d6c18a0dba4015fb94b008a40e",
+      "mode": "100644"
+    }
+  ],
+  "tests": [
+    "tests/r4-dwarf-delivery-source.test.mjs",
+    "tests/b29-account-dwarf-read.test.mjs",
+    "tests/b58-account-dwarf-notice.test.mjs"
+  ],
+  "expectedTests": 16,
+  "requirements": [
+    "D solely owns street->common lock order, first common box publication and unlock, then separate street commit only if tax sufficient; never roll back confirmed notice to simulate atomicity",
+    "D compares authoritative common namespace/version and source town binding, status/bytes/mtime, actor/full world/street file/time; common version is not local revision",
+    "Durable operation lineage prevents duplicate notice on replay/crash/uncertain outcome; no automatic retry, no fabricated receipt",
+    "No UI/HTTP/authority wiring here; legacy projectDwarfDelivery success-only API and no-notice route remain distinct",
+    "Failure result after confirmed common publish is not a parcel success; original tax refusal leaves live dwarf and shop data untouched; cleanup/recovery owned by D",
+    "Perl differential calls frozen wrapper and actually renames isolated common stage on CoDataCA; does not claim actual D/E durable commit"
+  ],
+  "previousEvidence": {
+    "head": "0b36d32a68a55dd37eb0bc00050090288c6615d4",
+    "tree": "b685de364184e0178700b99bdc8414781966b1e9",
+    "run": 47674214395,
+    "job": 146160111399,
+    "tests": 16,
+    "pass": 15,
+    "fail": 1,
+    "rootCause": "Test fixture actor shared between invalid owner test and legacy adapter test; copy actor per fixture",
+    "b29Run": 47674214329,
+    "b29Job": 146160111021,
+    "b29RootCause": "Exact predecessor producer/test pins no longer match deliberately modified modern source; frozen source pins unchanged"
+  }
+}

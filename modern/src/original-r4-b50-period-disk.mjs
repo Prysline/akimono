@@ -2,11 +2,13 @@
  * Not a whole inc-turn executor. No authority to update WorldState.
  */
 import {projectOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
-import {readPeriodPlay,stagePeriodPlay} from './original-r4-period-play-file.mjs';
+import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
+import {projectR4DragonBalance} from './original-r4-dragon-balance.mjs';
+import {readPeriodPlay,readPeriodPlayWithIdentity,stagePeriodPlay} from './original-r4-period-play-file.mjs';
 import {parseGuildDefinition,parseGuildEventLedgers,stageGuildFiles,stageStablePeriodGuildDefinition} from './original-r4-guild-files.mjs';
 import {applyGuildPeriod} from './original-r4-guild-ledger-file.mjs';
 import {appendR4CloseShopArchiveSandbox} from './original-r4-close-shop-archive-file.mjs';
-import {rotatePeriodBackupDisk,dataWriteBackupDisk} from './original-r4-backup-disk.mjs';
+import {rotatePeriodBackupDisk,dataWriteBackupDisk,assertReviewedDataWriteRowCap,hasReviewedDataWritePrelude,stageReviewedDataWriteDisk} from './original-r4-backup-disk.mjs';
 import {projectB50PeriodLogRows,renewPeriodLogDisk} from './original-r4-period-log-disk.mjs';
 import {commitExternalFiles} from './original-r4-external-files-sandbox.mjs';
 import {createHash} from 'node:crypto';
@@ -37,7 +39,8 @@ async function expirySnapshot(dir){
   }
   return out;
 }
-export async function stageB50PeriodDisk({directory,reviews,periods,logContext}){
+export async function stageB50PeriodDisk({directory,reviews,periods,logContext,dataWriteMaxMoney}){
+  assertReviewedDataWriteRowCap(reviews?.backup,dataWriteMaxMoney);
   const root=await rootFor(directory),attempt=path.join(root,'period-attempt'),ready=path.join(root,'period-ready');
   if(await exists(attempt)||await exists(ready)||await exists(path.join(root,'commit.cgi')))fail('prior attempt requires explicit recovery; do not replay external effects');
   const context={};
@@ -46,7 +49,13 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
     context[k]=logContext[k];
   }
   const args={directory:root,reviewed:reviews.play,townReview:reviews.town};
-  const initial=await readPeriodPlay(args);
+  const admission=Object.hasOwn(reviews,'dataReadIdentity')?
+    await readPeriodPlayWithIdentity({...args,identityReview:reviews.dataReadIdentity}):null;
+  const initial=admission?admission.world:await readPeriodPlay(args);
+  // The original reader raises nextid and overwrites duplicate maps. Keep
+  // that observation separate from modern admission; never silently repair
+  // a header or accept an ambiguous identity before external side effects.
+  if(admission&&(admission.identity.ambiguous||admission.identity.nextId!==initial.nextid))fail('DataRead identity requires explicit recovery');
   if(initial.shops.length!==1||!Array.isArray(periods)||![1,2].includes(periods.length))fail('one active shop and one/two explicit B50 periods required');
   for(const [i,p] of periods.entries())if(p.nowSeconds!==initial.lasttime+(i+1)*129600||typeof p.payoutText!=='string')fail('explicit 36h fixture time and payout required');
   const defs=parseGuildDefinition(await regular(path.join(root,'guild.cgi')));
@@ -66,14 +75,22 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
     await writeFile(payout,p.payoutText,{flag:'wx'});
     const names=(await readdir(subdata)).sort();
     for(const n of names)if(!(await lstat(path.join(subdata,n))).isFile())fail('regular subdata file required');
+    // Source order: after SortDT, accumulate the payout before attempting
+    // unlink; only then run the later period stages. A later exception must
+    // not turn the already attempted live effect into an unconsumed file.
+    // This is still the existing isolated sandbox, not shared writer authority.
+    const payoutText=await regular(payout);
+    const beforeSort=projectOriginalSoloSort({shop,reviewed:reviews.period.soloSort});
+    projectR4DragonBalance({reviewed:reviews.period.dragon,shops:[beforeSort.shop],payoutText,applyShopLedger:false});
+    let payoutUnlinked=false;
+    try{await unlink(payout);payoutUnlinked=true}catch{/* original unlink return ignored */}
     const result=projectOriginalSoloPeriodPhaseChain({
       reviewed:reviews.period,shop,town,dtPeople:people,guildContext,
       nowSeconds:p.nowSeconds,awardDrawMillionths:p.awardDrawMillionths,
       territoryDrawMillionths:p.territoryDrawMillionths,dignityDrawMillionths:p.dignityDrawMillionths,
-      postTechDraws:p.postTechDraws,payoutText:await regular(payout),sessionFileNames:names,
+      postTechDraws:p.postTechDraws,payoutText,sessionFileNames:names,dragonFormat:p.dragonFormat??null,
     });
     if(!result.dragonPayoutFileConsumed||result.nonCommittable!==true)fail('source payout/period contract');
-    await unlink(payout);
     const calls=projectB50PeriodLogRows({reviewed:reviews.log,shop,town,result,nowSeconds:p.nowSeconds});
     logRows=[...calls].reverse().concat(logRows);
     if(result.actualCloseEffect){
@@ -85,7 +102,7 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
     ledger=applyGuildPeriod({...period,data:base});guildPeriods.push(period);
     const backup=await rotatePeriodBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:p.nowSeconds});
     const definition=await stageStablePeriodGuildDefinition({reviewed:reviews.guild,directory:root});
-    steps.push({result,ledger,backup,definition:definition.bytes,logRows:[...logRows],
+    steps.push({result,ledger,backup,definition:definition.bytes,logRows:[...logRows],payoutUnlink:{attempted:true,unlinked:payoutUnlinked},
       generations:await Promise.all([1,2,3].map(i=>snapshots(path.join(root,'backup'+i)))),
       expiry:await expirySnapshot(path.join(root,'session')),
       subdata:(await readdir(subdata)).sort()});
@@ -95,13 +112,19 @@ export async function stageB50PeriodDisk({directory,reviews,periods,logContext})
   // period tail has already generated the stable definition each time.
   const guild=await stageGuildFiles({reviewed:reviews.guild,directory:root,periods:guildPeriods});
   const now=periods.at(-1).nowSeconds;
-  const backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
-  const world={...initial,lasttime:now,people,state:town,shops:shop?[shop]:[]};
-  const play=await stagePeriodPlay({...args,world});
+  let world={...initial,lasttime:now,people,state:town,shops:shop?[shop]:[]};
+  let backup,play;
+  if(hasReviewedDataWritePrelude(reviews.backup)){
+    ({backup,play}=await stageReviewedDataWriteDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,world,playReview:reviews.play,townReview:reviews.town,maxMoney:dataWriteMaxMoney}));
+    if(play.stagedWorld)world=play.stagedWorld;
+  }else{
+    backup=await dataWriteBackupDisk({reviewed:reviews.backup,directory:root,nowSeconds:now,lasttime:now});
+    play=await stagePeriodPlay({...args,world});
+  }
   const log=await renewPeriodLogDisk({reviewed:reviews.log,directory:root,rows:logRows,nowSeconds:now});
   const receipt=Object.fromEntries(await Promise.all(expectedFiles.map(async n=>[n,await digest(path.join(stage,n))])));
   await writeFile(ready,JSON.stringify(receipt)+'\n',{flag:'wx'});
-  return {steps,guild,backup,play,log,world,committable:false,worldStateWritten:false};
+  return {steps,guild,backup,play,log,world,...(admission?{initialIdentity:admission.identity}:{}),committable:false,worldStateWritten:false};
 }
 export async function commitB50PeriodDisk({directory,reviewed,recover=false}){
   const root=await rootFor(directory),attempt=path.join(root,'period-attempt'),marker=path.join(root,'commit.cgi'),ready=path.join(root,'period-ready'),stage=await realDir(path.join(root,'stage'));

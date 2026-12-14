@@ -15,9 +15,17 @@ function safe(value,label,min=0){
   if(!Number.isSafeInteger(value)||value<min)fail(label);
   return value;
 }
-function exactFields(command){
+export function isReviewedMultiMarketBuyCommand(c){
+  return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
+    Object.keys(c).sort().join(',')==='expectedPrice,expectedRevision,itemId,kind,marketShelf,observedAtSeconds,requestedCount,shopId'&&
+    c.kind===MARKET_BUY_COMMAND&&['expectedPrice','expectedRevision','itemId','marketShelf','observedAtSeconds','requestedCount','shopId'].every(k=>Number.isSafeInteger(c[k])&&c[k]>=0)&&
+    c.itemId>=1&&c.itemId<=79&&c.marketShelf<=79&&c.requestedCount>=1&&c.shopId>=100;
+}
+function exactFields(command,multi){
   const required=['kind','expectedRevision','shopId','itemId',
     'requestedCount','marketShelf','expectedPrice'];
+  if(multi)required.push('observedAtSeconds');
+  if(multi&&!isReviewedMultiMarketBuyCommand(command))fail('reviewed multi-owner buy command');
   if(Object.keys(command).length!==required.length ||
      required.some(key=>!Object.hasOwn(command,key)))
     fail('market-buy command fields');
@@ -37,7 +45,9 @@ function checkedProduct(a,b,label){return safe(a*b,label);}
  * The caller's GameCore snapshot and CAS adapter commit it atomically.
  */
 export function projectSharedMarketBuy({world,command,marketBuy}){
-  exactFields(command);
+  const multi=world.shops?.length>1;
+  exactFields(command,multi);
+  if(multi&&marketBuy?.reviewedMultiMarketBuy!==true)fail('single-shop original purchase boundary');
   if(!marketBuy||typeof marketBuy.getRule!=='function'||
      typeof marketBuy.validateWorld!=='function'||
      typeof marketBuy.writeMarket!=='function'||
@@ -66,10 +76,12 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   safe(rule.marketTimeSeconds,'original base market transport time');
   if(typeof rule.source!=='string'||!rule.source)
     fail('missing original review provenance');
-  if(!Array.isArray(world.shops)||world.shops.length!==1)
-    fail('single-shop original purchase boundary');
-  const shop=world.shops[0];
-  if(shop.id!==command.shopId||shop.status!==1||
+  if(!Array.isArray(world.shops)||!world.shops.length||(!multi&&world.shops.length!==1))
+    fail('original purchase boundary');
+  const shop=multi?world.shops.find(s=>s.id===command.shopId):world.shops[0];
+  const now=multi?command.observedAtSeconds:world.nowSeconds;
+  if(multi&&(!shop||command.expectedRevision!==world.revision||now<world.nowSeconds||now<shop.foundation||now<shop.lastlogin))fail('trusted multi-owner purchase actor or clock');
+  if(!shop||shop.id!==command.shopId||shop.status!==1||
      !Array.isArray(shop.item)||shopIndex>=shop.item.length)
     fail('active original shop required');
   if(!Array.isArray(world.market?.wholesale)||
@@ -80,10 +92,19 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
     'wholesale stock');
   if(owned>stockLimit)fail('original item holding limit already exceeded');
   if(inMarket===0)fail('original wholesale item sold out');
-  if(zero&&checkedSum(owned,inMarket,'zero-price street stock')>
-      safe(rule.wholesaleLimit,'reviewed zero-price wholesale limit',1))
-    fail('original zero-price total street stock cap');
-  const quote=marketBuy.quote({rule,marketStock:inMarket,shop});
+  if(zero){
+    const limit=safe(rule.wholesaleLimit,'reviewed zero-price wholesale limit',1);
+    const shopCount=world.shops.length;
+    // The reviewed zero-price rules have literal LIMIT 1/1. Frozen
+    // CheckWholeStore counts every street shop, never just the buyer.
+    // Keep the single-shop bound and reject impossible stock, not synthesize supply.
+    const held=world.shops.reduce((sum,row)=>checkedSum(sum,
+      safe(row.item?.[shopIndex],'street holding'),'zero-price street holdings'),0);
+    if(checkedSum(held,inMarket,'zero-price street stock')>
+       checkedProduct(limit,shopCount,'zero-price street cap'))
+      fail('original zero-price total street stock cap');
+  }
+  const quote=marketBuy.quote({rule,marketStock:inMarket,shop,...(multi?{shopCount:world.shops.length}:{})});
   if(inMarket>0&&(!quote||typeof quote!=='object'))
     fail('missing source-reviewed market quote');
   const price=inMarket>0?
@@ -112,10 +133,11 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   if(command.marketShelf!==shelf||command.expectedPrice!==price)
     fail('stale wholesale shelf or price');
 
-  const money=safe(shop.money,'shop money');
+  const cashMin=marketBuy.reviewedSignedCash===true?-Number.MAX_SAFE_INTEGER:0;
+  const money=safe(shop.money,'shop money',cashMin);
   const paytoday=safe(shop.paytoday,'shop paytoday');
   const originalTime=safe(shop.time,'shop time');
-  const remaining=safe(world.nowSeconds,'world time')-originalTime;
+  const remaining=safe(now,'source request time')-originalTime;
   if(remaining<0)fail('original UseTime negative balance');
   // Original buy-s.cgi clips by cash only when price > 0. A verified
   // zero PRICE still consumes the original positive transport time.
@@ -124,9 +146,9 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   if(!Number.isSafeInteger(count)||count<=0)
     fail('item limit, money or market stock prevents buying');
   const total=checkedProduct(count,price,'purchase total');
-  const timeBase=remaining>259200?world.nowSeconds-259200:originalTime;
-  const updatedShop={...shop,item:[...shop.item],
-    money:safe(money-total,'post-buy money'),
+  const timeBase=remaining>259200?now-259200:originalTime;
+  const updatedShop={...shop,...(multi?{lastlogin:now}:{}),item:[...shop.item],
+    money:safe(money-total,'post-buy money',cashMin),
     paytoday:checkedSum(paytoday,total,'post-buy paytoday'),
     time:checkedSum(timeBase,timeCost,'post-buy action time')};
   updatedShop.item[shopIndex]=checkedSum(owned,count,'post-buy item stock');
@@ -134,11 +156,16 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   updatedWholesale[wholesaleIndex]=safe(inMarket-count,
     'post-buy wholesale stock');
 
+  // The source taxes the synthetic wholesale seller, not the buyer. Retain
+  // actual GetSaleTax in the receipt without charging it twice.
+  const tax=marketBuy.reviewedSignedCash===true&&price>0?Math.trunc(total*Math.min(99,Math.trunc(Math.max(0,price/rule.unitPrice-1)*5+0.5))/100):0;
+  const sourceTax=price===0?0:typeof marketBuy.projectSourceTax==='function'?safe(marketBuy.projectSourceTax({world,rule,count,gross:total}),'source wholesale tax'):tax;
+  if(sourceTax>total)fail('source tax exceeds gross');
   const receipt={
     action:MARKET_BUY_COMMAND,shopId:shop.id,itemId:rule.itemId,
     source:rule.source,scope:rule.scope??'source-reviewed subset',
     requestedCount:command.requestedCount,purchasedCount:count,
-    unitPrice:price,totalPaid:total,tax:0,marketShelf:shelf,
+    unitPrice:price,totalPaid:total,tax:sourceTax,marketShelf:shelf,
     timeConsumedSeconds:timeCost,moneyBefore:money,
     moneyAfter:updatedShop.money,paytodayBefore:paytoday,
     paytodayAfter:updatedShop.paytoday,stockBefore:owned,
@@ -188,5 +215,5 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   });
   if(!marketBuy.validateWorld({...world,market}))
     fail('invalid original wholesale write representation');
-  return {shops:[finalShop],market,receipt};
+  return {shops:world.shops.map(s=>s.id===shop.id?finalShop:s),market,receipt};
 }
