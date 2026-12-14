@@ -35,50 +35,74 @@ if(form){
 const streets=document.querySelector('#streets');
 if(streets){
  const selection=document.querySelector('#selection'),binding=document.querySelector('#binding'),reconcile=document.querySelector('#reconcile'),logout=document.querySelector('#logout');
- let selected=null,busy=false;
+ let selected=null,busy=false,activeAccountId=null;
+ const identityLabel=document.querySelector('#identity');
+ const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
  function clear(){selected=null;selection.hidden=true;binding.textContent='';reconcile.hidden=true}
- function lock(value){busy=value;for(const button of document.querySelectorAll('button'))button.disabled=value}
+ function invalidate(){activeAccountId=null;clear();streets.replaceChildren();identityLabel.textContent='';logout.disabled=true}
+ function lock(value){busy=value;for(const button of document.querySelectorAll('button'))button.disabled=value;logout.disabled=value||activeAccountId===null}
+ function changedSession(){invalidate();throw Object.assign(Error('MASTER_SESSION_CHANGED'),{status:409})}
+ async function verifyIdentity(expected){
+  let identity;
+  try{identity=await wire('master')}catch(error){invalidate();throw error}
+  if(!validAccount(identity?.accountId)||identity.accountId!==expected||activeAccountId!==expected)changedSession();
+ }
+ function verifyBinding(row,expected){
+  if(row?.binding&&row.binding.accountId!==expected)changedSession();
+ }
  function show(row){
   if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed'].includes(row.registrationState))throw Error('invalid selection');
   selected=row.operatingStreetId;selection.hidden=false;
   binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬'}[row.registrationState]);
   reconcile.hidden=row.registrationState!=='pending';
  }
+ async function selectObserved(id,expected){
+  await verifyIdentity(expected);
+  const row=await wire('street/select',{operatingStreetId:id});
+  await verifyIdentity(expected);
+  if(row.operatingStreetId!==id)throw Error('scope mismatch');
+  verifyBinding(row,expected);show(row);
+ }
+ function actionFailure(error){clear();if(error.status===401)invalidate();failure(error)}
  async function select(id){
-  if(busy)return;clear();lock(true);say('');
-  try{const row=await wire('street/select',{operatingStreetId:id});if(row.operatingStreetId!==id)throw Error('scope mismatch');show(row)}catch(error){clear();failure(error)}finally{lock(false)}
+  if(busy||activeAccountId===null)return;const expected=activeAccountId;clear();lock(true);say('');
+  try{await selectObserved(id,expected)}catch(error){actionFailure(error)}finally{lock(false)}
  }
  reconcile.addEventListener('click',async()=>{
-  if(busy||!selected)return;const id=selected;clear();lock(true);say('');
+  if(busy||!selected||activeAccountId===null)return;const id=selected,expected=activeAccountId;clear();lock(true);say('');
   try{
+   await verifyIdentity(expected);
    await wire('shop/reconcile',{operatingStreetId:id});
-   const row=await wire('street/select',{operatingStreetId:id});if(row.operatingStreetId!==id)throw Error('scope mismatch');show(row);
-  }catch(error){clear();failure(error)}finally{lock(false)}
+   // Recheck before the follow-up select; never replay under another account.
+   await selectObserved(id,expected);
+  }catch(error){actionFailure(error)}finally{lock(false)}
  });
  logout.addEventListener('click',async()=>{
-  if(busy)return;clear();streets.replaceChildren();document.querySelector('#identity').textContent='';lock(true);
-  try{await wire('master/logout',{});location.replace('/platform/login')}catch(error){failure(error)}finally{lock(false)}
+  if(busy||activeAccountId===null)return;const expected=activeAccountId;clear();streets.replaceChildren();identityLabel.textContent='';lock(true);
+  try{await verifyIdentity(expected);await wire('master/logout',{});invalidate();location.replace('/platform/login')}catch(error){invalidate();failure(error)}finally{lock(false)}
  });
  async function load(){
-  clear();lock(true);
+  invalidate();lock(true);
   try{
-   const identity=await wire('master');if(typeof identity?.accountId!=='string')throw Error('invalid identity');
-   const rows=await wire('streets');if(!Array.isArray(rows))throw Error('invalid streets');
-   document.querySelector('#identity').textContent='主帳號已登入';
+   const identity=await wire('master');if(!validAccount(identity?.accountId))changedSession();
+   activeAccountId=identity.accountId;
+   const rows=await wire('streets');await verifyIdentity(identity.accountId);
+   if(!Array.isArray(rows)||!rows.every(row=>typeof row?.operatingStreetId==='string'))throw Error('invalid streets');
+   for(const row of rows)verifyBinding(row,identity.accountId);
+   identityLabel.textContent='主帳號已登入';
    streets.replaceChildren();
    if(!rows.length){streets.textContent='目前沒有可選擇的商店街。';return}
    for(const row of rows){
-    if(typeof row.operatingStreetId!=='string')throw Error('invalid street');
     const button=document.createElement('button');button.type='button';button.textContent=row.operatingStreetId;
     button.addEventListener('click',()=>select(row.operatingStreetId));streets.append(button);
    }
-  }catch(error){streets.replaceChildren();clear();failure(error)}finally{lock(false)}
+  }catch(error){invalidate();failure(error)}finally{lock(false)}
  }
  // A restored authenticated page must never display the previous session's
  // street/binding snapshot. Clear synchronously and re-authenticate via GET.
  window.addEventListener('pageshow',event=>{
   if(!event.persisted)return;
-  clear();streets.replaceChildren();document.querySelector('#identity').textContent='';lock(true);say('正在重新確認登入狀態…');
+  invalidate();lock(true);say('正在重新確認登入狀態…');
   location.reload();
  });
  void load();

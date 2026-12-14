@@ -134,6 +134,48 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await stale.close();
   console.log('F207_RESTORED_STREET_SESSION: '+JSON.stringify({persistedEvent:'controlled',actualHttpsMaster:401,loginRedirect:true,oldBindingAbsent:true,posts:0,formalPlayerAcceptance:false}));
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);assert.deepEqual(errors,[]);
+  // Keep two old account pages open, then change the shared HTTPS cookie.
+  const secondCredentials={loginName:'playertwo',password:'controlled second password 789'};
+  const secondRegistration=await wire('/api/platform/master/register',{body:secondCredentials});assert.equal(secondRegistration.status,201);
+  assert.notEqual(secondRegistration.body.accountId,adminId);
+  await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
+  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+  const firstIdentity=await (await page.request.get(origin+'/api/platform/master')).json();
+  assert.notEqual(firstIdentity.accountId,secondRegistration.body.accountId);
+  const oldSelect=await context.newPage(),oldLogout=await context.newPage();
+  const stalePosts=[],crossErrors=[];
+  for(const tab of [oldSelect,oldLogout]){
+   tab.on('pageerror',e=>crossErrors.push(e.message));
+   await tab.goto(origin+'/platform/streets');
+   await tab.getByRole('button',{name:'street-a',exact:true}).click();
+   await tab.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+   tab.on('request',req=>{if(req.method()==='POST')stalePosts.push(req.url())});
+  }
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  await page.locator('[name=loginName]').fill(secondCredentials.loginName);await page.locator('[name=password]').fill(secondCredentials.password);
+  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+  await page.getByRole('button',{name:'street-a',exact:true}).click();
+  await page.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await oldSelect.getByRole('button',{name:'street-a',exact:true}).click();
+  await oldSelect.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
+  await oldLogout.getByRole('button',{name:'登出主帳號'}).click();
+  await oldLogout.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
+  for(const tab of [oldSelect,oldLogout]){
+   assert.equal(await tab.locator('#identity').textContent(),'');
+   assert.equal(await tab.locator('#streets button').count(),0);
+   assert.equal(await tab.locator('#binding').textContent(),'');
+   assert.equal(await tab.locator('#selection').isHidden(),true);
+   assert.equal(await tab.locator('#logout').isDisabled(),true);
+  }
+  assert.deepEqual(stalePosts,[]);assert.deepEqual(crossErrors,[]);
+  const secondIdentity=await page.request.get(origin+'/api/platform/master');assert.equal(secondIdentity.status(),200);
+  assert.equal((await secondIdentity.json()).accountId,secondRegistration.body.accountId);
+  await page.getByRole('button',{name:'street-a',exact:true}).click();
+  await page.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);
+  await oldSelect.close();await oldLogout.close();assert.deepEqual(errors,[]);
+  console.log('F209_STREET_ACCOUNT_FENCE: '+JSON.stringify({differentMasters:true,firstCommittedSecondUnbound:true,stalePosts:0,oldViewsCleared:true,secondSessionPreserved:true,freshSelectAndLogout:true,formalPlayerAcceptance:false}));
   await browser.close();browser=null;await server.close();server=await open('open');
   assert.equal((await wire('/api/platform/master',{cookie})).status,401);
   const relogin=await wire('/api/platform/master/login',{body:{loginName:'playerone',password:'controlled player password 456'}});assert.equal(relogin.status,200);

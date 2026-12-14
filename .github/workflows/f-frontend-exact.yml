@@ -438,6 +438,8 @@ jobs:
           "$RUNNER_TEMP/f129-pw/node_modules/.bin/playwright" install --with-deps chromium
           F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/f129-pw/node_modules/playwright/index.mjs" F129_VISUAL_DIR="$RUNNER_TEMP/f129-visual" node --test modern/tests/platform/f129-https-platform.mjs | tee "$RUNNER_TEMP/f129-platform.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/f129-platform.log"; done
+          grep -F 'F207_RESTORED_STREET_SESSION:' "$RUNNER_TEMP/f129-platform.log"
+          grep -F 'F209_STREET_ACCOUNT_FENCE:' "$RUNNER_TEMP/f129-platform.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
