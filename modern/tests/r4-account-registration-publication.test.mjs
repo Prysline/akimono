@@ -198,7 +198,14 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.deepEqual(publisher.readSharedHouse({request,guest:true}),{ok:false,code:'OWNER_SESSION_DENIED'});
      assert.deepEqual(publisher.readSharedHouse({request:guest,guest:true,view:'town'}),{ok:false,code:'OWNER_SESSION_DENIED'});
      assert.deepEqual(publisher.readSharedHouse({request,view:'detail',no:0}),{ok:false,code:'BAD_REQUEST'});
-     assert.deepEqual(publisher.readSharedHouse({request:{...request,client:{...request.client,userAgent:'foreign'}}}),{ok:false,code:'OWNER_SESSION_DENIED'});
+     // Existing stable session authority binds a bearer token to a stable
+     // owner, not to the request User-Agent (original CheckUserPass). Test
+     // an invalid token and attempted client identity override instead.
+     const wrongToken=(request.token[0]==='0'?'1':'0')+request.token.slice(1);
+     assert.deepEqual(publisher.readSharedHouse({request:{...request,token:wrongToken}}),{ok:false,code:'OWNER_SESSION_DENIED'});
+     const bearer=publisher.readSharedHouse({request:{...request,client:{...request.client,userAgent:'foreign'},shopId:100,ownerName:'owner0'}});
+     if(freshLocalFiles){assert.equal(bearer.ok,true);assert.equal(bearer.shopId,101);}
+     else assert.deepEqual(bearer,{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
      const church=publisher.readSharedHouse({request}),publicChurch=publisher.readSharedHouse({request:guest,guest:true});
      if(freshLocalFiles){
        assert.equal(church.ok,true,JSON.stringify(church));assert.equal(church.shopId,101);
