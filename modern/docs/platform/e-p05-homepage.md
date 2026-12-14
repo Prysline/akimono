@@ -10,3 +10,6 @@
 
 ## E3.7.58 — P05 同瀏覽器主帳號觀察一致性
 原稿、固定資產與既有 API 不變。主帳號 identity 只暫存於該頁記憶體，登入結果／目錄載入前後、選街前後及登出送出前確認同一 accountId；若觀察到不同帳號，清空舊目錄及歸屬、提示重新整理，不對新帳號自動重送或登出。這是有界客戶端觀察，不是原子 session CAS、跨分頁推播或全域授權保證；API 仍唯一判定當次 cookie。真 HTTPS 多分頁受控回歸：第一帳號有店、第二帳號無店、真登入替換共享 cookie，兩舊頁分別選街及登出均未送出 POST，新帳號仍登入、重新整理後正常選街登出。保留原 browser 及 E57 兩測試，新增第三測試待 CI。
+
+## E3.7.60 — P05 persisted pageshow 同步清理
+恢復事件立即清除該文件的舊街卡/歸屬、表單及操作狀態，停用操作，既有 reload 仍重新由真 API 確認；舊文件尚在途的 wire 回應不得繼續正常操作。不變更伺服器 session、原稿或 API。沿用 E58 真 HTTPS 兩主帳號案例新增第三頁，在登入替換後受控 dispatch persisted pageshow，攔住 reload 至同步 DOM 核對完成，重新載入後須取得第二帳號真目錄、零舊操作 POST。此為 lifecycle handler 受控驗證，不宣稱原生 BFCache eligibility、跨分頁原子 session 或真人驗收。新增 E60_RESTORE 原始 marker；CI 待核。

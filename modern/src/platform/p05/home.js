@@ -6,22 +6,24 @@ const states=Object.freeze({unbound:'尚無店鋪歸屬',pending:'開店紀錄�
 const validStreet=id=>typeof id==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
 const validRow=row=>row&&validStreet(row.operatingStreetId)&&Object.hasOwn(states,row.registrationState);
 const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
-let busy=true,signedIn=false,activeAccountId=null;
+let busy=true,signedIn=false,activeAccountId=null,restoring=false;
 async function wire(route,body){
+ if(restoring)throw Error('PAGE_RESTORING');
  const response=await fetch('/api/platform/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
  const data=await response.json();
+ if(restoring)throw Error('PAGE_RESTORING');
  if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
  return data;
 }
 function clearSelection(){$('street-selection').hidden=true;$('binding').textContent=''}
 function clearCards(){cards.replaceChildren();clearSelection()}
-function setBusy(value){busy=value;loginButton.disabled=value||signedIn;logout.disabled=value||!signedIn;for(const button of cards.querySelectorAll('button'))button.disabled=value}
+function setBusy(value){busy=restoring||value;loginButton.disabled=busy||signedIn;logout.disabled=busy||!signedIn;for(const button of cards.querySelectorAll('button'))button.disabled=busy}
 function showSession(value,accountId=null){
  signedIn=value;activeAccountId=value?accountId:null;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;
  if(!value){clearCards();status.textContent='登入主帳號後即可查閱商店街。'}
 }
-function failure(error){notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
+function failure(error){if(restoring)return;notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
 // Cookies are shared across tabs. An observed account change invalidates this
 // page's presentation, not the other tab's session. Never auto-replay an action.
 function changedSession(){
@@ -108,4 +110,10 @@ logout.addEventListener('click',async()=>{
 });
 void loadSession().catch(failure).finally(()=>setBusy(false));
 // A restored browser page must not retain a previously authenticated directory.
-window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted||restoring)return;
+ restoring=true;showSession(false);setBusy(true);
+ form.elements.loginName.value='';form.elements.password.value='';notice.textContent='';
+ status.textContent='正在重新確認登入狀態…';
+ location.reload();
+});

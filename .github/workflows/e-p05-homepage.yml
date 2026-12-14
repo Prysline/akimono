@@ -82,6 +82,7 @@ jobs:
           for line in '# tests 3' '# pass 3' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/p05-browser.log"; done
           test "$(grep -c '^# E57_RESUME:' "$RUNNER_TEMP/p05-browser.log")" = 1
           test "$(grep -c '^# E58_TABS:' "$RUNNER_TEMP/p05-browser.log")" = 1
+          test "$(grep -c '^# E60_RESTORE:' "$RUNNER_TEMP/p05-browser.log")" = 1
           git diff --exit-code HEAD --
       - uses: actions/upload-artifact@v4
         if: always()

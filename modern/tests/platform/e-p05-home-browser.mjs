@@ -223,15 +223,15 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   const revision=await api('shop/registration-revision',street);
   const receipt=await api('shop/register',{...street,registration:{expectedRevision:revision.expectedRevision,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'}});
   assert.equal(receipt.state,'committed');
-  const a=await context.newPage(),b=await context.newPage(),errors=[];
-  for(const page of [a,b]){
+  const a=await context.newPage(),b=await context.newPage(),c=await context.newPage(),errors=[];
+  for(const page of [a,b,c]){
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);await page.getByRole('button',{name:/street-a/}).waitFor();
    await page.getByRole('button',{name:/street-a/}).click();
    await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
   }
   const observed=[];
-  for(const page of [a,b])page.on('request',req=>{
+  for(const page of [a,b,c])page.on('request',req=>{
    if(req.method()==='POST'&&/\/api\/platform\/(street\/select|master\/logout)$/.test(req.url()))observed.push(req.url());
   });
   // Another real tab logs in as a distinct master, replacing the shared
@@ -256,6 +256,25 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   }
   assert.deepEqual(observed,[]);
   assert.equal((await api('master')).accountId,secondId);
+  // Dispatch the persisted lifecycle event on a third genuine authenticated
+  // document. Hold the new navigation until the old document is inspected.
+  let releaseReload;const reloadGate=new Promise(resolve=>{releaseReload=resolve});
+  await c.route(origin+'/',async route=>{await reloadGate;await route.continue()});
+  const navigation=c.waitForNavigation({waitUntil:'domcontentloaded'});
+  let cleared;
+  try{
+   cleared=await c.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    return {cards:document.querySelectorAll('#street-cards .street').length,binding:document.getElementById('binding').textContent,hidden:document.getElementById('street-selection').hidden,loginDisabled:document.getElementById('login-button').disabled,logoutDisabled:document.getElementById('logout').disabled};
+   });
+   assert.deepEqual(cleared,{cards:0,binding:'',hidden:true,loginDisabled:true,logoutDisabled:true});
+  }finally{releaseReload()}
+  await navigation;
+  await c.getByRole('button',{name:/street-a/}).waitFor();
+  assert.match(await c.locator('#street-cards').textContent(),/尚無店鋪歸屬/);
+  assert.deepEqual(observed,[]);
+  assert.equal((await api('master')).accountId,secondId);
+  t.diagnostic('E60_RESTORE: '+JSON.stringify({synchronousClear:true,actionsDisabled:true,restoredDirectoryFresh:true,stalePosts:0}));
   await a.reload();await a.getByRole('button',{name:/street-a/}).click();
   await a.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
   await a.locator('#logout:enabled').click();await a.locator('#login-button:enabled').waitFor();
