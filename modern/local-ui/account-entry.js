@@ -37,7 +37,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],wis:['social','密語']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],dwarf:['social','宅急便'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -326,7 +326,7 @@ function paint(){
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -395,7 +395,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,boardRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
+let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
@@ -808,6 +808,44 @@ const showRequestForm=()=>openRequests(true,(panel,v)=>{
  draw('購買類型',[['prn','想要',v.wanted],['pr','數量'],['num','價格（G）'],['unit','價格是單價','check']],p=>({itemno:-1,num:p('num'),prn:p('prn'),pr:p('pr'),unit:p('unit')}));
  panel.append(actionButton('回到委託列表',()=>void showRequests()));
 });
+// inc-dwarf.cgi and inc-dwarf-form.cgi: received and sent parcels, one form.
+async function showDwarf(){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-dwarf-panel'),request=++dwarfRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取宅急便…'));
+ const v=await api.dwarf();
+ if(request!==dwarfRequest||mode!=='owner')return;
+ panel.replaceChildren();
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','宅急便狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ const submit=command=>{if(pending||mode!=='owner'||v.revision!==revision)return;void exclusive(()=>mutate(()=>api.submitDwarf({expectedRevision:revision,command}),'宅急便'));};
+ const waiting=v.incoming.filter(r=>r.mode===1).length;
+ panel.append(element('p',waiting?'有 '+waiting+' 件宅急便送到了。請決定接收還是拒絕接收。':'矮人宅急便是一個歷史悠久的組織。如果交給咱，可以隨時把貨物送到。'));
+ const list=(title,rows,peer,states,actions)=>{
+  if(!rows.length)return;
+  panel.append(element('h4',title));
+  tableRows(panel,['貨物','定價','金額',peer,'狀態','期限',''],rows.map(r=>{const cell=element('span');cell.append(...actions(r));return [r.itemLabel,r.reference,r.price,r.peer??'無',states[r.mode],'還有 '+r.remaining,cell];}));
+ };
+ list('收到的宅急便',v.incoming,'來自',{1:'新的',2:'已接收',3:'拒絕接收'},r=>r.mode!==1?[]:[actionButton('付款並領取',()=>submit({kind:'receive',numbers:[r.no]})),actionButton('拒絕接收',()=>submit({kind:'reject',numbers:[r.no]}))]);
+ list('寄出的宅急便',v.outgoing,'送達對象',{1:'等待接收',2:'已接收',3:'拒絕接收'},r=>[actionButton('刪除',()=>submit({kind:'delete',numbers:[r.no]}))]);
+ panel.append(element('h4','寄出宅急便'));
+ if(!v.remaining){panel.append(element('p','無法透過宅急便寄送更多的包裹了。請刪除不需要的宅急便。'));return;}
+ if(!v.recipients.length){panel.append(element('p','這條街目前沒有其他店鋪。'));return;}
+ if(!v.items.length){panel.append(element('p','您沒有可以寄送的商品。'));return;}
+ panel.append(element('p','可以將商品發送給對方並收取貨款，還可以再寄 '+v.remaining+' 個包裹。將收取金額的 '+v.taxRate+'% 作為稅金。超過 48 小時未接收，包裹與貨物都會消失，請記得刪除以取回貨物。'));
+ const f=element('form'),field=(text,input)=>{const l=element('label',text+' ');l.append(input);f.append(l);return input;};
+ const select=options=>{const s=element('select');for(const o of options){const e=element('option',o.label);e.value=String(o.value);s.append(e);}return s;};
+ const number=()=>{const i=element('input');i.type='text';i.inputMode='numeric';i.size=9;i.required=true;return i;};
+ f.className='inline-form';
+ const to=field('收件人',select(v.recipients)),item=field('商品',select(v.items)),count=field('數量',number()),price=field('金額（G）',number()),unit=element('input');unit.type='checkbox';field('指定單價',unit);
+ const b=element('button','送出');b.type='submit';f.append(b);
+ f.addEventListener('submit',event=>{
+  event.preventDefault();
+  const command={kind:'new',toId:Number(to.value),itemId:Number(item.value),count:positive(count.value),price:positive(price.value),unit:unit.checked,notice:false};
+  if(command.count===null||command.price===null){notice('請用正整數填寫數量與金額。');return;}
+  submit(command);
+ });
+ panel.append(f);
+}
 async function showPalace(){
  if(pending||mode!=='owner')return;
  const panel=$('account-palace-panel');if(!panel)return;const request=++palaceRequest;
@@ -1451,8 +1489,8 @@ function hideOwner(){
  for(const id of ['account-status-shop','account-status-money','account-status-time','account-status-rank','account-status-point'])if($(id))$(id).textContent='';
  for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
- streetListsRequest++;palaceRequest++;boardRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;accountUseSelection=null;accountMarketSelection=null;accountMarketReceipt=null;accountMarketDetails=new WeakMap();
@@ -1487,7 +1525,8 @@ function rejection(code){
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
 const profileRefusals={PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
- REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
+ REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
+ DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='ok'&&result.details&&result.details.shopId!==ownerId)result.kind='unknown';
@@ -1503,7 +1542,7 @@ async function mutate(call,label){
    notice(rejection(result.code),false,true);return;
  }
  const committedOwner=ownerId;
- await refresh(label+'已由伺服器確認。'+(label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
+ await refresh(label+'已由伺服器確認。'+(label==='宅急便'&&result.details?{new:' 包裹已寄出。',receive:' 已付款並領取貨物。',reject:' 已拒絕接收。',delete:' 已刪除寄出的包裹，未被接收的貨物已退回。'}[result.details.parcel]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
  if(label==='密語'&&result.details?.suppressMenu===true&&mode==='owner'&&ownerId===committedOwner){selectOwnerPage('wis');wisSent=true;paint();}
  if(label==='進貨'&&result.details&&mode==='owner'&&ownerId===committedOwner)showAccountMarketReceipt(result);
  if(label==='使用'&&result.useResultStatus){
@@ -1647,7 +1686,7 @@ for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addE
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
-const palaceOpen=$('account-palace-open');$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
+const palaceOpen=$('account-palace-open');$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){

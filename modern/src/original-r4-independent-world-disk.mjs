@@ -1,6 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer} from './original-r4-owner-actions.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -262,7 +262,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(multiTrade&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
        applied.shops.length!==before.shops.length||!same(applied.period??before.period,before.period)||logRows.length||
        before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
-         row.id!==command.shopId&&!same(row,applied.shops[i]))||
+         row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i]}):same(row,applied.shops[i])))||
        applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
       fail('multi-shop ordinary command must preserve other source state');
     if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
@@ -275,7 +275,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
     const shops=applied.shops.map((s,i)=>{
-      if(laterRegistration&&i<before.shops.length||multiTrade&&s.id!==command.shopId)return s;
+      if(laterRegistration&&i<before.shops.length||multiTrade&&s.id!==command.shopId&&same(s,before.shops[i]))return s;
       let next={...s};
       if(command.kind==='open-shop'){
         // Local single account has no original login/password/IP/session.

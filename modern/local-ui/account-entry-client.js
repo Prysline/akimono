@@ -319,6 +319,7 @@ const success=(path,v,payload)=>{
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
+ if(path==='dwarf/command')return dwarfReceipt(v,payload);
  if(path==='army/personnel')return armyReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
@@ -525,6 +526,20 @@ function armyView(v){
     !choices(v.hireOptions,v.canHire,v.hireMaximum)||!choices(v.fireOptions,v.canFire,v.fireMaximum))return null;
  return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
 }
+// Parcels between the shops of one street: the owner's own rows and choices.
+function dwarfView(v){
+ if(!exact(v,'code,incoming,items,ok,outgoing,recipients,remaining,revision,shopId,taxRate')||v.ok!==true||v.code!=='DWARF_PARCELS'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||
+    !integer(v.taxRate)||v.taxRate>40||![v.incoming,v.outgoing,v.recipients,v.items].every(Array.isArray)||v.remaining!==Math.max(0,5-v.outgoing.length))return null;
+ const row=r=>exact(r,'itemLabel,mode,no,peer,price,reference,remaining')&&integer(r.no)&&r.no>0&&[1,2,3].includes(r.mode)&&(r.peer===null||label(r.peer))&&[r.itemLabel,r.price,r.reference,r.remaining].every(label);
+ const choice=low=>o=>exact(o,'label,value')&&integer(o.value)&&o.value>=low&&label(o.label);
+ if(![...v.incoming,...v.outgoing].every(row)||!v.recipients.every(choice(100))||v.recipients.some(o=>o.value===v.shopId)||!v.items.every(o=>choice(1)(o)&&itemId(o.value)))return null;
+ return {kind:'ok',...structuredClone(v)};
+}
+function dwarfReceipt(v,payload){
+ const d=v.details,c=payload.command;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'count,parcel,shopId,tax')&&
+  integer(d.shopId)&&d.shopId>=100&&integer(d.tax)&&d.parcel===c.kind&&d.count===(c.kind==='new'?1:c.numbers.length)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function armyReceipt(v,payload){
  const d=v.details,c=payload.command;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'cost,count,personnel,shopId,soldiers')&&
@@ -598,6 +613,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?lordView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   dwarf:async()=>{
+    try{const response=await fetcher('/api/account/dwarf',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?dwarfView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   submitDwarf:({expectedRevision,command})=>request('dwarf/command',{expectedRevision,command:structuredClone(command)}),
    changeArmy:({expectedRevision,command})=>request('army/personnel',{expectedRevision,command:{...command}}),
    army:async()=>{
     try{const response=await fetcher('/api/account/army',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});

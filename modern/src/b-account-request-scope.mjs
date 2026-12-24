@@ -15,11 +15,9 @@ const text=x=>typeof x==='string',nonempty=x=>text(x)&&x.length>0;
 const exact=(x,keys)=>plain(x)&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(x,k);return d?.enumerable&&Object.hasOwn(d,'value')});
 const fail=m=>{throw new RangeError('Scoped account request: '+m)};
 const deny=()=>({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
-export function reviewScopedAccountRequest(sources){
- const effect=reviewRequestBoard(sources),view=reviewRequestBoardViews(sources);
- for(const [k,sha] of Object.entries({compiler:'1da8cce1e76ad6159325a37faec68efaa82c7f69',write:'203f33b37511e838800a45b84183af98fcf46e4c'})){
-  const s=sources[k];if(!text(s)||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
- }
+/** Names, units, prices and flags of the 79 goods, as the original pages list them. */
+export function compileOriginalItemNames({itemDsl,rebelDsl}){
+ const sources={itemDsl,rebelDsl};
  const main=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi'),rebel=parseDsl(sources.rebelDsl,'custom/inc-rebel-data.cgi');
  const field=(b,k)=>{const a=b?.fields[k]??[];if(a.length>1)fail('ambiguous ITEM '+k);return a[0]?.value;};
  const scale=field(main.blocks.find(b=>b.kind==='DEFINE'),'scale');
@@ -32,6 +30,14 @@ export function reviewScopedAccountRequest(sources){
   return Object.freeze({id:n,name,scale:unit,sort,price:Number(raw),flag:flagMap.filter(([k])=>flags.includes(k)).map(([,v])=>v).join('')});
  });
  if(new Set(items.map(i=>i.id)).size!==79)fail('source ITEM identities');
+ return items;
+}
+export function reviewScopedAccountRequest(sources){
+ const effect=reviewRequestBoard(sources),view=reviewRequestBoardViews(sources);
+ for(const [k,sha] of Object.entries({compiler:'1da8cce1e76ad6159325a37faec68efaa82c7f69',write:'203f33b37511e838800a45b84183af98fcf46e4c'})){
+  const s=sources[k];if(!text(s)||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
+ }
+ const items=compileOriginalItemNames(sources);
  const token=Object.freeze({committable:false});reviews.set(token,{effect,view,items:Object.freeze(items),terms:Object.freeze(['\\','','円'])});return token;
 }
 function context({review,world,actor=null,guest=false,generation,observedAtSeconds,requestFile,playHeader}){

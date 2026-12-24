@@ -6,12 +6,15 @@ import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isOwnerProfileCommand,projectOwn
 import {OWNER_PALACE_KIND,OWNER_PALACE_SOURCE,isOwnerPalaceCommand,projectOwnerPalaceLogRows,projectOwnerPalaceTown} from './original-r4-owner-palace.mjs';
 import {OWNER_REQUEST_KIND,OWNER_REQUEST_SOURCE,isOwnerRequestCommand,projectOwnerRequestFiles} from './original-r4-owner-requests.mjs';
 import {OWNER_ARMY_KIND,OWNER_ARMY_SOURCE,isOwnerArmyCommand,projectOwnerArmyLogRows,projectOwnerArmyFiles} from './original-r4-owner-army.mjs';
+import {OWNER_DWARF_KIND,OWNER_DWARF_SOURCE,isOwnerDwarfCommand,projectOwnerDwarfFiles,keepsOwnerDwarfPeer} from './original-r4-owner-dwarf.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
  // req-s.cgi writes no announcement and never calls RenewLog.
  [OWNER_REQUEST_KIND,{source:OWNER_REQUEST_SOURCE,accepts:isOwnerRequestCommand,logRows:()=>[],files:projectOwnerRequestFiles,renewsLog:false}],
  [OWNER_ARMY_KIND,{source:OWNER_ARMY_SOURCE,accepts:isOwnerArmyCommand,logRows:projectOwnerArmyLogRows,files:projectOwnerArmyFiles}],
+ // inc-dwarf-edit.cgi: no announcement either. A paid parcel credits its sender.
+ [OWNER_DWARF_KIND,{source:OWNER_DWARF_SOURCE,accepts:isOwnerDwarfCommand,logRows:()=>[],files:projectOwnerDwarfFiles,keepsPeer:keepsOwnerDwarfPeer,renewsLog:false}],
 ]);
 export const isOwnerActionKind=kind=>actions.has(kind);
 export const ownerActionRenewsLog=kind=>actions.has(kind)&&actions.get(kind).renewsLog!==false;
@@ -25,3 +28,6 @@ export const projectOwnerActionLogRows=input=>actions.get(input.command.kind).lo
 export const projectOwnerActionTown=({command,town,...rest})=>actions.get(command.kind).town?.({...rest,town})??town;
 /** Street files beside play.cgi after the command, or null when untouched. */
 export const projectOwnerActionFiles=({command,...rest})=>actions.get(command.kind).files?.(rest)??null;
+/** Another shop stays as it was, except where the original changes it too. */
+export const ownerActionKeepsPeer=({command,before,after})=>JSON.stringify(before)===JSON.stringify(after)||
+ actions.get(command?.kind)?.keepsPeer?.({command,before,after})===true;

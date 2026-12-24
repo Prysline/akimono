@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
+import {validateDwarfFileBytes} from './original-r4-owner-dwarf.mjs';
 import {parseArmyFile} from './original-r4-army-files.mjs';
 import {parseAccountRequestCommand,materializeAccountRequestEffect} from './b-account-request-effect.mjs';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
@@ -24,18 +25,19 @@ export function isReviewedRequestPublicationCommand(c,completion=false){
 // Canonical local file coverage: bride still absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
 // 'board' is the complete owner board: goods may be offered as well as cash,
-// and the street may keep an army file (soldiers only, never a rebellion).
+// and the street may keep soldiers (never a rebellion) and parcels.
 function validArmy(f){
- if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))return false;
+ if(Buffer.byteLength(f.bytes)>8192)return false;
  const {armyById}=parseArmyFile(f.bytes,[]);
  return f.bytes.split('\n')[1]===''&&Object.entries(armyById).every(([id,n])=>Number(id)>=100&&n>0);
 }
+const optionalFiles={'army.cgi':validArmy,'dwarf.cgi':f=>validateDwarfFileBytes(f.bytes)};
 /** The clock of the latest write, for the layers that compare it. */
 export const latestStreetLocalFileTime=files=>Math.max(0,...Object.values(files).map(f=>f.mtime??0));
 export function validateStreetLocalFileState(files,completion=false){
- const army=completion==='board'&&files!==null&&typeof files==='object'&&Object.hasOwn(files,'army.cgi');
- if(army&&!validArmy(files['army.cgi']))fail();
- if(!exact(files,['bride.cgi','request.cgi',...(army?['army.cgi']:[])])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
+ const extra=completion==='board'&&files!==null&&typeof files==='object'?Object.keys(optionalFiles).filter(n=>Object.hasOwn(files,n)):[];
+ if(extra.some(n=>{const f=files[n];return !exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||!nat(f.mtime)||!optionalFiles[n](f)}))fail();
+ if(!exact(files,['bride.cgi','request.cgi',...extra])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
  const f=files['request.cgi'];
  if(exact(f,['status'])&&f.status==='absent')return files;
  if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))fail();
