@@ -36,7 +36,8 @@ test('F85 guest selectors, canonical query, no purchase or hidden palace task',a
  const granted={...palace,point:20000,audience:'granted',canMeet:true,dignity:0,mission:{index:0,message:'source',item:{itemId:79,name:'禮物卷',scale:'張',type:10},count:1,owned:0},sourceSubmitVisible:true};
  assert.equal((await view(granted)).mission.count,1);
  assert.deepEqual(await view({...palace,mission:granted.mission}),{kind:'unknown'});
- assert.deepEqual(await view({...granted,submissionAvailable:true}),{kind:'unknown'});
+ assert.equal((await view({...granted,submissionAvailable:true})).submissionAvailable,true);
+ assert.deepEqual(await view({...palace,submissionAvailable:true}),{kind:'unknown'});
 });
 
 test('several shops: peers, ranks and pages are accepted only when consistent',async()=>{

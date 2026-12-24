@@ -33,6 +33,12 @@ function profileReceipt(v,payload){
   exact(d,'mode,moneySpent,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.mode===payload.mode&&d.moneySpent===(d.mode==='shopname'||d.mode==='owname'?50000:0)?
   {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+function palaceReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&
+  exact(d,'consumedCount,dignity,itemId,shopId')&&integer(d.shopId)&&d.shopId>=100&&itemId(d.itemId)&&integer(d.consumedCount)&&d.consumedCount>0&&integer(d.dignity)&&d.dignity>0?
+  {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 const profileView=p=>exact(p,'comment,commentLength,renameCost')&&typeof p.comment==='string'&&p.commentLength===36&&p.renameCost===50000?{...p}:null;
 const itemId=n=>integer(n)&&n>=1&&n<=79;
 const label=v=>typeof v==='string';
@@ -284,6 +290,7 @@ const success=(path,v,payload)=>{
  if(['buy','gift','use'].includes(path))return commerceReceipt(path,v,payload);
  if(path==='sweep')return sweepReceipt(v);
  if(path==='profile')return profileReceipt(v,payload);
+ if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
@@ -462,12 +469,12 @@ function lordView(v,guest){
  return {kind:'ok',revision:v.revision,guest,leader:{...l},fiscal:{...f,taxBar:{...f.taxBar},develop:{...f.develop},safety:{...f.safety},freeShops:[...f.freeShops],doubleShops:[...f.doubleShops]},military:{...m,guard:{...g}}};
 }
 function palaceView(v){
- if(!exact(v,'audience,canComplete,canMeet,code,dignity,mission,ok,ownerName,point,requiredPoint,revision,scope,shopName,sourceSubmitVisible,submissionAvailable')||v.ok!==true||v.code!=='PALACE_VIEW'||v.scope!=='stable-independent-desktop'||!integer(v.revision)||!label(v.ownerName)||!label(v.shopName)||!Number.isSafeInteger(v.point)||v.requiredPoint!==20000||v.canMeet!==(v.point>=v.requiredPoint)||v.audience!==(v.canMeet?'granted':'denied')||v.sourceSubmitVisible!==v.canMeet||v.submissionAvailable!==false)return null;
+ if(!exact(v,'audience,canComplete,canMeet,code,dignity,mission,ok,ownerName,point,requiredPoint,revision,scope,shopName,sourceSubmitVisible,submissionAvailable')||v.ok!==true||v.code!=='PALACE_VIEW'||v.scope!=='stable-independent-desktop'||!integer(v.revision)||!label(v.ownerName)||!label(v.shopName)||!Number.isSafeInteger(v.point)||v.requiredPoint!==20000||v.canMeet!==(v.point>=v.requiredPoint)||v.audience!==(v.canMeet?'granted':'denied')||v.sourceSubmitVisible!==v.canMeet||typeof v.submissionAvailable!=='boolean'||v.submissionAvailable&&!v.canMeet)return null;
  const m=v.mission;
  if(v.canMeet){
   if(!integer(v.dignity)||!exact(m,'count,index,item,message,owned')||!integer(m.index)||!label(m.message)||!integer(m.count)||m.count===0||!integer(m.owned)||!exact(m.item,'itemId,name,scale,type')||!itemId(m.item.itemId)||!label(m.item.name)||!label(m.item.scale)||!integer(m.item.type)||m.item.type<1||m.item.type>10||v.canComplete!==(m.owned>=m.count))return null;
  }else if(m!==null||v.dignity!==null||v.canComplete!==false)return null;
- return {kind:'ok',revision:v.revision,ownerName:v.ownerName,shopName:v.shopName,canMeet:v.canMeet,dignity:v.dignity,mission:m===null?null:{...m,item:{...m.item}}};
+ return {kind:'ok',revision:v.revision,ownerName:v.ownerName,shopName:v.shopName,canMeet:v.canMeet,canComplete:v.canComplete,submissionAvailable:v.submissionAvailable,dignity:v.dignity,mission:m===null?null:{...m,item:{...m.item}}};
 }
 // F120: only the reviewed stable independent absent-army wire; no submit authority.
 function armyView(v){
@@ -585,6 +592,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    showcase:({expectedRevision,shelf,itemId,per,priceOverride})=>request('showcase',{expectedRevision,shelf,itemId,per,priceOverride}),
    sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),
    profile:({expectedRevision,mode,value})=>request('profile',{expectedRevision,mode,value}),
+   completePalace:({expectedRevision})=>request('palace/mission',{expectedRevision}),
    logout:()=>request('logout',{})
  });
 }

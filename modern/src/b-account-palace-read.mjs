@@ -3,7 +3,7 @@
 import {reviewOriginalPalaceRules,describeOriginalPalaceForActor} from './original-r4-palace-mission.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
-import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
+import {selectOriginalOwnerReadShop,sameCommittedShops} from './original-r4-owner-read-scope.mjs';
 import {describeAccountStreetItem} from './b-account-street-lists.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account palace: trusted committed play wire required');};
@@ -29,7 +29,7 @@ export function projectAccountPalace({review,streetReview,world,actor}){
  // Decode DTtown with the same source codec; do not invent townData or evt.
  const decoded=parsePeriodPlay({reviewed:world.shops.length>1?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
  if(decoded.lasttime!==world.nowSeconds||decoded.shops.length!==world.shops.length||
-    decoded.shops.some((x,i)=>x.id!==world.shops[i].id||x.name!==world.shops[i].name))fail();
+    !sameCommittedShops(decoded.shops,world.shops))fail();
  const status=describeOriginalPalaceForActor({reviewed:r.palace,townReview:r.townReview,
    town:decoded.town,shops:world.shops,actorId:actor.shopId});
  // Original palace.cgi refuses the audience before displaying the task.

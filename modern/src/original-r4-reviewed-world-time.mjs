@@ -1,7 +1,7 @@
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isReviewedMultiOwnerProfileCommand} from './original-r4-owner-profile.mjs';
+import {isReviewedMultiOwnerActionCommand} from './original-r4-owner-actions.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
 import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand,reviewRequestPublication,projectReviewedRequestPublication} from './r4-reviewed-request-publication.mjs';
@@ -82,7 +82,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     compiledCatalog:street.reviewedEventCatalog,reviewedSeven:seven,turnSource:sources.turnSource,readSource:sources.readSource,
     reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,
     reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},options);
-  const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedOwnerProfile===true?['edit-owner-profile']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true||street.reviewedStableCareerChange===true)?['use-item']:[])]:ordinaryKinds;
+  const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedOwnerActions??[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true||street.reviewedStableCareerChange===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
     enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,enableReviewedRequestCompletion:requestCompletion,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
   const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedActualCloseShop:closable,includeReviewedSaleTax:true},options):null;
@@ -103,7 +103,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const multiDiscard=stableAccount&&disk!==null&&street.reviewedDiscard===true;
   const multiBuy=stableAccount&&disk!==null&&street.marketBuy?.reviewedMultiMarketBuy===true;
   const multiSweep=stableAccount&&disk!==null&&street.reviewedSweep===true;
-  const multiProfile=stableAccount&&disk!==null&&street.reviewedOwnerProfile===true;
+  const multiOwnerActions=stableAccount&&disk!==null&&Boolean(street.reviewedOwnerActions?.length);
   const multiShowcase=stableAccount&&disk!==null&&street.reviewedStableShowcase===true;
   const multiGift=stableAccount&&disk!==null&&street.reviewedStableGiftUse===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
@@ -115,7 +115,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     (multiDiscard&&isReviewedMultiDiscardCommand(command))||
     (multiBuy&&isReviewedMultiMarketBuyCommand(command))||
     (multiSweep&&isReviewedMultiSweepCommand(command))||
-    (multiProfile&&isReviewedMultiOwnerProfileCommand(command))||
+    (multiOwnerActions&&isReviewedMultiOwnerActionCommand(command,street))||
     (multiShowcase&&isReviewedMultiShowcaseCommand(command))||
     (multiGift&&isReviewedMultiGiftCommand(command,street));
   function requireReviewedMultiCommand(world,command){
@@ -266,7 +266,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(multiDiscard?{reviewedMultiDiscard:true}:{}),
     ...(multiBuy?{reviewedMultiMarketBuy:true}:{}),
     ...(multiSweep?{reviewedMultiSweep:true}:{}),
-    ...(multiProfile?{reviewedMultiOwnerProfile:true}:{}),
+    ...(multiOwnerActions?{reviewedMultiOwnerActions:true}:{}),
     ...(multiShowcase?{reviewedMultiShowcase:true}:{}),
     ...(multiGift?{reviewedMultiGift:true}:{}),
     reviewedNormalTime:true,

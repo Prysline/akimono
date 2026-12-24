@@ -1,7 +1,7 @@
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {OWNER_PROFILE_KIND,isOwnerProfileCommand} from './original-r4-owner-profile.mjs';
+import {isOwnerActionKind,isOwnerActionCommand} from './original-r4-owner-actions.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
@@ -33,7 +33,7 @@ export function isReviewedOrdinaryCommand(c,street){
     if(c.kind==='sweep-shop')return street.reviewedSweep===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c):
        exact(c,'kind,expectedRevision,shopId,requestedHours')&&int(c.requestedHours,1));
-    if(c.kind===OWNER_PROFILE_KIND)return isOwnerProfileCommand(c)&&(Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiOwnerProfile===true:street.reviewedOwnerProfile===true);
+    if(isOwnerActionKind(c.kind))return isOwnerActionCommand(c,street)&&(!Object.hasOwn(c,'observedAtSeconds')||street.reviewedMultiOwnerActions===true);
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c):
        exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1));

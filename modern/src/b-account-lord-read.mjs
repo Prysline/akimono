@@ -3,7 +3,7 @@
 import {reviewLordViews,projectLordPublicView} from './original-r4-lord-views.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
-import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
+import {selectOriginalOwnerReadShop,sameCommittedShops} from './original-r4-owner-read-scope.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account lord: trusted committed play wire required');};
 export function reviewAccountLord(sources){
@@ -27,7 +27,7 @@ export function projectAccountLord({review,world,actor=null,guest=false}){
     Object.hasOwn(disk.live,'army.cgi'))return unsupported();
  const decoded=parsePeriodPlay({reviewed:world.shops.length>1?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
  if(decoded.lasttime!==world.nowSeconds||decoded.people!==world.period.dtPeople||
-    decoded.shops.length!==world.shops.length||decoded.shops.some((x,i)=>x.id!==world.shops[i].id||x.name!==world.shops[i].name)||
+    decoded.shops.length!==world.shops.length||!sameCommittedShops(decoded.shops,world.shops)||
     Object.keys(decoded.state).some(k=>decoded.state[k]!==world.period.town[k]))fail();
  // The independent D disk validator explicitly excludes army.cgi; original
  // ReadArmy clears ARMY/RIOT before trying to open that absent file. The

@@ -1,6 +1,7 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isReviewedMultiOwnerProfileCommand,projectOwnerProfileLogRows} from './original-r4-owner-profile.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown} from './original-r4-owner-actions.mjs';
+import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Reviewed independent local world file projection.
  * B43 publishes a complete immutable file generation, not four live renames.
@@ -121,7 +122,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   }
   // Clocked multi-showcase follows frozen sc-s.cgi RenewLog before DataWrite.
   // Keep the prior single-owner disk projection for historical replay.
-  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind===OWNER_PROFILE_KIND||commandKind==='market-buy'||commandKind==='multi-edit-showcase';
+  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||isOwnerActionKind(commandKind)||commandKind==='market-buy'||commandKind==='multi-edit-showcase';
   if(renewBeforeWrite&&rotates)rotateLiveLogs();
   // Source DataFilesBackup reads live paths (not staged log0/play).
   // In registration+rotation, log0 has been moved, so source writes an
@@ -167,17 +168,20 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     fail('frozen new-shop announcement source');
   const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
   const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
-  const initialHeader={nextid:100,blockip:''};
+  const initialHeader={nextid:100,blockip:'',town:{}};
   function sourceHeader(world){
     const p=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
     if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
-    return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip};
+    // DTtown has no other home than this wire. The palace task is its only
+    // reviewed key on an independent street.
+    if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^[0-5]$/.test(v)))fail('unreviewed shared town data');
+    return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip,town:p.town};
   }
   function wire(world,header=null){
     if(!world.market||world.period.eventState===null)fail('known source market and events required');
     const h=stableAccount?(header??sourceHeader(world)):initialHeader;
     return serializePeriodPlay({...worldCodec(world),world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:0,
-      state:world.period.town,town:{},events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
+      state:world.period.town,town:h.town,events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
   }
   const entry=(bytes,mtime)=>({bytes,mtime});
   const capture=live=>Object.fromEntries(backups.map(n=>[n,live[n]]));
@@ -215,9 +219,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
     const multiShowcase=before.shops.length>1&&stableAccount&&street.reviewedStableShowcase===true&&isReviewedMultiShowcaseCommand(command);
     const multiGift=before.shops.length>1&&stableAccount&&isReviewedMultiGiftCommand(command,street);
-    const profile=stableAccount&&street.reviewedOwnerProfile===true&&command.kind===OWNER_PROFILE_KIND;
-    const multiProfile=before.shops.length>1&&profile&&isReviewedMultiOwnerProfileCommand(command);
-    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift||multiProfile;
+    const ownerAction=stableAccount&&isOwnerActionCommand(command,street);
+    const multiOwnerAction=before.shops.length>1&&ownerAction&&isReviewedMultiOwnerActionCommand(command,street);
+    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift||multiOwnerAction;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
        !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade&&!(stableAccount&&streetTurn===true)))fail('multi-shop ordinary disk command not reviewed');
@@ -257,8 +261,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
          row.id!==command.shopId&&!same(row,applied.shops[i]))||
        applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
       fail('multi-shop ordinary command must preserve other source state');
-    if(command.kind===OWNER_PROFILE_KIND&&(!profile||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
-       applied.receipt?.source!==OWNER_PROFILE_SOURCE||applied.receipt.shopId!==command.shopId))fail('source owner setting');
+    if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
+       applied.receipt?.source!==ownerActionSource(command.kind)||applied.receipt.shopId!==command.shopId))fail('source owner action');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
     if(multiShowcase&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='edit-showcase'||
@@ -281,6 +285,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const after={...before,shops,market:applied.market??before.market,nowSeconds:now,period,revision:before.revision+1};
     const old=before.period.disk;
     let header=stableAccount&&old?sourceHeader(before):initialHeader;
+    const sourceTown=header.town;
+    if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt})};
     const registeredShop=registration?shops.at(-1):null;
     if(registration){
       if(!stableAccount||!old||shops.length!==before.shops.length+1||header.lasttime!==before.nowSeconds||
@@ -292,6 +298,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
          registeredShop.time!==observedAtSeconds-43200||applied.receipt?.action!=='register-owner'||
          applied.receipt.shopId!==command.shopId))fail('source registration successor identity or clock');
       header=projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'register',registrationIp:command.sourceIpToken}).canonicalReloadHeader;
+      header={...header,town:sourceTown};
       if(header.lasttime!==now)fail('source registration header clock');
     }
     const play=wire(after,header);
@@ -306,7 +313,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
          (!multiDiscard&&(applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id))||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
       newRows.unshift([observedAtSeconds,0,applied.receipt.shopId,applied.receipt.originalMessage].join('\t')+'\n');
     }
-    if(profile)newRows.unshift(...projectOwnerProfileLogRows({before:before.shops.find(s=>s.id===command.shopId),after:shops.find(s=>s.id===command.shopId),command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
+    if(ownerAction)newRows.unshift(...projectOwnerActionLogRows({before:before.shops.find(s=>s.id===command.shopId),after:shops.find(s=>s.id===command.shopId),command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
     if(multiShowcase&&!sourceShowcase)fail('multi-owner source showcase log required');
@@ -346,7 +353,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(!safe(crossings))fail('source settlement count');
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
     }
-    if(profile&&command.mode==='restart'&&Object.hasOwn(d,'subdata')){
+    if(ownerAction&&command.kind===OWNER_PROFILE_KIND&&command.mode==='restart'&&Object.hasOwn(d,'subdata')){
       // user.cgi::restart unlinks every "<id>-*.cgi" of the restarted shop.
       const kept=Object.entries(d.subdata).filter(([n])=>!n.startsWith(command.shopId+'-'));
       if(kept.length)d.subdata=Object.fromEntries(kept);else delete d.subdata;

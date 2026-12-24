@@ -17,3 +17,7 @@ export function originalOwnerReadNow({world,shop,observedAtSeconds=null}){
    throw new RangeError('R4 owner view: trusted request clock required');
  return now;
 }
+/** DataWrite sorts the shops by score, so right after a registration the
+ * committed rows may stand in another order than the world's. */
+export const sameCommittedShops=(rows,shops,keys=['id','name'])=>rows.length===shops.length&&
+ rows.every(row=>{const shop=shops.find(s=>s.id===row.id);return shop!==undefined&&keys.every(k=>row[k]===shop[k])});

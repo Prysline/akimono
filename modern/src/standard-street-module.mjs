@@ -5,6 +5,7 @@ import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resi
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {OWNER_PALACE_KIND,reviewOriginalOwnerPalace,refuseOwnerPalace,projectOwnerPalace} from './original-r4-owner-palace.mjs';
 import {OWNER_PROFILE_KIND,reviewOriginalOwnerProfile,planOwnerProfile,projectOwnerProfile} from './original-r4-owner-profile.mjs';
 import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
@@ -203,7 +204,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
-  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,originalUserSource=null,originalErrorSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
   enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,enableReviewedStableCareerChange=false,
@@ -232,6 +233,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   if(typeof enableReviewedAccountRegistration!=='boolean'||enableReviewedAccountRegistration&&(!enableReviewedOwnerLogin||!enableReviewedAccountPasswordChange||!enableReviewedCrossPeriod))bad('registration requires stable account lifecycle review');
   const registrationReview=enableReviewedAccountRegistration?reviewOriginalRegistrationCommand({...r4Sources,membershipSource:originalMembershipSource,loginSource:originalLoginSource,ipSource:originalIpSource,nameSource:originalNameSource}):null;
   if(typeof enableReviewedOwnerProfile!=='boolean'||enableReviewedOwnerProfile&&!registrationReview)bad('owner settings require reviewed account registration');
+  if(ownerPalaceSources!==null&&!registrationReview)bad('palace missions require reviewed account registration');
+  const ownerPalaceReview=ownerPalaceSources===null?null:reviewOriginalOwnerPalace({...ownerPalaceSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
+    customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
   const profileReview=enableReviewedOwnerProfile?reviewOriginalOwnerProfile({...ownerProfileSources,submitSource:originalMembershipSource,nameSource:originalNameSource,configSource:originalConfigSource,
     readSource:originalDataReadSource,writeSource:originalDataWriteSource,logSource:originalLogSource,loginSource:originalLoginSource,newSource:originalNewSource,
     itemDsl,compilerSource:originalCompilerSource,userSource:originalUserSource,detailSource:originalDetailSource}):null;
@@ -776,6 +780,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       ...(registrationReview?['register-owner']:[]),
       ...(sweepReview?['sweep-shop']:[]),
       ...(profileReview?[OWNER_PROFILE_KIND]:[]),
+      ...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),
       ...(passwordChangeReview?['change-owner-password']:[]),
       ...(loginReview?['owner-login']:[]),
       ...(reviewedBootstrap?['initialize-source-market']:[]),
@@ -824,6 +829,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
+    ...(profileReview||ownerPalaceReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[])])}:{}),
+    ...(ownerPalaceReview?{refuseOwnerPalace:input=>refuseOwnerPalace({...input,reviewed:ownerPalaceReview})}:{}),
     ...(profileReview?{reviewedOwnerProfile:true,ownerProfileRules:profileReview,planOwnerProfile:input=>planOwnerProfile({...input,reviewed:profileReview})}:{}),
     ...(sweepReview?{reviewedSweep:true,describeSweep:(world,{ownerId=null,observedAtSeconds=null}={})=>describeOriginalSweep({reviewed:sweepReview,world,ownerId,observedAtSeconds})}:{}),
     ...(reviewedDiscard?{reviewedDiscard:true,listDiscardOffers:(world,{ownerId=null}={})=>listOriginalDiscardOffers({reviewed:reviewedDiscard,world,ownerId})}:{}),
@@ -1206,6 +1213,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           },
         };
       }
+      if(command.kind===OWNER_PALACE_KIND&&ownerPalaceReview)return projectOwnerPalace({reviewed:ownerPalaceReview,world,command});
       if(command.kind===OWNER_PROFILE_KIND&&profileReview)return projectOwnerProfile({reviewed:profileReview,world,command});
       if(command.kind==='sweep-shop'&&sweepReview){
         ownKeysExact(command,['shopId','requestedHours'],['observedAtSeconds']);

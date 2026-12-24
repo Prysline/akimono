@@ -5,7 +5,7 @@ import {reviewR4ArmyView,describeR4StableAccountArmyView,describeR4AccountArmyPe
 import {reviewArmyFiles} from './original-r4-army-files.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
-import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
+import {selectOriginalOwnerReadShop,originalOwnerReadNow,sameCommittedShops} from './original-r4-owner-read-scope.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account army: trusted committed play wire required');};
 export function reviewAccountArmy(sources){
@@ -36,7 +36,7 @@ export function projectAccountArmy({review,world,actor,observedAtSeconds}){
  const decoded=parsePeriodPlay({reviewed:multi?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
  if(decoded.lasttime!==world.nowSeconds||decoded.people!==world.period.dtPeople||
     decoded.shops.length!==world.shops.length||Object.keys(decoded.state).some(k=>decoded.state[k]!==world.period.town[k])||
-    decoded.shops.some((row,i)=>['id','name','shopname','status','guild','dignity','money','time','foundation'].some(k=>row[k]!==world.shops[i][k])))fail();
+    !sameCommittedShops(decoded.shops,world.shops,['id','name','shopname','status','guild','dignity','money','time','foundation']))fail();
  if(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
     decoded.events.rebel||decoded.taxRate!==0)return unsupported();
  if(multi){
