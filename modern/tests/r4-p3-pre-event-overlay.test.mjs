@@ -1050,7 +1050,7 @@ test('D118 native full crossing debt, EVENT order, signed play wire and next sou
  // Reuse actual original settlement output, not a newly chosen debt value.
  // The separate Perl two-shop writer/reader receives it only as a controlled
  // wire fixture. This is not a multi-owner Turn or production CAS proof.
- await t.test('D132 signed stable-multi wire matches native SortDT, DataWrite and two reloads',()=>{
+ await t.test('D132 signed stable-multi wire matches native SortDT, DataWrite and two reloads',async()=>{
    const nativeDebt=perl.shops[0].money;
    assert.ok(Number.isSafeInteger(nativeDebt)&&nativeDebt<0);
    const sources={writeSource:source.originalDataWriteSource,incFuncSource:source.originalDataReadSource,
@@ -1066,6 +1066,14 @@ test('D118 native full crossing debt, EVENT order, signed play wire and next sou
      cwd:perlDir,encoding:'utf8',maxBuffer:8*1024*1024,input:JSON.stringify({sourceDebtCash:nativeDebt})
    }));
    assert.equal(observation.cases.length,2);
+   const {reviewStableRegistrationPlay,projectStableRegistrationPlay}=await import('../src/original-r4-stable-registration-play.mjs');
+   const registrationSources={read:source.originalDataReadSource,write:source.originalDataWriteSource,
+     register:await readFile(path.join(perlDir,'new.cgi'),'utf8'),
+     membership:await readFile(path.join(perlDir,'pinned-membership-user.cgi'),'utf8'),
+     compiler:source.originalCompilerSource,detail:source.originalDetailSource,dsl:source.itemDsl,rebel:source.rebelDsl,
+     config:source.originalConfigSource,custom:await readFile(path.join(perlDir,'pinned-custom.cgi'),'utf8')};
+   const signedRegistration=reviewStableRegistrationPlay(registrationSources,{signedCash:true});
+   const unsignedRegistration=reviewStableRegistrationPlay(registrationSources);
    for(const [i,c] of observation.cases.entries()){
      assert.equal(c.staged,c.live);
      assert.equal(c.commitMarkerGone,true);
@@ -1084,6 +1092,24 @@ test('D118 native full crossing debt, EVENT order, signed play wire and next sou
      assert.equal(loaded.nextid,102);
      assert.equal(loaded.events.happy,2000000);
      assert.equal(write(loaded),c.live);
+     // D139: reuse the actual signed native wire, not a hand-edited cash
+     // field, for an isolated later registration projection.
+     const registerArgs={reviewed:signedRegistration,beforeBytes:c.live,
+       observedAtSeconds:1000000+61,identity:{name:'newowner',shopname:'new shop',icon:3,sourceIp:'192.0.2.42'}};
+     const registration=projectStableRegistrationPlay(registerArgs);
+     const registered=read(registration.afterBytes);
+     assert.equal(registration.committable,false);assert.equal(registration.worldStateWritten,false);
+     assert.equal(registration.allocatedId,102);
+     assert.equal(registered.lasttime,loaded.lasttime);
+     assert.equal(registered.nextid,103);
+     for(const oldShop of loaded.shops)assert.deepEqual(registered.shops.find(s=>s.id===oldShop.id),oldShop);
+     const newShop=registered.shops.find(s=>s.id===102);
+     assert.equal(newShop.foundation,registerArgs.observedAtSeconds);
+     assert.equal(newShop.lastlogin,registerArgs.observedAtSeconds);
+     assert.equal(newShop.time,registerArgs.observedAtSeconds-43200);
+     assert.equal(registered.shops.find(s=>s.id===100).money,nativeDebt);
+     assert.equal(write(registered),registration.afterBytes);
+     assert.throws(()=>projectStableRegistrationPlay({...registerArgs,reviewed:unsignedRegistration}),/money/);
      assert.deepEqual(c.input,original);
      assert.throws(()=>serializePeriodPlay({reviewed:strict,townReview:diskReviews.town,world:multiWorld}),/money/);
      assert.throws(()=>parsePeriodPlay({reviewed:strict,townReview:diskReviews.town,bytes:c.live}),/money/);

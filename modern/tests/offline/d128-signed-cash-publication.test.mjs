@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {createStandardStreetModule} from '../../src/standard-street-module.mjs';
 import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand,encodeMemorySnapshot,applyGameCommand} from '../../src/game-core-contract.mjs';
 import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../../src/original-period-world-seed.mjs';
-import {beginReviewedWorldHistory,appendReviewedWorldHistory,verifyReviewedWorldHistory} from '../../src/reviewed-world-time-history.mjs';
-import {createReviewedHistoryCheckpointStore} from '../../src/reviewed-history-checkpoint-store.mjs';
+import {beginReviewedWorldHistory,appendReviewedWorldHistory,verifyReviewedWorldHistory,MAX_REVIEWED_HISTORY_COMMANDS,reviewedHistoryLineageCompatible} from '../../src/reviewed-world-time-history.mjs';
+import {createReviewedHistoryCheckpointStore,CHECKPOINT_DIRECTORY} from '../../src/reviewed-history-checkpoint-store.mjs';
 import {isReviewedOrdinaryCommand} from '../../src/reviewed-ordinary-command-policy.mjs';
 import {createLocalWorldSaveStore} from '../../src/local-world-save-store.mjs';
 import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../../src/r4-independent-period-disk-store.mjs';
@@ -20,7 +20,7 @@ import {normalizeLocalSourceText} from '../../src/local-source-text.mjs';
 // D128: real reviewed account publisher and signed disk, controlled clock.
 // No fabricated shop cash, inventory, checkpoint, random tape or replay anchor.
 // The fixed test world must succeed as-is; any source boundary failure remains red.
-test('D128 legal purchases, settlement debt, authenticated recovery and subsequent committed Turn', {timeout: 1200000}, async t=>{
+test('D128 legal purchases, settlement debt, authenticated recovery and subsequent committed Turn', {timeout: 2400000}, async t=>{
  const platformMode=false,sourceTimeHttp=true,exactTime=true,stableWork=false,stableDiscard=true,stableHttp=false,stableSweep=false,stableRead=true,stableVariants=true,stableBuy=true,stableGift=true;
  const directory=await mkdtemp(join(tmpdir(),'akimono-register-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const sources=Object.fromEntries(Object.entries(await loadNormalCommerceAuditSources()).map(([k,v])=>[k,normalizeLocalSourceText(v)]));
@@ -164,4 +164,81 @@ test('D128 legal purchases, settlement debt, authenticated recovery and subseque
  assert.equal(next.world.period.settledCount,1);
  verifyReviewedWorldHistory({world:next.world,proof:next.careerProof,generation:next.generation,checkpointStore,...historyPolicy});
  t.diagnostic(JSON.stringify({stage:'next-committed-turn',cash:next.world.shops[0].money,generation:next.generation,revision:next.world.revision}));
+ // D135: exercise the real capacity, not a shortened limit or invented
+ // checkpoint. Fresh authenticated logins are legal ordinary commands:
+ // the session authority checks the KDF and publishes each owner-login CAS.
+ // Keep the existing debt and source clock fixed until the checkpoint rotates.
+ assert.equal(next.careerProof.anchorKind,'fresh');
+ assert.ok(next.world.shops[0].money<0);
+ const fixedCash=next.world.shops[0].money,fixedClock=next.world.nowSeconds;
+ const remaining=MAX_REVIEWED_HISTORY_COMMANDS-next.careerProof.commands.length;
+ assert.ok(remaining>0);
+ async function loginCommitted(){
+   const before=publisher.status();
+   request=await sessions.issue({credentials:{ownerName:'owner',password:'old_pw'}});
+   const after=publisher.status();
+   assert.equal(after.generation,before.generation+1);
+   assert.equal(after.revision,before.revision+1);
+   const world=publisher.read();
+   assert.equal(world.nowSeconds,fixedClock);
+   assert.equal(world.shops[0].money,fixedCash);
+ }
+ for(let i=0;i<remaining;i++)await loginCommitted();
+ const full=openStore().loadCommittedAccountState();
+ assert.equal(full.careerProof.anchorKind,'fresh');
+ assert.equal(full.careerProof.commands.length,MAX_REVIEWED_HISTORY_COMMANDS);
+ assert.equal(full.generation,next.generation+remaining);
+ const fullFile=join(directory,full.generation%2?'world-b.json':'world-a.json');
+ const fullBytes=await readFile(fullFile);
+ checkpointStore.verifyAccountRecord(JSON.parse(fullBytes));
+ verifyReviewedWorldHistory({world:full.world,proof:full.careerProof,generation:full.generation,checkpointStore,...historyPolicy});
+ await loginCommitted();
+ const rotated=openStore().loadCommittedAccountState(),proof=rotated.careerProof;
+ assert.equal(proof.anchorKind,'checkpoint');
+ assert.equal(proof.commands.length,1);
+ assert.equal(proof.commands[0].kind,'owner-login');
+ assert.equal(proof.checkpoint.revision,full.world.revision);
+ assert.equal(proof.checkpoint.generation,full.generation);
+ assert.equal(rotated.generation,full.generation+1);
+ assert.equal(proof.anchor,encodeMemorySnapshot(full.world));
+ assert.deepEqual(checkpointStore.openPrefix(proof,rotated.generation),full.careerProof);
+ assert.equal(checkpointStore.verifyChain(proof,rotated.generation),true);
+ assert.equal(reviewedHistoryLineageCompatible({world:full.world,proof:full.careerProof},{world:rotated.world,proof},checkpointStore),true);
+ const rotatedFile=join(directory,rotated.generation%2?'world-b.json':'world-a.json');
+ const rotatedBytes=await readFile(rotatedFile);
+ assert.deepEqual(await readFile(fullFile),fullBytes);
+ checkpointStore.verifyAccountRecord(JSON.parse(rotatedBytes));
+ verifyReviewedWorldHistory({world:rotated.world,proof,generation:rotated.generation,checkpointStore,...historyPolicy});
+ const prefixFile=join(directory,CHECKPOINT_DIRECTORY,'prefix-'+proof.checkpoint.prefixSha256+'.json');
+ const prefixBytes=await readFile(prefixFile);
+ assert.equal(prefixBytes.toString('utf8'),JSON.stringify(full.careerProof));
+ // Fault injection only, never re-sign either a modified proof or prefix.
+ const badProof=structuredClone(proof);
+ badProof.checkpoint.mac=(badProof.checkpoint.mac[0]==='0'?'1':'0')+badProof.checkpoint.mac.slice(1);
+ assert.throws(()=>checkpointStore.verifyChain(badProof,rotated.generation),/checkpoint authentication failed/);
+ try{
+   await writeFile(prefixFile,Buffer.concat([prefixBytes,Buffer.from(' ')]));
+   assert.throws(()=>checkpointStore.verifyChain(proof,rotated.generation),/retained prefix digest mismatch/);
+   assert.equal(openStore().status().recoveryWarning,true);
+   assert.throws(()=>createAccountWorldPublisher({saveStore:openStore(),...publisherOptions}),/Account recovery required/);
+ }finally{await writeFile(prefixFile,prefixBytes);}
+ assert.deepEqual(await readFile(rotatedFile),rotatedBytes);
+ assert.deepEqual(await readFile(fullFile),fullBytes);
+ assert.deepEqual(await readFile(prefixFile),prefixBytes);
+ publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
+ assert.equal(encodeMemorySnapshot(publisher.read()),encodeMemorySnapshot(rotated.world));
+ assert.equal(publisher.status().generation,rotated.generation);
+ advance(301);
+ const final=openStore().loadCommittedAccountState();
+ assert.equal(final.generation,rotated.generation+1);
+ assert.equal(final.careerProof.anchorKind,'checkpoint');
+ assert.deepEqual(final.careerProof.checkpoint,proof.checkpoint);
+ assert.equal(final.careerProof.commands.length,2);
+ assert.equal(final.world.shops[0].money,fixedCash);
+ assert.equal(encodeMemorySnapshot(final.world),encodeMemorySnapshot(publisher.read()));
+ const finalFile=join(directory,final.generation%2?'world-b.json':'world-a.json');
+ checkpointStore.verifyAccountRecord(JSON.parse(await readFile(finalFile)));
+ verifyReviewedWorldHistory({world:final.world,proof:final.careerProof,generation:final.generation,checkpointStore,...historyPolicy});
+ t.diagnostic(JSON.stringify({stage:'real-capacity-checkpoint',capacity:MAX_REVIEWED_HISTORY_COMMANDS,retained:full.careerProof.commands.length,anchorRevision:proof.checkpoint.revision,rotatedGeneration:rotated.generation,nextGeneration:final.generation,nextRevision:final.world.revision,cash:final.world.shops[0].money,prefixSha256:proof.checkpoint.prefixSha256}));
+
 });

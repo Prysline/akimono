@@ -73,11 +73,44 @@ function describeArmy({reviewed,world,armyBytes,actor}){
   if(!plain(events)||Object.values(events).some(v=>!safe(v)))fail('known event context required');
   if(armyBytes!==null&&(typeof armyBytes!=='string'||Buffer.byteLength(armyBytes)>160000))
     fail('explicit bounded army bytes or absent file required');
-  const army=parseArmyFile(armyBytes??'\n\n',[shop.id]);
+  return quoteArmy({reviewed,shop,events,armyBytes,activeIds:[shop.id],nowSeconds:world.nowSeconds});
+}
+
+// Full street read only. The publisher supplies the exact current committed
+// world, authenticated owner and authoritative observed source clock; this
+// does not establish provenance, open a mutation route or publish a file.
+export function describeR4AccountArmyPersonnelView({reviewed,world,actor,armyFile,observedAtSeconds}={}){
+  if(!reviews.has(reviewed))fail('source review required');
+  if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||
+     !safe(world.nowSeconds)||!safe(world.revision)||!safe(observedAtSeconds)||observedAtSeconds<world.nowSeconds||
+     !Array.isArray(world.shops)||!world.shops.length||
+     world.shops.some(s=>!plain(s)||!safe(s.id)||s.id===0||!safe(s.status))||
+     new Set(world.shops.map(s=>s.id)).size!==world.shops.length)fail('full current street and source clock required');
+  if(!actor||actor.worldId!==world.worldId||actor.streetId!==world.streetId||
+     actor.revision!==world.revision||!safe(actor.shopId)||actor.shopId<100||typeof actor.ownerName!=='string')
+    fail('trusted stable owner context required');
+  const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
+  if(!shop||!safe(shop.dignity)||!safe(shop.dignity*1000)||!safe(shop.time)||!Number.isSafeInteger(shop.money))
+    fail('active shop dignity, money and clock required');
+  const events=world.period?.eventState;
+  if(!plain(events)||Object.values(events).some(v=>!safe(v)))fail('known event context required');
+  const exact=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{
+    const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value');
+  });
+  const present=exact(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&
+    typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime)&&armyFile.mtime<=observedAtSeconds;
+  const absent=exact(armyFile,['status'])&&armyFile.status==='absent';
+  if(!present&&!absent)fail('explicit current army file authority required');
+  const quote=quoteArmy({reviewed,shop,events,armyBytes:present?armyFile.bytes:null,activeIds:active.map(s=>s.id),nowSeconds:observedAtSeconds});
+  return Object.freeze({ok:true,code:'ARMY_FACILITY_VIEW',revision:world.revision,shopId:shop.id,shopName:shop.shopname,
+    armyFilePresent:present,submissionAvailable:false,militaryMutationAvailable:false,...quote});
+}
+function quoteArmy({reviewed,shop,events,armyBytes,activeIds,nowSeconds}){
+  const army=parseArmyFile(armyBytes??'\n\n',activeIds);
   const count=army.armyById[shop.id]??0,maximum=shop.dignity*1000;
   const headroom=maximum-count,rebellion=Boolean(events.rebel),unitPrice=rebellion?1500:1000;
   const affordable=Math.trunc(shop.money/unitPrice);
-  const time=Math.min(world.nowSeconds-shop.time,259200);
+  const time=Math.min(nowSeconds-shop.time,259200);
   const hireReason=headroom<=0?'dignity-capacity':shop.money<unitPrice?'funds':time<2400?'time':null;
   const fireReason=count===0?'no-army':time<600?'time':null;
   return Object.freeze({source:reviewed.source,committable:false,

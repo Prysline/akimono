@@ -31,11 +31,12 @@ import {reviewAccountStreetLists,projectAccountStreetLists} from './b-account-st
 import {reviewAccountPalace,projectAccountPalace} from './b-account-palace-read.mjs';
 import {reviewAccountLord,projectAccountLord} from './b-account-lord-read.mjs';
 import {reviewAccountArmy,projectAccountArmy} from './b-account-army-read.mjs';
+import {reviewAccountSharedHouseRead,projectAccountSharedHouseRead} from './b-account-shared-house-read.mjs';
 import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4-news-view.mjs';
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,armySources=null,newsAwardSources=null,newsRankingSources=null,houseReadSources=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -220,6 +221,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const localFileScopeEnabled=Boolean(platform&&enableReviewedMultiOwnerLifecycle&&
     typeof saveStore.loadCommittedSourceFileState==='function'&&typeof streetModule.readReviewedPlayTaxRate==='function');
   const requestEnabled=localFileScopeEnabled&&streetModule.reviewedRequestPublication===true;
+  // Explicit private read composition only. Legacy signed slots remain UNKNOWN.
+  if(houseReadSources!==null&&(!localFileScopeEnabled||!loginReview||!passwordChange))fail();
+  const houseReview=houseReadSources===null?null:reviewAccountSharedHouseRead(houseReadSources);
   function readCommittedStreetFileScope({worldId,ruleModuleId}={}){
     const before=read();
     if(!localFileScopeEnabled||worldId!==before.worldId||ruleModuleId!==streetModule.id)fail();
@@ -235,6 +239,60 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       playHeader:Object.freeze({...scope,sourceName:'play.cgi',taxRate}),
       bride:Object.freeze({...scope,sourceName:'bride.cgi',file:Object.freeze(localFiles?.['bride.cgi']??{status:'unknown'})}),
       requestFile:Object.freeze({...scope,sourceName:'request.cgi',file:Object.freeze(localFiles?.['request.cgi']??{status:'unknown'})})});
+  }
+  // D211: one signed local generation, source-reviewed B62 DTO, no mutation.
+  // Only the publisher supplies the actor, source-file scope and request clock.
+  function readSharedHouse({request,guest=false,view='church',no=null,place=null,divorce=false}={}){
+    assertAvailable();
+    if(!houseReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const pos=n=>Number.isSafeInteger(n)&&n>0;
+    if(typeof guest!=='boolean'||typeof divorce!=='boolean'||!['church','town','detail','propose','construct'].includes(view)||
+       (view==='detail'?(!pos(no)||place!==null):view==='construct'?(!pos(no)||!pos(place)||place<101||place>110||divorce):(no!==null||place!==null||divorce)))return deny('BAD_REQUEST');
+    const before=read(),beforeGeneration=generation;
+    let actor=null;
+    if(guest){
+      if(!request||request.token!==null||view!=='church')return deny('OWNER_SESSION_DENIED');
+    }else{
+      actor=resolveWisActor(request,before);
+      if(!actor)return deny('OWNER_SESSION_DENIED');
+    }
+    let bride;
+    try{
+      bride=readCommittedStreetFileScope({worldId:before.worldId,ruleModuleId:streetModule.id}).bride;
+    }catch(error){
+      if(error instanceof AccountRecoveryRequiredError||error instanceof AccountPublicationUncertainError)throw error;
+      return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    }
+    // Trusted callbacks are synchronous, but must not splice different
+    // generations or revoked sessions into a single read.
+    const current=read();
+    if(generation!==beforeGeneration||current.revision!==before.revision||
+       bride.generation!==generation||bride.revision!==current.revision||
+       bride.worldId!==current.worldId||bride.streetId!==current.streetId)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(!guest){
+      const next=resolveWisActor(request,current);
+      if(!next||next.shopId!==actor.shopId||next.ownerName!==actor.ownerName)return deny('OWNER_SESSION_DENIED');
+      actor=next;
+    }
+    if(generation!==beforeGeneration||read().revision!==current.revision)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    // Recheck signed physical generation after the last trusted clock/session
+    // callback. The projection itself has no IO, callbacks or publication.
+    reloadCommittedAuthority(current,{sourceFiles:true});
+    try{
+      return projectAccountSharedHouseRead({review:houseReview,world:current,actor,guest,
+        generation:beforeGeneration,observedAtSeconds:bride.observedAtSeconds,bride,view,no,place,divorce});
+    }catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+  }
+  // D196 private read: authenticate the current account slot and its
+  // actual login directory. This is not a user.cgi hash/mtime or a lease.
+  function readCommittedPostalDirectoryScope({worldId,ruleModuleId}={}){
+    const before=read();
+    if(!loginReview||worldId!==before.worldId||ruleModuleId!==streetModule.id)fail();
+    const saved=reloadCommittedAuthority(before);
+    const shops=saved.ownerDirectory.map(row=>Object.freeze({id:row.shopId,name:row.shopName}));
+    return Object.freeze({worldId:saved.world.worldId,streetId:saved.world.streetId,
+      ruleModuleId:streetModule.id,generation:saved.generation,revision:saved.world.revision,
+      shops:Object.freeze(shops)});
   }
   function readCommittedSchedule({worldId,ruleModuleId}={}){
     assertAvailable();
@@ -540,7 +598,13 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!shop)return deny('OWNER_SESSION_DENIED');
-    return projectAccountArmy({review:armyReview,world,actor});
+    let observedAtSeconds;
+    if(world.shops.length>1){
+      if(!registrationClock||selectOriginalOwnerReadShop({world,ownerId:actor.shopId})!==shop)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{observedAtSeconds=originalOwnerReadNow({world,shop,observedAtSeconds:registrationClock()});}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    return projectAccountArmy({review:armyReview,world,actor,observedAtSeconds});
   }
   function readLord({request,guest=false}={}){
     assertAvailable();
@@ -563,7 +627,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!streetLists)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){
       if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
       return projectAccountStreetLists({review:streetLists,world,guest:true,filters});
@@ -586,7 +650,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!streetLists||typeof streetModule.describeMarketSurvey!=='function')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(!filters||Object.keys(filters).sort().join(',')!=='itn,page,senditem,tp'||Object.values(filters).some(n=>!Number.isSafeInteger(n)||n<0)||filters.tp>10||filters.itn>79)return deny('BAD_REQUEST');
     const world=read();let viewerId=null;
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -605,7 +669,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!awardReview||typeof guest!=='boolean')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -622,7 +686,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!rankingReview||typeof guest!=='boolean')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(!['ranking','dignity','top'].includes(kind)||!Number.isSafeInteger(page)||page<0||(kind!=='ranking'&&page!==0))return deny('BAD_REQUEST');
     const world=read();let ownerId=null;
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -632,8 +696,15 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       if(!world.shops.some(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1))return deny('OWNER_SESSION_DENIED');
       ownerId=actor.shopId;
     }
-    const ownerInfo=guest?null:describeOriginalNewsOwnerInfo({reviewed:rankingReview,shops:world.shops,ownerId,nowSeconds:world.nowSeconds,guest:false,mobile:false});
-    const ranking=kind==='dignity'?describeOriginalNewsDignity({reviewed:rankingReview,shops:world.shops}):describeOriginalNewsRanking({reviewed:rankingReview.ranking,shops:world.shops,nowSeconds:world.nowSeconds,guest,mobile:false,page,homepage:kind==='top'});
+    let observedAtSeconds=world.nowSeconds;
+    if(world.shops.length>1){
+      const owner=selectOriginalOwnerReadShop({world,ownerId});
+      if(!owner||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{observedAtSeconds=originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()});}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    const ownerInfo=guest?null:describeOriginalNewsOwnerInfo({reviewed:rankingReview,shops:world.shops,ownerId,nowSeconds:observedAtSeconds,guest:false,mobile:false});
+    const ranking=kind==='dignity'?describeOriginalNewsDignity({reviewed:rankingReview,shops:world.shops}):describeOriginalNewsRanking({reviewed:rankingReview.ranking,shops:world.shops,nowSeconds:observedAtSeconds,guest,mobile:false,page,homepage:kind==='top'});
     return {ok:true,code:'NEWS_RANKING',revision:world.revision,guest,kind,ranking,ownerInfo};
   }
   function readStreetNews({request,guest=false,topic=false,filters}={}){
@@ -642,7 +713,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!filters||Object.keys(filters).sort().join(',')!=='keyword,mode,page,target'||![0,1,2,3].includes(filters.mode)||!Number.isSafeInteger(filters.page)||filters.page<0||!['keyword','target'].every(k=>typeof filters[k]==='string'&&filters[k].length<=256&&!/[\x00-\x1f\x7f]/.test(filters[k]))||typeof guest!=='boolean'||typeof topic!=='boolean'||(guest&&topic))return deny('BAD_REQUEST');
     if(topic&&(filters.mode!==0||filters.page!==0||filters.keyword!==''||filters.target!==''))return deny('BAD_REQUEST');
     const world=read();let ownerId=null;
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -652,7 +723,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
       if(!shop)return deny('OWNER_SESSION_DENIED');ownerId=shop.id;
     }
-    const news=describeOriginalStreetNews({reviewed:newsReview,shops:world.shops,ownerId,live:world.period.disk.live,nowSeconds:world.nowSeconds,eventState:world.period.eventState,mobile:false,topic,...filters});
+    let observedAtSeconds=world.nowSeconds;
+    if(world.shops.length>1){
+      const owner=selectOriginalOwnerReadShop({world,ownerId});
+      if(!owner||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{observedAtSeconds=originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()});}
+      catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
+    }
+    const news=describeOriginalStreetNews({reviewed:newsReview,shops:world.shops,ownerId,live:world.period.disk.live,nowSeconds:observedAtSeconds,eventState:world.period.eventState,mobile:false,topic,...filters});
     return {ok:true,code:'STREET_NEWS',revision:world.revision,news};
   }
   function readPalace({request}={}){
@@ -675,7 +753,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const multi=world.shops.length>1;
-    if(multi&&!reviewedMultiLifecycle(world))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    // Managed multi-owner publishers also require the proven lifecycle header.
+    // Otherwise D160's scoped read stays available with mutationsReviewed:false.
+    if(multi&&enableReviewedMultiOwnerLifecycle&&!reviewedMultiLifecycle(world))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const s=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!s)return deny('OWNER_SESSION_DENIED');
     let observedAtSeconds;
@@ -843,5 +923,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }
