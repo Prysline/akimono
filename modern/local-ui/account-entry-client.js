@@ -526,6 +526,31 @@ function armyView(v){
     !choices(v.hireOptions,v.canHire,v.hireMaximum)||!choices(v.fireOptions,v.canFire,v.fireMaximum))return null;
  return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
 }
+// town.cgi: a picture of ten fixed places. Only the pictures the town state
+// selects vary; every speech bubble is one of the original sentences.
+const sceneryPlaces=['競技場',null,'依頼所','市場',null,'ギルド',null,'兵士駐屯所','図書館','掲示板'],scenerySigns={0:'slime',2:'request',3:'market',5:'guild',7:'army'};
+const sceneryTalk=[[/^うちのスライムまた負けちゃった・・・$/,()=>'我的史萊姆輸了啊・・・'],[/^食事の材料買いに行かなくっちゃ。$/,()=>'我得去買做飯的材料了。'],
+ [/^図書館の情報は重要だよっ$/,()=>'圖書館的情報很重要喔'],[/^掲示板のチェックも大切だね。ふむふむ・・・$/,()=>'嗯嗯~ 觀看留言板很重要呢。'],
+ [/^ぽかぽかして気持ちええのぉ・・・$/,()=>'感覺很溫暖呢...'],[/^買い物はやっぱり([\s\S]*)よねっ$/,m=>'要買東西還是得去'+m[1]+'呢'],
+ [/^([\s\S]*)の暴政に断固ハンターイ！$/,m=>'堅決反對'+m[1]+'的暴政！'],[/^もっと市民の安全を考えろーっ$/,()=>'應該多考慮市民的安全啊']];
+function sceneryView(v,guest){
+ if(!exact(v,'activeShops,activeText,boardMtime,bubbles,code,guest,ok,palace,revision,roadAssets,shoppingStreet,slots')||v.ok!==true||v.code!=='TOWN_SCENERY'||!integer(v.revision)||v.guest!==guest||
+    v.boardMtime!==0||!Array.isArray(v.activeShops)||!v.activeShops.every(x=>typeof x==='string')||!Array.isArray(v.slots)||v.slots.length!==10||!Array.isArray(v.bubbles)||
+    !exact(v.palace,'asset,route')||v.palace.asset!=='consul.png'||!Array.isArray(v.roadAssets))return null;
+ const road=[1,2,3].find(n=>v.roadAssets.join()===['a','b','c'].map(c=>'maproad'+n+c+'.png').join());
+ const places=v.slots.map((s,i)=>{
+  if(!exact(s,'assets,index,label,route')||s.index!==i||s.label!==sceneryPlaces[i]||!Array.isArray(s.assets))return null;
+  const [first,second]=s.assets,sign=scenerySigns[i];
+  const good=sign?s.assets.length===2&&first==='mapsign'+sign+'.png'&&([2,3].includes(i)?second==='mapshop.png':/^house1[ab]\.png$/.test(second)):
+   s.assets.length===1&&(s.label===null?first===(road===3?'tree2.png':'tree1.png'):first===(i===8?'house1c.png':'mapboard.png'));
+  return good?[...s.assets]:null;
+ });
+ const bubbles=v.bubbles.map(b=>{
+  const said=exact(b,'character,message,slot')&&integer(b.slot)&&b.slot<8&&/^[a-e][12]$/.test(b.character)&&typeof b.message==='string'?sceneryTalk.map(([pattern,say])=>[pattern.exec(b.message),say]).find(([m])=>m):null;
+  return said?{slot:b.slot,character:b.character,message:said[1](said[0])}:null;
+ });
+ return road&&places.every(Boolean)&&bubbles.every(Boolean)?{kind:'ok',revision:v.revision,road,places,bubbles,activeShops:[...v.activeShops]}:null;
+}
 // Parcels between the shops of one street: the owner's own rows and choices.
 function dwarfView(v){
  if(!exact(v,'code,incoming,items,ok,outgoing,recipients,remaining,revision,shopId,taxRate')||v.ok!==true||v.code!=='DWARF_PARCELS'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||
@@ -611,6 +636,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     if(typeof guest!=='boolean')return uncertain();
     try{const response=await fetcher('/api/account/lord'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?lordView(v,guest)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   scenery:async({guest=false}={})=>{
+    if(typeof guest!=='boolean')return uncertain();
+    try{const response=await fetcher('/api/account/scenery'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?sceneryView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
    dwarf:async()=>{

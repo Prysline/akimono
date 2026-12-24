@@ -47,6 +47,7 @@ const sourcePaths={
  originalLordPublicSource:'modern/tests/original-perl/pinned-lord-public.cgi',
  originalLordOfficeSource:'modern/tests/original-perl/pinned-lord-f.cgi',
  originalLordCommandSource:'modern/tests/original-perl/pinned-lord-s.cgi',
+ originalScenerySource:'modern/tests/original-perl/pinned-town-scenery.cgi',originalSceneryMapSource:'custom/inc-town.cgi',
  originalDwarfSource:'modern/tests/original-perl/pinned-dwarf.cgi',originalDwarfEditSource:'modern/tests/original-perl/pinned-inc-dwarf-edit.cgi',originalDwarfFormSource:'modern/tests/original-perl/pinned-inc-dwarf-form.cgi',originalDwarfViewSource:'modern/tests/original-perl/pinned-inc-dwarf.cgi',
  originalLetterSource:'modern/tests/original-perl/pinned-letter.cgi',originalLetterEditSource:'modern/tests/original-perl/pinned-inc-letter-edit.cgi',originalLetterFormSource:'modern/tests/original-perl/pinned-inc-letter-form.cgi',originalLetterViewSource:'modern/tests/original-perl/pinned-inc-letter.cgi',originalLetterHelperSource:'modern/tests/original-perl/pinned-plug-letter.cgi',originalSubSource:'modern/tests/original-perl/pinned-sub.cgi',
  originalArmySubmitSource:'modern/tests/original-perl/pinned-army-s.cgi',
@@ -320,7 +321,7 @@ try{
    'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
    'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
  publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
-  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
+  ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),scenerySources:{town:sources.originalScenerySource,custom:sources.originalSceneryMapSource},armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
  let handler,closing,active=0,idle;

@@ -487,6 +487,7 @@ table.source-map-scene{border-collapse:collapse;border-spacing:0;width:max-conte
 .source-map-scene td.source-map-road{height:32px;min-width:32px;background-repeat:repeat;vertical-align:middle}
 .source-map-tile{display:inline-flex;align-items:flex-end;justify-content:center;position:relative;min-height:80px;padding:0;border:0;background:transparent;color:#302d28;font:inherit;white-space:nowrap}
 .source-map-tile:disabled{opacity:1;cursor:default}
+body table.source-map-scene button.source-map-tile:disabled{background:transparent}
 .source-map-image{image-rendering:pixelated;max-width:none;object-fit:contain;vertical-align:middle}
 .source-map-label{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#f0e9dbdd;padding:0 3px;font-size:11px;white-space:nowrap}
 
@@ -832,7 +833,7 @@ body[data-account-native="1"] :is(td,th){line-height:1.2}
 body[data-account-native="1"] :is(a,.text-link){color:#4D5B42;font-weight:bold;text-decoration:none}
 body[data-account-native="1"] :is(a,.text-link):hover:not(:disabled){text-decoration:underline;color:#4D5B42}
 body[data-account-native="1"] :is(input,select,textarea){color:#302D28;background:#f0eadf;border:1px solid #93897b;border-radius:0;font:inherit}
-body[data-account-native="1"] :is(button,input[type=submit],input[type=button],input[type=reset],input.button):not(.text-link,.shop-c-fixture,.shop-c-bags,.account-scene-item-link,.menu-main button,.menu-sub button,.shop-c-stock button,.account-trade-categories button,.account-trade-item button){color:#f2eadd;background:#4D5B42;border:1px solid #3D4835;border-radius:0;font:inherit}
+body[data-account-native="1"] :is(button,input[type=submit],input[type=button],input[type=reset],input.button):not(.text-link,.source-map-tile,.shop-c-fixture,.shop-c-bags,.account-scene-item-link,.menu-main button,.menu-sub button,.shop-c-stock button,.account-trade-categories button,.account-trade-item button){color:#f2eadd;background:#4D5B42;border:1px solid #3D4835;border-radius:0;font:inherit}
 body[data-account-native="1"] button:disabled{background-color:#E3DBCD;color:#665d50!important}
 body[data-account-native="1"] :is(button,input,select,textarea,a):focus-visible{outline:2px solid #4D5B42;outline-offset:2px}
 body[data-account-native="1"] #account-notice[data-quiet="1"],body[data-account-native="1"] .account-login-technical,body[data-account-native="1"] .account-owner-technical{display:none}
