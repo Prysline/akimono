@@ -33,6 +33,7 @@ import {validateP3Inventory,turnSaleRules,turnUpkeepCosts,hasReviewedMarketDeman
 import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {isStableSoloPeriodReview} from './original-period-solo-chain.mjs';
 import {isStableSortedPreEventReview} from './original-r4-sorted-pre-event.mjs';
+import {beginStreetGuildTurn,guildFeeReview,isGuildCode,isStreetGuildReview} from './original-r4-street-guild.mjs';
 
 export const R4_STREET_TURN_SOURCE='r4-reviewed-street-turn-candidate.v1';
 const fail=s=>{throw new RangeError('R4 street turn: '+s)};
@@ -113,7 +114,8 @@ function withDraws(max,draw,run){
   }
 }
 
-function settle({arena,arenaReview,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
+function settle({arena,arenaReview,guild,guildFee,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
+  guild?.openPeriod();
   const logs=[],closures=[],top=shops[0],points=shops.map(s=>s.point);
   const count=(top.rankingcount??0)+1;
   logs.push([1,0,'「今期の優勝店は'+top.shopname+'さんでした。'+(count===1?'初優勝':count+'度目の優勝')+'おめでとうございます」']);
@@ -155,10 +157,11 @@ function settle({arena,arenaReview,shops,town,dtPeople,shopCount,nowSeconds,revi
       logs.push(...money.logs);shop=money.shop;
       arenaLedger={source:R4_DRAGON_BALANCE_SOURCE,committable:false,shops:[shop]};
     }
-    const ledger=projectOriginalPeriodShopLedger({shop,reviewedDragonSettlement:arenaLedger,reviewed:reviewedPeriod.ledger,reviewedDignity:reviewedPeriod.dignity,
+    const ledger=projectOriginalPeriodShopLedger({shop,reviewedDragonSettlement:arenaLedger,reviewed:reviewedPeriod.ledger,reviewedDignity:reviewedPeriod.dignity,reviewedGuild:guildFee,
       reviewedActualClose:effect,limits:reviewedPeriod.compiledLimits});
     const {dragon:paid,...settled}=ledger.shop;
     let next={...settled,rankingyesterday:i+1};
+    if(guild)next=guild.fee(next);
     taxIn+=next.taxyesterday;
     if(next.dignity)next={...next,dignity:projectR4DignityDecay({reviewed:reviewedPeriod.dignity,dignity:next.dignity,
       randomDrawMillionths:draw(1000000)}).dignityAfter};
@@ -173,6 +176,7 @@ function settle({arena,arenaReview,shops,town,dtPeople,shopCount,nowSeconds,revi
   if(city.insolvent)logs.push([2,0,'街資金が底をつき，街の護衛軍に給料を支払えないようです。']);
   // UpdateResetAfter needs over 4000 EXP; the reviewed holding cap is 3600.
   if(shops.some(s=>Object.values(s.exp??{}).reduce((a,b)=>a+b,0)>4000))fail('unreviewed high EXP');
+  if(guild){const made=guild.closePeriod(shops);shops=made.shops;logs.push(...made.logs);}
   return {shops,town:city.town,dtPeople:city.dtPeople,logs,closures,receipts,taxIn};
 }
 
@@ -232,10 +236,10 @@ function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,
 }
 
 export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,
-  reviewedPrizes,reviewedArena=null,arena=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
+  reviewedPrizes,reviewedArena=null,arena=null,reviewedGuild=null,guildFiles=null,guild:guildInput=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||
      !Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50||
-     world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''||(s.dragon??0)!==0||(s.drmoney??0)!==0&&!arenaReviews.has(reviewedArena)||
+     world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''&&!(isStreetGuildReview(reviewedGuild)&&isGuildCode(s.guild))||(s.dragon??0)!==0||(s.drmoney??0)!==0&&!arenaReviews.has(reviewedArena)||
        ![undefined,0].includes(s.taxmode))||new Set(world.shops.map(s=>s.id)).size!==world.shops.length||
      !isStableSortedPreEventReview(reviewedR4)||!isStableMultiEventReview(reviewedEvents)||!isStableSoloPeriodReview(reviewedPeriod)||
      reviewedEvents.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||!isStableSoloSortReview(reviewedR4.sort)||!reviews.has(reviewedPrizes)||
@@ -252,6 +256,8 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
   // The original would add an unpaid balance again at a second settlement of
   // the same command, so a command with payments holds exactly one.
   if(arena!==null&&(!arenaReviews.has(reviewedArena)||!isArenaPayments(arena)||plan.effectiveSlices.filter(s=>s.dateupdate===1).length!==1))fail('arena payments need one settlement');
+  if((guildFiles===null)!==(reviewedGuild===null)||guildFiles===null&&guildInput!==null)fail('guild files and their review');
+  const guild=guildFiles===null?null:beginStreetGuildTurn({reviewed:reviewedGuild,files:guildFiles,input:guildInput});
   const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,exactSeconds,expectedInterpreter});
   const candidateSettled=world.period.state===CANDIDATE;
   // ITEM metadata is global: DataRead applies the EVENT files once per command.
@@ -268,7 +274,7 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
     shops=pre.shops;demandBase=pre.demandBase;
     let settlement=null;
     if(part.dateupdate===1&&shops.length){
-      settlement=settle({arena,arenaReview:arenaReviews.get(reviewedArena)??null,shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
+      settlement=settle({arena,arenaReview:arenaReviews.get(reviewedArena)??null,guild,guildFee:guildFeeReview(reviewedGuild),shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
         sessionFileNames:sessionFileNames.filter(n=>!closures.some(c=>c.effect.deletedSessions.includes(n))),
         // Absent owners are always found at the command's first settlement.
         archiveOrders:shop=>{
@@ -299,9 +305,10 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
       eventLogs:event.logs,eventState:event.eventState,shops});
   }
   if(now!==commandNow)fail('complete source command required');
+  const made=guild?.finish(shops)??null;if(made)shops=made.shops;
   // DataWrite sorts once more before the rows are written.
   return Object.freeze({source:R4_STREET_TURN_SOURCE,committable:false,worldStateWritten:false,
-    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,
+    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,...(made?{guild:{files:made.files,dissolved:made.dissolved,logs:made.logs}}:{}),
     evidence:{drawPolicy:tape.policy,hashPolicy:hash.policy,seed:hash.seed,interpreter:hash.interpreter,
       dataReadOrder:initialHash.initialOrder,plusSeconds:overlay.plusSeconds,drawsUsed:used,slices}});
 }

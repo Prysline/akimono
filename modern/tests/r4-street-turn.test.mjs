@@ -24,6 +24,7 @@ import {reviewNormalCommerceItems} from '../src/reviewed-normal-commerce-items.m
 import {reviewPeriodPlay,serializePeriodPlay} from '../src/original-r4-period-play-file.mjs';
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena} from '../src/original-r4-street-turn.mjs';
+import {reviewR4StreetGuild,writeGuildFile,writeGuildLedger,parseGuildLedger} from '../src/original-r4-street-guild.mjs';
 import {reviewPeriodLog,projectStreetTurnLogRows} from '../src/original-r4-period-log-disk.mjs';
 import {projectR4CrossPeriodCandidate} from '../src/original-r4-cross-period-candidate.mjs';
 
@@ -96,15 +97,17 @@ const arenaReview={reviewedArena:reviewR4StreetArena({periodSource,funcSource:re
 // The probe's money label is the bare number; the label is compared in b82.
 const bare2=row=>[...row.slice(0,-1),bare(row.at(-1))];
 const bare=text=>text.startsWith('賽龍收支')?text.replace(/[\\,]/g,''):text;
-async function compare(w,exactSeconds,{subdata=[],arena=null}={}){
-  const extra=arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{};
+const guildReview={reviewedGuild:reviewR4StreetGuild({guildSource:await perl('pinned-guild.cgi'),guildsubSource:await perl('pinned-guildsub.cgi'),periodSource})};
+const guildDefinition=([,shortname,dealrate,feerate])=>'name=正式'+shortname+'\nshortname='+shortname+'\ndealrate='+dealrate+'\nfeerate='+feerate+'\nmember=會員\n';
+async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null}={}){
+  const extra={...(arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{}),...(guild?{...guildReview,guildFiles:guild.files,guild:guild.input}:{})};
   const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),slices=result.evidence.slices;
-  const translations={'ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。'};
+  const translations={'ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。','ギルド「%1」は滅びました。':'商會「%1」已被消滅。','ギルド「%1」が結成されました。':'商會「%1」被建立了。'};
   const samples=slices.flatMap(s=>s.draws.map((n,i)=>s.ranges[i]===LOTO_RANGE?{range:LOTO_RANGE,result:n}:n));
   const initialPlay=serializePeriodPlay({...codec,world:{lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:200,blockip:'',taxRate:0,state:w.period.town,town:{},
     events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops}});
   const n=await native({eventWire:wire(w.period.eventState),startSeconds:w.nowSeconds,shops:w.shops,csv:w.market.originalWholesaleCsv,itemTypes:metadata.items.map(x=>x.type),
-    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata,...(arena?{arena:arena.map(r=>r.join('\t')+'\n').join('')}:{})},
+    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata,...(arena?{arena:arena.map(r=>r.join('\t')+'\n').join('')}:{}),...(guild?{guild:{...guild.files,rebuild:guild.input?.rebuild??false,common:Object.fromEntries(guild.common.map(r=>[r[0],guildDefinition(r)]))}}:{})},
     slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples,disk:{initialPlay,nextid:200}},result.evidence.seed);
   for(const [i,s] of slices.entries()){
     const p=n.slices[i];
@@ -113,7 +116,7 @@ async function compare(w,exactSeconds,{subdata=[],arena=null}={}){
     sameShops(s.preEventShops,p.preEvent.shops,'pre '+i);
     if(s.settlement){
       assert.deepEqual(p.preEvent.town,s.settlement.town);assert.equal(p.preEvent.dtPeople,s.settlement.dtPeople);
-      assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3?l[2]:l[3]]),s.settlement.logs.map(([a,b,m])=>[a,b,bare(m)]),'settlement logs '+i);
+      assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3||l[3]===1?l[2]:l[3]]),s.settlement.logs.map(([a,b,m])=>[a,b,bare(m)]),'settlement logs '+i);
     }
     assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs,'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
     sameShops(s.shops,p.shops,'end '+i);
@@ -121,6 +124,14 @@ async function compare(w,exactSeconds,{subdata=[],arena=null}={}){
   assert.equal(n.nowSeconds,result.nowSeconds);assert.equal(JSON.stringify(w),before,'input unchanged');
   assert.deepEqual(projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),result);
   assert.equal(n.disk.shops,result.shops.length);
+  if(guild){
+    const rows=text=>text.split(/(?<=\],)/).map(r=>r.replace(/^.*%GUILD=\(|\);1;$/gs,'')).filter(Boolean).sort();
+    const ledger=Object.fromEntries(n.disk.live['guildbal.cgi'].split('\n').filter(Boolean).map(l=>{const [c,...p]=l.split('\t'),o={};for(let i=0;i<p.length-1;i+=2)o[p[i]]=Number(p[i+1]);return [c,o];}));
+    assert.deepEqual(Object.fromEntries(parseGuildLedger(result.guild.files.ledger)),ledger,'guildbal.cgi');
+    assert.deepEqual(rows(result.guild.files.definitions??guild.files.definitions),rows(n.disk.live['guild.cgi']),'guild.cgi');
+    assert.deepEqual(n.disk.common,guild.common.map(r=>r[0]).filter(c=>!result.guild.dissolved.includes(c)),'shared definitions');
+    for(const s of result.shops)assert.deepEqual(n.disk.members[s.id],[s.guild,s.user._so_e??null]);
+  }
   const {rows}=n.disk;
   const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>bare2(r.trimEnd().split('\t').slice(1)));
   // The harness logger reads a fourth argument that the lottery opening does
@@ -182,6 +193,29 @@ test('arena wins and purchases reach each shop at the settlement like native Per
   // Without a settlement, or with two, the payments stay in the shared file.
   for(const seconds of [301,200000])assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:seconds,...common,...arenaReview,arena}),/one settlement/);
   assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:26000,...common}),/stable street/);
+});
+test('guild fees, decay, dissolution and founding follow native Perl',async()=>{
+  const A=['aka','紅之會',300,30],B=['ao','青之會',100,500],C=['shin','新會',10,10],map=rows=>new Map(rows.map(([c,shortname,dealrate,feerate])=>[c,{shortname,dealrate,feerate}]));
+  const files=(rows,data)=>({definitions:writeGuildFile(map(rows)),ledger:writeGuildLedger(new Map(Object.entries(data)),rows.map(r=>r[0]))});
+  const rows=()=>[shop(0,[[10,1,20]],{rank:6000,rankingyesterday:1,guild:'aka',user:{_so_e:'軍師'},saletoday:7654321}),shop(1,[[10,1,5]],{rank:3000,guild:'ao',saletoday:999,user:{_so_e:'團長'}}),
+    shop(2,[],{rank:20,guild:'aka',saletoday:90000000,dignity:30}),shop(3,[],{rank:10}),shop(4,[],{rank:5,guild:'shin',saletoday:500000})];
+  const data={aka:{money:50000,in:7,out:8,atk:990,def:980},ao:{money:-5,in:1,out:2,atk:3}};
+  const live=[A,B],both=files(live,data);
+  const [settle,two,founded,plain,ended,closed]=await Promise.all([
+    compare(world(rows()),26000,{guild:{files:both,common:live,input:{rows:live,rebuild:false}}}),
+    compare(world(rows()),160000,{guild:{files:both,common:live,input:{rows:live,rebuild:false}}}),
+    compare(world(rows()),301,{guild:{files:both,common:[...live,C],input:{rows:[...live,C],rebuild:true}}}),
+    compare(world(rows()),301,{guild:{files:both,common:live,input:null}}),
+    compare(world(rows()),26000,{guild:{files:both,common:[A,C],input:{rows:[A,C],rebuild:true}}}),
+    compare(world(rows().map(s=>s.id===100?{...s,lastlogin:start-604800,foundation:1}:s)),26000,{guild:{files:files(live,{}),common:live,input:{rows:live,rebuild:false}}}),
+  ]);
+  // The definition goes at once, the members learn at the next list refresh.
+  assert.deepEqual(settle.result.guild.dissolved,['ao']);assert.equal(settle.result.shops.find(s=>s.id===101).guild,'ao');
+  assert.ok(parseGuildLedger(settle.result.guild.files.ledger).get('aka').money>2900000);assert.equal(two.result.guild.dissolved.length,1);
+  assert.deepEqual(founded.result.guild.logs,[[1,0,'商會「新會」被建立了。']]);assert.equal(plain.result.guild.files.definitions,null);
+  assert.equal(ended.result.shops.find(s=>s.id===101).guild,'');assert.deepEqual(closed.result.closures.map(c=>c.shopId),[100]);
+  for(const extra of [{},{...guildReview},{...guildReview,guildFiles:both,guild:null}])
+    assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:26000,...common,...extra}),/guild|stable street/);
 });
 test('one shop gives the same street result as the reviewed single-shop projector',()=>{
   const w=world([lively()[1]]),{reviewedPrizes,...single}=common;

@@ -48,8 +48,11 @@ sub prepare {
   make_path(map{"$root/$_"} qw(stage backup backup1 backup2 backup3 common session events));
   put("$root/play.cgi",$in->{disk}{initialPlay});
   put("$root/guild.cgi","use utf8;\n".'$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=();1;');
+  if(my $g=$in->{settlement}{guild}){
+    put("$root/guild.cgi",$g->{definitions});put("$root/common/$_.pl",$g->{common}{$_}) for keys %{$g->{common}};
+  }
   put("$root/common/drapay-street.cgi",$in->{settlement}{arena}) if defined $in->{settlement}{arena};
-  put("$root/guildbal.cgi",'');put("$root/lasttime.cgi",'clock');
+  put("$root/guildbal.cgi",$in->{settlement}{guild}?$in->{settlement}{guild}{ledger}:'');put("$root/lasttime.cgi",'clock');
   for my $i(0..2){put("$root/log$i.cgi","live-$i\n");}
   for my $g('',1,2,3){for my $n(@files){put("$root/backup$g/$n","prior-$g/$n\n");}}
   my $start=$in->{startSeconds};
@@ -83,6 +86,18 @@ sub prepare {
   my $guild=source('pinned-guildsub.cgi');
   compileFn($guild,'GetGuildDirFiles');compileFn($guild,'MakeGuildFile');
   compileFn(source('pinned-guild.cgi'),'WriteGuildData');
+  if(my $g=$in->{settlement}{guild}){
+    # The original list file, definitions and money of this street.
+    my $guildData=source('pinned-guild.cgi');
+    {no warnings 'redefine';compileFn($guildData,'ReadGuildData','R4DiskReadGuildData');compileFn($guildData,'EditGuildMoney');
+      compileFn($guild,'ReadGuild','R4DiskReadGuild');compileFn(source('pinned-config.cgi'),'ReadConfig');compileFn(source('pinned-sub.cgi'),'GetString','R4DiskGetString');*main::GetString=\&main::R4DiskGetString;}
+    my $made=eval "package main;no strict;no warnings;".get("$root/guild.cgi");die "guild file $@" unless $made;
+    {local $/="\n";no warnings 'once';my $path=\&main::GetPath;no warnings 'redefine';local *main::GetPath=\&main::R4DiskGetPath;
+      main::R4DiskReadGuild();main::R4DiskReadGuildData();}
+    my $now=$in->{settlement}{commandNowSeconds};
+    utime($now-10,$now-10,"$root/guild.cgi") or die $!;
+    for my $c(keys %{$g->{common}}){my $t=$g->{rebuild}?$now-5:$now-20;utime($t,$t,"$root/common/$c.pl") or die $!;}
+  }
   my $log=source('pinned-log.cgi');
   compileFn($log,'PushLog','R4DiskPushLog');compileFn($log,'RenewLog');
   my $priorPath=\&main::GetPath;
@@ -112,6 +127,11 @@ sub prepare {
 sub finish {
   my($now,$in)=@_;
   $main::DTlasttime=$now;
+  if($in&&$in->{settlement}{guild}){
+    my($make)=source('inc-turn.cgi')=~/(\tmy \$guildfilelasttime=0;[\s\S]*?MakeGuildFile\(\) if [^\n]*\n)/;
+    die 'source guild refresh moved' unless $make;
+    eval "package main;no strict;no warnings;use utf8;\n$make\n1;" or die $@;
+  }
   main::WriteGuildData();main::DataWrite();
   {local @main::LOG=@rows;main::RenewLog();}
   my $stage={map {$_=>get("$root/stage/$_")} grep{-e "$root/stage/$_"||!$in->{shops}} qw(guild.cgi guildbal.cgi play.cgi log0.cgi)};
@@ -127,7 +147,9 @@ sub finish {
   if($in&&$in->{settlement}{closure}){
     opendir my $s,"$root/subdata" or die $!;my @sub=sort grep{!/^\./}readdir $s;closedir $s;
     return {live=>$live,generations=>\@generations,backup=>$backup,sessions=>\@sessions,rows=>\@rows,subdata=>\@sub,
-      archive=>{map{$_=>get("$root/log/$_")}grep{-e "$root/log/$_"}qw(delete.cgi delete-old.cgi)},shops=>scalar(@main::DT)};
+      archive=>{map{$_=>get("$root/log/$_")}grep{-e "$root/log/$_"}qw(delete.cgi delete-old.cgi)},shops=>scalar(@main::DT),
+      ($in->{settlement}{guild}?(common=>[sort map{/^(\w+)\.pl$/?$1:()}do{opendir my $c,"$root/common" or die $!;readdir $c}],
+        members=>{map{$_->{id}=>[$_->{guild},$_->{user}{_so_e}]}@main::DT}):())};
   }
   my $shop=$main::DT[0];my %scalars=map{$_=>"$shop->{$_}"}@main::DTindexnamelist;
   no warnings 'uninitialized';

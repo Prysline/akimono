@@ -29,6 +29,7 @@ import {reviewOriginalWholesaleBuyLog,projectOriginalWholesaleBuyLog} from './or
 import {isReviewedMultiShowcaseCommand,reviewOriginalShowcaseLog,projectOriginalShowcaseLog} from './original-r4-showcase-log.mjs';
 import {projectReviewedWholesaleVoucherLogRows} from './original-r4-wholesale-voucher.mjs';
 import {reviewR4CloseShopArchiveSource,projectR4CloseShopArchiveGeneration} from './original-r4-close-shop-archive-file.mjs';
+import {EMPTY_GUILD_FILE as guild,validateStreetGuildFiles,isGuildCode} from './original-r4-street-guild.mjs';
 export const R4_INDEPENDENT_DISK='r4-independent-source-disk.v1';
 export const R4_SETTLED_STATE='source-reviewed-independent-settlement.v1';
 const CANDIDATE='source-cross-period-candidate-not-committed';
@@ -66,7 +67,6 @@ function reviewFreshStreetFiles(sources,local){
   for(const [s,pin] of [[sources.adminSource,'2164b7e5abfea7a466235a8deba1543c2cc41515'],[sources.configSource,'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'],[local?.bride,'18aa0de78bd75eb3c34c2b83139db457af045624'],[local?.request,'29de51b7b519fcfcfbd0810a3c180e7357374d34'],[local?.brideEdit,'faed450880743d798c878377fc99ba8755b93fde'],[local?.requestSubmit,'e2fb94dd67755b274d1706de6e2f28087dc121cb']])
     if(sha1(s)!==pin)fail('fresh local file source drift');
 }
-const guild="use utf8;\n$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=();1;";
 export function independentCandidateWorld(world){
   const {disk,...period}=world.period;
   return {...world,period:{...period,state:period.state===R4_SETTLED_STATE?CANDIDATE:period.state}};
@@ -84,7 +84,7 @@ export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
 // Frozen new.cgi, item-t.cgi and buy-s.cgi renew logs BEFORE DataWrite; other reviewed paths retain
 // their existing order. Source file mtimes use the observed write instant,
 // except lasttime.cgi which write.cgi explicitly touches to DTlasttime.
-export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind}){
+export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind,guildFiles=null}){
   if(!safe(observedAtSeconds)||!safe(lasttimeSeconds)||lasttimeSeconds>observedAtSeconds||
      !safe(crossings)||crossings>=MAX_SOURCE_TURN_SLICES||typeof play!=='string'||!Array.isArray(logRows)||
      (commandKind==='register-owner'&&crossings!==0))fail('source file write clock or operation');
@@ -130,7 +130,14 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   // empty backup log0. Never substitute the staged announcement.
   const copy=old.backup['play.cgi'].mtime<now-3600;
   const backup=copy?captureCopy(live,renewBeforeWrite&&rotates):old.backup;
-  if(crossings){live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);}
+  if(guildFiles){
+    // Every Turn writes the money rows; only a refresh writes the list.
+    if(guildFiles.definitions!==null)live['guild.cgi']=entry(guildFiles.definitions,now);
+    live['guildbal.cgi']=entry(guildFiles.ledger,now);
+  }else if(crossings){
+    if(old.live['guild.cgi'].bytes!==guild||old.live['guildbal.cgi'].bytes!=='')fail('settlement without its guild files');
+    live['guild.cgi']=entry(guild,now);live['guildbal.cgi']=entry('',now);
+  }
   live['play.cgi']=entry(play,now);live['lasttime.cgi']=entry('',lasttimeSeconds);
   if(logRows.length){
     if(rotates){
@@ -210,14 +217,18 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(localFiles&&latestStreetLocalFileTime(validateLocalFiles(d.streetLocalFiles))>fileClock)fail('request file clock');
     validateFiles(d.live,liveFileNames(d.live),fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
-    if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
+    if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!=='')fail('live source bytes differ from world');
+    if(stableAccount){
+      validateStreetGuildFiles({definitions:d.live['guild.cgi'].bytes,ledger:d.live['guildbal.cgi'].bytes});
+      if(world.shops.some(s=>s.guild&&!isGuildCode(s.guild)))fail('guild membership');
+    }else if(d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
     parsePeriodPlay({...readCodec,bytes:d.live['play.cgi'].bytes});
     for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...(multiCodec??codec),bytes:f['play.cgi'].bytes});}
     if(!withinIndependentDiskCapacity(d))fail('independent source file history capacity');
     return true;
   }
   function validate(world){return validateDisk(world);}
-  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false}){
+  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false,guildFiles=null}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
@@ -357,7 +368,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(!safe(crossings))fail('source settlement count');
-      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
+      d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind,guildFiles});
     }
     const actionFiles=ownerAction?projectOwnerActionFiles({command,files:d.streetLocalFiles,receipt:applied.receipt,nowSeconds:observedAtSeconds}):null;
     if(actionFiles)d.streetLocalFiles=actionFiles;

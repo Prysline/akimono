@@ -41,6 +41,7 @@ import {OWNER_ARMY_KIND} from './original-r4-owner-army.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind} from './original-r4-owner-actions.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
+import {createGuildDissolution} from './r4-guild-definitions.mjs';
 import {randomInt} from 'node:crypto';
 import {ARENA_FILES,reviewOwnerArena,isArenaView,isArenaCommand,arenaViewMoves,stepOwnerArena,projectOwnerArena,readOwnerArena} from './original-r4-owner-arena.mjs';
 import {BOARD_FILE,reviewOwnerBoard,isBoardCommand,readOwnerBoard,refuseOwnerBoard,projectOwnerBoard} from './original-r4-owner-board.mjs';
@@ -143,6 +144,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   let busy=false,pending=null,fenced=null,recoveryBlocked=false;
   const arenaTransfer=common===null||streetModule.reviewedStreetTime!==true?null:createArenaPayoutTransfer({port:common.port});
   arenaTransfer?.resolve(initial.world.revision);
+  const guildFiles=arenaTransfer===null?null:createGuildDissolution({port:common.port});
+  guildFiles?.resolve(initial.world.revision);
   const policy={streetModule,createInitialWorld:historyPolicy.createInitialWorld,
     isOrdinaryCommand:historyPolicy.isOrdinaryCommand,verifyOrdinaryDraws:historyPolicy.verifyOrdinaryDraws};
   const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:initial.world,streetModule,
@@ -367,11 +370,18 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     let exactSeconds=Math.min(request.plan.nowAfter-lockedLastSeconds,MAX_SOURCE_TURN_SECONDS);
     if(before.shops.length!==1&&!(streetModule.reviewedStreetTime===true&&reviewedMultiLifecycle(before))||exactSeconds<1)
       return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
-    const advance=arena=>commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds,...(arena?{arena}:{})},
-      {sourceTurn:sourceTurnReview});
+    const turn=arenaTransfer?streetModule.planArenaTurn({world:before,exactSeconds}):null;
+    const guilds=guildFiles?.plan({world:before,settles:turn.settles})??{input:null,ending:[]};
+    const advance=arena=>{
+      const commit=()=>commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds,...(arena?{arena}:{}),...(guilds.input?{guild:guilds.input}:{})},
+        {sourceTurn:sourceTurnReview});
+      if(!guilds.ending.length)return commit();
+      // As with the arena rows: between the mark and its removal nothing else may run.
+      try{return guildFiles.run({revision:before.revision,ending:guilds.ending,mtime:nowSeconds,commit});}
+      catch(error){recoveryBlocked=true;throw error;}
+    };
     let result;
-    const turn=arenaTransfer&&commonPort.read(arenaTransfer.live).status==='present'?streetModule.planArenaTurn({world:before,exactSeconds}):null;
-    if(!turn?.settles)result=advance(null);
+    if(!turn?.settles||commonPort.read(arenaTransfer.live).status!=='present')result=advance(null);
     else{
       exactSeconds=turn.exactSeconds;
       // While the rows are neither here nor there, no other commit may run.

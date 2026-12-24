@@ -164,7 +164,7 @@ export function projectReviewedEventLogRows({reviewed,logs,nowSeconds}){
 export function projectStreetTurnLogRows({reviewed,candidate}){
   check(reviewed);
   if(candidate?.source!=='r4-reviewed-street-turn-candidate.v1'||candidate.committable!==false)fail('street turn candidate required');
-  return candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]),...s.eventLogs])
+  return [...candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]),...s.eventLogs]),...(candidate.guild?.logs??[])]
     .map(c=>row(candidate.nowSeconds,...c)).reverse();
 }
 export function projectCrossPeriodLogRows({reviewed,candidate}){

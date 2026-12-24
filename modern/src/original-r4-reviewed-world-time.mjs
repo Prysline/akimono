@@ -21,6 +21,7 @@ import {reviewOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.m
 import {reviewR4CloseArchiveHash} from './original-r4-close-archive-hash.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena,isArenaPayments,R4_STREET_TURN_SOURCE} from './original-r4-street-turn.mjs';
+import {reviewR4StreetGuild,isGuildTurnInput,isGuildCode,EMPTY_GUILD_FILE} from './original-r4-street-guild.mjs';
 import {createIndependentDiskProjection,hasClosedShopArchive,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
 import {applyGameCommand,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 import {reviewR4SortedPreEvent} from './original-r4-sorted-pre-event.mjs';
@@ -44,7 +45,8 @@ const keys=(o)=>Object.keys(o).sort().join(',');
 export function isReviewedWorldTimeCommand(command){
   if(command===null||typeof command!=='object'||Array.isArray(command)||
     command.kind!==REVIEWED_WORLD_TIME_COMMAND||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<0||
-    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind','arena,exactSeconds,expectedRevision,kind'].includes(keys(command))||
+    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind','arena,exactSeconds,expectedRevision,kind','exactSeconds,expectedRevision,guild,kind','arena,exactSeconds,expectedRevision,guild,kind'].includes(keys(command))||
+    Object.hasOwn(command,'guild')&&!isGuildTurnInput(command.guild)||
     Object.hasOwn(command,'arena')&&!isArenaPayments(command.arena))return false;
   try{sourceTimeDuration(command);return true;}catch{return false;}
 }
@@ -95,6 +97,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   // One source Turn over several shops, only in the stable account scope.
   const streetTime=stableAccount&&reviewedPrizes!==null;
   const reviewedArena=streetTime?reviewR4StreetArena({periodSource:sources.periodSource,funcSource:sources.readSource}):null;
+  const reviewedGuild=streetTime&&sources.guildSource!==undefined?reviewR4StreetGuild(sources):null;
+  const guildFilesOf=world=>{const live=world.period.disk.live;return {definitions:live['guild.cgi'].bytes,ledger:live['guildbal.cgi'].bytes};};
+  const guildStreet=world=>reviewedGuild!==null&&Boolean(world.period.disk)&&(world.shops.some(s=>s.guild)||guildFilesOf(world).definitions!==EMPTY_GUILD_FILE||guildFilesOf(world).ledger!=='');
   const approved=new Set();
   const identity=w=>createHash('sha256').update(encodeMemorySnapshot(w)).digest('hex');
   function remember(w){if(!disk)return;const key=identity(w);approved.delete(key);approved.add(key);if(approved.size>4096)approved.delete(approved.values().next().value);}
@@ -147,7 +152,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       if(world.revision!==0||world.shops.length!==0||Object.keys(world.period.eventState).length!==0)fail('only fresh source market anchor');
     }else if(!validateSourceSparseMarket(world.market))fail('reviewed market');
     for(const shop of world.shops){
-      if((stableAccount?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild))fail('single independent active shop required');
+      if((stableAccount?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild)&&!(reviewedGuild!==null&&isGuildCode(shop.guild)))fail('single independent active shop required');
       // Ordinary commerce/save scope is not the much narrower normal-turn
       // projection scope. No unreviewed time passage is granted here.
       const limits=street.reviewedGiftMapUse.limits;
@@ -191,7 +196,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         fail('source Turn gate not due');
     }
     // A shop with an arena account uses the street coordinator, also alone.
-    if(multiRegistration(world)||command.arena||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
+    if(multiRegistration(world)||command.arena||command.guild||guildStreet(world)||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
@@ -238,20 +243,22 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     return disk?disk.finalize({before:world,command,applied,logRows:disk.normalLogs(trace.logs,nowSeconds)}):applied;
   }
   function proposeStreetTurn(world,command,duration){
+    const withGuild=Boolean(command.guild)||guildStreet(world);
     const candidate=projectR4StreetTurnCandidate({world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
-      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
+      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),
+      ...(withGuild?{reviewedGuild,guildFiles:guildFilesOf(world),guild:command.guild??null}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
     const {shops,market,period,nowSeconds,evidence,closures}=candidate;
     if(candidate.source!==R4_STREET_TURN_SOURCE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||
        shops.length+closures.length!==world.shops.length)fail('complete street source candidate required');
     const sourceTrace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,
       slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,
         draws:s.draws,ranges:s.ranges,logs:s.eventLogs})),...(closures.length?{closedShopIds:closures.map(c=>c.shopId)}:{})};
-    return disk.finalize({before:world,command,streetTurn:true,closures,logRows:disk.streetLogs(candidate),
+    return disk.finalize({before:world,command,streetTurn:true,closures,...(withGuild?{guildFiles:candidate.guild.files}:{}),logRows:disk.streetLogs(candidate),
       applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_STREET_TURN_SOURCE,exactSeconds:command.exactSeconds,
         elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.naturalSaleCount,0),
         itemTurnAffectedSlices:evidence.slices.reduce((n,s)=>n+s.itemTurnAffectedShops,0),settlementReceipt:null,
         streetSettlements:evidence.slices.filter(s=>s.settlement).map(s=>s.settlement.receipts),sourceTrace,totalDraws:evidence.drawsUsed,
-        scope:'reviewed independent local street with several shops'}}});
+        ...(candidate.guild?.dissolved.length?{dissolvedGuilds:candidate.guild.dissolved}:{}),scope:'reviewed independent local street with several shops'}}});
   }
   function proposeRequest(world,command){
     validate(world);requireProvenance(world);

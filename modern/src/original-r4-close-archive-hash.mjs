@@ -29,10 +29,11 @@ export function reviewR4CloseArchiveHash(sources){
   const review=Object.freeze({policy:R4_CLOSE_HASH_POLICY,committable:false});
   reviews.add(review);return review;
 }
-function wire(m,k){
+function wire(m,k,titled=false){
   if(!plain(m)||Object.keys(m).length>79)fail('invalid map '+k);
   if(k==='user'){
-    // Local account records do not model original AutoVar user data.
+    // On an account street a guild title is the one reviewed AutoVar user entry.
+    if(titled&&Object.entries(m).every(([key,v])=>key==='_so_e'&&typeof v==='string'&&v!==''&&!/[\r\n\t,:]/.test(v)))return Object.entries(m).flat().join(',');
     if(Object.keys(m).length)fail('nonempty original user map not reviewed');
     return '';
   }
@@ -44,7 +45,7 @@ const perlProgram=[
   'local $/;my $in=decode_json(<STDIN>);',
   'my @list=("","","",@{$in->{maps}});my %DT;',
   '@DT{qw(itemyesterday itemtoday exp)}=map{{split(/,/,$_)}}@list[3,4,5];',
-  '$DT{user}={};my $DT=\\%DT;',
+  '$DT{user}={split(/,/,$in->{user})};my $DT=\\%DT;',
   'for my $row (@{$in->{sales}}){my ($itemno,$sale)=@$row;$DT->{itemtoday}{$itemno}+=$sale;}',
   'print encode_json({version=>"$^V",arch=>$Config{archname},wire=>{map {$_=>join(",",%{$DT->{$_}})} qw(itemyesterday itemtoday exp user)}});',
 ].join('\n');
@@ -95,9 +96,9 @@ export function resolveR4StableCloseArchiveHashOrders({reviewed,world,minutes,ex
   const before=world?.shops?.find(s=>s.id===shop?.id);
   if(!shelfShape(before)||!shelfShape(shop)||shop.id<100||before.showcase.join(',')!==shop.showcase.join(','))
     fail('exact command-start shop required');
-  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k]??{},k)]));
+  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k]??{},k,true)]));
   const after=Object.fromEntries(maps.map(k=>[k,shop[k]??{}])),sales=[];
-  for(const k of maps)wire(after[k],k);
+  for(const k of maps)wire(after[k],k,true);
   for(const itemId of new Set(before.showcase))if(Object.hasOwn(after.itemtoday,itemId))
     sales.push([itemId,after.itemtoday[itemId]-(before.itemtoday?.[itemId]??0)]);
   if(sales.some(([,n])=>!safe(n)))fail('source sale mutations do not reconstruct archive maps');
@@ -108,7 +109,7 @@ function resolveNativeArchiveOrders({seed,initial,after,sales,expectedInterprete
   try{
     const env={...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'};
     for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
-    native=runPerl(perlProgram,JSON.stringify({maps:numeric.map(k=>initial[k]),sales}),env);
+    native=runPerl(perlProgram,JSON.stringify({maps:numeric.map(k=>initial[k]),user:initial.user,sales}),env);
   }catch{fail('native Perl close hash helper unavailable or invalid output')}
   if(typeof native?.version!=='string'||typeof native.arch!=='string'||!plain(native.wire)||
      Object.keys(native.wire).length!==maps.length)fail('invalid native archive output');

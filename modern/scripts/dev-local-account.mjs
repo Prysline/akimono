@@ -97,7 +97,7 @@ const sourcePaths={
  originalShowcaseSource:'modern/tests/original-perl/sc-s.cgi',
  coreLocaleSource:'modern/tests/original-perl/pinned-core-zh_TW.po',localLocaleSource:'locale/zh_TW.po',localeLoaderSource:'custom/inc-locale.cgi',
  originalMembershipSource:'modern/tests/original-perl/pinned-membership-user.cgi',
- originalUserSource:'modern/tests/original-perl/pinned-user.cgi',originalErrorSource:'modern/tests/original-perl/pinned-error.cgi',
+ originalUserSource:'modern/tests/original-perl/pinned-user.cgi',originalErrorSource:'modern/tests/original-perl/pinned-error.cgi',originalGuildSource:'modern/tests/original-perl/pinned-guild.cgi',originalGuildsubSource:'modern/tests/original-perl/pinned-guildsub.cgi',
  originalLoginSource:'modern/tests/original-perl/pinned-login.cgi',
  originalIpSource:'modern/tests/original-perl/pinned-ip.cgi',
  originalLoginMainSource:'modern/tests/original-perl/core-main.cgi',
