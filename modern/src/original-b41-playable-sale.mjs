@@ -33,7 +33,7 @@ import {reviewOriginalR4TimeSlices,projectOriginalR4TimeSlices}
 import {projectR4PreEventItemOverlay} from './original-r4-pre-event-item-overlay.mjs';
 import {sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {projectOriginalSoloSort,isStableSoloSortReview} from './original-period-solo-sort.mjs';
-import {projectOriginalSoloPeriodPhaseChain,B50_INTEGRATED_SOURCE} from './original-period-solo-chain.mjs';
+import {projectOriginalSoloPeriodPhaseChain,isStableSoloPeriodReview,B50_INTEGRATED_SOURCE} from './original-period-solo-chain.mjs';
 import {B62_MAP_SOURCE} from './original-b62-sword-map-acquisition.mjs';
 import {B63_MAP_SOURCE} from './original-b63-sword-map-all-outcomes.mjs';
 
@@ -495,7 +495,7 @@ function projectSourcePreEventSaleSlice({
   if(boundary?.dateupdate===1){
     const reviewedPeriod=boundary.reviewed;
     if(reviewedPeriod.dragon!==null||reviewedPeriod.guild!==null||
-       reviewedPeriod.actualClose!==null||reviewedPeriod.periodBackup!==null||
+       (reviewedPeriod.actualClose!==null&&!isStableSoloPeriodReview(reviewedPeriod))||reviewedPeriod.periodBackup!==null||
        reviewedPeriod.postTech!==null||reviewedPeriod.dignity===null||
        reviewedPeriod.shopExpiry===null||
        ![undefined,''].includes(newShop.guild)||
@@ -512,11 +512,12 @@ function projectSourcePreEventSaleSlice({
       dignityDrawMillionths:dignity?draws[1]:null,
       territoryDrawMillionths:draws.slice(dignity?2:1),
       nowSeconds:boundary.commandNowSeconds,
+      ...(reviewedPeriod.actualClose?{sessionFileNames:boundary.sessionFileNames??[],resolveArchiveHashOrders:boundary.resolveArchiveHashOrders}:{}),
     });
-    if(settlement.shopExpiry?.expiredOwner||!settlement.shop||settlement.nonCommittable!==true)
+    if((settlement.shopExpiry?.expiredOwner?!settlement.actualCloseEffect?.closed||settlement.shop!==null:!settlement.shop)||settlement.nonCommittable!==true)
       bad('source closure requires external archive/session transaction');
     // PLUS keeps this command's one DataRead EVENT snapshot in every slice.
-    plusWorld={...world,shops:[settlement.shop],period:{...world.period,
+    plusWorld={...world,shops:settlement.shop?[settlement.shop]:[],period:{...world.period,
       eventState:overlayWorld.period.eventState,
       town:settlement.town,dtPeople:settlement.dtPeople}};
   }
@@ -596,7 +597,7 @@ export function projectR4InventoryPreEventTurn(args){
  * @timespan plan. The remaining command slices, EVENT and disk effects
  * MUST still be handled by a future coordinator. No public time authority.
  */
-export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSettled=false,...args}){
+export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSettled=false,sessionFileNames=[],resolveArchiveHashOrders=null,...args}){
   const {world,reviewed,minutes,exactSeconds}=args;
   if((exactSeconds===undefined&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>60))||
      !Number.isSafeInteger(world?.nowSeconds))bad('bounded source command window');
@@ -607,7 +608,7 @@ export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSett
     bad('source settlement boundary required');
   const spanSeconds=plan.effectiveSlices[0].timespanSeconds;
   const stage=projectSourcePreEventSaleSlice({...args,p3InventoryStage:true,reviewedEventTimeSlice:true},
-    {spanSeconds,commandNowSeconds,reviewed:reviewedPeriod,dateupdate:1,dataReadWorld:world,candidateSettled});
+    {spanSeconds,commandNowSeconds,reviewed:reviewedPeriod,dateupdate:1,dataReadWorld:world,candidateSettled,sessionFileNames,resolveArchiveHashOrders});
   return {...stage,plan,committable:false,worldStateWritten:false};
 }
 
@@ -638,6 +639,24 @@ export function projectR4ResidualPreEventCandidate({originWorld,reviewedPeriod,c
     {spanSeconds:part.timespanSeconds,commandNowSeconds,
      reviewed:reviewedPeriod,dateupdate:part.dateupdate,dataReadWorld:originWorld,candidateSettled});
   return {...stage,plan,committable:false,worldStateWritten:false};
+}
+
+/** Later slices of the command whose settlement closed the last shop. The
+ * original keeps running them: `scalar(@DT)` skips period.cgi and every shop
+ * loop is empty, while ITEM plus and CheckWholeStore still move the market.
+ */
+export function projectR4VacantPreEventCandidate({originWorld,world,reviewed,reviewedAllPlus,compiled,reviewedB59Iron,timespanSeconds,r4DataRead,candidateSettled,randomDraws}){
+  if(originWorld?.worldId!==world?.worldId||originWorld?.revision!==world?.revision||world.shops?.length!==0||
+     originWorld.shops?.length!==1||!isReviewedB41Sale(reviewed)||world.period?.eventState===null||
+     !Number.isSafeInteger(world.nowSeconds+timespanSeconds))bad('same source command without a shop required');
+  const overlay=projectR4PreEventItemOverlay({reviewed:r4DataRead.reviewed,world:originWorld,activeOrder:r4DataRead.activeOrder,
+    saleReview:reviewed,plusReview:reviewedAllPlus,candidateSettled});
+  const ironEventActive=Object.hasOwn(originWorld.period.eventState,'plusup-tetu');
+  const plus=projectOriginalSparseAllPlus({world:{...world,period:{...world.period,eventState:originWorld.period.eventState}},
+    reviewed:reviewedAllPlus,compiled,timespanSeconds,randomDraws,r4PeriodPopulation:true,reviewedB59Iron,ironEventActive,
+    reviewedEventTimeSlice:true,r4DataReadOverlay:overlay});
+  return {shops:[],market:plus.market,nowSeconds:world.nowSeconds+timespanSeconds,settlement:null,committable:false,worldStateWritten:false,
+    receipt:{naturalSaleCount:0,soldItemId:0,itemCallbackStage:{itemTurnAffectedShops:0},plusDraws:plus.receipt.drawsUsed,totalDraws:plus.receipt.drawsUsed}};
 }
 
 /** Candidate-only first command after a settlement; no extra boundary. */

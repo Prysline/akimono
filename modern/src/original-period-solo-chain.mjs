@@ -55,7 +55,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   includeReviewedActualCloseShop=false,
   includeReviewedPeriodBackup=false,includeReviewedSaleTax=false,
 },{stableSingleSource=false}={}){
-  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedActualCloseShop||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
+  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
   if(!Array.isArray(compiledLimits)||compiledLimits.length!==79||
      compiledLimits.some(x=>!Number.isSafeInteger(x)||x<0))
     bad('exact original compiled 79 item limits required');
@@ -90,7 +90,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   if(includeReviewedActualCloseShop&&!shopExpiry)
     bad('real CloseShop requires the source period owner-expiry gate');
   const actualClose=includeReviewedActualCloseShop?
-    reviewR4CloseShopEffects({writeSource,readSource,configSource}):null;
+    reviewR4CloseShopEffects({writeSource,readSource,configSource},{fullCommerce:stableSingleSource}):null;
   const closedPrune=actualClose?
     reviewR4ClosedShopPrune({
       detailSource,writeSource,reviewedClose:actualClose,
@@ -167,6 +167,7 @@ export function projectOriginalSoloPeriodPhaseChain({
   payoutText=null,dignityDrawMillionths=null,guildContext=null,
   postTechDraws=null,nowSeconds=null,
   sessionFileNames=null,periodBackupState=null,dragonFormat=null,
+  resolveArchiveHashOrders=null,
 }){
   if(reviewed?.source!==B50_INTEGRATED_SOURCE||
      reviewed.nonCommittable!==true)
@@ -290,7 +291,12 @@ export function projectOriginalSoloPeriodPhaseChain({
   const actualCloseEffect=reviewed.actualClose&&expiryEffect?.expiredOwner?
     projectR4CloseShopEffects({
       reviewed:reviewed.actualClose,shopId:shop.id,
-      shop:award.shop,sessionFileNames,reason:'経営者不在',
+      ...(stableReviews.has(reviewed)?{
+        // Local shops omit an unset map; DataRead always yields a hash.
+        shop:{...award.shop,itemyesterday:award.shop.itemyesterday??{},itemtoday:award.shop.itemtoday??{},exp:award.shop.exp??{},user:award.shop.user??{}},
+        archiveHashOrders:resolveArchiveHashOrders?.(award.shop)??null,reason:'沒有上線',
+      }:{shop:award.shop,reason:'経営者不在'}),
+      sessionFileNames,
     }):null;
   const shopAfterClose=actualCloseEffect?.shop??award.shop;
   const dragonSettlement=reviewed.dragon?

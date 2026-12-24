@@ -577,7 +577,7 @@ for(const mode of ['multi-platform-binding-request','multi-platform-binding-requ
    for(const [i,now] of [1025700,1026001].entries()){
      const before=repository.read(),command={kind:commandKind,expectedRevision:before.revision,exactSeconds:301};
      const prior=encodeMemorySnapshot(before);
-     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:604801},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
+     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:1209601},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
        assert.equal(executeMemoryCommand({repository,streetModule,command:{kind:commandKind,expectedRevision:before.revision,...bad}}).ok,false);
      }
      assert.equal(encodeMemorySnapshot(repository.read()),prior);

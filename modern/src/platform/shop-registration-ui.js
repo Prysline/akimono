@@ -18,7 +18,7 @@ export function createShopRegistrationForm({container,submit}){
  function clear(){scope=null;form.hidden=true;form.reset();button.disabled=true}
  function show(row,retry=false){
   clear();
-  if(row?.registrationState!=='unbound'&&!(retry&&row?.registrationState==='pending'))return;
+  if(!['unbound','closed'].includes(row?.registrationState)&&!(retry&&row?.registrationState==='pending'))return;
   if(typeof row.operatingStreetId!=='string'||typeof row.worldId!=='string')return;
   scope=Object.freeze({operatingStreetId:row.operatingStreetId,worldId:row.worldId});
   form.hidden=false;button.disabled=locked;

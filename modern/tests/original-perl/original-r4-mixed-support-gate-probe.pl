@@ -619,7 +619,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   my $order=OriginalR4PreEventHarness::prepare($in,1);
   $ITEM_DIR=$callbackRoot;
   die 'special EVENT not in candidate scope' if exists($DTevent{rebel})||exists($DTevent{guildbattle});
-  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=6;
+  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=11;
   @R4_MULTI_DRAWS=@{$in->{samples}};
   my @results;
   my $cursor=$in->{startSeconds};
@@ -652,7 +652,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   }
   die 'unused full-command source RNG' if @R4_MULTI_DRAWS;
   die 'wrong source command end' unless $cursor==$in->{settlement}{commandNowSeconds};
-  my $disk=$in->{disk}?OriginalR4CrossPeriodDiskHarness::finish($cursor):undef;
+  my $disk=$in->{disk}?OriginalR4CrossPeriodDiskHarness::finish($cursor,$in):undef;
   print $json->encode({slices=>\@results,dataReadOrder=>$order,nowSeconds=>$cursor,($disk?(disk=>$disk):())});
   exit 0;
 }

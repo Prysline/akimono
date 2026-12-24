@@ -51,3 +51,9 @@ test('lost races stay quiet, a failed plan is retried and close waits for the ru
  await turn();assert.equal(closed,false);release();await closing;
  assert.equal(h.calls.at(-1)[1],'street-a');assert.equal(h.armed(),false);
 });
+test('a street without a shop waits quietly and is not asked every second',async()=>{
+ const h=harness(route=>route==='due'?plan([row('street-a',1)]):{ok:false,code:'SOURCE_STREET_VACANT'});
+ for(let i=0;i<60;i++)await h.fire();
+ assert.deepEqual(h.reports,[]);assert.equal(h.wait(),30000);
+ assert.ok(h.calls.filter(c=>c[0]==='source-time').length<=31);
+});

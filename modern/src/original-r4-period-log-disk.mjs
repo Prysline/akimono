@@ -42,8 +42,8 @@ function row(time,mode,id,msg){
  */
 export function projectB50PeriodLogRows({reviewed,shop,town,result,nowSeconds,independentPeriod=false}){
   check(reviewed);
-  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop?.id)||shop.id<100||result.shop?.id!==shop.id||!independentPeriod):shop?.id!==1)||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
-     (independentPeriod&&(!Number.isSafeInteger(shop.taxtoday)||shop.taxtoday<0||result.town.in!==shop.taxtoday||result.actualCloseEffect||result.dragonLogs!==undefined)))fail('reviewed B50 state required');
+  if(result?.source!=='core-original-solo-period-phase-chain-no-world-commit'||result.nonCommittable!==true||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop?.id)||shop.id<100||(result.shop??result.closedShop)?.id!==shop.id||!independentPeriod):shop?.id!==1)||town.leader!==0||typeof independentPeriod!=='boolean'||(!independentPeriod&&shop.taxtoday!==0)||
+     (independentPeriod&&(!Number.isSafeInteger(shop.taxtoday)||shop.taxtoday<0||result.town.in!==shop.taxtoday||(result.actualCloseEffect&&!stableReviews.has(reviewed))||result.dragonLogs!==undefined)))fail('reviewed B50 state required');
   const count=shop.rankingcount+1,p=result.prize,head='本次優勝';
   const scale=reviewed.scales[p.itemId];if(!scale)fail('source prize scale missing');
   const calls=[
@@ -53,7 +53,7 @@ export function projectB50PeriodLogRows({reviewed,shop,town,result,nowSeconds,in
     [0,shop.id,head+'作為'+p.itemName+'的獎品，獲得'+p.wanted+scale],
   ];
   if(p.discarded)calls.push([0,shop.id,'但是由於超過了最大持有數量，'+p.discarded+scale+'被丟棄了']);
-  if(result.actualCloseEffect)calls.push([1,0,shop.shopname+'が経営者不在のため閉店しました。']);
+  if(result.actualCloseEffect)calls.push([1,0,shop.shopname+(stableReviews.has(reviewed)?'因為沒有上線所以店鋪被關閉了。':'が経営者不在のため閉店しました。')]);
   calls.push(...(result.dragonLogs??[]));
   if(town.army+town.robina<10000)calls.push([2,0,'街の護衛軍が少ないため，治安が悪化しています。']);
   if(town.money+(independentPeriod?shop.taxtoday:0)-result.town.out<0)calls.push([2,0,'街資金が底をつき，街の護衛軍に給料を支払えないようです。']);
@@ -165,7 +165,7 @@ export function projectCrossPeriodLogRows({reviewed,candidate}){
   if(candidate?.source!=='r4-reviewed-cross-period-candidate.v1'||candidate.committable!==false||![0,1].includes(candidate.evidence.slices[0]?.dateupdate))fail('cross-period candidate required');
   const calls=[];
   for(const slice of candidate.evidence.slices){
-    if(slice.dateupdate===1){
+    if(slice.dateupdate===1&&slice.preEvent.settlement){
       const {periodLogInput,settlement}=slice.preEvent;
       calls.push(...projectB50PeriodLogRows({reviewed,...periodLogInput,result:settlement,nowSeconds:candidate.nowSeconds,independentPeriod:true}));
     }

@@ -462,7 +462,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
      assert.equal(schedule().generation,6);
      assert.deepEqual(publisher.inspectPlatformRegistration({context:admin,intent}),receipt);
      observedNow=1630802;
-     assert.equal(submit({...args,expectedRevision:6,expectedGeneration:6}).code,'SOURCE_TIME_SCOPE_UNREVIEWED');
+     // Without the frozen closure sources an absent owner's Turn is refused unchanged.
+     assert.equal(submit({...args,expectedRevision:6,expectedGeneration:6}).code,'SOURCE_BOUNDARY_REJECTED');
      assert.deepEqual(publisher.status(),{revision:6,generation:6});
      const mtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
      await utimes(mtime,loaded.world.nowSeconds-1,loaded.world.nowSeconds-1);
@@ -677,7 +678,8 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    assert.deepEqual(loaded.careerProof.commands.at(-1).trace.slices.map(x=>[x.dateupdate,x.spanSeconds]),[[1,300],[0,1]]);
    assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(publisher.read()));
    observedNow=1630802;
-   const tooLong=await call('commerce');assert.equal(tooLong.status,409);assert.equal(tooLong.body.code,'SOURCE_TIME_SCOPE_UNREVIEWED');
+   // Without the frozen closure sources an absent owner's Turn is refused unchanged.
+   const tooLong=await call('commerce');assert.equal(tooLong.status,409);assert.equal(tooLong.body.code,'SOURCE_BOUNDARY_REJECTED');
    assert.equal(publisher.read().revision,5);
    const actualMtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
    await utimes(actualMtime,loaded.world.nowSeconds-1,loaded.world.nowSeconds-1);
@@ -796,7 +798,7 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    for(const [i,now] of [1025700,1026001].entries()){
      const before=repository.read(),command={kind:commandKind,expectedRevision:before.revision,exactSeconds:301};
      const prior=encodeMemorySnapshot(before);
-     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:604801},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
+     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:1209601},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
        assert.equal(executeMemoryCommand({repository,streetModule,command:{kind:commandKind,expectedRevision:before.revision,...bad}}).ok,false);
      }
      assert.equal(encodeMemorySnapshot(repository.read()),prior);

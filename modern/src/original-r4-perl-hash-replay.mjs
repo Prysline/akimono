@@ -44,7 +44,7 @@ export function r4HashSeed({world,minutes,exactSeconds}){
 // on PATH. One committed Turn is reprojected several times, so remember the
 // latest answers of this process instead of starting Perl again for each.
 const answers=new Map();
-function runPerl(program,input,env){
+export function runPerl(program,input,env){
   const key=JSON.stringify([program,input,env.PERL_HASH_SEED,env.PATH??env.Path??'']);
   let output=answers.get(key);
   if(output===undefined){

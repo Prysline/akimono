@@ -39,7 +39,7 @@ function traceFrom(result){
   const t=result?.details?.sourceTrace;
   if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY){
     const trace={drawPolicy:t.drawPolicy,hashPolicy:t.hashPolicy,seed:t.seed,interpreter:t.interpreter,
-      slices:t.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples.map((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?n?.result:n),effectsSha256:digest(JSON.stringify(s.logs))})),afterSha256:digest(encodeMemorySnapshot(result.world))};
+      slices:t.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples.map((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?n?.result:n),effectsSha256:digest(JSON.stringify(s.logs))})),afterSha256:digest(encodeMemorySnapshot(result.world)),...(t.closedShopIds?{closedShopIds:[...t.closedShopIds]}:{})};
     if(!validTrace(trace))fail('invalid crossing source trace');return trace;
   }
   if(!t||!Array.isArray(t.eventSamples)||!Array.isArray(t.eventDrawRanges)||t.eventSamples.length!==t.eventDrawRanges.length)fail('missing source time trace');
@@ -56,7 +56,7 @@ function traceFrom(result){
   return trace;
 }
 function validTrace(t){
-  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256')&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
+  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   return exact(t,'drawPolicy,hashPolicy,seed,interpreter,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,afterSha256,effectsSha256')&&
     t.drawPolicy===R4_TIME_DRAW_POLICY&&t.hashPolicy===R4_HASH_POLICY&&
     typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
@@ -173,8 +173,7 @@ export function appendReviewedWorldHistory({proof,before,command,result,isOrdina
 }
 // Structural preflight only: source clock and shop identity lineage, not
 // admission, credential validation, a CAS or an authenticated replay.
-// Current reviewed ordinary policies only add shops; closure/restart
-// effects must be reviewed before any such command becomes admissible.
+// Ordinary commands only add shops; only a source Turn may close one.
 export function preflightReviewedHistoryLineage({anchor,commands,streetModule,isOrdinaryCommand}){
   let clock=anchor.nowSeconds;
   if(!integer(clock)||!Array.isArray(anchor.shops)||!Array.isArray(commands))fail('invalid source clock lineage');
@@ -199,6 +198,8 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
     if(entry?.kind===REVIEWED_WORLD_TIME_COMMAND){
       if(!isReviewedTimeHistoryEntry(entry))fail('invalid source time history entry');
       clock+=entry.exactSeconds??entry.minutes*60;
+      // Which shops a Turn closed is confirmed by its exact source replay.
+      for(const id of entry.trace.closedShopIds??[])if(!activeIds.delete(id))fail('invalid closed shop lineage');
     }else{
       if(!isOrdinaryCommand(entry))fail('unreviewed ordinary history command');
       if(entry.kind==='register-owner'){

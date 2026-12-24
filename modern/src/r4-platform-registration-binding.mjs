@@ -43,14 +43,15 @@ export function platformRegistrationReceipt(record){
   generation:p.createdGeneration,revision:p.createdRevision,state:'committed',reloadVerified:true});
 }
 // Consecutive signed generations must not attach a new platform identity to
-// an existing shop, drop one, or rewrite the operation receipt. Until a
-// source close/rebind lifecycle is reviewed, managed identities cannot vanish.
+// an existing shop, drop one, or rewrite the operation receipt. An identity
+// ends only together with its shop, whose removal the history lineage proves.
 export function platformRegistrationLineageCompatible(older,newer){
  const before=new Map(older.ownerCredentials.map(r=>[r.binding.shopId,r]));
  const after=new Map(newer.ownerCredentials.map(r=>[r.binding.shopId,r]));
  for(const [id,r] of before){
   const next=after.get(id);
   if(r.platformBinding||next?.platformBinding){
+   if(!next&&!newer.world.shops.some(s=>s.id===id))continue;
    if(!next||JSON.stringify(r.platformBinding)!==JSON.stringify(next.platformBinding))return false;
   }
  }

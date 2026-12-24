@@ -17,8 +17,9 @@ import {isReviewedHistoryCheckpointStore} from './reviewed-history-checkpoint-st
 import {projectR4CrossPeriodCandidate,projectR4SettledPeriodCandidate,R4_CROSS_PERIOD_CANDIDATE} from './original-r4-cross-period-candidate.mjs';
 import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {reviewOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
+import {reviewR4CloseArchiveHash} from './original-r4-close-archive-hash.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
-import {createIndependentDiskProjection,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
+import {createIndependentDiskProjection,hasClosedShopArchive,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
 import {applyGameCommand,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 import {reviewR4SortedPreEvent} from './original-r4-sorted-pre-event.mjs';
 import {reviewOriginalSoloSort} from './original-period-solo-sort.mjs';
@@ -62,6 +63,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   if(typeof enableReviewedStableSourceTime!=='boolean'||
     enableReviewedStableSourceTime&&(!stableAccount||!enableReviewedCrossPeriod))fail('stable source time requires independent account disk');
   const stableTime=enableReviewedStableSourceTime;
+  // Without the frozen user/error sources an absent owner still fails closed.
+  const closable=stableTime&&sources.errorSource!==undefined;
   const stableTrigger=stableTime?reviewOriginalR4TurnTrigger(sources):null;
   const options={stableSingleSource:stableTime};
   const sorted=reviewR4SortedPreEvent(sources,options);
@@ -80,7 +83,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true||street.reviewedStableCareerChange===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
     enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,enableReviewedRequestCompletion:requestCompletion,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
-  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true},options):null;
+  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedActualCloseShop:closable,includeReviewedSaleTax:true},options):null;
+  const reviewedCloseHash=reviewedPeriod&&closable?reviewR4CloseArchiveHash(sources):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
   // initialize the crossing CAS adapter. Retain bounded canonical digests.
@@ -117,7 +121,10 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     if(disk){
       if(world.revision===0&&(world.market!==null||world.shops.length!==0||period.settledCount!==0||world.period.disk!==undefined))fail('revision zero requires fresh source seed');
       if(period.settledCount>0&&world.period.state!==R4_SETTLED_STATE)fail('committed settlement state required');
-      if(period.settledCount>0&&(period.lastSettledBoundarySeconds!==Math.floor((world.nowSeconds+10800)/129600)*129600-10800))fail('settled clock lineage');
+      // Without a shop period.cgi does not run, so only a street that once
+      // closed its last shop (and so keeps its archive) may lag behind.
+      const boundary=Math.floor((world.nowSeconds+10800)/129600)*129600-10800,last=period.lastSettledBoundarySeconds;
+      if(period.settledCount>0&&last!==boundary&&!(hasClosedShopArchive(world.period.disk)&&last<boundary&&(last+10800)%129600===0))fail('settled clock lineage');
       if(!multiRegistration(world))disk.validate(world);
       if(world.period.disk&&Object.hasOwn(world.period.disk,'streetLocalFiles')!==(localFileSources!==null))fail('fresh local file coverage mismatch');
       if(world.period.disk&&Object.hasOwn(world.period.disk,'subdata')){
@@ -175,25 +182,26 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
-    const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod};
+    const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
     const crossing=disk&&projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+duration.seconds}).crossesSettlement;
     if(disk&&(crossing||world.period.settledCount>0)){
       const candidate=(world.period.settledCount>0?projectR4SettledPeriodCandidate:projectR4CrossPeriodCandidate)(args);
-      const {shops,market,period,nowSeconds,evidence}=candidate;
-      if(candidate.source!==R4_CROSS_PERIOD_CANDIDATE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds)fail('complete crossing source candidate required');
-      validateP3Inventory(shops[0],street.reviewedGiftMapUse,street.reviewedB41);
-      const trace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples,logs:s.eventLogs}))};
+      const {shops,market,period,nowSeconds,evidence,closure=null}=candidate;
+      if(candidate.source!==R4_CROSS_PERIOD_CANDIDATE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||(shops.length===0)!==Boolean(closure))fail('complete crossing source candidate required');
+      if(!closure)validateP3Inventory(shops[0],street.reviewedGiftMapUse,street.reviewedB41);
+      const trace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples,logs:s.eventLogs})),...(closure?{closedShopIds:[closure.shopId]}:{})};
       // Compact source-derived receipts for actual player acceptance. These
       // are derived from the same reviewed candidate, not a second formula.
       const itemTurnAffectedSlices=evidence.slices.reduce((n,s)=>n+s.preEvent.receipt.itemCallbackStage.itemTurnAffectedShops,0);
       const boundary=evidence.slices.find(s=>s.dateupdate===1)?.preEvent;
+      const settled=boundary?.settlement.shop??boundary?.settlement.closedShop;
       const settlementReceipt=boundary?{prize:boundary.settlement.prize,maintenance:boundary.settlement.maintenance,
         naturalSaleCount:boundary.receipt.naturalSaleCount,soldItemId:boundary.receipt.soldItemId,
-        cashBeforeLedger:boundary.periodLogInput.shop.money,cashAfterLedger:boundary.settlement.shop.money,
+        cashBeforeLedger:boundary.periodLogInput.shop.money,cashAfterLedger:settled.money,
         saleBeforeLedger:boundary.periodLogInput.shop.saletoday,payBeforeLedger:boundary.periodLogInput.shop.paytoday,
-        taxBeforeLedger:boundary.periodLogInput.shop.taxtoday,rankingCount:boundary.settlement.shop.rankingcount,
-        expAfterLedger:boundary.settlement.shop.exp,cityTaxIn:boundary.settlement.town.in}:null;
-      return disk.finalize({before:world,command,applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_CROSS_PERIOD_CANDIDATE,...durationFields,elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.preEvent.receipt.naturalSaleCount,0),itemTurnAffectedSlices,settlementReceipt,sourceTrace:trace,preEventDrawCount:evidence.slices.reduce((n,s)=>n+s.preEventDraws.length,0),totalDraws:evidence.drawsUsed,scope:'reviewed independent local world crossing and subsequent source time'}},logRows:disk.crossLogs(candidate)});
+        taxBeforeLedger:boundary.periodLogInput.shop.taxtoday,rankingCount:settled.rankingcount,
+        expAfterLedger:settled.exp,cityTaxIn:boundary.settlement.town.in}:null;
+      return disk.finalize({before:world,command,applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_CROSS_PERIOD_CANDIDATE,...durationFields,elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.preEvent.receipt.naturalSaleCount,0),itemTurnAffectedSlices,settlementReceipt,sourceTrace:trace,preEventDrawCount:evidence.slices.reduce((n,s)=>n+s.preEventDraws.length,0),totalDraws:evidence.drawsUsed,scope:'reviewed independent local world crossing and subsequent source time'}},logRows:disk.crossLogs(candidate),closures:closure?[closure]:[]});
     }
     const candidate=projectR4NormalTurnCandidate(args);
     if(candidate.source!==R4_NORMAL_TURN_PROJECTION||candidate.committable!==false||

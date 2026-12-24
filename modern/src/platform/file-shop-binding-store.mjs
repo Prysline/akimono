@@ -24,6 +24,8 @@ const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const pick=(o,keys=KEYS)=>Object.freeze(Object.fromEntries(keys.map(k=>[k,o[k]])));
 const pair=(a,s)=>JSON.stringify([a,s]);
 const pairOf=o=>pair(o.accountId,o.operatingStreetId);
+// A closed binding stays as history; only the others occupy their street.
+const open=rows=>rows.filter(r=>r.state!=='closed');
 function validateScope(o){
  if(!exact(o,SCOPE)||!account(o.accountId)||!street(o.operatingStreetId)||!uuid(o.worldId))fail('INVALID_SHOP_BINDING_SCOPE');
  return pick(o,SCOPE);
@@ -39,23 +41,24 @@ function validateReceipt(o,identity){
 }
 function validateSnapshot(revision,rows){
  if(!Number.isSafeInteger(revision)||revision<0||!Array.isArray(rows))fail('INVALID_SHOP_BINDING_STORE');
- const pairs=new Set(),operations=new Set(),worldShops=new Set(),streetWorlds=new Map(),worldStreets=new Map();let committed=0;
+ const pairs=new Set(),operations=new Set(),worldShops=new Set(),streetWorlds=new Map(),worldStreets=new Map();let committed=0,closed=0;
  const clean=rows.map(row=>{
   if(!exact(row,[...KEYS,'state','receipt']))fail('INVALID_SHOP_BINDING_INTENT');
   const identity=validateIdentity(pick(row)),p=pairOf(identity);
-  if(pairs.has(p)||operations.has(identity.operationId)||
+  if((row.state!=='closed'&&pairs.has(p))||operations.has(identity.operationId)||
      (streetWorlds.has(identity.operatingStreetId)&&streetWorlds.get(identity.operatingStreetId)!==identity.worldId)||
      (worldStreets.has(identity.worldId)&&worldStreets.get(identity.worldId)!==identity.operatingStreetId))fail('INVALID_SHOP_BINDING_STORE');
-  pairs.add(p);operations.add(identity.operationId);
+  if(row.state!=='closed')pairs.add(p);operations.add(identity.operationId);
   streetWorlds.set(identity.operatingStreetId,identity.worldId);worldStreets.set(identity.worldId,identity.operatingStreetId);
   if(row.state==='pending'&&row.receipt===null)return Object.freeze({...identity,state:'pending',receipt:null});
-  if(row.state!=='committed')fail('INVALID_SHOP_BINDING_INTENT');
+  if(row.state!=='committed'&&row.state!=='closed')fail('INVALID_SHOP_BINDING_INTENT');
   const receipt=validateReceipt(row.receipt,identity),ws=JSON.stringify([identity.worldId,receipt.shopId]);
   if(worldShops.has(ws))fail('SHOP_ALREADY_BOUND');
-  worldShops.add(ws);committed++;
-  return Object.freeze({...identity,state:'committed',receipt});
+  worldShops.add(ws);if(row.state==='closed')closed++;else committed++;
+  return Object.freeze({...identity,state:row.state,receipt});
  });
- if(revision!==clean.length+committed)fail('INVALID_SHOP_BINDING_STORE');
+ // One publication each for reserve, commit and close.
+ if(revision!==clean.length+committed+2*closed)fail('INVALID_SHOP_BINDING_STORE');
  return Object.freeze({revision,rows:Object.freeze(clean)});
 }
 function encode(snapshot){
@@ -191,7 +194,7 @@ export function createFileShopBindingStore({directory,mode}={}){
  }
  function reserve(input){
   const identity=validateScope(input);leased(identity);
-  const snap=readCurrent(),prior=snap.rows.find(r=>pairOf(r)===pairOf(identity));
+  const snap=readCurrent(),prior=open(snap.rows).find(r=>pairOf(r)===pairOf(identity));
   if(prior){if(!same(prior,identity,SCOPE))fail('SHOP_BINDING_SCOPE_CONFLICT');return prior}
   if(snap.rows.some(r=>(r.operatingStreetId===identity.operatingStreetId&&r.worldId!==identity.worldId)||
      (r.worldId===identity.worldId&&r.operatingStreetId!==identity.operatingStreetId)))fail('SHOP_BINDING_SCOPE_CONFLICT');
@@ -205,7 +208,7 @@ export function createFileShopBindingStore({directory,mode}={}){
  // No production caller exists until D's actual receipt contract is available.
  function recordCommitted(input,receipt){
   const identity=validateIdentity(input);leased(identity);
-  const snap=readCurrent(),prior=snap.rows.find(r=>pairOf(r)===pairOf(identity));
+  const snap=readCurrent(),prior=open(snap.rows).find(r=>pairOf(r)===pairOf(identity));
   if(!same(prior,identity))fail('SHOP_BINDING_INTENT_CONFLICT');
   const verified=validateReceipt(receipt,identity);
   if(prior.state==='committed'){
@@ -215,11 +218,19 @@ export function createFileShopBindingStore({directory,mode}={}){
   publish(validateSnapshot(snap.revision+1,snap.rows.map(row=>row===prior?{...identity,state:'committed',receipt:verified}:row)));
   return current.rows.find(r=>r.operationId===identity.operationId);
  }
+ // The caller MUST have D's own closure evidence for this receipt's shop.
+ // The account may then open another shop on the same street.
+ function recordClosed(input){
+  const identity=validateIdentity(input);leased(identity);
+  const snap=readCurrent(),prior=open(snap.rows).find(r=>pairOf(r)===pairOf(identity));
+  if(!same(prior,identity)||prior.state!=='committed')fail('SHOP_BINDING_INTENT_CONFLICT');
+  publish(validateSnapshot(snap.revision+1,snap.rows.map(row=>row===prior?{...prior,state:'closed'}:row)));
+ }
  function close(){
   if(closed)return;
   if(leases.size)fail('SHOP_BINDING_STORE_BUSY');
   if(publicationUncertain)fail('SHOP_BINDING_RECOVERY_REQUIRED');
   release();closed=true;
  }
- return Object.freeze({withBindingLease,reserve,recordCommitted,listIntents(){return readCurrent().rows},close});
+ return Object.freeze({withBindingLease,reserve,recordCommitted,recordClosed,listIntents(){return Object.freeze(open(readCurrent().rows))},listClosed(){return Object.freeze(readCurrent().rows.filter(r=>r.state==='closed'))},close});
 }

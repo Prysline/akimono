@@ -49,11 +49,11 @@ export function isRegistrationCommand(command){
   Number.isSafeInteger(command.shopId)&&command.shopId>=100&&Number.isSafeInteger(command.icon)&&command.icon>=0&&
   typeof command.ownerName==='string'&&typeof command.shopName==='string'&&token(command.sourceIpToken);
 }
-// First registration only: reset DTlasttime to the observed request NOW_TIME.
+// Empty street only (new, or after its last shop closed): reset DTlasttime to the observed request NOW_TIME.
 // The old exact command shape is retained for historical controlled replays.
 export function firstRegistrationClock({world,command}){
  if(command?.kind!=='register-owner'||!Object.hasOwn(command,'observedAtSeconds'))return world.nowSeconds;
- if(!isRegistrationCommand(command)||world.shops.length!==0||world.period?.settledCount!==0||command.observedAtSeconds<world.nowSeconds)fail();
+ if(!isRegistrationCommand(command)||world.shops.length!==0||!Number.isSafeInteger(world.period?.settledCount)||world.period.settledCount!==0&&!Object.hasOwn(world.period.disk?.live??{},'log/delete.cgi')||command.observedAtSeconds<world.nowSeconds)fail();
  return projectRegistrationClock({lasttime:world.nowSeconds,activeShopCount:world.shops.length,observedAtSeconds:command.observedAtSeconds}).lasttimeSeconds;
 }
 // Only an internally reviewed command may supply request NOW_TIME. Later

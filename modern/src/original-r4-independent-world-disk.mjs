@@ -25,6 +25,7 @@ import {reviewOriginalCommerceLocale} from './original-r4-commerce-locale.mjs';
 import {reviewOriginalWholesaleBuyLog,projectOriginalWholesaleBuyLog} from './original-r4-buy-log.mjs';
 import {isReviewedMultiShowcaseCommand,reviewOriginalShowcaseLog,projectOriginalShowcaseLog} from './original-r4-showcase-log.mjs';
 import {projectReviewedWholesaleVoucherLogRows} from './original-r4-wholesale-voucher.mjs';
+import {reviewR4CloseShopArchiveSource,projectR4CloseShopArchiveGeneration} from './original-r4-close-shop-archive-file.mjs';
 export const R4_INDEPENDENT_DISK='r4-independent-source-disk.v1';
 export const R4_SETTLED_STATE='source-reviewed-independent-settlement.v1';
 const CANDIDATE='source-cross-period-candidate-not-committed';
@@ -33,6 +34,22 @@ const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sor
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const backups=['log0.cgi','log1.cgi','log2.cgi','guildbal.cgi','play.cgi'];
+// CloseShop appends the closed shop to log/delete.cgi, which rotates once to
+// log/delete-old.cgi. Both exist only after a source closure and are never
+// part of period.cgi's backup set.
+const liveNames=[...backups,'guild.cgi','lasttime.cgi'],archives=['log/delete.cgi','log/delete-old.cgi'];
+export const hasClosedShopArchive=disk=>Object.hasOwn(disk?.live??{},archives[0]);
+function liveFileNames(live){
+  const present=archives.filter(n=>Object.hasOwn(live??{},n));
+  if(present.length===1&&present[0]!==archives[0])fail('closed shop archive rotation');
+  return [...liveNames,...present];
+}
+// The archive has its own source bound (30000 bytes plus one command, twice).
+const ARCHIVE_CAPACITY=150000,DISK_CAPACITY=100000;
+export function withinIndependentDiskCapacity(disk){
+  const archive=archives.reduce((n,name)=>n+Buffer.byteLength(JSON.stringify(disk.live?.[name]??'')),0);
+  return archive<=ARCHIVE_CAPACITY&&Buffer.byteLength(JSON.stringify(disk))-archive<=DISK_CAPACITY;
+}
 // Explicit, absence-only coverage for freshly created isolated source worlds.
 // A legacy disk without this record remains unknown, never inferred empty.
 export function validateFreshStreetFileAbsence(files){
@@ -78,7 +95,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   if(localFiles){const f=validateStreetLocalFileState(old.streetLocalFiles,true)['request.cgi'];if(f.status==='present'&&f.mtime>now)fail('local file clock regression');}
   if(!exact(old,'source,live,backup,generations'+(Object.hasOwn(old??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||old.source!==R4_INDEPENDENT_DISK||
     !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
-  checkedFiles(old.live,[...backups,'guild.cgi','lasttime.cgi']);
+  checkedFiles(old.live,liveFileNames(old.live));
   checkedFiles(old.backup,backups);
   for(const files of old.generations)if(files!==null)checkedFiles(files,backups);
   if(old.live['lasttime.cgi'].mtime>lasttimeSeconds)fail('source file write clock regression');
@@ -137,6 +154,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
   const multiCodec=stableAccount?{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})}:null;
   const worldCodec=world=>world.shops.length>1&&multiCodec?multiCodec:codec;
+  const closeArchive=stableAccount&&sources.errorSource!==undefined?reviewR4CloseShopArchiveSource(sources):null;
   const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.
@@ -181,16 +199,16 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
     if(!exact(d,'source,live,backup,generations'+(enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
     if(localFiles){const f=(enableReviewedRequestPublication?validateStreetLocalFileState(d.streetLocalFiles,enableReviewedRequestCompletion):validateFreshStreetFileAbsence(d.streetLocalFiles))['request.cgi'];if(f.status==='present'&&f.mtime>fileClock)fail('request file clock');}
-    validateFiles(d.live,[...backups,'guild.cgi','lasttime.cgi'],fileClock);
+    validateFiles(d.live,liveFileNames(d.live),fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
     parsePeriodPlay({...readCodec,bytes:d.live['play.cgi'].bytes});
     for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...readCodec,bytes:f['play.cgi'].bytes});}
-    if(Buffer.byteLength(JSON.stringify(d))>100000)fail('independent source file history capacity');
+    if(!withinIndependentDiskCapacity(d))fail('independent source file history capacity');
     return true;
   }
   function validate(world){return validateDisk(world);}
-  function finalize({before,command,applied,logRows=[]}){
+  function finalize({before,command,applied,logRows=[],closures=[]}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
@@ -322,6 +340,25 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(!safe(crossings))fail('source settlement count');
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
     }
+    if(closures.length){
+      // A source Turn closed these shops: same command, same generation. The
+      // server advanced time by itself, so there is no visitor to record.
+      const closed=closures.map(c=>c.shopId),left=before.shops.filter(s=>!closed.includes(s.id)).map(s=>s.id).sort();
+      if(!closeArchive||!old||new Set(closed).size!==closed.length||closures.some(c=>c.effect?.shop?.id!==c.shopId)||
+         !same(left,shops.map(s=>s.id).sort())||before.shops.length!==shops.length+closed.length)fail('source closure scope');
+      let previous=old.live[archives[0]]??null,previousOld=old.live[archives[1]]??null;
+      for(const {effect} of closures){
+        const g=projectR4CloseShopArchiveGeneration({reviewed:closeArchive,effect,previous,previousOld,nowSeconds:now,
+          scriptName:'',remoteAddress:'',remoteHost:'',trueIp:'',user:''});
+        previous=g.live;previousOld=g.old;
+      }
+      d.live={...d.live,[archives[0]]:previous,...(previousOld?{[archives[1]]:previousOld}:{})};
+      if(Object.hasOwn(d,'subdata')){
+        const deleted=new Set(closures.flatMap(c=>c.effect.deletedSessions));
+        const kept=Object.entries(d.subdata).filter(([n])=>!deleted.has(n));
+        if(kept.length)d.subdata=Object.fromEntries(kept);else delete d.subdata;
+      }
+    }else if(before.shops.some(s=>!shops.some(n=>n.id===s.id)))fail('shop removal requires a source closure');
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
     validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade?{disk:d,observedAtSeconds}:null);
     return next;

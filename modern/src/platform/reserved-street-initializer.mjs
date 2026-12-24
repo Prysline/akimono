@@ -334,6 +334,15 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(typeof port!=='function')fail('PLATFORM_OWNER_ENTRY_UNAVAILABLE');
   return port;
  }
+ // D alone knows whether a source Turn closed the shop of a committed
+ // binding. A stopped street gives no answer and changes nothing.
+ function isStreetShopClosed({operatingStreetId:id,worldId,shopId}){
+  const row=verifiedRow(id),live=livePorts.get(id);
+  if(row.worldId!==worldId)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
+  if(typeof live?.opened.isPlatformShopClosed!=='function')return false;
+  try{return live.opened.isPlatformShopClosed({worldId,ruleModuleId:row.ruleModuleId,shopId})===true}
+  catch(error){observeDLiveFault(id,live,error);throw error}
+ }
  // Explicit execution, never called by the read-only due planner. The
  // caller supplies the observed revision/generation, not a timestamp.
  async function submitStreetSourceTime(context,request){
@@ -434,5 +443,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }

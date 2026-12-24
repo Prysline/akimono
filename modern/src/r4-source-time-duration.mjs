@@ -1,10 +1,11 @@
 /** Candidate duration: preserve old minute identity, never round seconds. */
 // Frozen inc-turn has no cap of its own: it cuts any elapsed time into one
-// slice per 36h settlement. A shop unattended for more than EXPIRE_TIME
-// (7 days) is closed by period.cgi, which is not part of this projection.
+// slice per 36h settlement. The bound below is a resource limit of this
+// projection, not a game rule: it is well past EXPIRE_TIME (7 days), so the
+// first settlement of a bounded Turn already closes every absent owner.
 export const SOURCE_PERIOD_SECONDS=129600;
-export const MAX_SOURCE_TURN_SECONDS=604800;
-export const MAX_SOURCE_TURN_SLICES=6;
+export const MAX_SOURCE_TURN_SECONDS=1209600;
+export const MAX_SOURCE_TURN_SLICES=11;
 export function sourceTimeDuration({minutes,exactSeconds}){
   const valid=(n,max)=>Number.isSafeInteger(n)&&n>=1&&n<=max;
   if(exactSeconds===undefined){

@@ -1,3 +1,5 @@
+import {reviewR4CloseArchiveHash} from '../src/original-r4-close-archive-hash.mjs';
+import {reviewR4CloseShopArchiveSource,projectR4CloseShopArchiveGeneration} from '../src/original-r4-close-shop-archive-file.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -886,7 +888,7 @@ test('D98 stable source normal Turn consumes exact 301 seconds with native Perl 
  assert.deepEqual(minute.evidence.preEventDraws,seconds.evidence.preEventDraws);
  assert.deepEqual(minute.evidence.eventSamples,seconds.evidence.eventSamples);
  assert.deepEqual(minute.shops,seconds.shops);
- for(const extra of [{exactSeconds:0},{exactSeconds:604801},{exactSeconds:1.5},{minutes:5,exactSeconds:300}]){
+ for(const extra of [{exactSeconds:0},{exactSeconds:1209601},{exactSeconds:1.5},{minutes:5,exactSeconds:300}]){
    assert.throws(()=>projectR4NormalTurnCandidate({...input,...extra}),/bounded/);
  }
  const legacy=structuredClone(world);legacy.shops[0].id=1;
@@ -1217,7 +1219,58 @@ test('long source Turn settles once per elapsed period and matches native Perl i
   assert.deepEqual(shape(ctx.world({},{'plusup-tetu':1025990}),129600),[[1,26000],[0,103600]]);
   assert.deepEqual(shape(ctx.world(),26000+129600),[[1,26000],[1,129600]]);
   assert.deepEqual(shape(ctx.world({},{happy:1090000}),604800),[[1,26000],...Array(4).fill([1,129600]),[0,60400]]);
-  assert.throws(()=>projectR4CrossPeriodCandidate({world:ctx.world(),exactSeconds:604801,...ctx.common,reviewedPeriod:ctx.reviewedPeriod}),/bounded/);
+  assert.throws(()=>projectR4CrossPeriodCandidate({world:ctx.world(),exactSeconds:1209601,...ctx.common,reviewedPeriod:ctx.reviewedPeriod}),/bounded/);
+});
+test('an owner absent for more than seven days loses the shop exactly as in native Perl',async()=>{
+  const ctx=await longTurnContext();
+  const reviewedPeriod=reviewOriginalSoloPeriodPhaseChain({...boundarySources,readSource:source.originalDataReadSource,writeSource:source.originalDataWriteSource,configSource:source.originalConfigSource,includeReviewedSaleTax:true,includeReviewedActualCloseShop:true},{stableSingleSource:true});
+  const reviewedCloseHash=reviewR4CloseArchiveHash({readSource:source.originalDataReadSource,turnSource:source.originalTurnSource,
+    writeSource:source.originalDataWriteSource,userSource:await readPerl('pinned-user.cgi')});
+  const reviewedArchive=reviewR4CloseShopArchiveSource({errorSource:await readPerl('pinned-error.cgi'),userSource:await readPerl('pinned-user.cgi')});
+  const subdata=['100-wis.cgi','1001-wis.cgi','200-wis.cgi'],translations={'経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。'};
+  const project=(world,exactSeconds)=>projectR4CrossPeriodCandidate({world,exactSeconds,...ctx.common,reviewedPeriod,reviewedCloseHash,sessionFileNames:subdata});
+  const codec={reviewed:reviewPeriodPlay({writeSource:source.originalDataWriteSource,incFuncSource:source.originalDataReadSource,
+    detailSource:source.originalDetailSource,configSource:source.originalConfigSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true}),townReview:diskReviews.town};
+  const compare=(world,exactSeconds)=>{
+    const before=JSON.stringify(world),result=project(world,exactSeconds),slices=result.evidence.slices;
+    const initialPlay=serializePeriodPlay({...codec,world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:101,blockip:'',taxRate:0,state:world.period.town,town:{},
+      events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
+    const native=longPerl('original-r4-mixed-support-gate-probe.pl',{eventWire:wire(world.period.eventState),startSeconds:world.nowSeconds,
+      shop:world.shops[0],csv:world.market.originalWholesaleCsv,itemTypes:ctx.itemTypes,translations,
+      settlement:{town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata},
+      slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),
+      samples:slices.flatMap(s=>[...s.preEventDraws,...s.eventSamples]),disk:{initialPlay,nextid:101}},result.evidence.seed,['--cross-period-turn']);
+    for(const [i,s] of slices.entries()){
+      const n=native.slices[i];
+      assert.equal(n.preEvent.preEventDrawCount,s.preEventDraws.length,'draws '+i);
+      assert.deepEqual(n.preEvent.wholesale,s.preEvent.market.wholesale,'market '+i);assert.equal(n.preEvent.csv,s.preEvent.market.originalWholesaleCsv);
+      assert.deepEqual(n.ranges,s.eventDrawRanges);assert.deepEqual(n.logs,s.eventLogs);assert.deepEqual(n.eventState,s.eventState);
+      assert.equal(s.shop,null);assert.equal(n.shop,null);
+    }
+    assert.deepEqual(native.slices.at(-1).preEvent.town,result.period.town);
+    assert.equal(native.slices.at(-1).preEvent.dtPeople,result.period.dtPeople);
+    assert.deepEqual(result.shops,[]);assert.equal(native.disk.shops,0);assert.equal(result.period.settledCount,1);
+    assert.equal(result.closure.shopId,100);assert.deepEqual(native.disk.subdata,['1001-wis.cgi','200-wis.cgi']);
+    assert.deepEqual([...result.closure.effect.deletedSessions],['100-wis.cgi']);
+    const archived=projectR4CloseShopArchiveGeneration({reviewed:reviewedArchive,effect:result.closure.effect,nowSeconds:result.nowSeconds,
+      scriptName:'',remoteAddress:'',remoteHost:'',trueIp:'',user:''});
+    assert.deepEqual(native.disk.archive,{'delete.cgi':archived.live.bytes});
+    assert.ok(native.disk.rows.some(r=>r.includes('因為沒有上線所以店鋪被關閉了。')));
+    // Only the one real settlement rotated a backup generation.
+    assert.equal(native.disk.generations[0]['play.cgi'],initialPlay);assert.match(native.disk.generations[1]['play.cgi'],/^prior-/);
+    assert.equal(JSON.stringify(world),before);assert.deepEqual(project(world,exactSeconds),result);
+    return slices.map(s=>[s.dateupdate,s.spanSeconds]);
+  };
+  const absent=(fields={},events={})=>{const w=ctx.world({lastlogin:w0-604800,foundation:1,...fields},events);return w;};
+  const w0=ctx.world().nowSeconds;
+  assert.deepEqual(compare(absent(),26000),[[1,26000]]);
+  assert.deepEqual(compare(absent({exp:{10:5},user:{},itemtoday:{10:3},itemyesterday:{10:1}},{'plusup-tetu':w0+25990}),200000),[[1,26000],[1,129600],[0,44400]]);
+  assert.deepEqual(compare(absent({lastlogin:w0},{happy:w0+300000}),700000).length,7);
+  assert.equal(compare(absent({lastlogin:w0}),1209600).length,11);
+  // Exactly seven days, or a shop opened within twelve hours, stays open.
+  assert.equal(project(absent({lastlogin:w0+26000-604800}),26000).shops.length,1);
+  assert.equal(project(absent({foundation:w0-1000}),26000).shops.length,1);
+  assert.equal(project(absent({lastlogin:w0+26000-604801}),26000).shops.length,0);
 });
 test('full source catalog and several shelves pass time, active EVENT and settlement like native Perl',async()=>{
   const ctx=await longTurnContext(),rules=ctx.metadata.saleRules,limits=ctx.marketStreet.reviewedGiftMapUse.limits;

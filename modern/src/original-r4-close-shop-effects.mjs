@@ -87,6 +87,8 @@ export function reviewR4CloseShopEffects({writeSource,readSource,configSource},{
  * mutates an input nor deletes an actual disk file. Actual source Perl
  * probe performs its session unlink inside an isolated temporary directory.
  */
+// Pure native formatting, asked again for every reprojection of one Turn.
+const costWires=new Map();
 export function projectR4CloseShopEffects({
   reviewed,shopId,shop=null,sessionFileNames=[],
   reason='経営者不在',archiveHashOrders=null,
@@ -149,7 +151,8 @@ export function projectR4CloseShopEffects({
   // uses a different round-trip precision for fractional upkeep; do not
   // serialize that value with the JS formatter in the full archive path.
   let costWire=null;
-  if(fullCommerce&&typeof shop.costtoday==='number'&&!Number.isInteger(shop.costtoday)){
+  if(fullCommerce&&costWires.has(shop.costtoday))costWire=costWires.get(shop.costtoday);
+  else if(fullCommerce&&typeof shop.costtoday==='number'&&!Number.isInteger(shop.costtoday)){
     try{
       const env={...process.env};
       for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
@@ -159,6 +162,8 @@ export function projectR4CloseShopEffects({
     }catch{fail('native original fractional archive scalar unavailable')}
     if(!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(costWire)||!Number.isFinite(Number(costWire)))
       fail('invalid native original fractional archive scalar');
+    if(costWires.size>=256)costWires.delete(costWires.keys().next().value);
+    costWires.set(shop.costtoday,costWire);
   }
   const archiveScalar=reviewed.archiveFields.map(k=>k==='costtoday'&&costWire!==null?costWire:String(shop[k]??'')).join(',');
   const serial=k=>(fullCommerce?archiveHashOrders[k].flatMap(id=>[id,shop[k][id]]):Object.entries(shop[k]).flat()).join(',');

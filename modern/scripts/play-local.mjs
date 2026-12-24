@@ -121,7 +121,7 @@ async function main(){
  console.log('正在準備試玩伺服器……');
  const play=await startLocalPlay({root:fileURLToPath(new URL('../.local-data/play',import.meta.url)),port:args.length?Number(args[1]):4443,log:console.log,
   onTime:({operatingStreetId,ok,code})=>{if(!ok)console.log('遊戲時間沒有前進'+(operatingStreetId?'（'+operatingStreetId+'）':'')+'：'+
-   (code==='SOURCE_TIME_SCOPE_UNREVIEWED'?'這條街有兩位以上店主，或距離上次前進已超過 7 天，目前都還不支援。':code+'，稍後會自動重試。'))}});
+   (code==='SOURCE_TIME_SCOPE_UNREVIEWED'?'這條街有兩位以上店主，目前還不支援。':code+'，稍後會自動重試。'))}});
  let stopping=false;
  const stop=()=>{
   if(stopping)return;stopping=true;

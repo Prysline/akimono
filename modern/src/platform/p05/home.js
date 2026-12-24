@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const form=$('credentials'),loginButton=$('login-button'),logout=$('logout');
 const cards=$('street-cards'),notice=$('notice'),status=$('street-status');
-const states=Object.freeze({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬'});
+const states=Object.freeze({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪因超過 7 天未登入已閉店'});
 const validStreet=id=>typeof id==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
 const validRow=row=>row&&validStreet(row.operatingStreetId)&&Object.hasOwn(states,row.registrationState);
 const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);

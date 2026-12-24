@@ -183,7 +183,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
   eventHashOrderFixture,randomDraws,shop=null,nowHashOrderFixture=null,
   guildContext=null,rebelContext=null,rebelNowDrawCount=null,
   reviewedInventory=null,exactTicketDraws=false,resolveNowOrder=null,
-  randomDrawProvider=null,reviewedSubminute=false}){
+  randomDrawProvider=null,reviewedSubminute=false,vacantStreet=false}){
   if(reviewed?.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||
      reviewed.committable!==false||
      reviewed.orderMode!=='explicit-same-Perl-process-hash-order-per-oracle-slice')
@@ -215,6 +215,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     fail('exact Perl active and 17 EVENT key permutations required');
   if((reviewed.support===null&&reviewed.instant===null&&reviewed.loto===null&&reviewed.happy===null&&reviewed.rebel===null&&shop!==null)||
      ((reviewed.support!==null||reviewed.instant!==null||reviewed.loto!==null||reviewed.happy!==null||reviewed.rebel!==null)&&
+       !(vacantStreet===true&&shop===null&&stableReviews.has(reviewed))&&
        (!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
         !Array.isArray(shop.item)||shop.item.length!==79)))
     fail('supported callback requires one real source shop');
@@ -355,6 +356,11 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
       started.push(code);
       logs.push([2,0,meta.startMessage]);
       groups.add(e.group);
+    }else if(vacantStreet&&['getmoney','getpop','manbiki','goutou','loto'].includes(code)){
+      // Every one of these STARTFUNC bodies loops over @DT and then returns
+      // 0: with no shop there is no draw, group or persisted EVENT. Only
+      // loto logs its opening line before the loop.
+      if(code==='loto')logs.push([2,0,'抽獎卷的開獎開始了']);
     }else if((code==='getmoney'||code==='getpop')&&
        reviewed.support!==null){
       // The frozen source STARTFUNC returns 0: it consumes one rand(1000),
@@ -432,6 +438,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     if(!sameKeys(nowOrder,Object.keys(next)))
       fail('exact Perl post-START active EVENT hash order (pre-NOW EVENT hash traversal) required');
     for(const code of nowOrder){
+      if(code==='happy'&&vacantStreet)continue; // foreach(@DT) without a shop
       if(code==='happy'){
         const range=Math.trunc(Math.min(spanSeconds,
           reviewed.happy.maxNowSpanSeconds)/36);
@@ -499,7 +506,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     randomDrawRanges:Object.freeze(ranges),drawsUsed:used,
     ...(randomDrawProvider===null?{}:{consumedSamples:Object.freeze(consumed)}),
     ...(reviewed.support===null&&reviewed.instant===null&&reviewed.loto===null&&reviewed.happy===null&&reviewed.rebel===null?{}:{
-      shop:Object.freeze({...nextShop,item:Object.freeze([...nextShop.item])}),
+      shop:nextShop===null?null:Object.freeze({...nextShop,item:Object.freeze([...nextShop.item])}),
       supportCallbacks:Object.freeze(supportCallbacks),
       instantCallbacks:Object.freeze(instantCallbacks),
       lotoCallbacks:Object.freeze(lotoCallbacks),

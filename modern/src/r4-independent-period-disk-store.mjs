@@ -6,7 +6,7 @@ import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {validateStreetLocalFileState} from './r4-reviewed-request-publication.mjs';
-import {R4_INDEPENDENT_DISK} from './original-r4-independent-world-disk.mjs';
+import {R4_INDEPENDENT_DISK,withinIndependentDiskCapacity} from './original-r4-independent-world-disk.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {hasReplayVerifiedMultiWorld} from './reviewed-world-time-history.mjs';
 export const PERIOD_DISK_DIRECTORY='reviewed-period-files-v1';
@@ -19,7 +19,7 @@ function dir(p,create=false){if(create)fs.mkdirSync(p,{recursive:true,mode:0o700
 function syncDir(p){if(process.platform==='win32')return;const fd=fs.openSync(p,c.O_RDONLY|(c.O_DIRECTORY??0));try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
 function layout(world){
   const d=world?.period?.disk;
-  if(d?.source!==R4_INDEPENDENT_DISK||Buffer.byteLength(JSON.stringify(d))>100000)fail('bounded source disk required');
+  if(d?.source!==R4_INDEPENDENT_DISK||!withinIndependentDiskCapacity(d))fail('bounded source disk required');
   const multi=world.shops?.length>1;
   // NOW_TIME can exceed DTlasttime for later registration/repass. Only
   // complete source replay may establish the exact multi-shop file clocks.
@@ -38,7 +38,8 @@ function layout(world){
     for(const n of names){const f=entries[n];if(typeof f?.bytes!=='string'||!Number.isSafeInteger(f.mtime)||f.mtime<0||(!multi&&f.mtime>world.nowSeconds))fail('source file entry');out[prefix+n]=f;}
   }
   const archive=Object.hasOwn(d.live??{},'log/delete.cgi'),oldArchive=Object.hasOwn(d.live??{},'log/delete-old.cgi');
-  if((archive&&world.shops?.length!==0)||(oldArchive&&!archive))fail('closed archive layout');
+  // A reopened street keeps the archive; only stable accounts can reopen.
+  if((archive&&world.shops?.some(s=>s.id<100))||(oldArchive&&!archive))fail('closed archive layout');
   collect('',d.live,[...baseNames,'guild.cgi','lasttime.cgi',...(Object.hasOwn(d.live??{},'army.cgi')?['army.cgi']:[]),...(archive?['log/delete.cgi']:[]),...(oldArchive?['log/delete-old.cgi']:[])]);
   if(Object.hasOwn(d,'subdata')){
     const files=validateWisSubdata(d,world.shops);

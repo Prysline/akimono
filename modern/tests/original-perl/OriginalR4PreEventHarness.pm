@@ -75,7 +75,16 @@ if(exists $input->{settlement}){
   {
     no warnings 'redefine';
     unless($input->{disk}){*main::DragonBalance=sub { die 'external dragon payout not in prefix oracle' if grep {($_->{dragon}//0)!=0} @main::DT; };}
-    *main::CloseShop=sub {die 'closure outside source prefix oracle'};
+    if($input->{settlement}{closure}){
+      # The unmodified write.cgi CloseShop; only its error-log path is a sandbox.
+      my $write=OriginalGiftMapUseHarness::source('write.cgi');
+      my $at=index($write,"sub CloseShop\n{");my $end=index($write,"\n}\n\n1;",$at);
+      my($log)=OriginalGiftMapUseHarness::source('pinned-error.cgi')=~/^sub WriteErrorLog\n\{\n\teval\(<<'__function__'\);\n([\s\S]*?)^__function__$/m;
+      die 'original CloseShop source moved' unless $at>=0&&$end>$at&&$log;
+      eval "package main;no strict;no warnings;use utf8;sub SetUserData{1}\nsub WriteErrorLog{\n$log}\n".substr($write,$at,$end+2-$at)."\n1;" or die $@;
+    }else{
+      *main::CloseShop=sub {die 'closure outside source prefix oracle'};
+    }
     *main::EditGuildMoney=sub {die 'guild outside source prefix oracle'};
     unless($preserveLogs){
       *main::WriteLog=sub {1};
@@ -89,7 +98,7 @@ if(exists $input->{settlement}){
   $main::EXPIRE_TIME=604800;$main::DEFINE_FUNCUPDATE=0;
   $main::PROFIT_DAY_COUNT=3;$main::EXP_DOWN_RATE=60;$main::EXP_DOWN_POINT=5;
   @main::SHOWCASE_COST=(0,2000,4000,8000);%main::GUILD=();%main::GUILD_DATA=();
-  $periodCall='ActualBoundaryPeriod() if $dateupdate;';
+  $periodCall='ActualBoundaryPeriod() if $dateupdate && scalar(@DT);';
 }
 my $ok=eval "package main;no strict;no warnings;use utf8;sub ActualPreEvent {my(\$timespan,\$dateupdate)=\@_; \$TIMESPAN=\$timespan;\$item::TIMESPAN=\$timespan;\n$natural\n$funct\n$functail\n$periodCall\nB35SourceStep(\$timespan);1;}\n1;";
 die "original pre-EVENT source compile failed $@" unless $ok;

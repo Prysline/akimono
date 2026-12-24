@@ -130,3 +130,18 @@ test('E3.7.53 binding: pending ledger growth during read is bounded and prevents
  await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_RECOVERY_REQUIRED'});
  s.close();
 });
+test('E3 a closed shop frees its street for the same account but stays recorded across restart',async t=>{
+ const {open}=setup(t);let s=open('create');
+ const row=await lease(s,a,()=>s.reserve(a));
+ await assert.rejects(lease(s,a,()=>s.recordClosed(ident(row))),{code:'SHOP_BINDING_INTENT_CONFLICT'});
+ await lease(s,a,()=>s.recordCommitted(ident(row),receipt(row)));
+ assert.throws(()=>s.recordClosed(ident(row)),{code:'SHOP_BINDING_LEASE_REQUIRED'});
+ await lease(s,a,()=>s.recordClosed(ident(row)));
+ assert.deepEqual(s.listIntents(),[]);assert.equal(s.listClosed()[0].operationId,row.operationId);
+ s.close();s=open('open');assert.equal(s.listClosed().length,1);
+ const next=await lease(s,a,()=>s.reserve(a));assert.notEqual(next.operationId,row.operationId);
+ await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(row),receipt(row))),{code:'SHOP_BINDING_INTENT_CONFLICT'});
+ await assert.rejects(lease(s,a,()=>s.recordCommitted(ident(next),receipt(next))),{code:'SHOP_ALREADY_BOUND'});
+ await lease(s,a,()=>s.recordCommitted(ident(next),receipt(next,101)));
+ s.close();s=open('open');assert.equal(s.listIntents()[0].receipt.shopId,101);assert.equal(s.listClosed().length,1);s.close();
+});

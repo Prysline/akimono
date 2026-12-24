@@ -119,7 +119,21 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   if(row?.state==='committed'&&!binding)fail('PLATFORM_BINDING_SCOPE_CONFLICT');
   return Object.freeze({operatingStreetId:scope.operatingStreetId,worldId:scope.worldId,
    settingsVersionId:scope.settingsVersionId,lifecycleRevision:scope.lifecycleRevision,
-   registrationState:row?.state??'unbound',binding});
+   registrationState:row?.state??(bindings.listClosed().some(r=>r.accountId===scope.accountId&&
+    r.operatingStreetId===scope.operatingStreetId&&r.worldId===scope.worldId)?'closed':'unbound'),binding});
+ }
+ // A source Turn may close a shop whose owner stayed away. Release exactly
+ // the bindings D confirms, so those accounts can open a shop there again.
+ async function releaseClosedShops(id){
+  for(const row of bindings.listIntents()){
+   if(row.operatingStreetId!==id||row.state!=='committed')continue;
+   const {accountId,operatingStreetId,worldId,operationId}=row;
+   await bindings.withBindingLease(accountId,id,()=>{
+    const current=bindings.listIntents().find(r=>r.operationId===operationId);
+    if(current?.state==='committed'&&initializer.isStreetShopClosed({operatingStreetId,worldId,shopId:current.receipt.shopId}))
+     bindings.recordClosed({accountId,operatingStreetId,worldId,operationId});
+   });
+  }
  }
  // Server-private observation for the existing registration operation. A
  // lifecycle revision is not a game revision, and a stopped active street
@@ -200,7 +214,12 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    return coordinator.reconcile({request:handle,selection:selection(input)});
   }),
   openStreet:(context,input)=>run(()=>initializer.openStreet(context,input)),
-  serveStreet:(context,input)=>run(()=>initializer.serveVerifiedStreet(context,input)),
+  // Also here: a stop between a closing Turn and its release loses nothing.
+  serveStreet:(context,input)=>run(async()=>{
+   const serving=await initializer.serveVerifiedStreet(context,input);
+   try{await releaseClosedShops(serving.operatingStreetId)}catch(error){await serving.close();throw error}
+   return serving;
+  }),
   activateStreet:(context,input)=>run(()=>initializer.activateStreet(context,input)),
   listOpeningIntents:context=>{ready();return initializer.listOpeningIntents(context)},
   readSourceStreetIdentity:(context,input)=>{
@@ -234,7 +253,11 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   },
   listStreetRuntimeStatus:context=>{ready();return initializer.listStreetRuntimeStatus(context)},
   planDueStreets:context=>{ready();return initializer.planDueStreets(context)},
-  submitStreetSourceTime:(context,input)=>run(()=>initializer.submitStreetSourceTime(context,input)),
+  submitStreetSourceTime:(context,input)=>run(async()=>{
+   const result=await initializer.submitStreetSourceTime(context,input);
+   if(result.ok||result.code==='SOURCE_STREET_VACANT')await releaseClosedShops(input.operatingStreetId);
+   return result;
+  }),
   readLiveSchedule:(context,input)=>{ready();return initializer.readVerifiedLiveSchedule(context,input)},
   readStoppedSchedule:(context,input)=>run(()=>initializer.readVerifiedStoppedSchedule(context,input)),
   close

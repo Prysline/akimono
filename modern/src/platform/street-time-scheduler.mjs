@@ -12,7 +12,8 @@ export function createStreetTimeScheduler({operate,operator,report=()=>{},clock=
  let timer=null,running=null,closed=false;
  function refuse(id,code){
   if(quiet.has(code))return;
-  if(refused.get(id)?.code!==code)report({operatingStreetId:id,ok:false,code});
+  // A street without a shop is normal; it only waits for an owner.
+  if(code!=='SOURCE_STREET_VACANT'&&refused.get(id)?.code!==code)report({operatingStreetId:id,ok:false,code});
   refused.set(id,{code,until:clock()+refusedWait});
  }
  async function pass(){

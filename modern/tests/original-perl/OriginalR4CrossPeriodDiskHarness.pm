@@ -59,6 +59,13 @@ sub prepare {
     my $t=$in->{settlement}{commandNowSeconds}-604800-($n eq 'old.cgi'?1:0);
     utime($t,$t,"$root/session/$n") or die $!;
   }
+  if($in->{settlement}{closure}){
+    make_path("$root/log","$root/subdata");
+    $main::LOG_DIR="$root/log";$main::SUBDATA_DIR="$root/subdata";$main::LOG_DELETESHOP_FILE='delete';$main::LOG_SIZE_MAX=30000;
+    @ENV{qw(SCRIPT_NAME REMOTE_ADDR REMOTE_HOST)}=('','','');$main::USER='';
+    {no warnings 'redefine';*main::GetTrueIP=sub {''};}
+    put("$root/subdata/$_",'subdata') for @{$in->{settlement}{subdata}};
+  }
   my $read=source('inc-func.cgi');my $write=source('write.cgi');
   my($fields)=$read=~/\@DTindexnamelist=\s*qw\(([^)]*)\)/s;
   my($state)=$read=~/\@STATEnamelist=\s*qw\(([^)]*)\)/s;
@@ -86,7 +93,7 @@ sub prepare {
     *main::OpenAndCheck=sub {open(main::OUT,'>:encoding(UTF-8)',$_[0]) or die $!};
     *main::RenameAndCheck=sub {rename($_[0],$_[1]) or die $!};
     *main::OutError=sub {die "source disk error $_[0]"};
-    *main::l=sub {my($v,@args)=@_;$v=~s/%([1-9]\d*)/defined($args[$1-1])?$args[$1-1]:''/gex;return $v};
+    *main::l=sub {my($v,@args)=@_;$v=$in->{translations}{$v} if exists $in->{translations}{$v};$v=~s/%([1-9]\d*)/defined($args[$1-1])?$args[$1-1]:''/gex;return $v};
     *main::PushLog=sub {
       push @main::LOG,[@_];
       local @main::LOG=@rows;main::R4DiskPushLog(@_);@rows=@main::LOG;1;
@@ -100,7 +107,7 @@ sub prepare {
   put("$root/events/happy.cgi","1;\n");
 }
 sub finish {
-  my($now)=@_;
+  my($now,$in)=@_;
   $main::DTlasttime=$now;
   main::WriteGuildData();main::DataWrite();
   {local @main::LOG=@rows;main::RenewLog();}
@@ -114,6 +121,11 @@ sub finish {
   opendir my $d,"$root/session" or die $!;my @sessions=sort grep{$_ ne '.'&&$_ ne '..'}readdir $d;closedir $d;
   @main::DT=();%main::DTevent=();@main::DTwholestore=();$main::STATE={};$main::DTtown={};
   main::DataRead(); # actual original DataRead and AutoVar, including active event require
+  if($in&&$in->{settlement}{closure}){
+    opendir my $s,"$root/subdata" or die $!;my @sub=sort grep{!/^\./}readdir $s;closedir $s;
+    return {live=>$live,generations=>\@generations,backup=>$backup,sessions=>\@sessions,rows=>\@rows,subdata=>\@sub,
+      archive=>{map{$_=>get("$root/log/$_")}grep{-e "$root/log/$_"}qw(delete.cgi delete-old.cgi)},shops=>scalar(@main::DT)};
+  }
   my $shop=$main::DT[0];my %scalars=map{$_=>"$shop->{$_}"}@main::DTindexnamelist;
   no warnings 'uninitialized';
   return {stage=>$stage,live=>$live,generations=>\@generations,backup=>$backup,lasttimeMtime=>$mtime,sessions=>\@sessions,

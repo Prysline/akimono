@@ -5,8 +5,7 @@
  * natural-sale shelf mutations in order. Never accept an archive permutation.
  */
 import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
-import {r4HashSeed} from './original-r4-perl-hash-replay.mjs';
+import {r4HashSeed,runPerl} from './original-r4-perl-hash-replay.mjs';
 
 export const R4_CLOSE_HASH_POLICY='akimono.r4.perl-close-archive-hash-replay.v1';
 const fail=m=>{throw new RangeError('R4 close archive hash: '+m)};
@@ -87,15 +86,29 @@ export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfte
     fail('source sale mutations do not reconstruct archive maps');
   return resolveNativeArchiveOrders({seed,initial,after,sales,expectedInterpreter,policy:R4_CLOSE_HASH_POLICY});
 }
+// Stable source Turn: period.cgi closes an absent owner at the first
+// settlement of the command, so only this one slice's natural sales precede
+// the archive. Rebuild those hash writes in shelf order; the native result
+// must still equal the projected shop exactly.
+export function resolveR4StableCloseArchiveHashOrders({reviewed,world,minutes,exactSeconds,shop,expectedInterpreter=null}){
+  if(!reviews.has(reviewed))fail('pinned source review required');
+  const before=world?.shops?.find(s=>s.id===shop?.id);
+  if(!shelfShape(before)||!shelfShape(shop)||shop.id<100||before.showcase.join(',')!==shop.showcase.join(','))
+    fail('exact command-start shop required');
+  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k]??{},k)]));
+  const after=Object.fromEntries(maps.map(k=>[k,shop[k]??{}])),sales=[];
+  for(const k of maps)wire(after[k],k);
+  for(const itemId of new Set(before.showcase))if(Object.hasOwn(after.itemtoday,itemId))
+    sales.push([itemId,after.itemtoday[itemId]-(before.itemtoday?.[itemId]??0)]);
+  if(sales.some(([,n])=>!safe(n)))fail('source sale mutations do not reconstruct archive maps');
+  return resolveNativeArchiveOrders({seed:r4HashSeed({world,minutes,exactSeconds}),initial,after,sales,expectedInterpreter,policy:R4_CLOSE_HASH_POLICY});
+}
 function resolveNativeArchiveOrders({seed,initial,after,sales,expectedInterpreter,policy}){
   let native;
   try{
     const env={...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'};
     for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
-    native=JSON.parse(execFileSync('perl',['-e',perlProgram],{
-      input:JSON.stringify({maps:numeric.map(k=>initial[k]),sales}),
-      encoding:'utf8',env,timeout:3000,maxBuffer:32768,stdio:['pipe','pipe','pipe'],
-    }));
+    native=runPerl(perlProgram,JSON.stringify({maps:numeric.map(k=>initial[k]),sales}),env);
   }catch{fail('native Perl close hash helper unavailable or invalid output')}
   if(typeof native?.version!=='string'||typeof native.arch!=='string'||!plain(native.wire)||
      Object.keys(native.wire).length!==maps.length)fail('invalid native archive output');
