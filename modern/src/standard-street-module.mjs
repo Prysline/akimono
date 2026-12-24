@@ -831,15 +831,16 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
       if(!world?.period?.eventState||!Array.isArray(world.shops))return null;
       const multi=world.shops.length>1;
-      // A multi-store survey requires a reviewed actor for the effective
-      // ITEM overlay. The public guest multi-store entrance remains closed.
+      // The effective ITEM overlay belongs to the street, not to the reader:
+      // a guest, whom the original also serves, reads it through any shop.
       // Empty committed bootstrap and the single-shop validator are unchanged.
+      const readerId=viewerId??world.shops[0]?.id??null;
       if(multi){
-        if(!registrationReview||viewerId===null||!selectOriginalOwnerReadShop({world,ownerId:viewerId}))return null;
+        if(!registrationReview||!selectOriginalOwnerReadShop({world,ownerId:readerId}))return null;
       }else if(!world.shops.length){
         if(viewerId!==null||Object.keys(world.period.eventState).length!==0||world.period.settledCount!==0||world.events!==null)return null;
       }else if(!knownOrdinaryEvents(world))return null;
-      const items=world.shops.length?commerceReadItems(world,multi?viewerId:null):null;
+      const items=world.shops.length?commerceReadItems(world,multi?readerId:null):null;
       if(world.shops.length&&!items)return null;
       // Empty street has no displayed shelves; no EVENT-derived price can be emitted.
       const overlay={saleRules:items?Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}])):reviewedMarketToolMetadata.saleRules};

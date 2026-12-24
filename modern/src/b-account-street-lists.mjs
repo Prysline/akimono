@@ -53,7 +53,7 @@ export function parseAccountStreetListFilters(query){
 }
 export function projectAccountStreetLists({review,world,actor=null,guest=false,filters=parseAccountStreetListFilters()}){
  const r=reviews.get(review);
- if(!r||!Array.isArray(world?.shops)||(guest&&world.shops.length>1)||
+ if(!r||!Array.isArray(world?.shops)||world.shops.length>50||
     typeof guest!=='boolean'||!filters||Object.keys(filters).sort().join(',')!==[...filterKeys].sort().join(',')||
     filterKeys.some(k=>!Number.isSafeInteger(filters[k])||filters[k]<0||filters[k]>(limits[k]??Number.MAX_SAFE_INTEGER)))fail();
  // Authenticated reads retain all active independent rows in source order.

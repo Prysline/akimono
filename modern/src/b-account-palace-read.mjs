@@ -3,6 +3,7 @@
 import {reviewOriginalPalaceRules,describeOriginalPalaceForActor} from './original-r4-palace-mission.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
+import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {describeAccountStreetItem} from './b-account-street-lists.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account palace: trusted committed play wire required');};
@@ -12,21 +13,23 @@ export function reviewAccountPalace(sources){
  const townReview=reviewTownFiles({custom:sources.custom,read:sources.read,write:sources.write});
  const play=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,
    detailSource:sources.detail,configSource:sources.config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true});
+ const multiPlay=reviewPeriodPlay({writeSource:sources.write,incFuncSource:sources.read,detailSource:sources.detail,configSource:sources.config},
+   {crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true});
  const token=Object.freeze({committable:false});
- reviews.set(token,{palace,townReview,play});return token;
+ reviews.set(token,{palace,townReview,play,multiPlay});return token;
 }
 export function projectAccountPalace({review,streetReview,world,actor}){
- const r=reviews.get(review),s=world?.shops?.[0];
- if(!r||world?.shops?.length!==1||!s||s.status!==1||s.guild!==''||
+ const r=reviews.get(review),s=selectOriginalOwnerReadShop({world,ownerId:actor?.shopId});
+ if(!r||!s||world.shops.some(x=>x.status!==1||x.guild!=='')||
     s.id<100||actor?.revision!==world.revision||actor.worldId!==world.worldId||
     actor.streetId!==world.streetId||actor.shopId!==s.id||actor.ownerName!==s.name)fail();
  const entry=world.period?.disk?.live?.['play.cgi'];
  if(typeof entry?.bytes!=='string')fail();
  // D's independent validator binds this exact committed wire to WorldState.
  // Decode DTtown with the same source codec; do not invent townData or evt.
- const decoded=parsePeriodPlay({reviewed:r.play,townReview:r.townReview,bytes:entry.bytes});
- if(decoded.lasttime!==world.nowSeconds||decoded.shops.length!==1||
-    decoded.shops[0].id!==s.id||decoded.shops[0].name!==s.name)fail();
+ const decoded=parsePeriodPlay({reviewed:world.shops.length>1?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
+ if(decoded.lasttime!==world.nowSeconds||decoded.shops.length!==world.shops.length||
+    decoded.shops.some((x,i)=>x.id!==world.shops[i].id||x.name!==world.shops[i].name))fail();
  const status=describeOriginalPalaceForActor({reviewed:r.palace,townReview:r.townReview,
    town:decoded.town,shops:world.shops,actorId:actor.shopId});
  // Original palace.cgi refuses the audience before displaying the task.

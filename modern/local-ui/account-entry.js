@@ -405,7 +405,7 @@ async function showStreetLists(byShop=false,filters={}){
  const v=await api.streetLists({guest,filters});
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
- if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.shopId!==ownerId)){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ if(v.kind!=='ok'||v.revision!==revision||(!guest&&(v.shopChoices.length?v.shopChoices.some(o=>o.id===ownerId):v.shopId!==ownerId))){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const native=!guest&&approvedScene;
  const controls=native?element('div'):panel;
  if(native){controls.className='account-trade-controls';panel.append(controls);}
@@ -446,10 +446,21 @@ async function showStreetLists(byShop=false,filters={}){
  };
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
-  if(v.shopId!==null)panel.append(element('p','RANK '+v.rank+' '+v.shopname));
-  table(v.shops.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
+  for(const g of v.groups){
+   panel.append(element('p','RANK '+g.rank+' '+g.shopname));
+   table(g.rows.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
+  }
  }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,r.shopname]));
- // Current D114 single-shop scope has max page zero; no fictitious next page.
+ const [page,,,,,pageMax]=byShop?v.shopPageInfo:v.productPageInfo;
+ if(pageMax>0){
+  const nav=element('div');
+  for(let n=0;n<=pageMax;n++){
+   if(n===page){nav.append(element('span','['+(n+1)+']'));continue;}
+   const b=element('button',String(n+1));b.type='button';
+   b.addEventListener('click',()=>void showStreetLists(byShop,{...v.filters,[byShop?'shopPage':'productPage']:n}));nav.append(b);
+  }
+  panel.append(nav);
+ }
  paint();
 }
 async function showMarketSurvey(filters={}){
@@ -671,6 +682,11 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
   }else wealth.textContent=r.wealth.text;
   return [score,portrait,job,shop,r.salesTodayText,wealth,r.experiencePercent+'%',products];
  }));
+ if(a.pageNumbers.length){
+  const nav=element('div');
+  for(const n of a.pageNumbers){if(n===a.page)nav.append(element('span','['+(n+1)+']'));else button(nav,String(n+1),()=>void showNewsRanking(kind,n));}
+  panel.append(nav);
+ }
  if(a.detailLink){
   if(home){const heading=panel.querySelector('h3'),detail=element('button','詳細');detail.type='button';detail.className='text-link account-home-ranking-detail';detail.setAttribute('aria-label','詳細');detail.addEventListener('click',()=>void showNewsRanking('ranking'));const line=element('div');line.className='account-home-ranking-title';const dot=element('span','●');dot.setAttribute('aria-hidden','true');dot.className='account-home-ranking-dot';heading.before(line);line.append(dot,heading,document.createTextNode('：'),detail);}
   else button(panel,'詳細',()=>void showNewsRanking('ranking'));

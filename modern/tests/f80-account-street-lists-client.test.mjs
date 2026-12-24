@@ -38,3 +38,25 @@ test('F85 guest selectors, canonical query, no purchase or hidden palace task',a
  assert.deepEqual(await view({...palace,mission:granted.mission}),{kind:'unknown'});
  assert.deepEqual(await view({...granted,submissionAvailable:true}),{kind:'unknown'});
 });
+
+test('several shops: peers, ranks and pages are accepted only when consistent',async()=>{
+ const filters={productPage:0,shopPage:1,tp:0,itn:0,ds:0,senditem:0};
+ const names=['a','b','c','d','e','f'].map(x=>x+' shop');
+ const peers=()=>names.slice(1).map((name,i)=>({id:101+i,selected:false,name}));
+ const street=()=>{
+  const v=dto();v.filters={...filters};
+  for(const x of [v.products,v.shops]){x.shopChoices=peers();x.shopOptions=peers().map(({name,...o})=>o);}
+  const item=(i,bk)=>({...row,shopId:100+i,shopname:names[i],rank:i+1,sourceBuyIntent:{buy:(100+i)+'!0!79',bk}});
+  v.products.rows=[0,5].map(i=>({...item(i,'p2!0!0'),itemType:10}));v.products.pageInfo=[0,0,1,0,-1,0];
+  v.shops.pageInfo=[1,5,5,0,0,1];v.shops.groups=[{shopId:105,shopname:names[5],guild:'',rank:6,rows:[item(5,'p!1')]}];
+  return v;
+ };
+ const read=v=>createAccountEntryClient(async()=>({status:200,json:async()=>v})).streetLists({filters:{shopPage:1}});
+ const v=await read(street());
+ assert.equal(v.kind,'ok');assert.equal(v.shopId,null);assert.deepEqual(v.groups.map(g=>[g.shopId,g.rank,g.rows.length]),[[105,6,1]]);
+ assert.deepEqual(v.products.map(r=>r.shopname),[names[0],names[5]]);
+ for(const mutate of [x=>x.shops.groups[0].rank=5,x=>x.shops.pageInfo[5]=0,x=>x.products.rows[1].shopname='other',x=>x.products.rows[1].rank=1,
+  x=>{x.products.rows[1].shopId=999;x.products.rows[1].sourceBuyIntent.buy='999!0!79';},x=>x.shops.shopOptions[0].id=102,x=>x.products.shopChoices.pop()]){
+  const bad=street();mutate(bad);assert.deepEqual(await read(bad),{kind:'unknown'},String(mutate));
+ }
+});

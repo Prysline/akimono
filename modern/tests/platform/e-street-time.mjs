@@ -2,7 +2,7 @@
  * EVENTs, and an absent owner's shop closes while the other keeps playing. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,realpath,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,realpath,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer as reserve} from 'node:net';
@@ -10,6 +10,10 @@ import {request} from 'node:https';
 import {createLoopbackCertificate} from '../../scripts/play-local.mjs';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
 import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
+
+// The page's own strict reply checks, fed with the real server replies.
+const clientSource=await readFile(new URL('../../local-ui/account-entry-client.js',import.meta.url));
+const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientSource.toString('base64'));
 
 test('a street with two owners advances, settles and closes only the absent one',{timeout:300000},async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'e-street-time-')));
@@ -42,7 +46,9 @@ test('a street with two owners advances, settles and closes only the absent one'
     });req.on('error',reject);req.end(bytes);
    });
    const game=(path,body)=>send('/street/'+operatingStreetId+'/api/account/'+path,body);
-   return {game,
+   const pages=createAccountEntryClient(async path=>{const {status,body}=await game(path.replace('/api/account/',''));return {status,json:async()=>body}});
+   return {game,pages,
+    async visit(){cookies={};await send('/api/platform/master/login',master)},
     async open(){
      await send('/api/platform/master/register',master);await send('/api/platform/master/login',master);
      const {expectedRevision}=(await send('/api/platform/shop/registration-revision',{operatingStreetId})).body;
@@ -63,6 +69,19 @@ test('a street with two owners advances, settles and closes only the absent one'
   // A settlement in between, then trades again whatever EVENT is active.
   await advance(200000);
   for(const p of [one,two]){assert.equal(await p.enter(),200);await p.trade()}
+  // Every street page is readable by each owner and by a visitor.
+  const readable=async(pages,guest)=>{
+   const reads={streets:await pages.streetLists({guest}),byShop:await pages.streetLists({guest,filters:{ds:101,senditem:101}}),survey:await pages.marketSurvey({guest}),news:await pages.news({guest}),
+    awards:await pages.newsAwards({guest}),lord:await pages.lord({guest}),...Object.fromEntries(await Promise.all(['ranking','dignity','top'].map(async kind=>[kind,await pages.newsRanking({guest,kind})])))};
+   if(!guest)Object.assign(reads,{palace:await pages.palace(),army:await pages.army(),topic:await pages.news({topic:true})});
+   for(const [name,view] of Object.entries(reads))assert.equal(view.kind,'ok',name+(guest?' (visitor)':''));
+   assert.deepEqual(reads.streets.groups.map(g=>g.shopname).sort(),['第一小店','第二小店']);
+   assert.deepEqual(reads.byShop.groups.map(g=>g.shopId),[101]);
+   assert.deepEqual(reads.ranking.ranking.rows.map(row=>row.shopId),reads.streets.groups.map(g=>g.shopId));
+   assert.equal(reads.streets.products.length,2);assert.equal(reads.news.search.targets.length,3);
+  };
+  for(const p of [one,two]){assert.equal(await p.enter(),200);await readable(p.pages,false)}
+  await one.visit();await readable(one.pages,true);
   await advance(500000);assert.equal(await one.enter(),200);await one.trade();
   await advance(300000);
   assert.equal(await one.enter(),200);assert.equal(await two.enter(),403,'the absent owner lost the shop');

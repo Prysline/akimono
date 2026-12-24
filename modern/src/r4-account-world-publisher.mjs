@@ -626,7 +626,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!lordReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if(world.shops.length>1||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){
       if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
       return projectAccountLord({review:lordReview,world,guest:true});
@@ -643,7 +643,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!streetLists)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){
       if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');
       return projectAccountStreetLists({review:streetLists,world,guest:true,filters});
@@ -666,7 +666,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!streetLists||typeof streetModule.describeMarketSurvey!=='function')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(!filters||Object.keys(filters).sort().join(',')!=='itn,page,senditem,tp'||Object.values(filters).some(n=>!Number.isSafeInteger(n)||n<0)||filters.tp>10||filters.itn>79)return deny('BAD_REQUEST');
     const world=read();let viewerId=null;
-    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -685,7 +685,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     if(!awardReview||typeof guest!=='boolean')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     const world=read();
-    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -702,7 +702,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!rankingReview||typeof guest!=='boolean')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(!['ranking','dignity','top'].includes(kind)||!Number.isSafeInteger(page)||page<0||(kind!=='ranking'&&page!==0))return deny('BAD_REQUEST');
     const world=read();let ownerId=null;
-    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -714,9 +714,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     let observedAtSeconds=world.nowSeconds;
     if(world.shops.length>1){
-      const owner=selectOriginalOwnerReadShop({world,ownerId});
-      if(!owner||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
-      try{observedAtSeconds=originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()});}
+      // A guest has no shop of its own; the clock must then cover every shop.
+      const readers=guest?world.shops:[selectOriginalOwnerReadShop({world,ownerId})];
+      if(readers.includes(null)||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{const now=registrationClock();for(const shop of readers)observedAtSeconds=originalOwnerReadNow({world,shop,observedAtSeconds:now});}
       catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
     }
     const ownerInfo=guest?null:describeOriginalNewsOwnerInfo({reviewed:rankingReview,shops:world.shops,ownerId,nowSeconds:observedAtSeconds,guest:false,mobile:false});
@@ -729,7 +730,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!filters||Object.keys(filters).sort().join(',')!=='keyword,mode,page,target'||![0,1,2,3].includes(filters.mode)||!Number.isSafeInteger(filters.page)||filters.page<0||!['keyword','target'].every(k=>typeof filters[k]==='string'&&filters[k].length<=256&&!/[\x00-\x1f\x7f]/.test(filters[k]))||typeof guest!=='boolean'||typeof topic!=='boolean'||(guest&&topic))return deny('BAD_REQUEST');
     if(topic&&(filters.mode!==0||filters.page!==0||filters.keyword!==''||filters.target!==''))return deny('BAD_REQUEST');
     const world=read();let ownerId=null;
-    if((guest&&world.shops.length>1)||world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
     else{
       let actor;
@@ -741,9 +742,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     let observedAtSeconds=world.nowSeconds;
     if(world.shops.length>1){
-      const owner=selectOriginalOwnerReadShop({world,ownerId});
-      if(!owner||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
-      try{observedAtSeconds=originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()});}
+      // A guest has no shop of its own; the clock must then cover every shop.
+      const readers=guest?world.shops:[selectOriginalOwnerReadShop({world,ownerId})];
+      if(readers.includes(null)||!registrationClock)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      try{const now=registrationClock();for(const shop of readers)observedAtSeconds=originalOwnerReadNow({world,shop,observedAtSeconds:now});}
       catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
     }
     const news=describeOriginalStreetNews({reviewed:newsReview,shops:world.shops,ownerId,live:world.period.disk.live,nowSeconds:observedAtSeconds,eventState:world.period.eventState,mobile:false,topic,...filters});
@@ -758,7 +760,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const shop=world.shops.find(row=>row.id===actor.shopId&&row.name===actor.ownerName&&row.status===1);
     if(!shop)return deny('OWNER_SESSION_DENIED');
-    if(world.shops.length!==1||shop.guild!=='')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    if(world.shops.some(s=>s.status!==1||s.guild!==''))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     return projectAccountPalace({review:palaceReview,streetReview:streetLists,world,actor});
   }
   function readOwnerCommerce({request}={}){

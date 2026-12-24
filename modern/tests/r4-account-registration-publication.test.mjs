@@ -1358,7 +1358,7 @@ for(const phase of ['capacity','reads'])test('D152 controlled private multi-stor
  assert.deepEqual(survey0.rows,survey1.rows);
  assert.deepEqual(survey0.shopSearch.options.map(o=>o.shopId),[null,101,102]);
  assert.deepEqual(survey1.shopSearch.options.map(o=>o.shopId),[null,100,102]);
- assert.equal(readStreet.describeMarketSurvey(detached),null);
+ assert.deepEqual(readStreet.describeMarketSurvey(detached).shopSearch.options.map(o=>o.shopId),[null,...detached.shops.map(s=>s.id)]);
  assert.equal(readStreet.describeMarketSurvey(detached,{viewerId:999}),null);
  assert.equal(encodeMemorySnapshot(detached),detachedBefore);
  assert.equal(encodeMemorySnapshot(repository.read()),encodeMemorySnapshot(world));
@@ -1454,13 +1454,25 @@ for(const phase of ['capacity','reads'])test('D152 controlled private multi-stor
  assert.equal(readPublisher.readNewsAwards({request:forgedRequest}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readStreetLists({request:forgedRequest,filters:listFilters}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readMarketSurvey({request:forgedRequest,filters:surveyFilters}).code,'OWNER_SESSION_DENIED');
- assert.equal(readPublisher.readStreetLists({request:{token:null},guest:true,filters:listFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
- assert.equal(readPublisher.readMarketSurvey({request:{token:null},guest:true,filters:surveyFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ // The original lets a visitor without credentials read the whole street.
+ const visitor={request:{token:null},guest:true};
+ const visited=readPublisher.readStreetLists({...visitor,filters:listFilters});
+ assert.equal(visited.ok,true);assert.deepEqual(visited.shops.shopOptions.map(o=>o.id),allIds);
+ assert.ok(visited.products.rows.every(row=>row.sourceBuyIntent===null));
+ const visitedSurvey=readPublisher.readMarketSurvey({...visitor,filters:surveyFilters});
+ assert.equal(visitedSurvey.ok,true);assert.deepEqual(visitedSurvey.survey.shopSearch.options.map(o=>o.shopId),[null,...allIds]);
+ const visitedNews=readPublisher.readStreetNews({...visitor,filters:newsFilters});
+ assert.equal(visitedNews.ok,true);assert.ok(visitedNews.news.rows.every(row=>!row.private));
+ const visitedRanking=readPublisher.readNewsRanking(visitor);
+ assert.equal(visitedRanking.ownerInfo,null);assert.deepEqual(visitedRanking.ranking.rows.map(row=>row.shopId),allIds);
+ assert.equal(readPublisher.readNewsAwards(visitor).ok,true);
+ assert.equal(readPublisher.readStreetNews({request:request0,guest:true,filters:newsFilters}).code,'OWNER_SESSION_DENIED');
  assert.equal(readPublisher.readOwnerCommerce({request:{token:'0'.repeat(64)}}).code,'OWNER_SESSION_DENIED');
  requestNow=999999;assert.equal(readPublisher.readOwnerCommerce({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readArmy({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readStreetNews({request:request1,filters:newsFilters}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.equal(readPublisher.readNewsRanking({request:request1}).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
+ assert.equal(readPublisher.readNewsRanking(visitor).code,'ACCOUNT_TRANSITION_NOT_REVIEWED');
  assert.deepEqual(readPublisher.status(),readStatus);assert.equal(encodeMemorySnapshot(readPublisher.read()),encodeMemorySnapshot(world));
  // Real save adapter and HMAC are exercised above; this test is controlled
  // core/private-planner publication, not the still-guarded account publisher.
