@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,rm,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {getAccountWorldRuntimePin} from '../../scripts/dev-local-account.mjs';
 import {startPlatformHttp,startPlatformServer,createPlatformHttpEndpoint,isPlatformHttpRequest} from '../../src/platform/platform-http.mjs';
@@ -9,6 +10,7 @@ import {createServer as createHttpsServer,request as httpsRequest} from 'node:ht
 import {execFileSync} from 'node:child_process';
 import {request as httpRequest} from 'node:http';
 import {createPlatformService} from '../../src/platform/platform-service.mjs';
+import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from '../../src/platform/source-street-identity.mjs';
 test('E3.7 real master credentials and D managed first registrations survive independent street restart', {timeout:240000},async t=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'akimono-master-platform-')));
  const masterDirectory=join(root,'masters'),bindingDirectory=join(root,'bindings'),metadataDirectory=join(root,'streets'),worldRoot=join(root,'worlds');
@@ -19,8 +21,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const other={loginName:'mastertwo',password:'controlled other password 456'};
  const client={ip:'127.0.0.1',userAgent:'E3.7 trusted test transport',mobile:false};
  const body={expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'};
- let sourceStreetConfigurationFile;
- function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,sourceStreetConfigurationFile})}
+ let sourceStreetConfigurationFile,commonNamespaceObservation;
+ function open(mode){return createPlatformService({authorizeAdministrator:x=>x===admin,masterDirectory,masterMode:mode,bindingDirectory,bindingMode:mode,metadataDirectory,metadataMode:mode,worldRoot,runtimePin,sourceStreetConfigurationFile,commonNamespaceObservation})}
  let platform=open('create');
  t.after(async()=>{try{for(const h of handles)await h.close();platform.close()}finally{await rm(root,{recursive:true,force:true})}});
  const account=await platform.registerMaster(credentials),peer=await platform.registerMaster(other);
@@ -36,6 +38,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  }
  assert.equal(platform.listStreets(login.token).length,2);
  assert.equal(platform.selectStreet(login.token,a).registrationState,'unbound');
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(account.accountId,a),{code:'MASTER_SESSION_REQUIRED'});
  // The read is scoped to a live street and an authenticated master, not an
  // admin token, arbitrary world selection or a fabricated lifecycle revision.
  for(const selection of [a,b]){
@@ -57,6 +61,19 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(platform.selectStreet(peerLogin.token,s).registrationState,'unbound');
   assert.equal(platform.selectStreet(peerLogin.token,s).binding,null);
  }
+ const expectedOwnerBinding=(s,r)=>Object.freeze({accountId:account.accountId,...s,worldId:r.worldId,
+  settingsVersionId:'standard-street-source-v1',lifecycleRevision:1,shopId:100,bindingRevision:1});
+ for(const [s,r] of [[a,ra],[b,rb]]){
+  const proof=await platform.readCommittedOwnerBinding(login.token,s);
+  assert.deepEqual(proof,expectedOwnerBinding(s,r));assert.ok(Object.isFrozen(proof));
+  await assert.rejects(platform.readCommittedOwnerBinding(peerLogin.token,s),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
+ }
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,{...a,worldId:rb.worldId}),{code:'INVALID_STREET_SELECTION'});
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,{...a,shopId:100}),{code:'INVALID_STREET_SELECTION'});
+ const revoked=await platform.loginMaster(credentials);
+ const queuedObservation=platform.readCommittedOwnerBinding(revoked.token,a);
+ assert.equal(platform.logoutMaster(revoked.token),true);
+ await assert.rejects(queuedObservation,{code:'PLATFORM_REGISTRATION_SCOPE_DENIED'});
  assert.deepEqual(await Promise.all([a,b,a,b].map(s=>platform.registerShop(login.token,s,body,client))),[ra,rb,ra,rb]);
  assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'PLATFORM_SHOP_ALREADY_BOUND'});
  const observed=platform.readShopRegistrationRevision(peerLogin.token,a);
@@ -66,6 +83,7 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  const denied=await platform.registerShop(peerLogin.token,a,{...body,expectedRevision:observed.expectedRevision,ownerName:'peer',shopName:'peer shop'}, {...client,ip:'127.0.0.2'});
  assert.equal(denied.state,'denied');assert.equal(denied.code,'REGISTRATION_CAPACITY_NOT_REVIEWED');
  assert.equal(platform.selectStreet(peerLogin.token,a).registrationState,'pending');
+ await assert.rejects(platform.readCommittedOwnerBinding(peerLogin.token,a),{code:'PLATFORM_COMMITTED_BINDING_REQUIRED'});
  assert.equal(platform.selectStreet(peerLogin.token,b).registrationState,'unbound');
  assert.deepEqual(platform.readShopRegistrationRevision(peerLogin.token,a),observed);
  const plan=platform.planDueStreets(admin);assert.equal(plan.due.length+plan.deferred.length,2);
@@ -76,7 +94,11 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.ok(!rawMaster.includes(secret));assert.ok(!rawBinding.includes(secret));
  }
  for(const h of handles)await h.close();
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
+ assert.equal(await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8'),rawBinding);
  assert.throws(()=>platform.readSourceStreetIdentity(admin,a),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ assert.throws(()=>platform.readSourceStreetCatalogRow(admin,a),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'COMMON_NAMESPACE_OBSERVATION_UNAVAILABLE'});
  platform.close();
  // Explicit reviewed fixture SCRIPT_NAME bindings, not modern IDs or URLs.
  const configDirectory=join(root,'deployment');await mkdir(configDirectory,{mode:0o700});
@@ -85,19 +107,100 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   bindings:[{...a,worldId:ra.worldId,scriptName:'/game/old_a/main.cgi'},{...b,worldId:rb.worldId,scriptName:'/game/old_b/main.cgi'}],
   otherDirs:[{...a,otherDir:['old_b','old_a']},{...b,otherDir:['old_a','old_b']}]});
  await writeFile(sourceStreetConfigurationFile,sourceConfigBytes,{mode:0o600,flag:'wx'});
+ const changedSourceConfig=JSON.stringify({...JSON.parse(sourceConfigBytes),otherDirs:[{...a,otherDir:['old_a','old_b']},{...b,otherDir:['old_a','old_b']}]});
+ // Controlled provider shape only, not a D publisher or a production anchor.
+ const commonPoint={namespace:'controlled-common',version:0,digest:'a'.repeat(64)};
+ let commonReads=0,changeOnRead=null,selectionToChange=null,changeConfigurationOnRead=false,throwOnRead=null;
+ commonNamespaceObservation={namespace:commonPoint.namespace,readCommitted:()=>{commonReads++;if(selectionToChange){selectionToChange.operatingStreetId=b.operatingStreetId;selectionToChange=null}if(changeConfigurationOnRead){changeConfigurationOnRead=false;writeFileSync(sourceStreetConfigurationFile,changedSourceConfig)}if(throwOnRead){const error=throwOnRead;throwOnRead=null;throw error}return {...commonPoint,...(commonReads===changeOnRead?{version:1}:{}),box:{status:'absent'}}}};
  platform=open('open');
+ const commonA=platform.readCommonNamespaceObservation(admin,a),commonB=platform.readCommonNamespaceObservation(admin,b);
+ assert.deepEqual(commonA.point,commonPoint);assert.deepEqual(commonB.point,commonPoint);
+ assert.deepEqual(commonA.directory.otherDir,['old_b','old_a']);assert.deepEqual(commonB.directory.otherDir,['old_a','old_b']);
+ assert.equal(commonA.committable,false);assert.equal(commonReads,6);
+ assert.throws(()=>platform.readCommonNamespaceObservation(login.token,a),{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.equal(commonReads,6);
+ changeOnRead=commonReads+3;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'COMMON_NAMESPACE_OBSERVATION_CONFLICT'});
+ assert.equal(commonReads,9);changeOnRead=null;
+ const input={...a};selectionToChange=input;
+ const fixedSelection=platform.readCommonNamespaceObservation(admin,input);
+ assert.equal(input.operatingStreetId,b.operatingStreetId);
+ assert.equal(fixedSelection.directory.source.operatingStreetId,a.operatingStreetId);
+ assert.deepEqual(fixedSelection.directory.otherDir,['old_b','old_a']);assert.equal(commonReads,12);
  assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,a),{source:platform.readSourceStreetIdentity(admin,a),otherDir:['old_b','old_a'],streets:[platform.readSourceStreetIdentity(admin,b),platform.readSourceStreetIdentity(admin,a)],committable:false});
  assert.throws(()=>platform.readSourceStreetDirectoryIdentity(login.token,a),{code:'PLATFORM_ADMIN_REQUIRED'});
  for(const [s,r,code] of [[a,ra,'old_a'],[b,rb,'old_b']]){
   assert.deepEqual(platform.readSourceStreetIdentity(admin,s),{...s,worldId:r.worldId,ruleModuleId:'standard-street',lifecycleRevision:1,sourceStreetCode:code});
   assert.throws(()=>platform.readSourceStreetIdentity(login.token,s),{code:'PLATFORM_ADMIN_REQUIRED'});
  }
+ // Exercise the exact readActiveStreet(id) contract of the D private
+ // composition against E's real durable catalog, not injected active rows.
+ // Both consumers read the same retained fixture configuration.
+ const privateCatalog=id=>platform.readSourceStreetCatalogRow(admin,{operatingStreetId:id});
+ const independentIdentity=createSourceStreetIdentityReader({
+  ...readSourceStreetConfiguration(sourceStreetConfigurationFile),readActiveStreet:privateCatalog
+ });
+ for(const [s,r] of [[a,ra],[b,rb]]){
+  const row=privateCatalog(s.operatingStreetId);
+  assert.deepEqual(row,{...s,worldId:r.worldId,ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',state:'active',lifecycleRevision:1});
+  assert.ok(Object.isFrozen(row));
+  assert.deepEqual(independentIdentity.readDirectoryIdentity(s),platform.readSourceStreetDirectoryIdentity(admin,s));
+  assert.throws(()=>platform.readSourceStreetCatalogRow(login.token,s),{code:'PLATFORM_ADMIN_REQUIRED'});
+ }
+ assert.throws(()=>platform.readSourceStreetCatalogRow(admin,{...a,worldId:rb.worldId}),{code:'INVALID_STREET_SELECTION'});
+ assert.throws(()=>privateCatalog('street-missing'),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
+ // Whitespace-only changes do not change the parsed contract. A changed
+ // OtherDir order does, even though every catalog row is still identical.
+ await writeFile(sourceStreetConfigurationFile,JSON.stringify(JSON.parse(sourceConfigBytes),null,2));
+ assert.equal(privateCatalog(a.operatingStreetId).worldId,ra.worldId);
+ await writeFile(sourceStreetConfigurationFile,changedSourceConfig);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ for(const method of ['readSourceStreetIdentity','readSourceStreetDirectoryIdentity','readSourceStreetCatalogRow','readCommonNamespaceObservation'])
+  assert.throws(()=>platform[method](admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(a),platform.readSourceStreetDirectoryIdentity(admin,a));
+ // A synchronous trusted D callback changes the file after the initial
+ // configuration check. The final check must reject the entire result.
+ changeConfigurationOnRead=true;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(b),platform.readSourceStreetDirectoryIdentity(admin,b));
+ // A provider error alone must propagate without fencing an unchanged configuration.
+ const providerError=new Error('controlled provider read failure');
+ throwOnRead=providerError;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),error=>error===providerError);
+ assert.equal(privateCatalog(a.operatingStreetId).worldId,ra.worldId);
+ // If the callback changes the configuration and then throws, the final
+ // check must still observe the drift; restoring bytes cannot clear the fence.
+ changeConfigurationOnRead=true;throwOnRead=providerError;
+ assert.throws(()=>platform.readCommonNamespaceObservation(admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes);
+ for(const method of ['readSourceStreetIdentity','readSourceStreetDirectoryIdentity','readSourceStreetCatalogRow','readCommonNamespaceObservation'])
+  assert.throws(()=>platform[method](admin,a),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(b),platform.readSourceStreetDirectoryIdentity(admin,b));
+ // Missing/unsafe configuration is not a reason to use cached mappings.
+ await rm(sourceStreetConfigurationFile);
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ await writeFile(sourceStreetConfigurationFile,sourceConfigBytes,{mode:0o600,flag:'wx'});
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'SOURCE_STREET_CONFIGURATION_CHANGED'});
+ platform.close();platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(a),platform.readSourceStreetDirectoryIdentity(admin,a));
  assert.equal(platform.readMaster(login.token),null);assert.equal(platform.readMaster(peerLogin.token),null);
  const fresh=await platform.loginMaster(credentials),freshPeer=await platform.loginMaster(other);
  assert.equal(fresh.accountId,account.accountId);assert.equal(freshPeer.accountId,peer.accountId);
+ assert.throws(()=>platform.readSourceStreetCatalogRow(fresh.token,a),{code:'PLATFORM_ADMIN_REQUIRED'});
+ assert.throws(()=>platform.readSourceStreetCatalogRow(freshPeer.token,b),{code:'PLATFORM_ADMIN_REQUIRED'});
  assert.throws(()=>platform.readShopRegistrationRevision(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
  assert.throws(()=>platform.readShopRegistrationRevision(freshPeer.token,a),{code:'PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(login.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(fresh.token,a),{code:'D_MANAGED_REGISTRATION_UNAVAILABLE'});
  for(const s of [a,b])handles.push(await platform.serveStreet(admin,s));
+ assert.deepEqual(await platform.readCommittedOwnerBinding(fresh.token,a),expectedOwnerBinding(a,ra));
+ assert.deepEqual(await platform.readCommittedOwnerBinding(fresh.token,b),expectedOwnerBinding(b,rb));
  assert.deepEqual(platform.readShopRegistrationRevision(freshPeer.token,a),observed);
  assert.deepEqual(await platform.reconcileShop(fresh.token,a),ra);
  assert.deepEqual(await platform.reconcileShop(fresh.token,b),rb);
@@ -107,6 +210,8 @@ test('E3.7 real master credentials and D managed first registrations survive ind
  assert.equal(await readFile(join(bindingDirectory,'shop-bindings.json'),'utf8'),rawBinding);
  assert.equal(platform.logoutMaster(fresh.token),true);
  await assert.rejects(platform.reconcileShop(fresh.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ await assert.rejects(platform.readCommittedOwnerBinding(fresh.token,a),{code:'MASTER_SESSION_REQUIRED'});
+ t.diagnostic('E62_BINDING_OBSERVATION: '+JSON.stringify({twoDistinctWorlds:true,unboundDenied:true,pendingDenied:true,queuedRevocationDenied:true,stoppedDenied:true,reopenedReceiptVerified:true,ledgerUnchanged:true,ownerSessionIssued:false}));
  assert.equal(platform.selectStreet(freshPeer.token,a).registrationState,'pending');
  // Exercise the real HTTP transport against the same persisted service.
  const publicOrigin='https://platform.example.test';
@@ -124,6 +229,7 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   const loginRoute='/api/platform/master/login',selectRoute='/api/platform/street/select',revisionRoute='/api/platform/shop/registration-revision';
   assert.equal((await call('POST',revisionRoute,{data:a})).status,401);
   assert.equal((await call('GET','/api/platform/streets')).status,401);
+  assert.equal((await call('POST','/api/platform/shop/owner-binding',{data:a})).status,404);
   assert.equal((await call('POST',loginRoute,{data:credentials,origin:'https://evil.example'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,csrf:'0'})).status,403);
   assert.equal((await call('POST',loginRoute,{data:credentials,host:'evil.example'})).status,403);
@@ -187,7 +293,12 @@ test('E3.7 real master credentials and D managed first registrations survive ind
   assert.equal(limited,true);
  }finally{await transport.close()}
  for(const h of handles)await h.close();
- platform.close();platform=open('open');
+ platform.close();
+ assert.throws(()=>privateCatalog(a.operatingStreetId),{code:'PLATFORM_SERVICE_CLOSED'});
+ platform=open('open');
+ assert.deepEqual(independentIdentity.readDirectoryIdentity(a),platform.readSourceStreetDirectoryIdentity(admin,a));
+ assert.deepEqual(privateCatalog(b.operatingStreetId),{...b,worldId:rb.worldId,ruleModuleId:'standard-street',settingsVersionId:'standard-street-source-v1',state:'active',lifecycleRevision:1});
+ assert.throws(()=>privateCatalog('street-c'),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
  assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,b).otherDir,['old_a','old_b']);
  assert.deepEqual(platform.readSourceStreetDirectoryIdentity(admin,a).streets.map(x=>x.worldId),[rb.worldId,ra.worldId]);
  assert.throws(()=>platform.readSourceStreetDirectoryIdentity(admin,{operatingStreetId:'street-c'}),{code:'SOURCE_STREET_BINDING_UNAVAILABLE'});
