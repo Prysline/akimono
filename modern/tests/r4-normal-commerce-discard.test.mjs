@@ -14,6 +14,7 @@ import {createStandardStreetModule} from '../src/standard-street-module.mjs';
 import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
 import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/original-period-world-seed.mjs';
 import {parseDsl} from '../src/parse-dsl.mjs';
+import {writeGuildFile,writeGuildLedger,parseGuildLedger} from '../src/original-r4-street-guild.mjs';
 const sourceSub=(s,n)=>{const i=s.indexOf('sub '+n+'\n{'),j=s.indexOf('\n}',i);assert.ok(i>=0&&j>i,n);return s.slice(i,j+2);};
 const root=new URL('./original-perl/',import.meta.url);
 // Run actual item-t.cgi, actual CheckCount and CheckItemNo. Lock, auth,
@@ -28,11 +29,13 @@ const oracle=[
  'sub DataWrite {push @calls,"DataWrite"} sub DataCommitOrAbort {push @calls,"DataCommitOrAbort"}',
  'sub UnLock {push @calls,"UnLock"} sub OutSkin {push @calls,"OutSkin"}',
  'eval $in->{check};die $@ if $@;eval $in->{item};die $@ if $@;',
+ 'if($in->{guild}){eval $in->{guild}{edit};die $@ if $@;%GUILD=%{$in->{guild}{rows}};%GUILD_DATA=%{$in->{guild}{data}};$GUILDIDX_dealrate=1;}',
+ 'sub ReadGuild {} sub ReadGuildData {} sub WriteGuildData {push @calls,"WriteGuildData"} sub GetMoneyString {$_[0]}',
  '$MAX_ITEM=79;$NOW_TIME=$in->{now};$DT=$in->{shop};@DT=($DT);if(exists $in->{shops}){@DT=@{$in->{shops}};$DT=$DT[$in->{actorIndex}];}',
  '@DTwholestore=split(/,/,$in->{wire},$MAX_ITEM);$ITEM[$in->{id}]=$in->{meta};',
  '%Q=(item=>$in->{id},cnt1=>$in->{count},cnt2=>0);',
  'my $ok=eval $in->{submit};my $error=$@;',
- 'print encode_json({ok=>$ok?1:0,error=>$error,calls=>\\@calls,stock=>0+$DT->{item}[$in->{id}-1],trush=>0+$DT->{trush},lastlogin=>0+$DT->{lastlogin},wire=>join(",",@DTwholestore),log=>$log});',
+ 'print encode_json({ok=>$ok?1:0,error=>$error,calls=>\\@calls,stock=>0+$DT->{item}[$in->{id}-1],trush=>0+$DT->{trush},lastlogin=>0+$DT->{lastlogin},wire=>join(",",@DTwholestore),log=>$log,money=>0+$DT->{money},guilds=>\\%GUILD_DATA});',
 ].join('\n');
 test('R4 discard/cleaning source blobs and actual no-guild item-t.cgi versus GameCore CAS',async()=>{
  const input=await loadNormalCommerceAuditSources();
@@ -113,4 +116,29 @@ test('D177 frozen item-t.cgi three-store holding cap and non-first actor source 
   assert.deepEqual(effect.shops[0],world.shops[0]);assert.deepEqual(effect.shops[2],world.shops[2]);assert.deepEqual(world,before);
   assert.throws(()=>projectOriginalDiscard({reviewed:review,world,command:{...command,observedAtSeconds:world.nowSeconds-1}}));
  }
+ // The guild of a member pays its discount rate back, as far as its fund reaches.
+ const edit=sourceSub(await readFile(new URL('pinned-guild.cgi',root),'utf8'),'EditGuildMoney');
+ const guilds=new Map([['aka',{shortname:'紅會',dealrate:305,feerate:30}],['ao',{shortname:'青會',dealrate:10,feerate:50}]]);
+ let paid=0;
+ for(const [code,row,id,requested] of [['aka',{money:9000000,in:5},9,3],['aka',{money:9000000,out:7},10,1],['aka',{money:3},10,2],['aka',{money:0},10,1],['aka',{money:-20},10,1],['aka',{},10,1],['ao',{money:500},9,1],['ko',{money:500},10,1],['aka',{money:9000000},63,1]]){
+  const world=structuredClone(repo.read()),base=world.shops[0],i=id-1;
+  world.shops=[0,1].map(k=>({...structuredClone(base),id:100+k,name:'owner'+k,shopname:'shop'+k,pass:'',guild:k?code:'',item:base.item.map((v,j)=>j===i?3:v)}));
+  world.events=null;world.period.eventState={};
+  const data=new Map([['aka',code==='aka'?row:{money:1}],['ao',code==='ao'?row:{money:1}]]);
+  world.period.disk={live:{'guild.cgi':{bytes:writeGuildFile(guilds)},'guildbal.cgi':{bytes:writeGuildLedger(data,guilds.keys())}}};
+  const b=blocks.find(x=>Number(x.fields.no[0].value)===id),raw=b.fields.limit[0].value.split('/');
+  const meta={...numeric[i],name:b.fields.name[0].value,scale:b.fields.scale[0].value,wslimit:Number(raw[1]??raw[0])},observed=world.nowSeconds+120;
+  const original=JSON.parse(execFileSync('perl',['-e',oracle],{encoding:'utf8',input:JSON.stringify({now:observed,shop:world.shops[1],shops:world.shops,actorIndex:1,id,count:requested,wire:world.market.originalWholesaleCsv,meta,
+   guild:{edit,rows:Object.fromEntries([...guilds].map(([c,g])=>[c,[g.shortname,g.dealrate,g.feerate]])),data:Object.fromEntries(data)},
+   check:sourceSub(input.originalBuyCalcSource,'CheckCount'),item:sourceSub(input.originalBuyItemSource,'CheckItemNo'),submit:input.originalDiscardSubmitSource})}));
+  assert.equal(original.ok,1,original.error);
+  const {shops,receipt}=projectOriginalDiscard({reviewed:review,world,command:{kind:'discard-item',expectedRevision:world.revision,shopId:101,itemId:id,count:requested,observedAtSeconds:observed}});
+  const name=code+JSON.stringify(row)+id;
+  assert.deepEqual([shops[1].item[i],shops[1].trush??0,shops[1].money],[original.stock,original.trush,original.money],name);
+  assert.equal(original.calls.includes('WriteGuildData'),receipt.guildLedger!==undefined,name);
+  const after=receipt.guildLedger===undefined?data:parseGuildLedger(receipt.guildLedger);
+  for(const c of guilds.keys())for(const k of ['money','in','out'])assert.equal(after.get(c)[k]??0,original.guilds[c]?.[k]??0,name+c+k);
+  paid+=receipt.guildSubsidy??0;
+ }
+ assert.ok(paid>0);
 });
