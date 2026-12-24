@@ -1,0 +1,70 @@
+/** The one-command local trial: fresh start, clean resume, and recovery after
+ * the process is killed. Real processes, HTTPS and signed saves. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {existsSync,readFileSync} from 'node:fs';
+import {mkdtemp,realpath,rm} from 'node:fs/promises';
+import {createServer} from 'node:net';
+import {request} from 'node:https';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const module=new URL('../../scripts/play-local.mjs',import.meta.url).href;
+const child=`import(${JSON.stringify(module)}).then(async({startLocalPlay})=>{
+ const play=await startLocalPlay({root:process.argv[1],port:Number(process.argv[2]),log:m=>console.log('LOG '+m)});
+ console.log('READY '+JSON.stringify({resumed:play.resumed,save:play.save}));
+ process.stdin.once('data',()=>play.close().then(()=>process.exit(0)));
+}).catch(e=>{console.log('FAILED '+e.message);process.exit(3)})`;
+test('local trial starts, resumes the same shop and recovers after a kill',{timeout:170000},async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'play-local-'))),running=new Set();
+ try{
+  const probe=createServer();await new Promise(done=>probe.listen(0,'127.0.0.1',done));const port=probe.address().port;await new Promise(done=>probe.close(done));
+  const start=()=>new Promise((done,no)=>{
+   const p=spawn(process.execPath,['-e',child,root,String(port)],{stdio:['pipe','pipe','inherit']});let out='';running.add(p);
+   p.once('exit',code=>{running.delete(p);p.ended=true;done({p,out,code})});p.once('error',no);
+   p.stdout.on('data',x=>{out+=x;const line=/READY (.*)\n/.exec(out);if(line)done({p,out,ready:JSON.parse(line[1])})});
+  });
+  const stop=(p,kill)=>new Promise(done=>{p.once('exit',done);if(kill)p.kill('SIGKILL');else p.stdin.write('x')});
+  let cookies=[];
+  const send=(path,body)=>new Promise((done,no)=>{
+   const bytes=body===undefined?null:JSON.stringify(body),{cert}=JSON.parse(readFileSync(join(root,'certificate.json'),'utf8'));
+   const req=request({host:'127.0.0.1',port,path,ca:cert,agent:false,method:bytes===null?'GET':'POST',headers:{Origin:'https://127.0.0.1:'+port,'User-Agent':'play-local',Cookie:cookies.join('; '),
+    ...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':'1','Content-Length':Buffer.byteLength(bytes)})}},res=>{
+    let text='';res.on('data',x=>text+=x);res.on('end',()=>{
+     for(const raw of res.headers['set-cookie']??[]){const pair=raw.split(';')[0];cookies=[...cookies.filter(c=>c.split('=')[0]!==pair.split('=')[0]),pair]}
+     done({status:res.statusCode,body:JSON.parse(text)});
+    });
+   });req.on('error',no);req.end(bytes);
+  });
+  const master={loginName:'trialplayer',password:'controlled trial password'},owner={ownerName:'試玩店主',password:'pw_trial'};
+  const first=await start();assert.equal(first.ready?.resumed,false,first.out);
+  const second=await start();assert.equal(second.code,3);assert.match(second.out,/已經在執行/);
+  assert.equal((await send('/api/platform/master/register',master)).status,201);
+  async function enter(){
+   cookies=[];
+   assert.equal((await send('/api/platform/master/login',master)).status,200);
+   assert.deepEqual((await send('/api/platform/streets')).body.map(row=>row.operatingStreetId).sort(),['street-a','street-b']);
+  }
+  await enter();
+  const {expectedRevision}=(await send('/api/platform/shop/registration-revision',{operatingStreetId:'street-a'})).body;
+  const made=await send('/api/platform/shop/register',{operatingStreetId:'street-a',registration:{expectedRevision,ownerName:owner.ownerName,shopName:'試玩小店',icon:3,password:owner.password,confirmation:owner.password}});
+  assert.equal(made.body.state,'committed',JSON.stringify(made.body));
+  async function reopen(){
+   await enter();
+   assert.equal((await send('/street/street-a/api/account/login',owner)).status,200);
+   const {shop}=(await send('/street/street-a/api/account/commerce')).body;
+   assert.equal(shop.id,made.body.receipt.shopId);
+  }
+  await stop(first.p,false);assert.equal(existsSync(join(root,'running.json')),false);
+  const resumed=await start();assert.deepEqual(resumed.ready,{resumed:true,save:first.ready.save});assert.doesNotMatch(resumed.out,/LOG/);
+  await reopen();
+  await stop(resumed.p,true);assert.equal(existsSync(join(root,'running.json')),true);
+  const recovered=await start();assert.deepEqual(recovered.ready,{resumed:true,save:first.ready.save},recovered.out);assert.match(recovered.out,/LOG .*解除殘留的鎖定/);
+  await reopen();
+  await stop(recovered.p,false);
+ }finally{
+  for(const p of running)p.kill('SIGKILL');
+  await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+ }
+});

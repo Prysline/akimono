@@ -162,6 +162,11 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   // trusted administrator context. Request fields cannot select a role.
   const context=resolveAdministrator(identity.accountId);
   if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
+  return administer(route,context,body);
+ }
+ // Shared by the HTTP admin routes and the trusted in-process operator, so
+ // both use the same admission, handle ownership and shutdown drain.
+ async function administer(route,context,body){
   if(route==='intents')return [200,platform.listOpeningIntents(context)];
   if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
   if(route==='due')return [200,platform.planDueStreets(context)];
@@ -255,6 +260,14 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
  }
  const handle=(req,res)=>admit(req,res,async()=>{const [status,data]=await dispatch(req,res);send(res,status,data)});
  const handleStreet=(req,res)=>admit(req,res,()=>dispatchStreet(req,res));
+ // Deployment code only. E still authorizes the context on every action.
+ async function operate(route,context,body){
+  if(closing)fail(503,'PLATFORM_STOPPING');
+  if(!adminRoutes.has(route))fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  inflight++;
+  try{return (await administer(route,context,body))[1]}
+  finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
+ }
  function beginClose(){closing=true}
  function close(){
   beginClose();
@@ -274,7 +287,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   })();
   return stopPromise;
  }
- return Object.freeze({handle,handleStreet,beginClose,close});
+ return Object.freeze({handle,handleStreet,operate,beginClose,close});
 }
 
 export async function startPlatformHttp(options={}){

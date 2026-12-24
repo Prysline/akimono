@@ -91,7 +91,7 @@ export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,
   throw error;
  }
  let stopping;
- return Object.freeze({origin:publicOrigin,close(){
+ return Object.freeze({origin:publicOrigin,operate:endpoint.operate,close(){
   if(!stopping){
    endpoint.beginClose();
    stopping=(async()=>{
