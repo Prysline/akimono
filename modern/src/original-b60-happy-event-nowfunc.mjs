@@ -6,6 +6,7 @@
  * One real shop and one activity only. Multiple simultaneous active events
  * are NOT emulated and must abort the entire GameCore CAS.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {validateOriginalPeriodSeed} from './original-period-world-seed.mjs';
@@ -126,7 +127,7 @@ export function projectOriginalHappyStart({
     fail('source-reviewed festival required');
   safe(startSeconds,'source start second');
   safe(spanSeconds,'source span',1);
-  if(spanSeconds>3600||!Array.isArray(randomDraws)||
+  if(spanSeconds>SOURCE_PERIOD_SECONDS||!Array.isArray(randomDraws)||
      randomDraws.length!==2||randomDraws.some(x=>
        !Number.isSafeInteger(x)||x<0||x>=1000000))
     fail('exact two original duration rand results required');
@@ -147,7 +148,7 @@ export function projectOriginalHappyExpiry({
      !eventState||typeof eventState!=='object'||Array.isArray(eventState))
     fail('source festival expiry contract');
   safe(startSeconds,'start');safe(spanSeconds,'span',1);
-  if(spanSeconds>3600||!Number.isSafeInteger(startSeconds+spanSeconds))
+  if(spanSeconds>SOURCE_PERIOD_SECONDS||!Number.isSafeInteger(startSeconds+spanSeconds))
     fail('unreviewed source festival span');
   const keys=Object.keys(eventState);
   if(keys.some(k=>k!==B60_HAPPY_CODE)||keys.length>1)
@@ -169,7 +170,7 @@ export function projectOriginalHappyNow({
      reviewed.maxNowSpanSeconds!==36000)
     fail('source festival callback contract');
   safe(timespanSeconds,'timespan seconds',1);
-  if(timespanSeconds>3600||
+  if(timespanSeconds>(stableReviews.has(reviewed)?SOURCE_PERIOD_SECONDS:3600)||
      !shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Number.isSafeInteger(shop.rank)||shop.rank<0||shop.rank>10000)
     fail('real source shop rank or time unsupported');

@@ -4,6 +4,7 @@
  * after assumed preceding natural sales. Does NOT execute a whole CGI/turn.
  * Perl source-executed probe validates every compiled PLUS and sparse wire.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {ORIGINAL_SPARSE_MARKET_SOURCE,validateSourceSparseMarket}
   from './original-admin-world-bootstrap.mjs';
 import {reviewOriginalSparseMultiPlus} from './original-sparse-multi-plus.mjs';
@@ -70,9 +71,10 @@ export function projectOriginalSparseAllPlus({
     reviewed.plusSeconds?.length!==79)
     bad('reviewed source metadata');
   safe(timespanSeconds,'positive timespan',1);
-  // B-37's public command stays <=3600. Only a B-39 source-reviewed
+  // B-37's public command stays <=3600. A reviewed EVENT time slice may span
+  // one whole source period. Otherwise only a B-39 source-reviewed
   // internal caller can request exactly 8640s; never surfaced as command input.
-  if(timespanSeconds>3600 && !(reviewedB39Span8640===true &&
+  if(timespanSeconds>(reviewedEventTimeSlice===true?SOURCE_PERIOD_SECONDS:3600) && !(reviewedB39Span8640===true &&
     timespanSeconds===8640))bad('post-sale timespan beyond reviewed bound');
   if(!Array.isArray(randomDraws)||randomDraws.length>118||
     randomDraws.some(v=>!Number.isSafeInteger(v)||v<0||v>=1000000))

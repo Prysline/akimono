@@ -8,6 +8,7 @@
  * This is NOT a general event system, dynamic Perl compiler, or complete
  * multi-period runtime. Unsupported active keys remain fail-closed.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {ALL_PLUS_SOURCE} from './original-sparse-all-plus.mjs';
@@ -130,7 +131,7 @@ export function projectOriginalIronStart({
      reviewed.startProba!==100)
     fail('source review prerequisite');
   safe(startSeconds,'start seconds');safe(spanSeconds,'span seconds');
-  if(spanSeconds===0||spanSeconds>3600)fail('unreviewed event span');
+  if(spanSeconds===0||spanSeconds>SOURCE_PERIOD_SECONDS)fail('unreviewed event span');
   if(!Array.isArray(randomDraws)||randomDraws.length!==2||
      randomDraws.some(v=>!Number.isSafeInteger(v)||v<0||v>=1000000))
     fail('exact two original rand(span), rand(plustime) samples');
@@ -151,7 +152,7 @@ export function projectOriginalIronExpiry({
      !eventState||typeof eventState!=='object'||Array.isArray(eventState))
     fail('source state for expiry');
   safe(startSeconds,'startSeconds');safe(spanSeconds,'span');
-  if(spanSeconds===0||spanSeconds>3600||
+  if(spanSeconds===0||spanSeconds>SOURCE_PERIOD_SECONDS||
      !Number.isSafeInteger(startSeconds+spanSeconds))
     fail('source segment boundary');
   const keys=Object.keys(eventState);

@@ -886,7 +886,7 @@ test('D98 stable source normal Turn consumes exact 301 seconds with native Perl 
  assert.deepEqual(minute.evidence.preEventDraws,seconds.evidence.preEventDraws);
  assert.deepEqual(minute.evidence.eventSamples,seconds.evidence.eventSamples);
  assert.deepEqual(minute.shops,seconds.shops);
- for(const extra of [{exactSeconds:0},{exactSeconds:3601},{exactSeconds:1.5},{minutes:5,exactSeconds:300}]){
+ for(const extra of [{exactSeconds:0},{exactSeconds:604801},{exactSeconds:1.5},{minutes:5,exactSeconds:300}]){
    assert.throws(()=>projectR4NormalTurnCandidate({...input,...extra}),/bounded/);
  }
  const legacy=structuredClone(world);legacy.shops[0].id=1;
@@ -1136,4 +1136,105 @@ test('D118 signed natural sale still uses original stock, tax and RNG, not a deb
  assert.equal(result.receipt.naturalSaleCount,3);
  assert.equal(result.receipt.naturalSaleCount,shop.item[40]-result.shops[0].item[40]);
  assert.ok(result.shops[0].money>shop.money&&result.shops[0].money<0);
+});
+
+// Long Turns: a street left alone for hours or days is caught up by the next
+// source Turn, one slice per 36h settlement, all from a single DataRead.
+async function longTurnContext(){
+  const marketStreet=createStandardStreetModule({...source,originalShowcaseSource:await readPerl('sc-s.cgi'),enableReviewedMarketCommerce:true});
+  const metadata=reviewNormalCommerceItems({itemDsl:source.itemDsl,compilerSource:source.originalCompilerSource,
+    turnSource:source.originalTurnSource,showcaseSource:await readPerl('sc-s.cgi')});
+  const reviewedPeriod=reviewOriginalSoloPeriodPhaseChain({...boundarySources,includeReviewedSaleTax:true},{stableSingleSource:true});
+  const common={street:marketStreet,reviewedDataRead,reviewedHash:hashReview,...stableTimeReviews()};
+  const world=(fields={},events={})=>{
+    const w=structuredClone(fresh(true).repository.read());
+    w.period.eventState=events;
+    Object.assign(w.shops[0],{id:100,pass:'',comment:'',remoteaddr:'',dignity:0,rankingcount:0,profitstock:0,
+      taxmode:0,drmoney:0,trush:0,guild:'',blocklogin:'',nocheckip:'',job:'',exp:{},user:{},...fields});
+    return w;
+  };
+  return {marketStreet,metadata,reviewedPeriod,common,world,itemTypes:metadata.items.map(item=>item.type)};
+}
+const longPerl=(script,input,seed,argv=[])=>JSON.parse(execFileSync('perl',[script,...argv],{cwd:perlDir,encoding:'utf8',
+  maxBuffer:16*1024*1024,env:{...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'},input:JSON.stringify(input)}));
+const sameShop=(actual,native)=>{
+  for(const [key,value] of Object.entries(actual)){
+    if(key==='costtoday'){assert.ok(Math.abs(value-native[key])<1e-6,key);continue;}
+    if(key==='exp'&&value===undefined)continue;
+    assert.deepEqual(value,native[key],key);
+  }
+};
+function compareLongCrossing(ctx,world,exactSeconds){
+  const input={world,exactSeconds,...ctx.common,reviewedPeriod:ctx.reviewedPeriod};
+  const before=JSON.stringify(world),result=projectR4CrossPeriodCandidate(input),slices=result.evidence.slices;
+  const codec={reviewed:reviewPeriodPlay({writeSource:source.originalDataWriteSource,incFuncSource:source.originalDataReadSource,
+    detailSource:source.originalDetailSource,configSource:source.originalConfigSource},
+    {crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true,signedCash:true}),townReview:diskReviews.town};
+  const play=w=>({lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:101,blockip:'',taxRate:0,state:w.period.town,town:{},
+    events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops});
+  const initialPlay=serializePeriodPlay({...codec,world:play(world)});
+  const native=longPerl('original-r4-mixed-support-gate-probe.pl',{eventWire:wire(world.period.eventState),startSeconds:world.nowSeconds,
+    shop:world.shops[0],csv:world.market.originalWholesaleCsv,itemTypes:ctx.itemTypes,
+    settlement:{town:world.period.town,dtPeople:world.period.dtPeople,commandNowSeconds:result.nowSeconds},
+    slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),
+    samples:slices.flatMap(s=>[...s.preEventDraws,...s.eventSamples]),disk:{initialPlay,nextid:101}},result.evidence.seed,['--cross-period-turn']);
+  assert.equal(result.nowSeconds,world.nowSeconds+exactSeconds);assert.equal(native.nowSeconds,result.nowSeconds);
+  for(const [i,s] of slices.entries()){
+    const n=native.slices[i];
+    assert.equal(n.preEvent.preEventDrawCount,s.preEventDraws.length,'draws '+i);
+    assert.deepEqual(n.preEvent.wholesale,s.preEvent.market.wholesale);
+    assert.equal(n.preEvent.csv,s.preEvent.market.originalWholesaleCsv);
+    assert.deepEqual(n.ranges,s.eventDrawRanges);assert.deepEqual(n.logs,s.eventLogs);assert.deepEqual(n.eventState,s.eventState);
+    sameShop(s.shop,n.shop);
+  }
+  assert.deepEqual(native.slices.at(-1).preEvent.town,result.period.town);
+  assert.equal(native.slices.at(-1).preEvent.dtPeople,result.period.dtPeople);
+  assert.equal(JSON.stringify(world),before);assert.deepEqual(projectR4CrossPeriodCandidate(input),result);
+  const settlements=slices.filter(s=>s.dateupdate===1).length;
+  assert.equal(result.period.settledCount,settlements);
+  // The original rotates its three generations at every settlement.
+  for(const [i,generation] of native.disk.generations.entries())
+    assert.equal(generation['play.cgi']??null,i<settlements?initialPlay:generation['play.cgi']??null,'generation '+i);
+  return {result,native,slices};
+}
+test('long source Turn without settlement matches native Perl for every span up to the boundary',async()=>{
+  const ctx=await longTurnContext(),world=ctx.world({},{'plusup-tetu':1003000,happy:1090000});
+  for(const span of [3601,8641,25999]){
+    const got=projectR4NormalTurnCandidate({...ctx.common,world,exactSeconds:span}),e=got.evidence;
+    const pre=longPerl('original-r4-p3-pre-event-overlay-probe.pl',{shop:world.shops[0],csv:world.market.originalWholesaleCsv,span,
+      draws:e.preEventDraws,events:world.period.eventState,eventWire:wire(world.period.eventState),itemTypes:ctx.itemTypes},e.seed);
+    assert.equal(pre.used,e.preEventDraws.length);assert.deepEqual(got.market.wholesale,pre.wholesale);
+    const after=longPerl('original-r4-mixed-support-gate-probe.pl',{shop:pre.shop,eventWire:wire(world.period.eventState),
+      startSeconds:world.nowSeconds,spanSeconds:span,samples:e.eventSamples},e.seed,['--normal-turn']);
+    assert.deepEqual(after.ranges,e.eventDrawRanges);assert.deepEqual(after.logs,e.logs);
+    assert.deepEqual(got.period.eventState,after.eventState);sameShop(got.shops[0],after.shop);
+  }
+  assert.throws(()=>projectR4NormalTurnCandidate({...ctx.common,world,exactSeconds:26000}),/period settlement/);
+});
+test('long source Turn settles once per elapsed period and matches native Perl including backup generations',async()=>{
+  const ctx=await longTurnContext();
+  const shape=(world,seconds)=>compareLongCrossing(ctx,world,seconds).slices.map(s=>[s.dateupdate,s.spanSeconds]);
+  assert.deepEqual(shape(ctx.world({},{'plusup-tetu':1025990}),129600),[[1,26000],[0,103600]]);
+  assert.deepEqual(shape(ctx.world(),26000+129600),[[1,26000],[1,129600]]);
+  assert.deepEqual(shape(ctx.world({},{happy:1090000}),604800),[[1,26000],...Array(4).fill([1,129600]),[0,60400]]);
+  assert.throws(()=>projectR4CrossPeriodCandidate({world:ctx.world(),exactSeconds:604801,...ctx.common,reviewedPeriod:ctx.reviewedPeriod}),/bounded/);
+});
+test('full source catalog and several shelves pass time, active EVENT and settlement like native Perl',async()=>{
+  const ctx=await longTurnContext(),rules=ctx.metadata.saleRules,limits=ctx.marketStreet.reviewedGiftMapUse.limits;
+  const stock=ids=>Array.from({length:79},(_,i)=>ids.includes(i+1)?Math.min(10,limits[i].limit):0);
+  const shelves=(ids,extra={})=>({item:stock(ids),showcasecount:ids.length,showcase:ids,price:ids.map(id=>rules[id].unitPrice),...extra});
+  // Every displayable item, four shelves at a time, crosses a settlement.
+  const ids=Object.keys(rules).map(Number);
+  for(let i=0;i<ids.length;i+=4){
+    const world=ctx.world(shelves(ids.slice(i,i+4)));world.nowSeconds=1025000;
+    compareLongCrossing(ctx,world,2000);
+  }
+  const mixed=ctx.world(shelves([79,10,1,40]),{'ken-sale':1200000,'boom-posyon':1030000});
+  compareLongCrossing(ctx,mixed,90000);
+  const same=ctx.world({...shelves([40,41]),showcasecount:3,showcase:[40,40,41],price:[1200,1300,1500]});
+  compareLongCrossing(ctx,same,200000);
+  const empty=ctx.world({...shelves([10]),showcasecount:2,showcase:[0,10],price:[0,5000]});
+  compareLongCrossing(ctx,empty,30000);
+  const legacy=ctx.world(shelves([79,10]));legacy.shops[0].id=1;
+  assert.throws(()=>projectR4SortedInventoryPreEventTurn({...args(legacy,1,Array(121).fill(0),ctx.marketStreet),reviewedR4,reviewedDataRead,activeOrder:[]}));
 });

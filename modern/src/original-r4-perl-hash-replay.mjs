@@ -3,7 +3,7 @@
  * Actual Perl keys(), under explicitly fixed seed/perturbation and interpreter
  * fingerprint; NOT a claim that historical native CGI processes used these seeds.
  */
-import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {reviewOriginalCompiledEventCatalog} from './original-event-compiled-catalog.mjs';
@@ -40,6 +40,21 @@ export function r4HashSeed({world,minutes,exactSeconds}){
   if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!integer(world.revision)||!integer(world.nowSeconds))fail('bounded server world/command identity');
   return '0x'+createHash('sha256').update(JSON.stringify([R4_HASH_POLICY,world.worldId,world.revision,world.nowSeconds,duration.identity])).digest('hex').slice(0,32);
 }
+// The hash order is a pure result of this program, seed and input for the Perl
+// on PATH. One committed Turn is reprojected several times, so remember the
+// latest answers of this process instead of starting Perl again for each.
+const answers=new Map();
+function runPerl(program,input,env){
+  const key=JSON.stringify([program,input,env.PERL_HASH_SEED,env.PATH??env.Path??'']);
+  let output=answers.get(key);
+  if(output===undefined){
+    output=execFileSync('perl',['-e',program],{input,encoding:'utf8',env,timeout:10000,maxBuffer:16384,stdio:['pipe','pipe','pipe']});
+    JSON.parse(output);
+    if(answers.size>=256)answers.delete(answers.keys().next().value);
+    answers.set(key,output);
+  }
+  return JSON.parse(output);
+}
 export function resolveR4HashOrders({reviewed,world,minutes,exactSeconds,expired=[],started=[],expectedInterpreter=null}){
   if(!reviewedPolicies.has(reviewed))fail('pinned source review required');
   const seed=r4HashSeed({world,minutes,exactSeconds});
@@ -55,7 +70,7 @@ export function resolveR4HashOrders({reviewed,world,minutes,exactSeconds,expired
     // PATH is the trusted host's environment; remove Perl injection knobs.
     const env={...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'};
     for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
-    value=JSON.parse(execFileSync('perl',['-e',perlProgram],{input:JSON.stringify({codes:reviewed.declarationOrder,active,expired,started}),encoding:'utf8',env,timeout:3000,maxBuffer:16384,stdio:['pipe','pipe','pipe']}));
+    value=runPerl(perlProgram,JSON.stringify({codes:reviewed.declarationOrder,active,expired,started}),env);
   }catch{fail('native Perl hash helper unavailable or invalid output')}
   if(typeof value.version!=='string'||typeof value.arch!=='string'||!keysEqual(value.prior,keys)||!keysEqual(value.all,reviewed.declarationOrder)||!keysEqual(value.now,[...survivors,...started.map(row=>row[0])]))fail('invalid native hash orders');
   const interpreter=value.version+'/'+value.arch;
@@ -83,7 +98,7 @@ const commandPerlProgram=[
   'print encode_json({version=>"$^V",arch=>$Config{archname},initial=>[@initial],all=>[@all],steps=>[@steps],now=>[keys(%DTevent)]});'
 ].join('\n');
 export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,steps=[],expectedInterpreter=null}){
-  if(!reviewedPolicies.has(reviewed)||!Array.isArray(steps)||steps.length>2)fail('bounded command hash history required');
+  if(!reviewedPolicies.has(reviewed)||!Array.isArray(steps)||steps.length>MAX_SOURCE_TURN_SLICES)fail('bounded command hash history required');
   const seed=r4HashSeed({world,minutes,exactSeconds}),map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
@@ -102,7 +117,7 @@ export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,
   try{
     const env={...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'};
     for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
-    value=JSON.parse(execFileSync('perl',['-e',commandPerlProgram],{input:JSON.stringify({codes:reviewed.declarationOrder,active,steps}),encoding:'utf8',env,timeout:3000,maxBuffer:16384,stdio:['pipe','pipe','pipe']}));
+    value=runPerl(commandPerlProgram,JSON.stringify({codes:reviewed.declarationOrder,active,steps}),env);
   }catch{fail('native Perl command hash helper unavailable or invalid output')}
   if(typeof value.version!=='string'||typeof value.arch!=='string'||
      !keysEqual(value.initial,keys)||!keysEqual(value.all,reviewed.declarationOrder)||

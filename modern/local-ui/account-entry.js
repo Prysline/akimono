@@ -125,6 +125,20 @@ function goAccountTarget(id){
  if(target.tagName==='BUTTON')target.click();
  target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});
 }
+// Every source menu link loads a new page. The street moves on by itself, so
+// read the shop again first when its revision is no longer the shown one.
+async function openAccountTarget(id){
+ const actor=ownerId;
+ if(mode==='owner'&&!pending){
+  const status=await api.status();
+  if(pending||mode!=='owner'||ownerId!==actor)return;
+  if(status.kind==='ok'&&status.revision!==revision){
+   await exclusive(()=>refresh());
+   if(mode!=='owner'||ownerId!==actor)return;
+  }
+ }
+ goAccountTarget(id);
+}
 $('account-menu')?.addEventListener('click',e=>{
  const button=e.target.closest('[data-account-group]');if(!button||pending||mode==='unknown'||!Object.hasOwn(accountGroupLabels,button.dataset.accountGroup))return;
  accountGroup=button.dataset.accountGroup;paintAccountNavigation();
@@ -136,7 +150,7 @@ $('account-submenu')?.addEventListener('click',e=>{
   const active=$('account-menu').querySelector('[data-account-group="'+accountGroup+'"]');
   accountGroup=null;paintAccountNavigation();active?.focus();return;
  }
- goAccountTarget(accountNavTarget(button));
+ void openAccountTarget(accountNavTarget(button));
 });
 $('account-owner-home')?.addEventListener('click',()=>goAccountTarget('account-shop-scene'));
 $('account-shop-guide')?.addEventListener('click',()=>goAccountTarget('account-library-open'));

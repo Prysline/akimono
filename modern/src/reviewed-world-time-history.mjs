@@ -1,3 +1,4 @@
+import {MAX_SOURCE_TURN_SLICES,SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
@@ -55,7 +56,7 @@ function traceFrom(result){
   return trace;
 }
 function validTrace(t){
-  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256')&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,2,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,3600)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&(t.slices.length===1||t.slices[0].dateupdate===1&&t.slices[1].dateupdate===0);
+  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256')&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   return exact(t,'drawPolicy,hashPolicy,seed,interpreter,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,afterSha256,effectsSha256')&&
     t.drawPolicy===R4_TIME_DRAW_POLICY&&t.hashPolicy===R4_HASH_POLICY&&
     typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
@@ -254,6 +255,23 @@ function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isO
     verifyReviewedHistorySegment({...segments[i],streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore},i!==segments.length-1);
   }
 }
+// Replay is deterministic, so a prefix this process has already replayed in
+// full need not be replayed again: continue from its verified successor. The
+// key covers the anchor, checkpoint and every command; signatures, physical
+// files and the final world comparison are still checked on every call, and a
+// new process always replays from the anchor. Nothing here is persisted.
+const REPLAYED_PREFIX_LIMIT=64;
+const replayedPrefixes=new WeakMap();
+function prefixKeys(proof){
+  let key=digest(JSON.stringify([proof.anchorKind,proof.anchor,proof.checkpoint??null]));
+  return [key,...proof.commands.map(entry=>key=digest(key+JSON.stringify(entry)))];
+}
+function replayedPrefixStore(streetModule,isOrdinaryCommand,verifyOrdinaryDraws){
+  let store=replayedPrefixes.get(streetModule);
+  if(!store||store.isOrdinaryCommand!==isOrdinaryCommand||store.verifyOrdinaryDraws!==verifyOrdinaryDraws)
+    replayedPrefixes.set(streetModule,store={isOrdinaryCommand,verifyOrdinaryDraws,worlds:new Map()});
+  return store.worlds;
+}
 function verifyReviewedHistorySegment({world,proof,streetModule,createInitialWorld,isOrdinaryCommand,verifyOrdinaryDraws,checkpointStore=null,generation=null},verifiedMultiAnchor=false){
   withinBounds(proof);
   if(streetModule.reviewedNormalTime!==true)fail('reviewed runtime state required');
@@ -284,8 +302,12 @@ function verifyReviewedHistorySegment({world,proof,streetModule,createInitialWor
     }else if(streetModule.reviewedCrossPeriod===true)streetModule.authorizeVerifiedCheckpoint({world:anchor,proof,checkpointStore,generation});
     else checkpointStore.verifyChain(proof,generation);
   }
-  const repository=createSourceReviewedMemoryWorldAdapter({initialWorld:anchor,streetModule});
-  for(const entry of proof.commands){
+  const replayed=replayedPrefixStore(streetModule,isOrdinaryCommand,verifyOrdinaryDraws),keys=prefixKeys(proof);
+  let start=keys.length-1;
+  while(start>0&&!replayed.has(keys[start]))start--;
+  const repository=createSourceReviewedMemoryWorldAdapter({streetModule,
+    initialWorld:start>0?decodeMemorySnapshot(replayed.get(keys[start])):anchor});
+  for(const entry of proof.commands.slice(start)){
     if(entry.kind===REVIEWED_WORLD_TIME_COMMAND)replayReviewedTimeHistoryEntry({repository,streetModule,entry});
     else{
       const before=repository.read();
@@ -295,6 +317,11 @@ function verifyReviewedHistorySegment({world,proof,streetModule,createInitialWor
     }
   }
   if(encodeMemorySnapshot(repository.read())!==encodeMemorySnapshot(world))fail('full replayed WorldState differs from saved checkpoint');
+  if(keys.length>1){
+    const last=keys.at(-1);
+    replayed.delete(last);replayed.set(last,encodeMemorySnapshot(world));
+    if(replayed.size>REPLAYED_PREFIX_LIMIT)replayed.delete(replayed.keys().next().value);
+  }
   if(multi&&streetModule.validateReviewedWorldTimeState(world)!==true)fail('reviewed multi-shop runtime state required');
   return world;
 }

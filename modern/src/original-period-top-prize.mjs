@@ -87,7 +87,7 @@ export function projectOriginalTopPrize({shop,reviewed,drawMillionths}){
   if(drawMillionths>=1000000)fail('rand must be below 1');
   if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
-     (shop.showcasecount!==undefined&&shop.showcasecount!==1))
+     (shop.showcasecount!==undefined&&(!Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>(stableReviews.has(reviewed)?8:1))))
     fail('source one-shop top rank state');
   if(shop.item.some((n,i)=>!Number.isSafeInteger(n)||n<0))
     fail('unreviewed stock');

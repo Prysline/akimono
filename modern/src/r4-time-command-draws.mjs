@@ -2,7 +2,7 @@
  * Unit-millionth source samples retain reviewed arithmetic; lottery integer
  * draws use the complete source range. No claim of native Perl PRNG identity.
  */
-import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {createHash} from 'node:crypto';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const R4_TIME_DRAW_POLICY='akimono.r4.time-draws.v1';
@@ -13,7 +13,7 @@ export function createR4TimeDraws(args){
   return createDraws(args,R4_TIME_DRAW_POLICY,221);
 }
 export function createR4CrossPeriodDraws(args){
-  return createDraws(args,R4_CROSS_PERIOD_DRAW_POLICY,450);
+  return createDraws(args,R4_CROSS_PERIOD_DRAW_POLICY,225*MAX_SOURCE_TURN_SLICES);
 }
 function createDraws({world,minutes,exactSeconds},policy,budget){
   const duration=sourceTimeDuration({minutes,exactSeconds});

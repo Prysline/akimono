@@ -23,6 +23,8 @@ for my $id(1..79){
   $main::ITEM[$id]{type}=10;
 }
 $main::ITEM[63]{cost}=0;
+# Several displayed kinds need their real compiled types, not one shared type.
+if($input->{itemTypes}){$main::ITEM[$_]{type}=$input->{itemTypes}[$_-1] for 1..79;}
 $main::ITEM[70]{functurn}='_local_';$main::ITEM[70]{no}=70;
 my $turn=OriginalGiftMapUseHarness::source('inc-turn.cgi');
 my $read=OriginalGiftMapUseHarness::source('inc-func.cgi');

@@ -6,7 +6,7 @@
  * Original period settlement, other merchandise, auth/disk/multiplayer remain
  * unsupported. Time is advanced by an explicit isolated local test slice.
  */
-import {isReviewedNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
+import {isReviewedNormalCommerceItems,validateNormalCommerceInventory} from './reviewed-normal-commerce-items.mjs';
 import {NATURAL_PLUS_SOURCE} from './original-natural-sale-plus.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {projectSharedNaturalSale} from './shared-natural-sale-core.mjs';
@@ -39,6 +39,7 @@ import {B63_MAP_SOURCE} from './original-b63-sword-map-all-outcomes.mjs';
 
 // Narrow market time admission tied to an actual frozen metadata review.
 const marketToolTimeReviews=new WeakSet();
+const fullCatalogs=new WeakMap();
 const sourceSaleReviews=new WeakSet();
 export const isReviewedB41Sale=reviewed=>sourceSaleReviews.has(reviewed);
 export const B41_SOURCE='b41-real-market10-showcase-natural-region-then-59-plus';
@@ -145,7 +146,27 @@ function reviewP3TurnItems(items){
   }
   return Object.freeze({costs:Object.freeze(costs),rules:Object.freeze(rules)});
 }
+// A registered account shop (ID 100 and up) uses the complete frozen catalog:
+// every item that may be held or displayed, on one to eight shelves. The older
+// fixture-only ID 1 path keeps its narrower single-shelf inventory.
+function usesFullCatalog(reviewed,shop){
+  return fullCatalogs.has(reviewed)&&Number.isSafeInteger(shop?.id)&&shop.id>=100;
+}
+export function turnSaleRules(reviewed,shop){
+  return usesFullCatalog(reviewed,shop)?fullCatalogs.get(reviewed).saleRules:reviewed?.p3TurnItems?.rules;
+}
+function turnUpkeepCosts(reviewed,shop){
+  return usesFullCatalog(reviewed,shop)?fullCatalogs.get(reviewed).upkeepCosts:reviewed.p3TurnItems?.costs;
+}
+/** Shelf shapes agree and their number is reviewed for this source identity. */
+export function isReviewedShelfShape(shop,stable){
+  const count=shop?.showcasecount;
+  return Number.isSafeInteger(count)&&count>=1&&count<=(stable?8:1)&&
+    Array.isArray(shop.showcase)&&shop.showcase.length===count&&
+    Array.isArray(shop.price)&&shop.price.length===count;
+}
 export function validateP3Inventory(shop,compiled,reviewed){
+  if(usesFullCatalog(reviewed,shop)){validateNormalCommerceInventory(shop,compiled,fullCatalogs.get(reviewed));return;}
   if(!shop||!Array.isArray(shop.item)||shop.item.length!==79||shop.item.some(n=>!Number.isSafeInteger(n)||n<0))bad('P3 source inventory shape');
   if(!Array.isArray(compiled?.limits)||compiled.limits.length!==79||
      !reviewed.p3TurnItems||shop.showcasecount!==1||
@@ -239,7 +260,17 @@ export function reviewB41Sale({reviewedNatural,reviewedBuy,reviewedAllPlus,
     sourceScope:'six source-reviewed ITEM price/POP/POINT/COST; one-shop original 1..200% pricing and GetSaleTax; reviewed empty-holder item callbacks, then 59 PLUS. EVENT, SortDT and 36h settlement still unsupported',
   });
   sourceSaleReviews.add(result);
-  if(reviewedMarketToolMetadata!==null)marketToolTimeReviews.add(result);
+  if(reviewedMarketToolMetadata!==null){
+    // The older table must be an exact subset, so both paths price alike.
+    for(const [id,rule] of Object.entries(r3.p3TurnItems.rules)){
+      const full=reviewedMarketToolMetadata.saleRules[id];
+      if(!full||['itemId','itemType','unitPrice','popularSeconds','point','cost'].some(k=>full[k]!==rule[k]))
+        bad('P3 and full catalog sale rule drift #'+id);
+    }
+    for(const [id,cost] of Object.entries(r3.p3TurnItems.costs))
+      if(reviewedMarketToolMetadata.upkeepCosts[id]!==cost)bad('P3 and full catalog upkeep drift #'+id);
+    marketToolTimeReviews.add(result);fullCatalogs.set(result,reviewedMarketToolMetadata);
+  }
   return result;
 }
 
@@ -331,8 +362,8 @@ function projectSourcePreEventSaleSlice({
   // Settlement can leave signed cash. Only the actual reviewed R4 DataRead
   // stage may continue that balance; retain the older B41/P3 boundary.
   const reviewedSignedCash=overlay!==null&&p3InventoryStage&&reviewedEventTimeSlice===true&&isReviewedB41Sale(reviewed);
-  const saleRules=p3InventoryStage?reviewed.p3TurnItems?.rules:reviewed.saleRules;
-  const upkeepCosts=p3InventoryStage?reviewed.p3TurnItems?.costs:reviewed.upkeepCosts;
+  const saleRules=p3InventoryStage?turnSaleRules(reviewed,shop):reviewed.saleRules;
+  const upkeepCosts=p3InventoryStage?turnUpkeepCosts(reviewed,shop):reviewed.upkeepCosts;
   if(shop?.id!==shopId||shop.status!==1||
     (!Number.isSafeInteger(shop.showcasecount)||
       shop.showcasecount<1||shop.showcasecount>8)||
@@ -340,9 +371,9 @@ function projectSourcePreEventSaleSlice({
     shop.price?.length!==shop.showcasecount||
     shop.item?.length!==79||shop.item.some(x=>!Number.isSafeInteger(x)||x<0)||
     // Historical starter-tool fixture invariant is not an original rule.
-    // Only reviewed market time, actual overlay and one shelf may hold 0
-    // or 1 tool. validateP3Inventory still checks the compiled holding cap.
-    (!(p3InventoryStage&&overlay!==null&&marketToolTimeReviews.has(reviewed)&&shop.showcasecount===1)&&
+    // Only reviewed market time and actual overlay may hold 0 or 1 tool.
+    // validateP3Inventory still checks the compiled holding cap.
+    (!(p3InventoryStage&&overlay!==null&&marketToolTimeReviews.has(reviewed)&&(shop.showcasecount===1||usesFullCatalog(reviewed,shop)))&&
       (shop.showcasecount===1?shop.item[62]!==1:shop.item[62]!==0))||
     (!p3InventoryStage&&(shop.item[78]!==5||
     shop.item.some((n,i)=>!(reviewedB63Map?
@@ -421,7 +452,7 @@ function projectSourcePreEventSaleSlice({
     bad('reviewed B50 boundary candidate required');
   // B-41 has source-gated ownership/showcase/clock/EVENT preflight.
   // The six items now execute exactly the same GameCore sale math.
-  if(shop.showcasecount>1&&activeKeys.length)
+  if(shop.showcasecount>1&&activeKeys.length&&!(overlay!==null&&usesFullCatalog(reviewed,shop)))
     bad('multi-shelf active EVENT overlay not source-reviewed');
   const rule=shop.showcasecount===1&&shop.showcase[0]?
     (overlay?.saleRules??saleRules)[shop.showcase[0]]:null;
@@ -429,7 +460,7 @@ function projectSourcePreEventSaleSlice({
     rule.itemId>=40&&rule.itemId<=44?
     Math.trunc(rule.popularSeconds/2):null;
   const natural=projectSharedNaturalSale({
-    shop,rule,saleRules:shop.showcasecount>1?saleRules:null,
+    shop,rule,saleRules:shop.showcasecount>1?(overlay?.saleRules??saleRules):null,
     upkeepCosts,
     spanSeconds:span,randomDraws:randomDraws.slice(0,121),popularOverride,reviewedSignedCash,
     ...(boundary===null?{}:{population:world.period.dtPeople}),
@@ -484,7 +515,9 @@ function projectSourcePreEventSaleSlice({
     });
     if(settlement.shopExpiry?.expiredOwner||!settlement.shop||settlement.nonCommittable!==true)
       bad('source closure requires external archive/session transaction');
+    // PLUS keeps this command's one DataRead EVENT snapshot in every slice.
     plusWorld={...world,shops:[settlement.shop],period:{...world.period,
+      eventState:overlayWorld.period.eventState,
       town:settlement.town,dtPeople:settlement.dtPeople}};
   }
   const money=newShop.money,saleToday=newShop.saletoday;
@@ -578,7 +611,8 @@ export function projectR4BoundaryPreEventCandidate({reviewedPeriod,candidateSett
   return {...stage,plan,committable:false,worldStateWritten:false};
 }
 
-/** Residual slice of the SAME inc-turn command. The original DataRead
+/** Any later slice of the SAME inc-turn command: the residual, or one more
+ * whole settlement period when the street was not opened for days. The original DataRead
  * snapshot is used only to calculate ITEM overlays; the real EVENT map
  * and settled population are carried independently by the coordinator.
  * This deliberately cannot be called as a public/legacy time action.
@@ -591,14 +625,18 @@ export function projectR4ResidualPreEventCandidate({originWorld,reviewedPeriod,c
   const commandNowSeconds=originWorld.nowSeconds+sourceTimeDuration({minutes,exactSeconds}).seconds;
   const plan=projectOriginalR4TimeSlices({reviewed:reviewed.turnSlices,
     lastSeconds:originWorld.nowSeconds,nowSeconds:commandNowSeconds});
-  if(!plan.crossesSettlement||plan.effectiveSlices.length!==2||
-     plan.effectiveSlices[1].dateupdate!==0||
-     world.nowSeconds!==originWorld.nowSeconds+plan.effectiveSlices[0].timespanSeconds||
+  // The cursor clock must sit exactly on the start of a later source slice.
+  let sliceStart=originWorld.nowSeconds;
+  const part=plan.effectiveSlices.find((slice,i)=>{
+    if(i>0&&sliceStart===world.nowSeconds)return true;
+    sliceStart+=slice.timespanSeconds;return false;
+  });
+  if(!plan.crossesSettlement||!part||
      world.period?.dtPeople<1||world.period?.eventState===null)
-    bad('exact second source slice required');
+    bad('exact later source slice required');
   const stage=projectSourcePreEventSaleSlice({...args,p3InventoryStage:true,reviewedEventTimeSlice:true},
-    {spanSeconds:plan.effectiveSlices[1].timespanSeconds,commandNowSeconds,
-     reviewed:reviewedPeriod,dateupdate:0,dataReadWorld:originWorld,candidateSettled});
+    {spanSeconds:part.timespanSeconds,commandNowSeconds,
+     reviewed:reviewedPeriod,dateupdate:part.dateupdate,dataReadWorld:originWorld,candidateSettled});
   return {...stage,plan,committable:false,worldStateWritten:false};
 }
 

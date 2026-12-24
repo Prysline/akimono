@@ -1,3 +1,4 @@
+import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Reviewed independent local world file projection.
@@ -65,7 +66,7 @@ export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
 // except lasttime.cgi which write.cgi explicitly touches to DTlasttime.
 export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds,crossings,logRows,commandKind}){
   if(!safe(observedAtSeconds)||!safe(lasttimeSeconds)||lasttimeSeconds>observedAtSeconds||
-     ![0,1].includes(crossings)||typeof play!=='string'||!Array.isArray(logRows)||
+     !safe(crossings)||crossings>=MAX_SOURCE_TURN_SLICES||typeof play!=='string'||!Array.isArray(logRows)||
      (commandKind==='register-owner'&&crossings!==0))fail('source file write clock or operation');
   const now=observedAtSeconds;
   const checkedFiles=(files,names)=>{
@@ -90,8 +91,10 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
     }
     return [n,entry(files[n].bytes,now)];
   }));
-  // period.cgi copies the prior LIVE files, not the new settled play.
-  const generations=crossings?[captureCopy(old.live),...old.generations.slice(0,2)]:old.generations;
+  // period.cgi copies the prior LIVE files, not the new settled play. A Turn
+  // with several settlements rotates once per settlement; live stays unwritten
+  // until the end, so every one of those generations is the same copy.
+  const generations=crossings?[...Array.from({length:crossings},()=>captureCopy(old.live)),...old.generations].slice(0,3):old.generations;
   const rotates=logRows.length>0&&old.live['log1.cgi'].mtime<now-129600;
   function rotateLiveLogs(){
     live['log2.cgi']=old.live['log1.cgi'];
@@ -316,7 +319,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       d={source:R4_INDEPENDENT_DISK,live,backup:capture(live),generations:[null,null,null],...(localFiles?{streetLocalFiles:freshStreetFileAbsence()}:{})};
     }else{
       const crossings=period.settledCount-before.period.settledCount;
-      if(![0,1].includes(crossings))fail('one source boundary per command');
+      if(!safe(crossings))fail('source settlement count');
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
     }
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};

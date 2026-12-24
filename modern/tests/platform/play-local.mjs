@@ -11,17 +11,17 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const module=new URL('../../scripts/play-local.mjs',import.meta.url).href;
-const child=`import(${JSON.stringify(module)}).then(async({startLocalPlay})=>{
- const play=await startLocalPlay({root:process.argv[1],port:Number(process.argv[2]),log:m=>console.log('LOG '+m)});
+const child=`const real=Date.now;Date.now=()=>real()+Number(process.argv[3]);import(${JSON.stringify(module)}).then(async({startLocalPlay})=>{
+ const play=await startLocalPlay({root:process.argv[1],port:Number(process.argv[2]),log:m=>console.log('LOG '+m),onTime:row=>console.log('TIME '+JSON.stringify(row))});
  console.log('READY '+JSON.stringify({resumed:play.resumed,save:play.save}));
  process.stdin.once('data',()=>play.close().then(()=>process.exit(0)));
 }).catch(e=>{console.log('FAILED '+e.message);process.exit(3)})`;
-test('local trial starts, resumes the same shop and recovers after a kill',{timeout:170000},async()=>{
+test('local trial starts, resumes the same shop, recovers after a kill and advances time by itself',{timeout:170000},async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'play-local-'))),running=new Set();
  try{
   const probe=createServer();await new Promise(done=>probe.listen(0,'127.0.0.1',done));const port=probe.address().port;await new Promise(done=>probe.close(done));
-  const start=()=>new Promise((done,no)=>{
-   const p=spawn(process.execPath,['-e',child,root,String(port)],{stdio:['pipe','pipe','inherit']});let out='';running.add(p);
+  const start=(aheadMs=0)=>new Promise((done,no)=>{
+   const p=spawn(process.execPath,['-e',child,root,String(port),String(aheadMs)],{stdio:['pipe','pipe','inherit']});let out='';running.add(p);
    p.once('exit',code=>{running.delete(p);p.ended=true;done({p,out,code})});p.once('error',no);
    p.stdout.on('data',x=>{out+=x;const line=/READY (.*)\n/.exec(out);if(line)done({p,out,ready:JSON.parse(line[1])})});
   });
@@ -62,7 +62,20 @@ test('local trial starts, resumes the same shop and recovers after a kill',{time
   await stop(resumed.p,true);assert.equal(existsSync(join(root,'running.json')),true);
   const recovered=await start();assert.deepEqual(recovered.ready,{resumed:true,save:first.ready.save},recovered.out);assert.match(recovered.out,/LOG .*解除殘留的鎖定/);
   await reopen();
+  const idle=(await send('/street/street-a/api/account/commerce')).body;
   await stop(recovered.p,false);
+  // Left closed for 60 hours: time catches up by itself, across a settlement.
+  const later=await start(60*3600*1000);assert.equal(later.ready?.resumed,true,later.out);
+  await reopen();
+  let caught;
+  for(let i=0;i<60;i++){
+   caught=(await send('/street/street-a/api/account/commerce')).body;
+   if(caught.nowSeconds>idle.nowSeconds)break;
+   await new Promise(done=>setTimeout(done,500));
+  }
+  assert.ok(caught.nowSeconds-idle.nowSeconds>=60*3600-600,JSON.stringify([idle.nowSeconds,caught.nowSeconds]));
+  assert.ok(caught.marketOffers.length>0);
+  await stop(later.p,false);
  }finally{
   for(const p of running)p.kill('SIGKILL');
   await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:200});

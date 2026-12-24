@@ -1,9 +1,9 @@
 /** Source-only crossing command candidate. One DataRead overlay and
- * native hash mutation lineage; one server tape spans both source slices.
+ * native hash mutation lineage; one server tape spans every source slice.
  * The B50 disk tail/commit is NOT yet included. Never publish as WorldState.
  */
 import {projectR4BoundaryPreEventCandidate,projectR4ResidualPreEventCandidate,projectR4PostSettlementPreEventCandidate,validateP3Inventory,hasReviewedMarketDemandCarry} from './original-b41-playable-sale.mjs';
-import {sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {projectR4PreEventItemOverlay,validateR4PreEventPeriod} from './original-r4-pre-event-item-overlay.mjs';
 import {projectOriginalR4MultiEventFixture,R4_MULTI_EVENT_FIXTURE_SOURCE,isStableMultiEventReview} from './original-r4-multi-event-order-fixture.mjs';
@@ -46,8 +46,8 @@ function projectCandidate({world,minutes,exactSeconds,street,reviewedR4,reviewed
   if(reviewedEvents.eventCodes.join(',')!==reviewedHash?.declarationOrder?.join(','))fail('EVENT catalog mismatch');
   const tape=createR4CrossPeriodDraws({world,minutes,exactSeconds});
   const plan=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+duration.seconds});
-  if(plan.effectiveSlices.length<1||plan.effectiveSlices.length>2||(!plan.crossesSettlement&&!candidateSettled)||plan.effectiveSlices[0].dateupdate!==(plan.crossesSettlement?1:0))
-    fail('one actual source settlement required');
+  if(plan.effectiveSlices.length<1||plan.effectiveSlices.length>MAX_SOURCE_TURN_SLICES||(!plan.crossesSettlement&&!candidateSettled)||plan.effectiveSlices[0].dateupdate!==(plan.crossesSettlement?1:0))
+    fail('actual source settlement required');
   const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,minutes,exactSeconds,expectedInterpreter});
   validateR4PreEventPeriod({reviewed:reviewedDataRead,period:world.period,activeOrder:initialHash.initialOrder,candidateSettled});
   const overlay=projectR4PreEventItemOverlay({reviewed:reviewedDataRead,world,activeOrder:initialHash.initialOrder,saleReview:street.reviewedB41,plusReview:street.reviewedAllPlus,candidateSettled});

@@ -65,6 +65,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   },{stableSingleSource});
   const ledger=reviewOriginalPeriodShopLedger({
     periodSource,configSource,itemDsl,model,compilerSource,
+    includeReviewedMultiShelf:stableSingleSource,
   });
   if(typeof includeReviewedDragon!=='boolean'||
      typeof includeReviewedDignity!=='boolean'||
@@ -172,9 +173,10 @@ export function projectOriginalSoloPeriodPhaseChain({
     bad('reviewed non-committable sources required');
   if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
      !Array.isArray(shop.item)||shop.item.length!==79||
-     !Array.isArray(shop.showcase)||shop.showcase.length!==1||
-     !Array.isArray(shop.price)||shop.price.length!==1||
-     shop.showcasecount!==1||
+     !Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||
+     shop.showcasecount>(stableReviews.has(reviewed)?8:1)||
+     !Array.isArray(shop.showcase)||shop.showcase.length!==shop.showcasecount||
+     !Array.isArray(shop.price)||shop.price.length!==shop.showcasecount||
      (!reviewed.guild&&!(shop.guild===undefined||shop.guild===''))||
      (!reviewed.dragon&&![undefined,0].includes(shop.dragon))||
      (!reviewed.dignity&&![undefined,0].includes(shop.dignity))||

@@ -1,3 +1,4 @@
+import {turnSaleRules} from './original-b41-playable-sale.mjs';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {isReviewedNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
 /** R4 DataRead overlay for the common single-shop pre-EVENT stage.
@@ -77,17 +78,18 @@ export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusRe
 export function projectR4PreEventItemOverlay({reviewed,world,activeOrder,saleReview,plusReview,candidateSettled=false}){
   validateR4PreEventPeriod({reviewed,period:world?.period,activeOrder,candidateSettled});
   if(world.schema!=='akimono.memory-world.v2'||world.events!==null||!saleReview?.p3TurnItems||plusReview?.plusSeconds?.length!==79)fail('source-reviewed P3 inventory and all PLUS required');
+  const rules=turnSaleRules(saleReview,world.shops?.[0]);
   // Only fields consumed by this common stage. Other source price fields
   // cannot be silently defaulted; current nine overlays only use these three.
   let items=Array.from({length:79},(_,i)=>({itemId:i+1,
-    popular:saleReview.p3TurnItems.rules[i+1]?.popularSeconds??0,
-    point:saleReview.p3TurnItems.rules[i+1]?.point??0,
+    popular:rules[i+1]?.popularSeconds??0,
+    point:rules[i+1]?.point??0,
     plus:plusReview.plusSeconds[i]}));
   const baseItems=Object.freeze(items.map(item=>Object.freeze({...item})));
   items=applyOrdinaryItemParams(reviewed,activeOrder,items);
-  const saleRules=Object.fromEntries(Object.entries(saleReview.p3TurnItems.rules).map(([id,r])=>[id,Object.freeze({...r,popularSeconds:items[id-1].popular,point:items[id-1].point})]));
+  const saleRules=Object.fromEntries(Object.entries(rules).map(([id,r])=>[id,Object.freeze({...r,popularSeconds:items[id-1].popular,point:items[id-1].point})]));
   const plusSeconds=items.map(x=>x.plus);
-  if(plusSeconds.filter(Boolean).length!==59||plusSeconds.some(n=>!Number.isSafeInteger(n))||Object.values(saleRules).some(r=>!Number.isSafeInteger(r.popularSeconds)||r.popularSeconds<1||!Number.isSafeInteger(r.point)||r.point<0))fail('unreviewed derived ITEM values');
+  if(plusSeconds.filter(Boolean).length!==59||plusSeconds.some(n=>!Number.isSafeInteger(n))||Object.values(saleRules).some(r=>!Number.isSafeInteger(r.popularSeconds)||r.popularSeconds<(r.zeroPopularReviewed===true?0:1)||!Number.isSafeInteger(r.point)||r.point<0))fail('unreviewed derived ITEM values');
   const o=Object.freeze({baseItems,saleRules:Object.freeze(saleRules),plusSeconds:Object.freeze(plusSeconds),activeOrder:Object.freeze([...activeOrder]),committable:false});overlays.add(o);return o;
 }
 export function reviewedR4OverlayPlus(overlay,world,reviewed){

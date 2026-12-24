@@ -400,7 +400,7 @@ for(const mode of ['multi-platform-binding-request','multi-platform-binding-requ
      publisher=createAccountWorldPublisher({saveStore:openStore(),...publisherOptions});
      assert.equal(schedule().generation,6);
      assert.deepEqual(publisher.inspectPlatformRegistration({context:admin,intent}),receipt);
-     observedNow=1029602;
+     observedNow=1630802;
      assert.equal(submit({...args,expectedRevision:6,expectedGeneration:6}).code,'SOURCE_TIME_SCOPE_UNREVIEWED');
      assert.deepEqual(publisher.status(),{revision:6,generation:6});
      const mtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
@@ -457,7 +457,7 @@ for(const mode of ['multi-platform-binding-request','multi-platform-binding-requ
    assert.deepEqual(loaded.careerProof.commands.slice(-2).map(c=>c.exactSeconds),[301,301]);
    assert.deepEqual(loaded.careerProof.commands.at(-1).trace.slices.map(x=>[x.dateupdate,x.spanSeconds]),[[1,300],[0,1]]);
    assert.equal(encodeMemorySnapshot(loaded.world),encodeMemorySnapshot(publisher.read()));
-   observedNow=1029602;
+   observedNow=1630802;
    const tooLong=await call('commerce');assert.equal(tooLong.status,409);assert.equal(tooLong.body.code,'SOURCE_TIME_SCOPE_UNREVIEWED');
    assert.equal(publisher.read().revision,5);
    const actualMtime=join(directory,PERIOD_DISK_DIRECTORY,independentPeriodDiskDigest(loaded.world),'lasttime.cgi');
@@ -577,7 +577,7 @@ for(const mode of ['multi-platform-binding-request','multi-platform-binding-requ
    for(const [i,now] of [1025700,1026001].entries()){
      const before=repository.read(),command={kind:commandKind,expectedRevision:before.revision,exactSeconds:301};
      const prior=encodeMemorySnapshot(before);
-     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:3601},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
+     for(const bad of [{minutes:5},{exactSeconds:300},{exactSeconds:0},{exactSeconds:604801},{exactSeconds:301,minutes:5},{exactSeconds:301,randomDraws:[0]}]){
        assert.equal(executeMemoryCommand({repository,streetModule,command:{kind:commandKind,expectedRevision:before.revision,...bad}}).ok,false);
      }
      assert.equal(encodeMemorySnapshot(repository.read()),prior);

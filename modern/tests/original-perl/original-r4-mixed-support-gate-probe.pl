@@ -619,7 +619,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   my $order=OriginalR4PreEventHarness::prepare($in,1);
   $ITEM_DIR=$callbackRoot;
   die 'special EVENT not in candidate scope' if exists($DTevent{rebel})||exists($DTevent{guildbattle});
-  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=2;
+  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=6;
   @R4_MULTI_DRAWS=@{$in->{samples}};
   my @results;
   my $cursor=$in->{startSeconds};
@@ -627,7 +627,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   for my $i(0..$#{$in->{slices}}){
     my $slice=$in->{slices}[$i];
     my $span=$slice->{spanSeconds};
-    die 'positive source slice required' unless $span>0&&$span<=3600&&$slice->{dateupdate}==($i==0&&(!$in->{postSettlement})?1:0);
+    die 'positive source slice required' unless $span>0&&$span<=129600&&($i==$#{$in->{slices}}&&($i>0||$in->{postSettlement})?$slice->{dateupdate}==0||($i>0&&$slice->{dateupdate}==1):$slice->{dateupdate}==1);
     my @prior=keys(%DTevent);
     @R4_MULTI_RANGES=();@LOG=();
     my $before=scalar(@R4_MULTI_DRAWS);

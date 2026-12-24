@@ -58,7 +58,7 @@ function releaseStaleLocks(save){
   if(entry.isDirectory()&&/^\..*lock$/.test(entry.name)){rmdirSync(join(owner,entry.name));released++}
  return released;
 }
-export async function startLocalPlay({root,port=4443,log=()=>{}}){
+export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
  if(!Number.isInteger(port)||port<1024||port>65535)throw problem('連接埠必須是 1024–65535 的整數。');
  try{execFileSync('perl',['-v'],{stdio:'ignore'})}catch{throw problem('找不到 Perl。遊戲的部分原版計算需要它，請先安裝並加入 PATH。')}
  mkdirSync(root,{recursive:true,mode:0o700});root=realpathSync(root);
@@ -74,10 +74,11 @@ export async function startLocalPlay({root,port=4443,log=()=>{}}){
  if(await listening(port))throw problem('連接埠 '+port+' 已被其他程式使用。可改用：npm run play -- --port '+(port+1));
  try{writeFileSync(claim,JSON.stringify({pid:process.pid,port}),{flag:'wx',mode:0o600})}
  catch(error){if(error.code==='EEXIST')throw problem('另一個試玩程式正在啟動。');throw error}
- let server;
+ let server,time;
  try{
   const {getAccountWorldRuntimePin}=await import('./dev-local-account.mjs');
   const {startFPlatformHttps}=await import('../src/f-platform-https.mjs');
+  const {createStreetTimeScheduler}=await import('../src/platform/street-time-scheduler.mjs');
   const runtimePin=await getAccountWorldRuntimePin();
   const id=createHash('sha256').update(JSON.stringify(Object.entries(runtimePin).sort())).digest('hex').slice(0,12);
   const save=join(root,'save-'+id),ready=join(save,'ready.json');
@@ -102,13 +103,14 @@ export async function startLocalPlay({root,port=4443,log=()=>{}}){
    await server.operate('serve',operator,{operatingStreetId});
    if(await state()!=='active')await server.operate('activate',operator,{operatingStreetId});
   }
+  time=createStreetTimeScheduler({operate:server.operate,operator,report:onTime});
   let closing;
   return Object.freeze({origin:server.origin,save,resumed,olderSaves,
-   close:()=>closing??=(async()=>{await server.close();rmSync(claim)})()});
+   close:()=>closing??=(async()=>{await time.close();await server.close();rmSync(claim)})()});
  }catch(error){
   // Without a clean close the claim stays, so the next start knows.
   let closed=true;
-  if(server)try{await server.close()}catch{closed=false}
+  if(server)try{await time?.close();await server.close()}catch{closed=false}
   if(closed)rmSync(claim,{force:true});
   throw error;
  }
@@ -117,7 +119,9 @@ async function main(){
  const args=process.argv.slice(2);
  if(args.length&&(args.length!==2||args[0]!=='--port'||!/^\d+$/.test(args[1])))throw problem('用法：npm run play 或 npm run play -- --port 4444');
  console.log('正在準備試玩伺服器……');
- const play=await startLocalPlay({root:fileURLToPath(new URL('../.local-data/play',import.meta.url)),port:args.length?Number(args[1]):4443,log:console.log});
+ const play=await startLocalPlay({root:fileURLToPath(new URL('../.local-data/play',import.meta.url)),port:args.length?Number(args[1]):4443,log:console.log,
+  onTime:({operatingStreetId,ok,code})=>{if(!ok)console.log('遊戲時間沒有前進'+(operatingStreetId?'（'+operatingStreetId+'）':'')+'：'+
+   (code==='SOURCE_TIME_SCOPE_UNREVIEWED'?'這條街有兩位以上店主，或距離上次前進已超過 7 天，目前都還不支援。':code+'，稍後會自動重試。'))}});
  let stopping=false;
  const stop=()=>{
   if(stopping)return;stopping=true;

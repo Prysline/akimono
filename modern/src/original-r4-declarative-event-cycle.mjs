@@ -5,6 +5,7 @@
  * Intentionally NOT a committable WorldState, Perl hash traversal, random
  * stream emulator, full EVENT gate, or multi-period game turn.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {R4_EVENT_PARAM_SOURCE,projectR4EventItemParams}
@@ -96,7 +97,7 @@ export function projectOriginalR4DeclarativeEventCycle({
     fail('reviewed declarative EVENT key required');
   safe(startSeconds,'start seconds');
   safe(spanSeconds,'span seconds');
-  if(spanSeconds<1||spanSeconds>3600||
+  if(spanSeconds<1||spanSeconds>SOURCE_PERIOD_SECONDS||
      !Number.isSafeInteger(startSeconds+spanSeconds))
     fail('unreviewed source time span');
   if(activeUntilSeconds!==null)safe(activeUntilSeconds,'EVENT expiration');

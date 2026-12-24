@@ -3,6 +3,7 @@
  * a *same-process original-source oracle*, not derived from DSL or JS maps.
  * Pure and deliberately NOT a committable WorldState transition.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {R4_DECLARATIVE_EVENT_SOURCE,R4_DECLARATIVE_EVENT_CODES}
   from './original-r4-declarative-event-cycle.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
@@ -189,7 +190,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     fail('source-reviewed fixture required');
   safe(startSeconds,'startSeconds');
   safe(spanSeconds,'spanSeconds');
-  if(spanSeconds<1||spanSeconds>3600||
+  if(spanSeconds<1||spanSeconds>SOURCE_PERIOD_SECONDS||
      !Number.isSafeInteger(startSeconds+spanSeconds))fail('unsupported source span');
   if(!activeUntilSeconds||typeof activeUntilSeconds!=='object'||
      Array.isArray(activeUntilSeconds)||

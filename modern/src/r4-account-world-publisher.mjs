@@ -1,3 +1,4 @@
+import {MAX_SOURCE_TURN_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {reviewOriginalWholesaleMarket,describeOriginalWholesaleMarket} from './original-r4-wholesale-market.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
@@ -322,7 +323,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!request.due)return Object.freeze({ok:true,code:'SOURCE_TURN_NOT_DUE',revision:before.revision});
     const exactSeconds=request.plan.nowAfter-lockedLastSeconds;
     // Fail closed, never round or split an original Turn to fit this review.
-    if(before.shops.length!==1||exactSeconds<1||exactSeconds>3600||request.plan.effectiveSlices.length>2)
+    // Beyond the source absence limit the shop would close: not projected here.
+    if(before.shops.length!==1||exactSeconds<1||exactSeconds>MAX_SOURCE_TURN_SECONDS)
       return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
     const result=commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds},
       {sourceTurn:sourceTurnReview});

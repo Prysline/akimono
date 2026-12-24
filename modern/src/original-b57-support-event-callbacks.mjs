@@ -1,4 +1,4 @@
-import {isReviewedB41Sale,validateP3Inventory} from './original-b41-playable-sale.mjs';
+import {isReviewedB41Sale,isReviewedShelfShape,validateP3Inventory} from './original-b41-playable-sale.mjs';
 /**
  * B-57 source-executed Perl oracle covers the two true Standard Street
  * funding/popularity STARTFUNC callbacks. Effects only; EVENT selection is
@@ -120,9 +120,7 @@ export function projectOriginalSupportEventCallback({
      shop.rank>10000||
      !Array.isArray(shop.item)||shop.item.length!==79||
      shop.item.some(n=>!Number.isSafeInteger(n)||n<0)||
-     !Array.isArray(shop.showcase)||shop.showcase.length!==1||
-     shop.showcasecount!==1||
-     !Array.isArray(shop.price)||shop.price.length!==1)
+     !isReviewedShelfShape(shop,stableReviews.has(reviewed)))
     fail('reviewed real source single-shop money/popularity boundary');
   if(!Array.isArray(randomDraws)||randomDraws.length!==1||
      randomDraws.some(x=>!Number.isSafeInteger(x)||x<0||x>=1000000))
