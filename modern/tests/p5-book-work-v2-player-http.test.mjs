@@ -180,7 +180,9 @@ test('P5 new player: lawful zero-price book, clipped work, career, two v2 genera
   // earnings were necessary. Buy a frequently supplied, already-reviewed
   // #10 at its live price until gross spending exceeds all non-work funds.
   // Discard normally to avoid unnecessary stock/upkeep; no sale income.
-  for(let n=0;totalPaid<=nonWorkFunds&&n<32;n++){
+  // A town subsidy (a random EVENT of the Turn) adds 100000 to those funds and
+  // so 20 purchases; the bound leaves room for several of them.
+  for(let n=0;totalPaid<=nonWorkFunds&&n<152;n++){
     const offer=await waitOffer(p,10);
     assert.equal(offer.price,5000);
     if(p.state.shop.money<offer.price)works.push(await work(p,1));

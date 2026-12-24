@@ -1,6 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor} from './original-r4-owner-actions.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -263,7 +263,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        applied.shops.length!==before.shops.length||!same(applied.period??before.period,before.period)||logRows.length||
        before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
          row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i]}):same(row,applied.shops[i])))||
-       applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
+       !(multiOwnerAction?ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:applied.shops.find(row=>row.id===command.shopId),nowSeconds:observedAtSeconds}):
+         applied.shops.find(row=>row.id===command.shopId)?.lastlogin===observedAtSeconds)))
       fail('multi-shop ordinary command must preserve other source state');
     if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
        applied.receipt?.source!==ownerActionSource(command.kind)||applied.receipt.shopId!==command.shopId))fail('source owner action');
@@ -341,8 +342,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       newRows.unshift([now,0,1,'local '+command.kind].join('\t')+'\n');
     if(command.kind==='market-buy'&&street.marketBuy?.reviewedVoucher)newRows.unshift(...projectReviewedWholesaleVoucherLogRows({
       review:street.marketBuy.reviewedVoucher,before:buyBefore,after:buyAfter,command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
-    if(newRows.some(s=>typeof s!=='string'||!/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/.test(s)))fail('bounded log rows');
-    // Mode 3 is allowed only through source-pinned callback projectors.
+    if(newRows.some(s=>typeof s!=='string'||!(ownerAction?/^\d+\t[0-3]\t\d+\t[^\r\n\t]*\n$/:/^\d+\t[012]\t\d+\t[^\r\n\t]*\n$/).test(s)))fail('bounded log rows');
+    // Mode 3 is allowed only through source-pinned projectors: owner actions
+    // (proposals of bride.cgi) and the career callbacks.
     if(sourceCareer)newRows.unshift(...projectStableCareerLogRows({street,command,receipt:applied.receipt,before:before.shops[0],after:shops[0],nowSeconds:now}));
     if(sourceWork)newRows.unshift(...projectStableBookWorkLogRows({street,command,receipt:applied.receipt,before:before.shops[0],after:shops[0],nowSeconds:now}));
     if(sourceResize)newRows.unshift(...projectStableShowcaseResizeLogRows({street,command,receipt:applied.receipt,before:before.shops[0],after:shops[0],nowSeconds:now}));

@@ -319,6 +319,7 @@ const success=(path,v,payload)=>{
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
+ if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
  if(path==='army/personnel')return armyReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
@@ -560,6 +561,30 @@ function dwarfView(v){
  if(![...v.incoming,...v.outgoing].every(row)||!v.recipients.every(choice(100))||v.recipients.some(o=>o.value===v.shopId)||!v.items.every(o=>choice(1)(o)&&itemId(o.value)))return null;
  return {kind:'ok',...structuredClone(v)};
 }
+// bride.cgi and hometown.cgi: the street of houses, the couples, the own store.
+const houseLots=[100,101,0,102,103,0,104,105,106,107,108,0,109,110,0,0],houseStates={'プロポーズ':0,'共用倉庫':1,'一戸建て':3};
+function houseView(v){
+ if(!exact(v,'code,couples,ok,own,partners,revision,shopId,town')||v.ok!==true||v.code!=='SHARED_HOUSES'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||
+    !exact(v.town,'people,road,tiles')||![1,2,3].includes(v.town.road)||![v.town.tiles,v.town.people,v.couples,v.partners].every(Array.isArray)||v.town.tiles.length!==16)return null;
+ const goods=n=>n===0||itemId(n),choice=low=>o=>exact(o,'label,value')&&Number.isSafeInteger(o.value)&&o.value>=low&&label(o.label);
+ const tile=(t,i)=>exact(t,'asset,code,label')&&t.code===houseLots[i]&&(t.code===0?t.label===null&&t.asset==='map/tree'+(v.town.road===3?2:1)+'.png':t.code===100?t.asset==='map/house1d.png':label(t.label)&&['map/housez.png','map/house2a.png'].includes(t.asset));
+ const couple=c=>exact(c,'age,couple,fund,items,no,owned,point,rank,status')&&integer(c.rank)&&integer(c.no)&&c.no>0&&Number.isSafeInteger(c.point)&&Object.hasOwn(houseStates,c.status)&&typeof c.owned==='boolean'&&
+  Array.isArray(c.couple)&&c.couple.length===2&&c.couple.every(label)&&/^\d+(時間|日)$/.test(c.age)&&/^(\d+(万|億)円以下)?$/.test(c.fund)&&Array.isArray(c.items)&&c.items.every(goods);
+ if(!v.town.tiles.every(tile)||!v.town.people.every(p=>exact(p,'id,slot')&&integer(p.slot)&&p.slot<9&&/^[a-d][12]$/.test(p.id))||!v.couples.every(couple)||!v.partners.every(choice(100)))return null;
+ const o=v.own;
+ if(o!==null&&!(exact(o,'no,role')&&integer(o.no)&&['proposer','asked'].includes(o.role))){
+  if(!exact(o,'mode,money,moneyLimit,no,offers,place,role,slots,stored')||o.role!=='married'||!integer(o.no)||![1,3,5,7].includes(o.mode)||!integer(o.money)||o.moneyLimit!==o.mode*20000000||!(o.place===0||houseLots.includes(o.place)&&o.place>100)||
+     !Array.isArray(o.slots)||o.slots.length!==o.mode||!o.slots.every((s,i)=>exact(s,'count,itemId,limit,name,scale,slot')&&s.slot===i&&goods(s.itemId)&&integer(s.count)&&integer(s.limit)&&(s.itemId===0)===(s.count===0))||
+     ![o.offers,o.stored].every(a=>Array.isArray(a)&&a.length>0&&a.every(choice(-1))))return null;
+ }
+ const {ok,code,...rest}=v;
+ return {kind:'ok',...structuredClone(rest),couples:v.couples.map(c=>({...structuredClone(c),status:houseStates[c.status],age:c.age.replace('時間',' 小時').replace('日',' 天'),fund:c.fund.replace('万',' 萬 ').replace('億',' 億 ').replace('円以下','G 以下')}))};
+}
+function houseReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'count,house,shopId')&&
+  integer(d.shopId)&&d.shopId>=100&&integer(d.count)&&d.house===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function dwarfReceipt(v,payload){
  const d=v.details,c=payload.command;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'count,parcel,shopId,tax')&&
@@ -644,6 +669,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?sceneryView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   house:async()=>{
+    try{const response=await fetcher('/api/account/house',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?houseView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   submitHouse:({expectedRevision,command})=>request('house/command',{expectedRevision,command:structuredClone(command)}),
    dwarf:async()=>{
     try{const response=await fetcher('/api/account/dwarf',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?dwarfView(v)??uncertain():uncertain();

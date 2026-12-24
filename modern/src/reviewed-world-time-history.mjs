@@ -2,7 +2,7 @@ import {MAX_SOURCE_TURN_SLICES,SOURCE_PERIOD_SECONDS} from './r4-source-time-dur
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isReviewedMultiOwnerActionCommand,ownerActionKeepsPeer} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isReviewedMultiOwnerActionCommand,ownerActionKeepsPeer,ownerActionStampsActor} from './original-r4-owner-actions.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Shared bounded world-time history for B-43 / P3.
  * Ordinary command/recipe policy is injected by its owning street, never
@@ -149,7 +149,8 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
   if((['discard-item','market-buy','sweep-shop','edit-showcase','use-item'].includes(command.kind)||isOwnerActionKind(command.kind))&&before.shops.length>1){
     const actor=after.shops.find(row=>row.id===command.shopId);
     if(!(isOwnerActionKind(command.kind)?streetModule?.reviewedMultiOwnerActions===true&&isReviewedMultiOwnerActionCommand(command,streetModule):command.kind==='market-buy'?streetModule?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command):command.kind==='sweep-shop'?streetModule?.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(command):command.kind==='edit-showcase'?streetModule?.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(command):command.kind==='use-item'?streetModule?.reviewedMultiGift===true&&isReviewedMultiGiftCommand(command,streetModule):streetModule?.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(command))||
-       command.observedAtSeconds<before.nowSeconds||actor?.lastlogin!==command.observedAtSeconds||
+       command.observedAtSeconds<before.nowSeconds||
+       !ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:actor,nowSeconds:command.observedAtSeconds})||
        before.shops.length!==after.shops.length||before.shops.some((row,i)=>row.id!==after.shops[i]?.id||
           row.id!==command.shopId&&!ownerActionKeepsPeer({command,before:row,after:after.shops[i]})))fail('multi-shop ordinary actor or source clock');
     return before.nowSeconds;

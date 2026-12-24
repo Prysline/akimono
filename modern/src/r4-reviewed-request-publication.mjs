@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
+import {validateHouseFileBytes} from './original-r4-owner-house.mjs';
 import {validateDwarfFileBytes} from './original-r4-owner-dwarf.mjs';
 import {parseArmyFile} from './original-r4-army-files.mjs';
 import {parseAccountRequestCommand,materializeAccountRequestEffect} from './b-account-request-effect.mjs';
@@ -22,10 +23,10 @@ export function isReviewedRequestPublicationCommand(c,completion=false){
   return command.kind==='end'||command.kind==='new'&&command.itemno===-1&&command.unit===false||completion===true&&['plus','thank'].includes(command.kind);
  }catch{return false;}
 }
-// Canonical local file coverage: bride still absent; request may be absent
+// Canonical local file coverage: bride absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
 // 'board' is the complete owner board: goods may be offered as well as cash,
-// and the street may keep soldiers (never a rebellion) and parcels.
+// and the street may keep soldiers (never a rebellion), parcels and couples.
 function validArmy(f){
  if(Buffer.byteLength(f.bytes)>8192)return false;
  const {armyById}=parseArmyFile(f.bytes,[]);
@@ -37,7 +38,9 @@ export const latestStreetLocalFileTime=files=>Math.max(0,...Object.values(files)
 export function validateStreetLocalFileState(files,completion=false){
  const extra=completion==='board'&&files!==null&&typeof files==='object'?Object.keys(optionalFiles).filter(n=>Object.hasOwn(files,n)):[];
  if(extra.some(n=>{const f=files[n];return !exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||!nat(f.mtime)||!optionalFiles[n](f)}))fail();
- if(!exact(files,['bride.cgi','request.cgi',...extra])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
+ if(!exact(files,['bride.cgi','request.cgi',...extra]))fail();
+ const b=files['bride.cgi'];
+ if(!(exact(b,['status'])&&b.status==='absent')&&!(completion==='board'&&exact(b,['status','bytes','mtime'])&&b.status==='present'&&nat(b.mtime)&&validateHouseFileBytes(b.bytes)))fail();
  const f=files['request.cgi'];
  if(exact(f,['status'])&&f.status==='absent')return files;
  if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))fail();
