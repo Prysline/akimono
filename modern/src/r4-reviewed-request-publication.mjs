@@ -22,13 +22,14 @@ export function isReviewedRequestPublicationCommand(c,completion=false){
 }
 // Canonical local file coverage: bride still absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
+// 'board' is the complete owner board: goods may be offered as well as cash.
 export function validateStreetLocalFileState(files,completion=false){
  if(!exact(files,['bride.cgi','request.cgi'])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
  const f=files['request.cgi'];
  if(exact(f,['status'])&&f.status==='absent')return files;
  if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))fail();
  const rows=parseRequestBoard(f.bytes);
- if(rows.length>50||rows.some(r=>r.itemno!==-1||r.id<100||r.mode!==0&&(!completion||r.mode<100||r.mode===r.id)))fail();
+ if(rows.length>50||rows.some(r=>completion!=='board'&&r.itemno!==-1||r.id<100||r.mode!==0&&(!completion||r.mode<100||r.mode===r.id)))fail();
  return files;
 }
 export function projectReviewedRequestPublication({review,world,command,taxRate,completion=false}){

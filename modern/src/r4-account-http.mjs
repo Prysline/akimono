@@ -35,7 +35,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -44,6 +44,7 @@ const receiptFields=new Map([
  ['sweepOwnerShop',['shopId','effectiveHours','garbageRemoved','timeSpentSeconds']],
  ['editOwnerProfile',['shopId','mode','moneySpent']],
  ['completeOwnerPalace',['shopId','itemId','consumedCount','dignity']],
+ ['submitOwnerRequest',['shopId','request','no','tax']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
  ['exchangeOwnerGift',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem']],
  ['useOwnerItem',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem','showcaseCountBefore','showcaseCountAfter','originalFunctionReturn','moneyEarned']],
@@ -177,6 +178,14 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const guest=path==='/street-lists/public';
        if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
        const result=publisher.readStreetLists(guest||streetPath[2]!==undefined?{request,guest,filters}:{request});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
+     const board=/^\/request-board(?:\/(public|new|detail\/([1-9]\d{0,14})))?$/.exec(path);
+     if(board){
+       if(typeof publisher.readRequestBoard!=='function')return deny(res,404,'NOT_FOUND');
+       const guest=board[1]==='public';
+       if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+       const result=publisher.readRequestBoard({request,guest,view:board[2]?'detail':board[1]==='new'?'new':'list',no:board[2]?Number(board[2]):null});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path==='/army'){

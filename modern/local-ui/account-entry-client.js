@@ -33,6 +33,33 @@ function profileReceipt(v,payload){
   exact(d,'mode,moneySpent,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.mode===payload.mode&&d.moneySpent===(d.mode==='shopname'||d.mode==='owname'?50000:0)?
   {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+// The board a page may show: rows of the committed file, and for the form the
+// goods the server offers. Actor IDs and source form fields stay outside.
+function requestBoardView(v,view){
+ if(!exact(v,'code,ok,requestBoard,revision,shopId,submissionAvailable')||v.ok!==true||v.code!=='REQUEST_BOARD_VIEW'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100)return null;
+ const b=v.requestBoard;if(!b||b.view!==view||b.reason!==null||!Array.isArray(b.rows)||!Array.isArray(b.forms))return null;
+ const side=x=>x&&label(x.name)&&label(x.amountLabel)&&integer(x.count)&&x.count>0&&(x.kind==='money'?x.id===-1:x.kind==='item'&&itemId(x.id));
+ if(view==='new'){
+  // The source prints its yen sign before the price; this game says G.
+  const priced=o=>({value:o.value,label:o.label.replace(/@\\([\d,]+)\)$/,'@$1 G)')});
+  const c=b.conditions,[swap]=b.forms,pick=name=>swap?.fields?.find(f=>f.type==='select'&&f.name===name)?.options;
+  const wanted=pick('prn'),offered=pick('it');
+  if(b.forms.length!==3||!c||!integer(c.taxRate)||c.limitSeconds!==172800||![wanted,offered].every(list=>Array.isArray(list)&&list.every(o=>itemId(o.value)&&label(o.label))))return null;
+  return {kind:'ok',revision:v.revision,taxRate:c.taxRate,wanted:wanted.map(priced),offered:offered.map(priced)};
+ }
+ const numbers=new Set();
+ for(const r of b.rows){
+  if(!integer(r.no)||r.no<1||numbers.has(r.no)||!label(r.ownerName)||typeof r.owned!=='boolean'||r.owned!==(r.ownerId===v.shopId)||typeof r.fulfilled!=='boolean'||!integer(r.remainingSeconds)||!side(r.requested)||!side(r.reward))return null;
+  numbers.add(r.no);
+ }
+ return {kind:'ok',revision:v.revision,canPost:b.forms.length===1,rows:b.rows.map(r=>({no:r.no,ownerName:r.ownerName,owned:r.owned,fulfilled:r.fulfilled,remainingSeconds:r.remainingSeconds,
+  action:r.owned?(r.link?.mode==='thank'?'thank':'end'):r.fulfilled?null:'plus',requested:{...r.requested},reward:{...r.reward}}))};
+}
+function requestReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'no,request,shopId,tax')&&integer(d.shopId)&&d.shopId>=100&&
+  integer(d.no)&&d.no>0&&integer(d.tax)&&d.request===payload.command.kind&&(d.request==='new'||d.no===payload.command.no)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function palaceReceipt(v,payload){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&
@@ -291,6 +318,7 @@ const success=(path,v,payload)=>{
  if(path==='sweep')return sweepReceipt(v);
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
+ if(path==='request-board/mutate')return requestReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
@@ -566,6 +594,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?armyView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   requestBoard:async({form=false}={})=>{
+    try{const response=await fetcher('/api/account/request-board'+(form?'/new':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?requestBoardView(v,form?'new':'list')??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   submitRequest:({expectedRevision,command})=>request('request-board/mutate',{expectedRevision,command:{...command}}),
    palace:async()=>{
     try{const response=await fetcher('/api/account/palace',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?palaceView(v)??uncertain():uncertain();
