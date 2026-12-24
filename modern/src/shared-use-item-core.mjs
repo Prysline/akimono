@@ -4,6 +4,7 @@
  * compiled rules, explicit callbacks and a wholesale wire adapter.
  * Unknown source effects are never treated as no-ops.
  */
+import {isAbsentGuild,isGuildCode} from './original-r4-street-guild.mjs';
 import {projectOriginalUseTransaction} from './original-use-transaction-model.mjs';
 import {readCommonUseEffectPlan} from './shared-use-effect-plan.mjs';
 import {originalSourceUseClock,originalUseExperience}
@@ -28,7 +29,8 @@ const emptyEventState=world=>world.period===undefined||
    typeof world.period.eventState==='object'&&
    !Array.isArray(world.period.eventState)&&
    Object.keys(world.period.eventState).length===0);
-const noGuild=shop=>[undefined,null,0,'',false].includes(shop.guild);
+// No reviewed USE effect reads the guild; the guild advertisement stays closed.
+const noGuild=shop=>isAbsentGuild(shop.guild)||shop.id>=100&&isGuildCode(shop.guild);
 
 /**
  * The only executable USE entry point. The common original transaction

@@ -1,5 +1,6 @@
 /** Frozen sweep.cgi/sweep-s.cgi and stock.cgi view gate.
  * Original form threshold is NOT an additional submission guard. */
+import {isAbsentGuild,isGuildCode} from './original-r4-street-guild.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
@@ -22,7 +23,7 @@ function context(reviewed,world){
  if(!reviews.has(reviewed))fail('source review required');
  if(!world?.shops?.length)return null;
  const s=world.shops[0];
- if(world.shops.length!==1||(reviewed.stableSingleSource===true?(!Number.isSafeInteger(s.id)||s.id<100):s.id!==1)||s.status!==1||![undefined,null,0,'',false].includes(s.guild)||!safe(s.trush??0)||!safe(s.time)||!safe(world.nowSeconds))fail('independent source shop');
+ if(world.shops.length!==1||(reviewed.stableSingleSource===true?(!Number.isSafeInteger(s.id)||s.id<100):s.id!==1)||s.status!==1||!isAbsentGuild(s.guild)&&!(reviewed.stableSingleSource===true&&isGuildCode(s.guild))||!safe(s.trush??0)||!safe(s.time)||!safe(world.nowSeconds))fail('independent source shop');
  return sweepContext(reviewed,s,world.nowSeconds);
 }
 function sweepContext(reviewed,s,now){

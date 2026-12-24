@@ -1,5 +1,6 @@
 /** B read-only candidate: original lord.cgi on D's committed independent source wire.
  * No office mutation, army file publisher, fiscal authority or RNG. */
+import {hasPlainGuildField} from './original-r4-street-guild.mjs';
 import {reviewLordViews,projectLordPublicView} from './original-r4-lord-views.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -23,7 +24,7 @@ export function projectAccountLord({review,world,actor=null,guest=false}){
  const disk=world.period?.disk,entry=disk?.live?.['play.cgi'];
  if(disk?.source!=='r4-independent-source-disk.v1'||typeof entry?.bytes!=='string')fail();
  const unsupported=()=>({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
- if(world.shops.length>50||world.shops.some(x=>x.status!==1||x.guild!==''||x.id<100)||
+ if(world.shops.length>50||world.shops.some(x=>x.status!==1||!hasPlainGuildField(x)||x.id<100)||
     Object.hasOwn(disk.live,'army.cgi'))return unsupported();
  const decoded=parsePeriodPlay({reviewed:world.shops.length>1?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
  if(decoded.lasttime!==world.nowSeconds||decoded.people!==world.period.dtPeople||

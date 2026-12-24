@@ -3,6 +3,7 @@
  * A read-only source projection is NOT a CAS command, nor a proof of army
  * acquisition. The owning runtime must validate world and disk provenance.
  */
+import {hasPlainGuildField} from './original-r4-street-guild.mjs';
 import {createHash} from 'node:crypto';
 import {parseArmyFile} from './original-r4-army-files.mjs';
 export const R4_ARMY_VIEW_SOURCE='r4-frozen-army-facility-view.v1';
@@ -53,7 +54,7 @@ export function describeR4StableAccountArmyView({reviewed,world,actor}){
      actor.shopId!==world.shops[0].id||actor.ownerName!==world.shops[0].name)
     fail('trusted stable owner context required');
   if(!hasReviewedIndependentAbsentArmyScope(world)||
-     world.shops[0].guild!==''||world.period.town?.leader!==0||
+     !hasPlainGuildField(world.shops[0])||world.period.town?.leader!==0||
      world.period.town?.army!==0||world.period.town?.robinb!==0||world.period.eventState?.rebel)
     fail('independent absent army scope required');
   return describeArmy({reviewed,world,armyBytes:null,actor});

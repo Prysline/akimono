@@ -1,5 +1,6 @@
 /** B candidate: live read of shop-a/shop-b through D's sole committed world.
  * No new transaction, storage, account, clock, or peer-purchase authority. */
+import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
@@ -59,7 +60,7 @@ export function projectAccountStreetLists({review,world,actor=null,guest=false,f
  // Authenticated reads retain all active independent rows in source order.
  // A selected actor is not a new session authority or purchase permission.
  const s=guest?world.shops[0]:selectOriginalOwnerReadShop({world,ownerId:actor?.shopId});
- if(world.shops.some(row=>row.status!==1||row.guild!==''||row.id<100))fail();
+ if(world.shops.some(row=>row.status!==1||!hasPlainGuildField(row)||row.id<100))fail();
  if(guest?actor!==null:(!s||actor?.revision!==world.revision||
     actor.worldId!==world.worldId||actor.streetId!==world.streetId||
     s.id!==actor.shopId||s.name!==actor.ownerName))fail();
@@ -72,8 +73,9 @@ export function projectAccountStreetLists({review,world,actor=null,guest=false,f
  const choices=view=>({itemChoices:view.itemOptions.map(id=>{
    const item=r.catalog.find(x=>x.no===id);return {id,name:item.name};
  }),shopChoices:view.shopOptions.map(option=>({...option,name:world.shops.find(s=>s.id===option.id).shopname}))});
+ const guildNames=streetGuildNames(world);
  return {ok:true,code:'STREET_LISTS',revision:world.revision,scope:'stable-independent-desktop',
-   guest,filters:{...filters},typeChoices:r.typeChoices.map(x=>({...x})),peerPurchaseAvailable:false,
+   guest,filters:{...filters},...(Object.keys(guildNames).length?{guildNames}:{}),typeChoices:r.typeChoices.map(x=>({...x})),peerPurchaseAvailable:false,
    products:{...products,...choices(products),rows:products.rows.map(row)},
    shops:{...shops,...choices(shops),groups:shops.groups.map(g=>({...g,rows:g.rows.map(row)}))}};
 }

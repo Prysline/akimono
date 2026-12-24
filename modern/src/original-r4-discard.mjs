@@ -1,6 +1,7 @@
 /** Frozen item-t.cgi, ordinary independent no-guild branch.
  * Caller supplies only requested count; all prices/caps/flags are reviewed sources.
  * No external guild money or account authentication is manufactured. */
+import {isAbsentGuild,isGuildCode,readStreetGuildFiles,editGuildMoney,writeGuildLedger} from './original-r4-street-guild.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
@@ -59,12 +60,12 @@ export function projectOriginalDiscard({reviewed,world,command}){
   const observedAtSeconds=multi?command.observedAtSeconds:world.nowSeconds;
   if(!shop||(multi&&(observedAtSeconds<world.nowSeconds||observedAtSeconds<shop.foundation||
      observedAtSeconds<shop.lastlogin)))fail('trusted multi-owner discard clock or actor');
-  if(shop.id!==command.shopId||shop.status!==1||![undefined,null,0,'',false].includes(shop.guild)||item.flag.includes('t')||
+  if(shop.id!==command.shopId||shop.status!==1||!isAbsentGuild(shop.guild)&&!(reviewed.stableSingleSource===true&&isGuildCode(shop.guild))||item.flag.includes('t')||
      !safe(shop.item?.[i])||shop.item[i]===0||!safe(shop.trush??0))fail('source discard gate');
   const count=Math.min(command.count,shop.item[i]),human=item.flag.includes('h');
   const next={...shop,item:[...shop.item],lastlogin:observedAtSeconds};
   next.item[i]-=count;
-  let market=world.market,waste=0;
+  let market=world.market,waste=0,subsidy=null,guildLedger=null;
   if(!human){
     waste=Math.trunc(item.price*count/5);
     next.trush=(shop.trush??0)+waste;
@@ -86,10 +87,21 @@ export function projectOriginalDiscard({reviewed,world,command}){
     const originalWholesaleCsv=Array.from({length:last+1},(_,j)=>present.has(j)?String(wholesale[j]):'').join(',');
     market={...market,wholesale,sparseWrittenSlots:positions,originalWholesaleCsv};
     if(!validateSourceSparseMarket(market))fail('source wholesale wire');
+    if(shop.guild&&item.price){
+      // The guild pays its discount rate back for what a member throws away.
+      const {guilds,data}=readStreetGuildFiles(world),fund=data.get(shop.guild)?.money??0;
+      subsidy=0;
+      if(fund>0){
+        subsidy=Math.min(Math.trunc(item.price*(guilds.get(shop.guild)?.dealrate??0)*count/1000),fund);
+        editGuildMoney(data,shop.guild,-subsidy);next.money+=subsidy;
+        if(!Number.isSafeInteger(next.money))fail('subsidy overflow');
+        guildLedger=writeGuildLedger(data,guilds.keys());
+      }
+    }
   }
   // Frozen upstream locale/zh_TW.po: %1%2%3被丟棄了 / 被解雇了.
-  const originalMessage=item.name+count+item.scale+(human?'被解雇了':'被丟棄了');
+  const originalMessage=item.name+count+item.scale+(human?'被解雇了':'被丟棄了')+(guildLedger===null?'':'/商會發給了\\'+subsidy.toLocaleString('en-US'));
   return {shops:world.shops.map(row=>row.id===shop.id?next:row),market,receipt:{action:'discard-item',source:'r4-frozen-item-t-no-guild.v1',
     shopId:shop.id,itemId:item.id,requestedCount:command.count,discardedCount:count,stockAfter:next.item[i],
-    timeSpentSeconds:0,garbageAdded:waste,garbageAfter:next.trush??0,wholesaleAfter:market.wholesale[i],originalMessage}};
+    timeSpentSeconds:0,garbageAdded:waste,garbageAfter:next.trush??0,wholesaleAfter:market.wholesale[i],originalMessage,...(subsidy===null?{}:{guildSubsidy:subsidy}),...(guildLedger===null?{}:{guildLedger})}};
 }

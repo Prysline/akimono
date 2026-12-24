@@ -38,6 +38,16 @@ test('a dissolved definition goes with the saved settlement, also after a stop',
   }
   m=start();assert.throws(()=>m.d.run({...args,commit:()=>{throw new Error('power');}}));assert.throws(()=>m.d.resolve(6),/mark/);
 });
+test('a founded guild stays only when its founder was saved',()=>{
+  const file=guildDefinitionsFile(new Map([['aka',definition()]]),100),args={revision:7,founded:{code:'aka',file},mtime:200};
+  const codes=m=>[...readGuildDefinitions(m.port).keys()],start=()=>{const m=memory();return {...m,d:createGuildDissolution({port:m.port})};};
+  let m=start();m.d.run({...args,commit:()=>{assert.deepEqual(codes(m),['aka']);return {ok:true};}});assert.deepEqual([codes(m),m.files.size],[['aka'],1]);
+  m=start();m.d.run({...args,commit:()=>({ok:false})});assert.deepEqual(codes(m),[]);
+  for(const [revision,left] of [[8,['aka']],[7,[]]]){
+    m=start();assert.throws(()=>m.d.run({...args,commit:()=>{throw new Error('power');}}),/power/);
+    m.d.resolve(revision);assert.deepEqual(codes(m),left);assert.equal(m.files.has('gdgone-south_1'),false);
+  }
+});
 test('definitions outside the reviewed shape are refused',()=>{
   for(const over of [{dealrate:9},{feerate:501},{shortname:"a'b"},{shortname:''},{leader:1},{url:'a\nb'},{officers:{'../x':100}},{extra:1}])
     assert.throws(()=>guildDefinitionsFile(new Map([['aka',definition(over)]]),1),/definition/);

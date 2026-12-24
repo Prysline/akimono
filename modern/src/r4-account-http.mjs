@@ -36,12 +36,12 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/arena/command','submitArena'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/arena/command','submitArena'],['/guild/command','submitGuild'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
  ['buyOwnerMarket',['shopId','itemId','purchasedCount','unitPrice','totalPaid','tax','timeConsumedSeconds','voucherReward']],
- ['discardOwnerItem',['shopId','itemId','discardedCount','stockAfter','garbageAdded','timeSpentSeconds']],
+ ['discardOwnerItem',['shopId','itemId','discardedCount','stockAfter','garbageAdded','timeSpentSeconds','guildSubsidy']],
  ['sweepOwnerShop',['shopId','effectiveHours','garbageRemoved','timeSpentSeconds']],
  ['editOwnerProfile',['shopId','mode','moneySpent']],
  ['completeOwnerPalace',['shopId','itemId','consumedCount','dignity']],
@@ -50,6 +50,7 @@ const receiptFields=new Map([
  ['submitMail',['shopId','mail','count']],
  ['submitBoard',['shopId','number']],
  ['submitArena',['shopId','done']],
+ ['submitGuild',['shopId','done','count','income']],
  ['submitOwnerDwarf',['shopId','parcel','count','tax']],
  ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
@@ -213,6 +214,12 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      if(arena){
        if(typeof publisher.readArena!=='function')return deny(res,404,'NOT_FOUND');
        const result=publisher.readArena({request,view:arena[1],number:Number(arena[2])});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
+     const guild=/^\/guild\/([a-z]{1,8})\/([a-z]{1,10}|\d{1,4})$/.exec(path);
+     if(guild){
+       if(typeof publisher.readGuild!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readGuild({request,view:guild[1],arg:guild[2]});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path==='/dwarf'||path==='/house'||path==='/mail'){

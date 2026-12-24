@@ -29,7 +29,7 @@ import {reviewOriginalWholesaleBuyLog,projectOriginalWholesaleBuyLog} from './or
 import {isReviewedMultiShowcaseCommand,reviewOriginalShowcaseLog,projectOriginalShowcaseLog} from './original-r4-showcase-log.mjs';
 import {projectReviewedWholesaleVoucherLogRows} from './original-r4-wholesale-voucher.mjs';
 import {reviewR4CloseShopArchiveSource,projectR4CloseShopArchiveGeneration} from './original-r4-close-shop-archive-file.mjs';
-import {EMPTY_GUILD_FILE as guild,validateStreetGuildFiles,isGuildCode} from './original-r4-street-guild.mjs';
+import {EMPTY_GUILD_FILE as guild,validateStreetGuildFiles,commandGuildFiles,isGuildCode} from './original-r4-street-guild.mjs';
 export const R4_INDEPENDENT_DISK='r4-independent-source-disk.v1';
 export const R4_SETTLED_STATE='source-reviewed-independent-settlement.v1';
 const CANDIDATE='source-cross-period-candidate-not-committed';
@@ -283,6 +283,10 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
     if(multiShowcase&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='edit-showcase'||
        applied.receipt.shopId!==command.shopId))fail('source showcase market or receipt');
+    if(Object.hasOwn(applied.receipt??{},'guildLedger')){
+      if(!stableAccount||guildFiles!==null||!(command.kind==='discard-item'&&street.reviewedDiscard===true||ownerAction))fail('guild money without its command');
+      guildFiles=commandGuildFiles({world:before,ledger:applied.receipt.guildLedger});
+    }
     const raw=applied.period??before.period;
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;

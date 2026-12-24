@@ -1,5 +1,6 @@
 /** Frozen buy-s.cgi no-guild wholesale purchase message, before FUNCBUY.
  * Reuses committed purchase receipt; no payment, callback or authority change. */
+import {isGuildCode} from './original-r4-street-guild.mjs';
 import {createHash} from 'node:crypto';
 import {isReviewedCommerceLocale} from './original-r4-commerce-locale.mjs';
 import {formatOriginalBalanceDuration} from './original-r4-balance-view.mjs';
@@ -19,7 +20,7 @@ export function reviewOriginalWholesaleBuyLog(sources,{stableSingleSource=false}
  const reviewed=Object.freeze({items,...(stableSingleSource?{stableSingleSource:true}:{})});reviews.add(reviewed);return reviewed;
 }
 export function projectOriginalWholesaleBuyLog({reviewed,before,command,receipt:r,nowSeconds}){
- if(!reviews.has(reviewed)||command.kind!=='market-buy'||(reviewed.stableSingleSource===true?(!Number.isSafeInteger(command.shopId)||command.shopId<100):command.shopId!==1)||before?.id!==command.shopId||before.status!==1||before.guild||r?.action!=='market-buy'||r.shopId!==command.shopId||r.itemId!==command.itemId||!safe(nowSeconds)||!reviewed.items[r.itemId])fail('source buy log identity');
+ if(!reviews.has(reviewed)||command.kind!=='market-buy'||(reviewed.stableSingleSource===true?(!Number.isSafeInteger(command.shopId)||command.shopId<100):command.shopId!==1)||before?.id!==command.shopId||before.status!==1||before.guild&&!(reviewed.stableSingleSource===true&&isGuildCode(before.guild))||r?.action!=='market-buy'||r.shopId!==command.shopId||r.itemId!==command.itemId||!safe(nowSeconds)||!reviewed.items[r.itemId])fail('source buy log identity');
  const i=reviewed.items[r.itemId];
  if(![r.purchasedCount,r.unitPrice,r.totalPaid,r.timeConsumedSeconds,r.stockBefore,r.stockAfter,r.marketShelf].every(safe)||r.purchasedCount<1||r.purchasedCount>command.requestedCount||r.unitPrice!==command.expectedPrice||r.marketShelf!==command.marketShelf||r.totalPaid!==r.purchasedCount*r.unitPrice||r.stockBefore!==before.item[r.itemId-1]||r.stockAfter!==r.stockBefore+r.purchasedCount)fail('source buy receipt');
  // Frozen locale/zh_TW.po a512f6887cee214e66828769a382ad2b18bcd5b3:

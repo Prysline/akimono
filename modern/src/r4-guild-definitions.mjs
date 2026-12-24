@@ -1,7 +1,8 @@
 /** The shared guild definitions (COMMON_DIR/<code>.pl of the original) of all
  * streets, kept in one shared file, and their part in a street's Turn.
  * A Turn that dissolves guilds first leaves a mark naming the world revision it
- * is for. After a stop in between, that revision tells whether it was saved. */
+ * is for. After a stop in between, that revision tells whether it was saved.
+ * A founding leaves the same mark: its guild stays only if the founder was saved. */
 import {isGuildCode,isGuildShortname,parseGuildFile,parseGuildLedger,MAX_GUILDS} from './original-r4-street-guild.mjs';
 export const GUILD_DEFINITIONS_FILE='guilds';
 const fail=m=>{throw new RangeError('guild definitions: '+m)};
@@ -37,8 +38,9 @@ export function createGuildDissolution({port}){
     resolve(revision){
       const f=port.read(mark);if(f.status!=='present')return;
       const m=JSON.parse(f.bytes);
-      if(!plain(m)||Object.keys(m).sort().join(',')!=='codes,revision'||!natural(m.revision)||m.revision>revision||!Array.isArray(m.codes)||!m.codes.every(isGuildCode))fail('dissolution mark');
-      port.replace(revision>m.revision?without(m.codes):{[mark]:null});
+      if(!plain(m)||!['codes,revision','codes,founded,revision'].includes(Object.keys(m).sort().join(','))||!natural(m.revision)||m.revision>revision||!Array.isArray(m.codes)||!m.codes.every(isGuildCode)||
+         Object.hasOwn(m,'founded')&&!isGuildCode(m.founded))fail('dissolution mark');
+      port.replace(without(revision>m.revision?m.codes:m.founded?[m.founded]:[]));
     },
     /** What a Turn of this world must be told, and the guilds it will end. */
     plan({world,settles}){
@@ -50,11 +52,11 @@ export function createGuildDissolution({port}){
       const money=parseGuildLedger(live['guildbal.cgi'].bytes);
       return {input:{rows:guildTurnRows(rows),rebuild},ending:settles?[...loaded.keys()].filter(c=>(money.get(c)?.money??0)<0&&rows.has(c)):[]};
     },
-    run({revision,ending,mtime,commit}){
-      if(!ending.length)return commit();
-      port.replace({[mark]:{bytes:JSON.stringify({revision,codes:ending}),mtime}});
+    run({revision,ending=[],founded=null,mtime,commit}){
+      if(!ending.length&&!founded)return commit();
+      port.replace({...(founded?{[GUILD_DEFINITIONS_FILE]:founded.file}:{}),[mark]:{bytes:JSON.stringify({revision,codes:ending,...(founded?{founded:founded.code}:{})}),mtime}});
       const result=commit();
-      port.replace(result.ok?without(ending):{[mark]:null});
+      port.replace(without(result.ok?ending:founded?[founded.code]:[]));
       return result;
     }
   });

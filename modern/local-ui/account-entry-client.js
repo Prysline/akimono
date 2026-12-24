@@ -3,6 +3,7 @@
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>plain(v)&&Object.keys(v).sort().join(',')===keys;
+const guildCode=s=>typeof s==='string'&&/^[a-z]{1,10}$/.test(s);
 const uncertain=()=>({kind:'unknown'});
 // D85 exact source clock. No client clock, elapsed-time simulation or raw timestamp fallback.
 function ownerClockView(v,now,shopTime){
@@ -254,7 +255,9 @@ function warehouseReceipt(path,v,payload){
    ['shelf','displayedItemId','unitPrice','timeAfterSeconds'];
  if(!integerFields(d,keys)||(path==='discard'?d.itemId!==payload.itemId||d.discardedCount<1:
     d.shelf!==payload.shelf||![0,payload.itemId].includes(d.displayedItemId)))return uncertain();
- return {kind:'ok',revision:v.revision,details:{shopId:d.shopId,...Object.fromEntries(keys.map(k=>[k,d[k]]))}};
+ // A guild pays part of what its member throws away.
+ if(Object.hasOwn(d,'guildSubsidy')&&(path!=='discard'||!integer(d.guildSubsidy)))return uncertain();
+ return {kind:'ok',revision:v.revision,details:{shopId:d.shopId,...Object.fromEntries(keys.map(k=>[k,d[k]])),...(Object.hasOwn(d,'guildSubsidy')?{guildSubsidy:d.guildSubsidy}:{})}};
 }
 // Legacy single-owner DTO has no multi-owner markers. Any malformed multi-owner
 // contract fails closed; absent individual capabilities stay false.
@@ -320,6 +323,7 @@ const success=(path,v,payload)=>{
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
  if(path==='board/command')return boardReceipt(v);
+ if(path==='guild/command')return guildReceipt(v,payload);
  if(path==='arena/command')return arenaReceipt(v,payload);
  if(path==='mail/command')return mailReceipt(v,payload);
  if(path==='house/command')return houseReceipt(v,payload);
@@ -361,7 +365,9 @@ function streetFilters(input){
  return streetKeys.every(k=>integer(result[k])&&result[k]<=(k==='tp'?10:k==='itn'?79:Number.MAX_SAFE_INTEGER))?result:null;
 }
 function streetListsView(v,guest,filters){
- if(!exact(v,'code,filters,guest,ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
+ const guilds=plain(v)&&Object.hasOwn(v,'guildNames')?v.guildNames:{};
+ if(!plain(guilds)||!Object.entries(guilds).every(([code,name])=>guildCode(code)&&label(name)&&name))return null;
+ if(!exact(v,'code,filters,guest,'+(Object.hasOwn(v,'guildNames')?'guildNames,':'')+'ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
  if(!Array.isArray(v.typeChoices)||v.typeChoices.length!==11||!v.typeChoices.every((o,i)=>exact(o,'id,name')&&o.id===i&&label(o.name)))return null;
  const p=v.products,s=v.shops;
  // Original order: rank is the shop's place on the street; the lists page by 25
@@ -374,7 +380,7 @@ function streetListsView(v,guest,filters){
  // exactly one shop that is not among the choices, a guest none.
  const total=s.shopChoices.length+(guest?0:1),names=new Map(s.shopChoices.map(o=>[o.id,o.name])),ranks=new Map();
  const known=r=>{
-  if(!integer(r.shopId)||r.shopId<100||!label(r.shopname)||r.guild!==''||!integer(r.rank)||r.rank<1||r.rank>total)return false;
+  if(!integer(r.shopId)||r.shopId<100||!label(r.shopname)||r.guild!==''&&!guildCode(r.guild)||!integer(r.rank)||r.rank<1||r.rank>total)return false;
   if(!names.has(r.shopId)){if(guest||names.size===total)return false;names.set(r.shopId,r.shopname);}
   if(names.get(r.shopId)!==r.shopname)return false;
   if(!ranks.has(r.shopId)){if([...ranks.values()].includes(r.rank))return false;ranks.set(r.shopId,r.rank);}
@@ -384,9 +390,9 @@ function streetListsView(v,guest,filters){
  if(filters.ds?s.groups[0]?.shopId!==filters.ds:s.pageInfo[5]!==Math.max(0,Math.trunc((total-1)/5))||s.groups.length!==Math.min(5,total-s.pageInfo[1]))return null;
  const row=(r,product)=>exact(r,product?'buy,guild,itemId,itemType,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock':'buy,guild,itemId,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock')&&r.buy===null&&known(r)&&itemId(r.itemId)&&label(r.name)&&label(r.scale)&&integer(r.slot)&&integer(r.stock)&&integer(r.sold)&&integer(r.price)&&(!product||integer(r.itemType)&&r.itemType<=10)&&((guest||r.stock===0)?r.sourceBuyIntent===null:exact(r.sourceBuyIntent,'bk,buy')&&r.sourceBuyIntent.buy===r.shopId+'!'+r.slot+'!'+r.itemId&&r.sourceBuyIntent.bk===(product?'p2!'+p.pageInfo[0]+'!'+filters.itn:'p!'+s.pageInfo[0]));
  if(!p.rows.every(r=>row(r,true))||!s.groups.every(g=>g.rows.every(r=>r.shopId===g.shopId&&row(r,false)))||p.rows.length!==p.pageInfo[2]-p.pageInfo[1]+1||s.groups.length!==s.pageInfo[2]-s.pageInfo[1]+1)return null;
- const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname});
+ const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname,...(guilds[r.guild]?{guildName:guilds[r.guild]}:{})});
  const only=total===1?s.groups[0]:undefined;
- return {kind:'ok',revision:v.revision,guest,filters,shopId:only?.shopId??null,shopname:only?.shopname??'',rank:only?.rank??null,products:p.rows.map(copy),shops:s.groups.flatMap(g=>g.rows.map(copy)),groups:s.groups.map(g=>({shopId:g.shopId,shopname:g.shopname,rank:g.rank,rows:g.rows.map(copy)})),typeChoices:v.typeChoices.map(o=>({...o})),productItemChoices:p.itemChoices.map(o=>({...o})),shopItemChoices:s.itemChoices.map(o=>({...o})),shopChoices:s.shopChoices.map(o=>({...o})),productPageInfo:[...p.pageInfo],shopPageInfo:[...s.pageInfo]};
+ return {kind:'ok',revision:v.revision,guest,filters,shopId:only?.shopId??null,shopname:only?.shopname??'',rank:only?.rank??null,products:p.rows.map(copy),shops:s.groups.flatMap(g=>g.rows.map(copy)),groups:s.groups.map(g=>({shopId:g.shopId,shopname:g.shopname,rank:g.rank,...(guilds[g.guild]?{guildName:guilds[g.guild]}:{}),rows:g.rows.map(copy)})),typeChoices:v.typeChoices.map(o=>({...o})),productItemChoices:p.itemChoices.map(o=>({...o})),shopItemChoices:s.itemChoices.map(o=>({...o})),shopChoices:s.shopChoices.map(o=>({...o})),productPageInfo:[...p.pageInfo],shopPageInfo:[...s.pageInfo]};
 }
 // F89: source shop-c DTO is public read only. No caller-supplied assets or commands.
 const surveyKeys=['page','tp','itn','senditem'];
@@ -473,7 +479,7 @@ function rankingView(v,guest,kind,page=0){
   if(!exact(a,'detailLink,end,guest,headings,mobile,mobileLabels,page,pageMax,pageNext,pageNumbers,pagePrev,pageRows,rows,source,start,title,total')||a.source!==(top?'r4-frozen-top-ranking.v1':'r4-frozen-news-ranking.v1')||a.guest!==guest||a.mobile!==false||!exact(a.mobileLabels,'')||!label(a.title)||!Array.isArray(a.headings)||a.headings.length!==8||!a.headings.every(label)||a.pageRows!==(top?5:10)||!integer(a.total)||a.total>50||a.pageMax!==Math.max(0,Math.trunc((a.total-1)/a.pageRows))||a.page!==Math.min(page,a.pageMax)||a.pageNext!==(a.page<a.pageMax?a.page+1:0)||a.pagePrev!==(a.page?a.page-1:-1)||a.start!==a.page*a.pageRows||a.end!==Math.min(a.total,a.start+a.pageRows)-1||!Array.isArray(a.pageNumbers)||JSON.stringify(a.pageNumbers)!==JSON.stringify(top||!a.pageMax?[]:Array.from({length:a.pageMax+1},(_,i)=>i))||!Array.isArray(a.rows)||a.rows.length!==a.end-a.start+1||new Set(a.rows.map(r=>r?.shopId)).size!==a.rows.length||(top?(!exact(a.detailLink,'kind,t')||a.detailLink.kind!=='news-ranking'||a.detailLink.t!==4):a.detailLink!==null))return null;
   for(const [index,row] of a.rows.entries()){
    // F106 actual nonempty wire: mobile belongs to the ranking envelope, not a row.
-   if(!exact(row,'comment,experiencePercent,foundedText,guild,icon,job,ownerName,point,popularity,rankChange,rankPosition,representative,salesToday,salesTodayText,shopId,shopLink,shopName,showcase,specialtyTypeId,specialtyTypeName,wealth,wins')||row.guild!==null||!integer(row.shopId)||row.shopId<100||row.rankPosition!==a.start+index+1||!Number.isSafeInteger(row.point)||!integer(row.experiencePercent)||!integer(row.salesToday)||!['comment','foundedText','ownerName','salesTodayText','shopName'].every(k=>label(row[k]))||!/^(?:[1-9]|1\d|2[0-5])$/.test(row.icon)||!exact(row.job,'code,name')||!label(row.job.code)||!label(row.job.name))return null;
+   if(!exact(row,'comment,experiencePercent,foundedText,guild,icon,job,ownerName,point,popularity,rankChange,rankPosition,representative,salesToday,salesTodayText,shopId,shopLink,shopName,showcase,specialtyTypeId,specialtyTypeName,wealth,wins')||row.guild!==null&&(!exact(row.guild,'code,name')||!guildCode(row.guild.code)||!label(row.guild.name))||!integer(row.shopId)||row.shopId<100||row.rankPosition!==a.start+index+1||!Number.isSafeInteger(row.point)||!integer(row.experiencePercent)||!integer(row.salesToday)||!['comment','foundedText','ownerName','salesTodayText','shopName'].every(k=>label(row[k]))||!/^(?:[1-9]|1\d|2[0-5])$/.test(row.icon)||!exact(row.job,'code,name')||!label(row.job.code)||!label(row.job.name))return null;
    const q=row.rankChange,p=row.popularity,m=row.wealth;
    if(!exact(q,'delta,previousRank,text')||!label(q.text)||(q.previousRank===null?q.delta!==null:!integer(q.previousRank)||q.previousRank===0||q.delta!==q.previousRank-row.rankPosition))return null;
    if(!exact(p,'bar,kind,percent,text')||p.kind!=='rank'||!integer(p.percent)||p.percent>100||!label(p.text)||!exact(p.bar,'empty,filled')||p.bar.filled!==p.percent||p.bar.empty!==100-p.percent)return null;
@@ -613,6 +619,22 @@ function arenaReceipt(v,payload){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='ARENA_DONE'&&integer(v.revision)&&exact(d,'done,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.done===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+// gd.cgi: every guild page is messages, facts, tables, posts and forms.
+function guildView(v,view,arg){
+ const all=(rows,check)=>Array.isArray(rows)&&rows.every(r=>plain(r)&&check(r)),words=rows=>Array.isArray(rows)&&rows.every(label);
+ if(!exact(v,'arg,code,facts,forms,guild,lastPage,menu,messages,ok,page,posts,revision,shopId,tables,title,view')||v.ok!==true||v.code!=='OWNER_GUILD'||v.view!==view||v.arg!==arg||
+  ![v.revision,v.shopId,v.page,v.lastPage].every(integer)||v.shopId<100||v.page>v.lastPage||!label(v.title)||!words(v.messages)||v.guild!==null&&(!exact(v.guild,'code,name')||!guildCode(v.guild.code)||!label(v.guild.name))||
+  !all(v.menu,m=>/^[a-z]+$/.test(m.view)&&label(m.label))||!all(v.facts,f=>label(f.label)&&label(f.value))||
+  !all(v.tables,t=>label(t.title)&&words(t.columns)&&all(t.rows,r=>words(r.cells)&&r.cells.length===t.columns.length&&plain(r.bars)&&Object.values(r.bars).every(n=>integer(n)&&n<=100)&&(r.link===null||r.link?.view==='detail'&&guildCode(r.link.arg))))||
+  !all(v.posts,p=>[p.no,p.icon].every(integer)&&[p.street,p.shopName,p.ownerName,p.time,p.message].every(label))||
+  !all(v.forms,f=>/^[a-z]*$/.test(f.kind)&&[f.title,f.submit,f.hint].every(label)&&typeof f.confirm==='boolean'&&plain(f.fixed)&&
+   all(f.fields,x=>label(x.name)&&label(x.label)&&integer(x.max)&&label(x.value)&&(x.options===null||all(x.options,o=>label(o.value)&&label(o.label))))))return null;
+ return {kind:'ok',...structuredClone(v)};
+}
+function guildReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='GUILD_DONE'&&integer(v.revision)&&exact(d,'count,done,income,shopId')&&integer(d.shopId)&&d.shopId>=100&&integer(d.count)&&integer(d.income)&&d.done===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 // letter.cgi: the box shared by all streets, and who can be written to.
 function mailView(v){
  if(!exact(v,'capacity,code,inbox,ok,remaining,revision,sent,shopId,streets,unread')||v.ok!==true||v.code!=='OWNER_MAIL'||![v.revision,v.capacity,v.remaining,v.unread].every(integer)||!integer(v.shopId)||v.shopId<100||
@@ -730,6 +752,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      return v?.code==='ARENA_GONE'?{kind:'gone'}:uncertain();
     }catch{return uncertain();}
    },
+   guild:async(view,arg='0')=>{
+    try{const response=await fetcher('/api/account/guild/'+view+'/'+arg,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?guildView(v,view,arg)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   submitGuild:({expectedRevision,command})=>request('guild/command',{expectedRevision,command:structuredClone(command)}),
    submitArena:command=>request('arena/command',{command:structuredClone(command)}),
    submitBoard:command=>request('board/command',{command:structuredClone(command)}),
    mail:async()=>{

@@ -1,5 +1,6 @@
 /** B candidate: palace audience read from the existing D committed play wire.
  * No mission command, RNG, asset change, DTtown writer or new publisher. */
+import {hasPlainGuildField} from './original-r4-street-guild.mjs';
 import {reviewOriginalPalaceRules,describeOriginalPalaceForActor} from './original-r4-palace-mission.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
@@ -20,7 +21,7 @@ export function reviewAccountPalace(sources){
 }
 export function projectAccountPalace({review,streetReview,world,actor}){
  const r=reviews.get(review),s=selectOriginalOwnerReadShop({world,ownerId:actor?.shopId});
- if(!r||!s||world.shops.some(x=>x.status!==1||x.guild!=='')||
+ if(!r||!s||world.shops.some(x=>x.status!==1||!hasPlainGuildField(x))||
     s.id<100||actor?.revision!==world.revision||actor.worldId!==world.worldId||
     actor.streetId!==world.streetId||actor.shopId!==s.id||actor.ownerName!==s.name)fail();
  const entry=world.period?.disk?.live?.['play.cgi'];

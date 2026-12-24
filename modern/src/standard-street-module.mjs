@@ -1,3 +1,4 @@
+import {isAbsentGuild,isGuildCode,readStreetGuildFiles} from './original-r4-street-guild.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {isReviewedMultiGiftCommand,reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
@@ -5,6 +6,7 @@ import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resi
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
 import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
 import {OWNER_ARMY_KIND,reviewOriginalOwnerArmy,refuseOwnerArmy,projectOwnerArmy,readOwnerArmy} from './original-r4-owner-army.mjs';
@@ -208,7 +210,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
-  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerDwarfSources=null,ownerHouseSources=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,originalUserSource=null,originalErrorSource=null,originalGuildSource=null,originalGuildsubSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
   enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,enableReviewedStableCareerChange=false,
@@ -242,6 +244,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
   if((ownerArmySources!==null||ownerDwarfSources!==null||ownerHouseSources!==null)&&ownerRequestReview===null)bad('barracks, parcels and houses require the complete street files');
   const ownerArmyReview=ownerArmySources===null?null:reviewOriginalOwnerArmy(ownerArmySources);
+  if(ownerGuildSources!==null&&!registrationReview)bad('guild commands require reviewed account registration');
+  const ownerGuildReview=ownerGuildSources===null?null:reviewOwnerGuild(ownerGuildSources);
   const ownerHouseReview=ownerHouseSources===null?null:reviewOriginalOwnerHouse(ownerHouseSources);
   const ownerDwarfReview=ownerDwarfSources===null?null:reviewOriginalOwnerDwarf({dwarf:ownerDwarfSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
     customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
@@ -444,7 +448,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
          Object.keys(eventState).length===0)||knownOrdinaryEvents(world);
       const guild=world?.shops?.[0]?.guild;
       const noGuild=guild===undefined||guild===null||guild===0||
-        guild===''||guild===false;
+        guild===''||guild===false||registrationReview!==null&&isGuildCode(guild);
       const multi=world?.shops?.length>1;
       if(multi)return Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod&&isOrdinaryEventState(eventState??null)&&world.events===null&&selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id})&&validateSourceSparseMarket(world.market));
       return reviewedEvents&&noGuild&&
@@ -731,7 +735,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   function commerceReadItems(world,ownerId=null){
     const shop=selectOriginalOwnerReadShop({world,ownerId}),multi=world?.shops?.length>1;
     if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||!shop||
-       (registrationReview?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||shop.guild||
+       (registrationReview?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||shop.guild&&!(registrationReview&&isGuildCode(shop.guild))||
        (multi?!registrationReview||ownerId===null:!knownOrdinaryEvents(world)))return null;
     const input=enableReviewedCrossPeriod?independentCandidateWorld(world):world;
     return projectR4CommerceReadItems({reviewed:ordinaryEventReview,world:input,normalCommerce:reviewedMarketToolMetadata,
@@ -797,6 +801,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       ...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),
       ...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),
       ...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),
+      ...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),
       ...(passwordChangeReview?['change-owner-password']:[]),
       ...(loginReview?['owner-login']:[]),
       ...(reviewedBootstrap?['initialize-source-market']:[]),
@@ -845,7 +850,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
-    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[])])}:{}),
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[])])}:{}),
+    ...(ownerGuildReview?{planOwnerGuild:input=>planOwnerGuild({...input,reviewed:ownerGuildReview})}:{}),
     ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview})}:{}),
     ...(ownerDwarfReview?{refuseOwnerDwarf:input=>refuseOwnerDwarf({...input,reviewed:ownerDwarfReview}),readOwnerDwarf:input=>readOwnerDwarf({...input,reviewed:ownerDwarfReview})}:{}),
     ...(ownerArmyReview?{refuseOwnerArmy:input=>refuseOwnerArmy({...input,reviewed:ownerArmyReview}),readOwnerArmy:input=>readOwnerArmy({...input,reviewed:ownerArmyReview})}:{}),
@@ -894,7 +900,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const {baseTaxRate}=describeOriginalBalance({reviewed:balanceReview,world});
       const rank=projectOriginalSoloSort({reviewed:ownerInformationSort,shop});
       const rankPosition=rank.idToIndex[shop.id]+1;
-      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds:world.nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:null,mobile:false}),
+      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds:world.nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:shop.guild?readStreetGuildFiles(world).guilds.get(shop.guild)?.feerate??null:null,mobile:false}),
         showcase:describeOriginalOwnerShowcase({reviewed:showcaseViewReview,shop,normalCommerce:reviewedMarketToolMetadata,effectiveTaxRate:baseTaxRate,mobile:false})});
     }}:{}),
     ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),
@@ -1029,7 +1035,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
             registrationReview&&(!Number.isSafeInteger(shop.id)||shop.id<100)?'尚未審閱的商店身分':
             !safeEvents?'尚未審閱的 EVENT 世界狀態':
             shop.status!==1?'尚未審閱的商店狀態':
-            ![undefined,null,0,'',false].includes(shop.guild)?
+            !isAbsentGuild(shop.guild)&&!(registrationReview&&isGuildCode(shop.guild))?
               '尚未審閱的公會效果':
             !validMarket?'來源市場尚未驗證':
             invalidExp?'熟練度紀錄不合法':
@@ -1233,6 +1239,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           },
         };
       }
+      if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
       if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});
       if(command.kind===OWNER_DWARF_KIND&&ownerDwarfReview)return projectOwnerDwarf({reviewed:ownerDwarfReview,world,command});
       if(command.kind===OWNER_ARMY_KIND&&ownerArmyReview)return projectOwnerArmy({reviewed:ownerArmyReview,world,command});

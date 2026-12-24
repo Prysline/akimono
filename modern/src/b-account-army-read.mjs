@@ -1,6 +1,7 @@
 /** B24: source-backed owner-only mercenary facility quote.
  * D's authenticated current committed WorldState is the only authority.
  * No army mutation, file IO, RNG, clock advancement or publication here. */
+import {hasPlainGuildField} from './original-r4-street-guild.mjs';
 import {reviewR4ArmyView,describeR4StableAccountArmyView,describeR4AccountArmyPersonnelView,hasReviewedIndependentAbsentArmyScope} from './original-r4-army-view.mjs';
 import {reviewArmyFiles} from './original-r4-army-files.mjs';
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
@@ -33,7 +34,7 @@ export function projectAccountArmy({review,world,actor,observedAtSeconds,armyFil
  // establish absent army authority. Present or unknown remains unsupported.
  const multi=world.shops.length>1;
  const s=multi?selectOriginalOwnerReadShop({world,ownerId:actor.shopId}):world.shops[0];
- if(!s||world.shops.some(row=>row.guild!=='')||(armyFile===null&&!hasReviewedIndependentAbsentArmyScope(world))||
+ if(!s||world.shops.some(row=>!hasPlainGuildField(row))||(armyFile===null&&!hasReviewedIndependentAbsentArmyScope(world))||
     world.period.town?.leader!==0||world.period.town?.army!==0||
     world.period.town?.robinb!==0||world.period.eventState?.rebel)return unsupported();
  const decoded=parsePeriodPlay({reviewed:multi?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});

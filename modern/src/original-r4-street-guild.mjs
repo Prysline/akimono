@@ -71,6 +71,21 @@ export function validateStreetGuildFiles({definitions,ledger}){
   const guilds=parseGuildFile(definitions),data=parseGuildLedger(ledger);
   return {guilds,data};
 }
+/** Reads here take shops with or without a guild; anything else is unreviewed. */
+export const hasPlainGuildField=s=>s.guild===''||isGuildCode(s.guild);
+export const isAbsentGuild=g=>[undefined,null,0,'',false].includes(g);
+export function readStreetGuildFiles(world){
+  const live=world?.period?.disk?.live;
+  if(!live)return {guilds:new Map(),data:new Map()};
+  return validateStreetGuildFiles({definitions:live['guild.cgi'].bytes,ledger:live['guildbal.cgi'].bytes});
+}
+export const streetGuildNames=world=>Object.fromEntries([...readStreetGuildFiles(world).guilds].map(([c,g])=>[c,g.shortname]));
+/** The money rows a command leaves behind, checked against the rows before it. */
+export function commandGuildFiles({world,ledger}){
+  const {guilds}=readStreetGuildFiles(world),codes=[...parseGuildLedger(ledger).keys()];
+  if(codes.join(',')!==[...guilds.keys()].sort().join(','))fail('command guild rows');
+  return {definitions:null,ledger};
+}
 /** EditGuildMoney: a guild without a row is not given one. */
 export function editGuildMoney(data,code,amount){
   const row=data.get(code);if(!row)return;
