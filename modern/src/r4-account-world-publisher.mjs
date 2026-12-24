@@ -40,6 +40,7 @@ import {OWNER_DWARF_KIND,isDwarfParcelCommand} from './original-r4-owner-dwarf.m
 import {OWNER_ARMY_KIND} from './original-r4-owner-army.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind} from './original-r4-owner-actions.mjs';
+import {MAIL_FILE,reviewOwnerMail,isMailCommand,readOwnerMail,refuseOwnerMail,projectOwnerMail,projectParcelNotice} from './original-r4-owner-mail.mjs';
 import {reviewAccountLord,projectAccountLord} from './b-account-lord-read.mjs';
 import {reviewAccountArmy,projectAccountArmy} from './b-account-army-read.mjs';
 import {reviewAccountSharedHouseRead,projectAccountSharedHouseRead} from './b-account-shared-house-read.mjs';
@@ -47,7 +48,7 @@ import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
 import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
-export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,scenerySources=null,armySources=null,newsAwardSources=null,newsRankingSources=null,houseReadSources=null}={}){
+export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,scenerySources=null,armySources=null,newsAwardSources=null,newsRankingSources=null,houseReadSources=null,mail=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
      !streetModule||streetModule.reviewedNormalTime!==true||
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
@@ -88,6 +89,11 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const lordReview=lordSources===null?null:reviewAccountLord(lordSources);
   if(scenerySources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
   const sceneryReview=scenerySources===null?null:reviewAccountScenery(scenerySources);
+  // The box all streets share belongs to the platform; it lends this street
+  // the file, the names of every open shop and the code of this street.
+  if(mail!==null&&(!registrationReview||!passwordChange?.sessions||!registrationClock||typeof mail.port?.streetCode!=='string'||
+     ['read','write','streets'].some(k=>typeof mail.port[k]!=='function')))fail();
+  const mailReview=mail===null?null:reviewOwnerMail(mail.sources),mailPort=mail===null?null:mail.port;
   if(armySources!==null&&(!registrationReview||!passwordChange?.sessions))fail();
   const armyReview=armySources===null?null:reviewAccountArmy(armySources);
   if(newsSources!==null&&!streetLists)fail();
@@ -607,11 +613,42 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return refusal?deny('ARMY_'+refusal.toUpperCase()):commitInternal({...command,personnel:body.command},{});
   }
   function submitOwnerDwarf({request,body}={}){
-    const {denied,world,actor,now,command}=beginOwnerAction({request,body,kind:OWNER_DWARF_KIND,fields:['expectedRevision','command'],valid:b=>isDwarfParcelCommand(b.command)});
+    // The notice is a letter in the shared box, not part of this street.
+    const notify=body?.command?.notice===true&&mailReview!==null,parcel=notify?{...body.command,notice:false}:body?.command;
+    const {denied,world,actor,shop,now,command}=beginOwnerAction({request,body,kind:OWNER_DWARF_KIND,fields:['expectedRevision','command'],valid:()=>isDwarfParcelCommand(parcel)});
     if(denied)return denied;
-    const refusal=streetModule.refuseOwnerDwarf({world,shopId:actor.shopId,parcel:body.command,nowSeconds:now});
-    return refusal?deny('DWARF_'+refusal.toUpperCase()):commitInternal({...command,parcel:body.command},{});
+    const refusal=streetModule.refuseOwnerDwarf({world,shopId:actor.shopId,parcel,nowSeconds:now});
+    if(refusal)return deny('DWARF_'+refusal.toUpperCase());
+    const result=commitInternal({...command,parcel},{});
+    // The parcel is sent now. A letter that cannot be written changes nothing
+    // about that: the receiver still finds the parcel in the service.
+    if(result.ok&&notify)try{const seconds=registrationClock();mailPort.write(MAIL_FILE,{bytes:projectParcelNotice({...mailScope(shop,seconds),toId:parcel.toId}),mtime:seconds});}catch{}
+    return result;
   }
+  const mailScope=(shop,nowSeconds)=>({review:mailReview,box:mailPort.read(MAIL_FILE),street:mailPort.streetCode,streets:mailPort.streets(),actor:{id:shop.id,shopname:shop.shopname},nowSeconds});
+  function openMail(request){
+    assertAvailable();
+    if(!mailReview)return {denied:deny('ACCOUNT_TRANSITION_NOT_REVIEWED')};
+    const world=read(),actor=resolveWisActor(request,world);
+    return actor?{world,scope:mailScope(world.shops.find(s=>s.id===actor.shopId),registrationClock())}:{denied:deny('OWNER_SESSION_DENIED')};
+  }
+  function readMail({request}={}){
+    const {denied,world,scope}=openMail(request);
+    return denied??{...readOwnerMail(scope),revision:world.revision};
+  }
+  // Reading, checking and writing the box happen in one synchronous step.
+  function submitMail({request,body}={}){
+    const {denied,world,scope}=openMail(request);
+    if(denied)return denied;
+    if(!body||Object.keys(body).join()!=='command'||!isMailCommand(body.command))return deny('BAD_REQUEST');
+    const refusal=refuseOwnerMail({...scope,command:body.command});
+    if(refusal)return deny('MAIL_'+refusal.toUpperCase());
+    const {bytes,count}=projectOwnerMail({...scope,command:body.command});
+    if(bytes!==null)mailPort.write(MAIL_FILE,{bytes,mtime:scope.nowSeconds});
+    return Object.freeze({ok:true,code:'MAIL_DONE',world,details:{shopId:scope.actor.id,mail:body.command.kind,count}});
+  }
+  // Names on the doors of the open shops, for the other streets' letters.
+  const readShopNames=()=>{assertAvailable();return read().shops.filter(s=>s.status===1).map(s=>({id:s.id,name:s.shopname}));};
   function submitOwnerHouse({request,body}={}){
     const {denied,world,actor,now,command}=beginOwnerAction({request,body,kind:OWNER_HOUSE_KIND,fields:['expectedRevision','command'],valid:b=>isHouseCommand(b.command)});
     if(denied)return denied;
@@ -1059,5 +1096,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(mailReview?{readMail,submitMail,readShopNames}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

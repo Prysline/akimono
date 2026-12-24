@@ -13,26 +13,28 @@ import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
 const clientSource=await readFile(new URL('../../local-ui/account-entry-client.js',import.meta.url));
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientSource.toString('base64'));
 
-export async function withStreet(run){
+export async function withStreet(run,{streets=['street-a']}={}){
  const root=await realpath(await mkdtemp(join(tmpdir(),'e-street-')));
  // Only this process sees the shifted clock; every other part is the real one.
  const real=Date.now.bind(Date);let offset=0,server;Date.now=()=>real()+offset;
  try{
-  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot]=['masters','bindings','streets','worlds'].map(n=>join(root,n));
-  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot])await mkdir(dir,{mode:0o700});
+  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory]=['masters','bindings','streets','worlds','common'].map(n=>join(root,n));
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory])await mkdir(dir,{mode:0o700});
   const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-  const {key,cert}=createLoopbackCertificate(real()),operator=Object.freeze({}),operatingStreetId='street-a',origin='https://127.0.0.1:'+port;
+  const {key,cert}=createLoopbackCertificate(real()),operator=Object.freeze({}),origin='https://127.0.0.1:'+port;
   const boot=async mode=>startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{authorizeAdministrator:c=>c===operator,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,
-   runtimePin:await getAccountWorldRuntimePin(),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode}});
+   runtimePin:await getAccountWorldRuntimePin(),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory,commonMode:mode}});
   server=await boot('create');
-  await server.operate('open',operator,{operatingStreetId,settingsVersionId:'standard-street-source-v1'});
-  await server.operate('serve',operator,{operatingStreetId});await server.operate('activate',operator,{operatingStreetId});
+  for(const operatingStreetId of streets){
+   await server.operate('open',operator,{operatingStreetId,settingsVersionId:'standard-street-source-v1'});
+   await server.operate('serve',operator,{operatingStreetId});await server.operate('activate',operator,{operatingStreetId});
+  }
   const advance=async seconds=>{
    offset+=seconds*1000;
-   const row=(await server.operate('due',operator)).due[0];
-   assert.equal((await server.operate('source-time',operator,{operatingStreetId,expectedRevision:row.expectedWorldRevision,expectedGeneration:row.expectedGeneration})).code,'SOURCE_TURN_COMMITTED');
+   const {due}=await server.operate('due',operator);assert.ok(due.length);
+   for(const row of due)assert.equal((await server.operate('source-time',operator,{operatingStreetId:row.operatingStreetId,expectedRevision:row.expectedWorldRevision,expectedGeneration:row.expectedGeneration})).code,'SOURCE_TURN_COMMITTED');
   };
-  function player(n){
+  function player(n,operatingStreetId=streets[0]){
    let cookies={};
    const name=['第一','第二'][n-1],master={loginName:['firstplayer','secondplayer'][n-1],password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
    const send=(path,body)=>new Promise((resolve,reject)=>{
@@ -56,9 +58,9 @@ export async function withStreet(run){
     async enter(){cookies={};await send('/api/platform/master/login',master);return (await send('/street/'+operatingStreetId+'/api/account/login',owner)).status}};
   }
   /** The two signed generations, older first. */
-  const saves=async()=>(await Promise.all(['world-a.json','world-b.json'].map(async n=>JSON.parse(await readFile(join(worldRoot,operatingStreetId,n),'utf8'))))).sort((a,b)=>a.generation-b.generation).map(s=>JSON.parse(s.world));
-  const restart=async()=>{await server.close();server=await boot('open');await server.operate('serve',operator,{operatingStreetId})};
-  await run({advance,player,saves,restart});
+  const saves=async(operatingStreetId=streets[0])=>(await Promise.all(['world-a.json','world-b.json'].map(async n=>JSON.parse(await readFile(join(worldRoot,operatingStreetId,n),'utf8'))))).sort((a,b)=>a.generation-b.generation).map(s=>JSON.parse(s.world));
+  const restart=async()=>{await server.close();server=await boot('open');for(const operatingStreetId of streets)await server.operate('serve',operator,{operatingStreetId})};
+  await run({advance,player,saves,restart,commonFile:join(commonDirectory,'common-files.json')});
  }finally{
   try{await server?.close()}finally{Date.now=real;await rm(root,{recursive:true,force:true})}
  }

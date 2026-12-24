@@ -42,7 +42,8 @@ function requireManagedFactory(){
 // All constructor arguments are trusted deployment configuration. In particular,
 // the pin is supplied from a reviewed fixed settings release, not auto-adopted
 // from the running code on every request or selected by the client.
-export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false}={}){
+export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,commonStore=null}={}){
+ if(commonStore!==null&&!enableManagedMultiOwnerLifecycle)fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
  if(typeof enableManagedTime!=='boolean'||(enableManagedTime&&managedRegistration===null))fail('PLATFORM_MANAGED_TIME_REQUIRED');
  if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&!enableManagedTime))
   fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
@@ -127,6 +128,18 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(error?.code==='ACCOUNT_PUBLICATION_UNCERTAIN')observedFaults.set(id,'publication-uncertain');
   if(error?.code==='ACCOUNT_RECOVERY_REQUIRED'&&!observedFaults.has(id))observedFaults.set(id,'recovery-required');
  }
+ // What one street may do with the files all streets share. Its own code is
+ // fixed here; the other streets are those open for play at this moment.
+ const streetCode=id=>id.replaceAll('-','_');
+ function commonPort(id){
+  const streets=()=>intentStore.listIntents().filter(row=>row.state==='active').flatMap(row=>{
+   const live=livePorts.get(row.operatingStreetId);
+   if(!live)return [];
+   try{return [{code:streetCode(row.operatingStreetId),label:row.operatingStreetId,shops:live.opened.readShopNames()}]}
+   catch(error){if(row.operatingStreetId===id)throw error;return []}
+  });
+  return Object.freeze({streetCode:streetCode(id),streets,read:name=>commonStore.read(name),write:(name,file)=>commonStore.write(name,file)});
+ }
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.
  async function serveVerifiedStreet(context,request){
@@ -161,7 +174,8 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    try{opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
      ...(managed===null?{}:{platformRegistration:Object.freeze({operatingStreetId:id,
        settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})}),
-     ...(enableManagedTime?{platformTime:{authorizeLease}}:{})});
+     ...(enableManagedTime?{platformTime:{authorizeLease}}:{}),
+     ...(commonStore===null?{}:{platformCommon:commonPort(id)})});
    }finally{starting.delete(id)}
    serving.set(id,opened);
    let stopping;

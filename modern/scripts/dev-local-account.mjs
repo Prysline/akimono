@@ -138,8 +138,7 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
   time:sources.originalBrideTimeSource,detail:sources.originalDetailSource,compiler:sources.originalCompilerSource},
  ownerDwarfSources:{wrapper:sources.originalDwarfSource,edit:sources.originalDwarfEditSource,form:sources.originalDwarfFormSource,view:sources.originalDwarfViewSource,calc:sources.originalBuyCalcSource,
   config:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,func:sources.originalDataReadSource,
-  letterSources:{wrapper:sources.originalLetterSource,edit:sources.originalLetterEditSource,form:sources.originalLetterFormSource,view:sources.originalLetterViewSource,helper:sources.originalLetterHelperSource,
-   sub:sources.originalSubSource,query:sources.originalDataReadSource,config:sources.originalConfigSource}},
+  letterSources:letterSourceStrings(sources)},
  ownerArmySources:{...armySourceStrings(sources),command:sources.originalArmySubmitSource},
  ownerPalaceSources:{viewSource:sources.originalPalaceViewSource,handlerSource:sources.originalPalaceSubmitSource,palaceConfigSource:sources.originalPalaceConfigSource},
  enableReviewedOwnerProfile:true,ownerProfileSources:{formSource:sources.originalSettingsFormSource,ownerMainSource:sources.originalOwnerMainViewSource,
@@ -293,7 +292,9 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
 // E2.10 candidate lifecycle: share exactly one startup path with CLI.
 // The optional D106 platformRegistration is supplied only by the trusted
 // reserved-world supervisor, never read from env or player HTTP.
-async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,enableReviewedMultiOwnerLifecycle=false,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
+const letterSourceStrings=sources=>({wrapper:sources.originalLetterSource,edit:sources.originalLetterEditSource,form:sources.originalLetterFormSource,view:sources.originalLetterViewSource,helper:sources.originalLetterHelperSource,
+ sub:sources.originalSubSource,query:sources.originalDataReadSource,config:sources.originalConfigSource});
+async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,platformCommon=null,enableReviewedMultiOwnerLifecycle=false,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
 const env=process.env;
 if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY==='1'||env.AKIMONO_REVIEWED_NORMAL_TIME==='0')
  throw Error('account mode rejects fixture and legacy modes');
@@ -325,7 +326,8 @@ try{
    'sweep-s':sources.originalSweepSubmitSource,buy:sources.originalRequestBuyViewSource,'buy-s':sources.originalBuySource,
    'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
    'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
- publisher=createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
+ publisher=createAccountWorldPublisher({mail:platformCommon===null?null:{sources:{...letterSourceStrings(sources),time:sources.originalBrideTimeSource},port:platformCommon},
+  saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),scenerySources:{town:sources.originalScenerySource,custom:sources.originalSceneryMapSource},armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
   passwordChange:{membershipSource:source.membershipSource,readSource:source.readSource,itemDsl:source.itemDsl,sessions}});
@@ -390,6 +392,7 @@ try{
  return Object.freeze({origin,receipt:opened.receipt,close,
   ...(worldId!==null?{readCommittedSchedule}:{}),
   ...(platformRegistration!==null?{inspectPlatformRegistration,isPlatformShopClosed,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
+  ...(platformCommon!==null?{readShopNames(){requireServing();return publisher.readShopNames();}}:{}),
   ...(platformTime!==null?{submitPlatformSourceTime}:{})});
 }catch(error){
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
@@ -441,10 +444,10 @@ export async function startManagedReservedAccountServerV2({directory,worldId,run
 // V3 is an explicit server-private lifecycle capability. V1/V2 and CLI
 // retain the original default gate. Multi-owner Turn and commerce remain
 // independently guarded; a valid managed registration is not a time grant.
-export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
+export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime,platformCommon=null}={}){
  const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
- return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,
+ return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,platformCommon,
   enableReviewedMultiOwnerLifecycle:true});
 }
 async function runAccountServer(){

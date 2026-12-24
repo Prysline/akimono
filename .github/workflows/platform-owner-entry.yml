@@ -15,6 +15,7 @@ on:
       - 'modern/tests/platform/e-owner-dwarf.mjs'
       - 'modern/tests/platform/e-account-scenery.mjs'
       - 'modern/tests/platform/e-owner-house.mjs'
+      - 'modern/tests/platform/e-owner-mail.mjs'
       - 'modern/tests/support/platform-street.mjs'
       - '.github/workflows/platform-owner-entry.yml'
 permissions:
@@ -77,3 +78,8 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/e-owner-house.mjs | tee "$RUNNER_TEMP/owner-house.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-house.log"; done
+      - name: Owners of two streets write to each other
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-owner-mail.mjs | tee "$RUNNER_TEMP/owner-mail.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-mail.log"; done

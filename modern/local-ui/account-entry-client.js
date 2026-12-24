@@ -319,6 +319,7 @@ const success=(path,v,payload)=>{
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
+ if(path==='mail/command')return mailReceipt(v,payload);
  if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
  if(path==='army/personnel')return armyReceipt(v,payload);
@@ -580,6 +581,22 @@ function houseView(v){
  const {ok,code,...rest}=v;
  return {kind:'ok',...structuredClone(rest),couples:v.couples.map(c=>({...structuredClone(c),status:houseStates[c.status],age:c.age.replace('時間',' 小時').replace('日',' 天'),fund:c.fund.replace('万',' 萬 ').replace('億',' 億 ').replace('円以下','G 以下')}))};
 }
+// letter.cgi: the box shared by all streets, and who can be written to.
+function mailView(v){
+ if(!exact(v,'capacity,code,inbox,ok,remaining,revision,sent,shopId,streets,unread')||v.ok!==true||v.code!=='OWNER_MAIL'||![v.revision,v.capacity,v.remaining,v.unread].every(integer)||!integer(v.shopId)||v.shopId<100||
+    ![v.inbox,v.sent,v.streets].every(Array.isArray))return null;
+ const letter=r=>exact(r,'msg,no,peer,timeLabel,title,unread')&&integer(r.no)&&r.no>0&&typeof r.unread==='boolean'&&[r.msg,r.title,r.timeLabel].every(label)&&
+  exact(r.peer,'id,name,street,streetLabel')&&integer(r.peer.id)&&[r.peer.name,r.peer.street,r.peer.streetLabel].every(label);
+ const street=t=>exact(t,'code,label,shops')&&label(t.code)&&label(t.label)&&Array.isArray(t.shops)&&t.shops.every(s=>exact(s,'id,name')&&integer(s.id)&&label(s.name));
+ if(![...v.inbox,...v.sent].every(letter)||!v.streets.every(street)||v.unread!==v.inbox.filter(r=>r.unread).length)return null;
+ const {ok,code,...rest}=v;return {kind:'ok',...structuredClone(rest)};
+}
+// A letter leaves the street as it was: no new revision to expect.
+function mailReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='MAIL_DONE'&&integer(v.revision)&&exact(d,'count,mail,shopId')&&integer(d.shopId)&&d.shopId>=100&&integer(d.count)&&d.mail===payload.command.kind?
+  {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function houseReceipt(v,payload){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'count,house,shopId')&&
@@ -669,6 +686,12 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?sceneryView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   mail:async()=>{
+    try{const response=await fetcher('/api/account/mail',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?mailView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   submitMail:command=>request('mail/command',{command:structuredClone(command)}),
    house:async()=>{
     try{const response=await fetcher('/api/account/house',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?houseView(v)??uncertain():uncertain();

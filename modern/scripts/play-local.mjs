@@ -51,7 +51,7 @@ const alive=pid=>{try{process.kill(pid,0);return true}catch(error){return error.
  * those are removed, and only once their recorded process is gone. The stores
  * still verify every file when they open; nothing else is repaired. */
 function releaseStaleLocks(save){
- const owners=[join(save,'masters'),join(save,'bindings'),join(save,'streets'),
+ const owners=[join(save,'masters'),join(save,'bindings'),join(save,'streets'),join(save,'common'),
   ...(existsSync(join(save,'worlds'))?readdirSync(join(save,'worlds')).map(name=>join(save,'worlds',name)):[])];
  let released=0;
  for(const owner of owners)if(existsSync(owner))for(const entry of readdirSync(owner,{withFileTypes:true}))
@@ -87,7 +87,7 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   // directory never became a save, so no player data can be in there.
   if(existsSync(save)&&!existsSync(ready))rmSync(save,{recursive:true});
   const resumed=existsSync(ready),directory=name=>join(save,name);
-  for(const name of ['masters','bindings','streets','worlds'])mkdirSync(directory(name),{recursive:true,mode:0o700});
+  for(const name of ['masters','bindings','streets','worlds','common'])mkdirSync(directory(name),{recursive:true,mode:0o700});
   // This process holds the only claim, so any lock found here is left over.
   if(releaseStaleLocks(save))log('上次沒有正常關閉，已解除殘留的鎖定。');
   const mode=resumed?'open':'create',operator=Object.freeze({}),{key,cert}=loadCertificate(root);
@@ -95,7 +95,7 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   server=await startFPlatformHttps({publicOrigin:'https://127.0.0.1:'+port,key,cert,serviceOptions:{
    authorizeAdministrator:context=>context===operator,masterDirectory:directory('masters'),bindingDirectory:directory('bindings'),
    metadataDirectory:directory('streets'),worldRoot:directory('worlds'),runtimePin,enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,
-   masterMode:mode,bindingMode:mode,metadataMode:mode}});
+   masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory:directory('common'),commonMode:mode}});
   if(!resumed)writeFileSync(ready,JSON.stringify({runtimePin}),{mode:0o600});
   for(const operatingStreetId of LOCAL_STREETS){
    const state=()=>server.operate('intents',operator).then(rows=>rows.find(row=>row.operatingStreetId===operatingStreetId)?.state);

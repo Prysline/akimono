@@ -50,7 +50,7 @@ test('two owners send each other parcels',{timeout:300000},()=>{
   // Bad requests, a stale revision and visitors.
   const {revision}=(await one.game('commerce')).body;
   assert.equal((await one.game('dwarf/command',{expectedRevision:revision-1,command:parcel(101,1,price)})).status,409);
-  for(const body of [{expectedRevision:revision,command:{...parcel(101,1,price),notice:true}},{expectedRevision:revision,command:{...parcel(101,1,price),from:101}},{expectedRevision:revision,command:{kind:'receive',numbers:[]}},{expectedRevision:revision,command:parcel(101,1,price),shopId:101}])assert.equal((await one.game('dwarf/command',body)).status,400);
+  for(const body of [{expectedRevision:revision,command:{...parcel(101,1,price),notice:1}},{expectedRevision:revision,command:{...parcel(101,1,price),from:101}},{expectedRevision:revision,command:{kind:'receive',numbers:[]}},{expectedRevision:revision,command:parcel(101,1,price),shopId:101}])assert.equal((await one.game('dwarf/command',body)).status,400);
   await one.visit();assert.equal((await one.game('dwarf')).status,401);
  });
 });

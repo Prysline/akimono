@@ -9,6 +9,7 @@ import {createFileMasterAccountStore} from './file-master-account-store.mjs';
 import {createMasterSessions} from './master-sessions.mjs';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
 import {createCommonNamespaceObservationReader} from './common-namespace-observation.mjs';
+import {createFileCommonStore} from './file-common-store.mjs';
 import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
@@ -32,13 +33,13 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation,commonDirectory,commonMode}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
   fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
- validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot]);
+ validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot,...(commonDirectory===undefined?[]:[commonDirectory])]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
- let accounts,bindings,initializer,sessions,coordinator,resolver;
+ let accounts,bindings,initializer,sessions,coordinator,resolver,common=null;
  let sourceConfiguration={bindings:sourceStreetBindings===undefined?[]:sourceStreetBindings,otherDirs:sourceStreetOtherDirs===undefined?[]:sourceStreetOtherDirs};
  if(sourceStreetConfigurationFile!==undefined){
   if(sourceStreetBindings!==undefined||sourceStreetOtherDirs!==undefined)fail('SOURCE_STREET_CONFIGURATION_CONFLICT');
@@ -73,7 +74,8 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
-  initializer=createReservedStreetInitializer({
+  if(commonDirectory!==undefined)common=createFileCommonStore({directory:commonDirectory,mode:commonMode});
+  initializer=createReservedStreetInitializer({commonStore:common,
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
    metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,enableManagedMultiOwnerLifecycle,
    managedRegistration:{
@@ -93,7 +95,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
  }catch(error){
   // Never delete or reinitialize a partially created namespace. An uncertain
   // ledger may retain its lock for inspection under the existing protocol.
-  for(const part of [initializer,bindings,sessions,accounts])try{part?.close()}catch{}
+  for(const part of [initializer,common,bindings,sessions,accounts])try{part?.close()}catch{}
   throw error;
  }
  let closed=false,inflight=0,closeError;
@@ -164,7 +166,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   closed=true;sessions.close();
   // Attempt both releases even if one ledger requires operator recovery.
   let error;
-  for(const part of [bindings,accounts])try{part.close()}catch(e){error??=e}
+  for(const part of [common,bindings,accounts])try{part?.close()}catch(e){error??=e}
   if(error){closeError=error;throw error}
  }
  // Trusted deployment code alone receives this service. A future HTTP adapter
