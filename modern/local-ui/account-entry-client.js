@@ -27,6 +27,13 @@ function sweepReceipt(v){
    {kind:'ok',revision:v.revision,details:{shopId:d.shopId,effectiveHours:d.effectiveHours,garbageRemoved:d.garbageRemoved,timeSpentSeconds:d.timeSpentSeconds}}:uncertain();
 }
 
+function profileReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&
+  exact(d,'mode,moneySpent,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.mode===payload.mode&&d.moneySpent===(d.mode==='shopname'||d.mode==='owname'?50000:0)?
+  {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
+const profileView=p=>exact(p,'comment,commentLength,renameCost')&&typeof p.comment==='string'&&p.commentLength===36&&p.renameCost===50000?{...p}:null;
 const itemId=n=>integer(n)&&n>=1&&n<=79;
 const label=v=>typeof v==='string';
 // A missing form denotes D94's bounded custom-quantity contract. A supplied
@@ -218,7 +225,7 @@ function warehouseReceipt(path,v,payload){
 }
 // Legacy single-owner DTO has no multi-owner markers. Any malformed multi-owner
 // contract fails closed; absent individual capabilities stay false.
-const commerceFlags=['discardMutationReviewed','buyMutationReviewed','sweepMutationReviewed','showcaseMutationReviewed','giftMapMutationReviewed','giftVariantsMutationReviewed'];
+const commerceFlags=['discardMutationReviewed','buyMutationReviewed','sweepMutationReviewed','profileMutationReviewed','showcaseMutationReviewed','giftMapMutationReviewed','giftVariantsMutationReviewed'];
 function commerceScope(v){
  const multi=['observedAtSeconds','mutationsReviewed',...commerceFlags].some(k=>Object.hasOwn(v,k));
  if(!integer(v.nowSeconds))return null;
@@ -236,7 +243,7 @@ export function allowsCommerceMutation(view,action,offer){
   if(caps)return offer.itemId===79&&(offer.useId===0?caps.giftMapMutationReviewed===true:offer.useId<=4&&caps.giftVariantsMutationReviewed===true);
   return offer.itemId===79&&offer.useId<=4||offer.itemId===63&&offer.useId<=7||offer.itemId===13&&offer.useId<=1||offer.itemId===78&&offer.useId<=13;
  }
- const keys={discard:'discardMutationReviewed',buy:'buyMutationReviewed',sweep:'sweepMutationReviewed',showcase:'showcaseMutationReviewed'};
+ const keys={discard:'discardMutationReviewed',buy:'buyMutationReviewed',sweep:'sweepMutationReviewed',profile:'profileMutationReviewed',showcase:'showcaseMutationReviewed'};
  return Object.hasOwn(keys,action)&&(!caps||caps[keys[action]]===true);
 }
 function wisFormView(v){
@@ -276,12 +283,13 @@ const success=(path,v,payload)=>{
  if(path==='discard'||path==='showcase')return warehouseReceipt(path,v,payload);
  if(['buy','gift','use'].includes(path))return commerceReceipt(path,v,payload);
  if(path==='sweep')return sweepReceipt(v);
+ if(path==='profile')return profileReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)&&clock?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(scope.capabilities?{observedAtSeconds:scope.now,capabilities:scope.capabilities}:{}),...(Object.hasOwn(v,'ownerArtwork')?{ownerArtwork:ownerArtworkView(v.ownerArtwork,s)}:{}),...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,scope.now,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(scope.capabilities?{observedAtSeconds:scope.now,capabilities:scope.capabilities}:{}),...(Object.hasOwn(v,'ownerArtwork')?{ownerArtwork:ownerArtworkView(v.ownerArtwork,s)}:{}),...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'ownerProfile')?{ownerProfile:profileView(v.ownerProfile)}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,scope.now,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
@@ -576,6 +584,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    discard:({expectedRevision,itemId,count})=>request('discard',{expectedRevision,itemId,count}),
    showcase:({expectedRevision,shelf,itemId,per,priceOverride})=>request('showcase',{expectedRevision,shelf,itemId,per,priceOverride}),
    sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),
+   profile:({expectedRevision,mode,value})=>request('profile',{expectedRevision,mode,value}),
    logout:()=>request('logout',{})
  });
 }

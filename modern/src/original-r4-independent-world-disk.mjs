@@ -1,5 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
+import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isReviewedMultiOwnerProfileCommand,projectOwnerProfileLogRows} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 /** Reviewed independent local world file projection.
  * B43 publishes a complete immutable file generation, not four live renames.
@@ -120,7 +121,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   }
   // Clocked multi-showcase follows frozen sc-s.cgi RenewLog before DataWrite.
   // Keep the prior single-owner disk projection for historical replay.
-  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind==='market-buy'||commandKind==='multi-edit-showcase';
+  const renewBeforeWrite=commandKind==='register-owner'||commandKind==='discard-item'||commandKind===OWNER_PROFILE_KIND||commandKind==='market-buy'||commandKind==='multi-edit-showcase';
   if(renewBeforeWrite&&rotates)rotateLiveLogs();
   // Source DataFilesBackup reads live paths (not staged log0/play).
   // In registration+rotation, log0 has been moved, so source writes an
@@ -214,7 +215,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
     const multiShowcase=before.shops.length>1&&stableAccount&&street.reviewedStableShowcase===true&&isReviewedMultiShowcaseCommand(command);
     const multiGift=before.shops.length>1&&stableAccount&&isReviewedMultiGiftCommand(command,street);
-    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift;
+    const profile=stableAccount&&street.reviewedOwnerProfile===true&&command.kind===OWNER_PROFILE_KIND;
+    const multiProfile=before.shops.length>1&&profile&&isReviewedMultiOwnerProfileCommand(command);
+    const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift||multiProfile;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
        !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade&&!(stableAccount&&streetTurn===true)))fail('multi-shop ordinary disk command not reviewed');
@@ -254,6 +257,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
          row.id!==command.shopId&&!same(row,applied.shops[i]))||
        applied.shops.find(row=>row.id===command.shopId)?.lastlogin!==observedAtSeconds))
       fail('multi-shop ordinary command must preserve other source state');
+    if(command.kind===OWNER_PROFILE_KIND&&(!profile||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
+       applied.receipt?.source!==OWNER_PROFILE_SOURCE||applied.receipt.shopId!==command.shopId))fail('source owner setting');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
     if(multiShowcase&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='edit-showcase'||
@@ -301,6 +306,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
          (!multiDiscard&&(applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id))||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
       newRows.unshift([observedAtSeconds,0,applied.receipt.shopId,applied.receipt.originalMessage].join('\t')+'\n');
     }
+    if(profile)newRows.unshift(...projectOwnerProfileLogRows({before:before.shops.find(s=>s.id===command.shopId),after:shops.find(s=>s.id===command.shopId),command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
     if(multiShowcase&&!sourceShowcase)fail('multi-owner source showcase log required');
@@ -339,6 +345,11 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       const crossings=period.settledCount-before.period.settledCount;
       if(!safe(crossings))fail('source settlement count');
       d=projectIndependentSourceFileWrite({old,play,observedAtSeconds,lasttimeSeconds:now,crossings,logRows:newRows,commandKind:multiShowcase?'multi-edit-showcase':command.kind});
+    }
+    if(profile&&command.mode==='restart'&&Object.hasOwn(d,'subdata')){
+      // user.cgi::restart unlinks every "<id>-*.cgi" of the restarted shop.
+      const kept=Object.entries(d.subdata).filter(([n])=>!n.startsWith(command.shopId+'-'));
+      if(kept.length)d.subdata=Object.fromEntries(kept);else delete d.subdata;
     }
     if(closures.length){
       // A source Turn closed these shops: same command, same generation. The

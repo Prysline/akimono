@@ -20,7 +20,7 @@ import {isOperatingStreetId,validatePlatformRegistrationIntent,createPlatformReg
 import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from './r4-committed-account-schedule.mjs';
 import {reviewOriginalR4RequestTurn,projectOriginalR4RequestTurn} from './original-r4-turn-trigger.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
-import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord} from './r4-owner-credential-record.mjs';
+import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord,rebindOwnerCredentialForRename} from './r4-owner-credential-record.mjs';
 import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
 import {reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
@@ -63,6 +63,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const multiDiscardEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiDiscard===true;
   const multiBuyEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiMarketBuy===true;
   const multiSweepEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiSweep===true;
+  const multiProfileEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiOwnerProfile===true;
   const multiShowcaseEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiShowcase===true;
   const multiGiftEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiGift===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
@@ -154,7 +155,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       if(command?.kind===REQUEST_PUBLICATION_KIND&&(!requestEnabled||transition?.requestBoard!==true))return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       if(isWisKind(command?.kind)&&(!wisEnabled||transition?.wis!==true))return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       if((['change-owner-password','owner-login','register-owner'].includes(command?.kind)||
-          (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','market-buy','edit-showcase','use-item'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
+          (streetModule.reviewedAccountRegistration===true&&['discard-item','sweep-shop','edit-owner-profile','market-buy','edit-showcase','use-item'].includes(command?.kind)))&&!transition)return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});
       const proposal=applyGameCommand({world:before,command,streetModule});
       if(!proposal.ok)return proposal;
       // No implicit registration, rename or close transition until the
@@ -532,6 +533,41 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     }
     return commitInternal(command,{});
   }
+  function editOwnerProfile({request,body}={}){
+    assertAvailable();
+    if(!registrationReview||streetModule.reviewedOwnerProfile!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const fields=['expectedRevision','mode','value'];
+    if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
+       !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
+       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!['comment','icon','shopname','owname','restart'].includes(body.mode)||
+       (body.mode==='icon'?!Number.isSafeInteger(body.value)||body.value<1||body.value>25:typeof body.value!=='string'||body.value.length>100))return deny('BAD_REQUEST');
+    const world=read();
+    if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
+    let actor;
+    try{actor=passwordChange.sessions.resolveAuthenticatedActor({request,world});}catch{return deny('OWNER_SESSION_DENIED');}
+    if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
+       !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
+    const shop=selectOriginalOwnerReadShop({world,ownerId:actor.shopId});
+    if(!shop)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const now=world.shops.length>1?registrationClock():world.nowSeconds;
+    // GetDoubleName reads the login index, not the current shop rows.
+    const plan=streetModule.planOwnerProfile({shop,mode:body.mode,value:body.value,nowSeconds:now,
+      duplicateName:({kind,name})=>kind==='owname'?ownerDirectory.some(row=>row.ownerName===name)||world.shops.some(row=>row.name===name):
+        ownerDirectory.some(row=>row.shopName===name)});
+    if(!plan.ok)return deny('PROFILE_'+plan.reason.replaceAll('-','_').toUpperCase());
+    const command={kind:'edit-owner-profile',expectedRevision:world.revision,shopId:actor.shopId,mode:body.mode,value:body.value};
+    if(world.shops.length>1){
+      if(!multiProfileEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(world);
+      command.observedAtSeconds=now;
+    }
+    if(body.mode!=='owname')return commitInternal(command,{});
+    // The private record follows the new name in the same commit, and the
+    // owner enters again under it, as the original asks.
+    const {revision,...binding}=actor;
+    const records=ownerCredentials.map(r=>r.binding.shopId===actor.shopId?rebindOwnerCredentialForRename({membershipSource:passwordChange.membershipSource,record:r,binding,nextBinding:{...binding,ownerName:body.value}}):r);
+    return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
+  }
   function buyOwnerMarket({request,body}={}){
     assertAvailable();
     if(!registrationReview||streetModule.reviewedStableMarketBuy!==true)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
@@ -793,7 +829,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&isOrdinaryEventState(world.period?.eventState??null),buyMutationReviewed:multiBuyEnabled&&isOrdinaryEventState(world.period?.eventState??null),sweepMutationReviewed:multiSweepEnabled&&isOrdinaryEventState(world.period?.eventState??null),showcaseMutationReviewed:multiShowcaseEnabled&&isOrdinaryEventState(world.period?.eventState??null),giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null),giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null)}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&isOrdinaryEventState(world.period?.eventState??null),buyMutationReviewed:multiBuyEnabled&&isOrdinaryEventState(world.period?.eventState??null),profileMutationReviewed:multiProfileEnabled&&isOrdinaryEventState(world.period?.eventState??null),sweepMutationReviewed:multiSweepEnabled&&isOrdinaryEventState(world.period?.eventState??null),showcaseMutationReviewed:multiShowcaseEnabled&&isOrdinaryEventState(world.period?.eventState??null),giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null),giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null)}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
@@ -802,6 +838,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
       useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world,scope):[],
+      ...(streetModule.reviewedOwnerProfile===true?{ownerProfile:Object.freeze({comment:s.comment??'',commentLength:streetModule.ownerProfileRules.commentLength,renameCost:streetModule.ownerProfileRules.renameCost})}:{}),
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world,scope):null,
       warehouse:streetModule.describeWarehouse?.(world,{ownerId:actor.shopId})??null,
       balance:information?.balance??streetModule.describeBalance?.(world,{ownerId:actor.shopId,observedAtSeconds})??null,
@@ -940,5 +977,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

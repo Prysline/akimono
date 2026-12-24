@@ -15,15 +15,20 @@ export function reviewOriginalShopComment(sources){
   const review=Object.freeze({maxLength:36,forbiddenWords:Object.freeze(match[1].trim().split(/\s+/))});
   reviews.add(review);return review;
 }
+export function checkOriginalShopComment(reviewed,comment){
+  if(!reviews.has(reviewed)||typeof comment!=='string')fail('R4 shop comment review required');
+  if(/[,:;\t\r\n<>&]/.test(comment)||reviewed.forbiddenWords.some(word=>comment.includes(word)))return 'characters';
+  // Perl length() on decoded UTF-8 is a character count, not UTF-16 units.
+  return [...comment].length>reviewed.maxLength?'too-long':null;
+}
 export function projectOriginalShopComment({reviewed,world,command}){
   if(!reviews.has(reviewed)||command.kind!=='edit-shop-comment'||command.shopId!==1||
     Object.keys(command).sort().join(',')!=='comment,expectedRevision,kind,shopId'||
     world.shops.length!==1||world.shops[0].id!==1||world.shops[0].status!==1)fail('R4 local owner comment command');
   const comment=command.comment;
   if(typeof comment!=='string'||/[\uD800-\uDFFF]/u.test(comment))fail('R4 comment must be Unicode text');
-  if(/[,:;\t\r\n<>&]/.test(comment)||reviewed.forbiddenWords.some(word=>comment.includes(word)))fail('評論中包含無法使用的文字。');
-  // Perl length() on decoded UTF-8 is a character count, not UTF-16 units.
-  if([...comment].length>reviewed.maxLength)fail('評論的字數太多了。');
+  const reason=checkOriginalShopComment(reviewed,comment);
+  if(reason)fail(reason==='characters'?'評論中包含無法使用的文字。':'評論的字數太多了。');
   const shop=world.shops[0];
   return {shops:[{...shop,comment,lastlogin:world.nowSeconds}],receipt:{
     action:'edit-shop-comment',source:'r4-frozen-user-comment.v1',shopId:1,

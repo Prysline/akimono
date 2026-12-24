@@ -319,6 +319,7 @@ function paint(){
  paintWis();
  for(const f of [login,registration])for(const input of f.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='guest';
  for(const input of password.querySelectorAll('input,button'))input.disabled=pending||mode!=='owner';
+ for(const input of $('account-profile')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner'||!allowsCommerceMutation(sceneCommerce,'profile');
  for(const input of sweep.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner'||sweepOffer?.canSweep!==true;
  for(const id of ['account-market-rows','account-use-rows','account-warehouse-rows','account-shelves-rows'])
   for(const input of $(id).querySelectorAll('input,select,button'))input.disabled=pending||mode!=='owner';
@@ -1338,6 +1339,7 @@ function ownerView(shop,offer,clock,commerce){
  // shop.time is an absolute consumed-time marker, not an available duration.
  $('account-time').textContent=approvedScene?clock.label:'行動時間：'+clock.label+(offer?'（掃除可用 '+offer.availableHours+' 小時）':'');
  $('account-status-shop').textContent=shop.shopName;
+ paintOwnerProfile(commerce);
  $('account-status-money').textContent=shop.money.toLocaleString('zh-TW')+' G';
  $('account-status-time').textContent=clock.label;
  sweepOffer=offer?(allowsCommerceMutation(commerce,'sweep')?offer:{...offer,canSweep:false}):null;
@@ -1404,6 +1406,7 @@ function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
+const profileRefusals={PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='ok'&&result.details&&result.details.shopId!==ownerId)result.kind='unknown';
@@ -1412,6 +1415,8 @@ async function mutate(call,label){
    unconfirmed=label+'結果未能確認，勿重送。讀取帳號狀態並不代表該次操作已確認。';
    notice(unconfirmed+' 請先重新讀取帳號狀態。');return;
  }
+ // A refused setting changed nothing: keep the page, as the original error did.
+ if(result.kind==='denied'&&profileRefusals[result.code]){notice(profileRefusals[result.code]);return;}
  if(result.kind==='denied'){
    mode='unknown';revision=null;hideOwner();
    notice(rejection(result.code),false,true);return;
@@ -1520,6 +1525,26 @@ password.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null)return;
  const data={expectedRevision:revision,password:password.elements.password.value,confirmation:password.elements.confirmation.value};
  void exclusive(()=>mutate(()=>api.changePassword(data),'變更密碼'));
+});
+// user.cgi settings. The random choice is made for the form, as in the original.
+function paintOwnerProfile(commerce){
+ const panel=$('account-profile'),profile=commerce?.ownerProfile;if(!panel)return;
+ panel.hidden=!profile;if($('account-shop-comment'))$('account-shop-comment').textContent=profile?.comment??'';
+ if(!profile)return;
+ const form=m=>panel.querySelector('[data-profile-mode="'+m+'"]'),icons=form('icon').elements.value;
+ form('comment').elements.value.value=profile.comment;form('shopname').elements.value.value='';form('owname').elements.value.value='';form('restart').elements.value.value='';
+ icons.replaceChildren();
+ for(const [value,text] of [[1+Math.floor(Math.random()*25),'隨機'],...Array.from({length:25},(_,i)=>[i+1,'圖像'+(i+1)])]){const o=element('option',text);o.value=String(value);icons.append(o);}
+ icons.selectedIndex=0;$('account-profile-icon').hidden=true;
+}
+$('account-profile')?.addEventListener('change',e=>{
+ const icons=e.target;if(icons.form?.dataset.profileMode!=='icon')return;
+ const img=$('account-profile-icon');img.hidden=icons.selectedIndex<1;if(!img.hidden)img.src='/assets/image/kao/kao'+icons.value+'.png';
+});
+$('account-profile')?.addEventListener('submit',e=>{
+ e.preventDefault();if(mode!=='owner'||pending||revision===null||!currentCommerce(sceneCommerce)||!allowsCommerceMutation(sceneCommerce,'profile'))return;
+ const profileMode=e.target.dataset.profileMode,raw=e.target.elements.value.value,expectedRevision=revision;
+ void exclusive(()=>mutate(()=>api.profile({expectedRevision,mode:profileMode,value:profileMode==='icon'?Number(raw):raw}),{comment:'變更評論',icon:'變更頭像',shopname:'店鋪改名',owname:'店長改名',restart:'重新開店'}[profileMode]));
 });
 sweep.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null||sweepOffer?.canSweep!==true||!currentCommerce(sceneCommerce)||!allowsCommerceMutation(sceneCommerce,'sweep'))return;

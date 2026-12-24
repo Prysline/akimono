@@ -128,7 +128,7 @@
 <tr><th scope="row">時間</th><td id="account-time"></td></tr>
 <tr id="account-shop-popularity-row" hidden><th scope="row">人氣</th><td id="account-shop-popularity"></td></tr>
 <tr id="account-shop-garbage-row" hidden><th scope="row">垃圾</th><td id="account-shop-garbage"></td></tr>
-<tr><th scope="row">評論</th><td class="muted">修改評論尚未開放</td></tr>
+<tr><th scope="row">評論</th><td id="account-shop-comment"></td></tr>
 </tbody></table></div>
 </div>
 <section id="account-shop-shelf-host" class="account-shop-shelf-host" role="region" aria-labelledby="account-shop-shelf-title" tabindex="0" hidden><h3 id="account-shop-shelf-title" class="account-shop-section-title">● 展示架</h3></section>
@@ -158,6 +158,12 @@
 <button type="submit" disabled>送出</button></form></div>
 <div id="account-wis-result" hidden aria-live="polite"><p>密語已送出。</p><button id="account-wis-return" type="button">返回密語</button></div></div>
 <div data-account-page="procedures"><h3 class="section-title">● 各種手續</h3>
+<div id="account-profile" class="account-procedure-native" hidden>
+<form data-profile-mode="comment" method="post" class="inline-form"><label>評論 <input name="value" type="text" size="36" disabled></label><button type="submit" disabled>變更</button></form>
+<form data-profile-mode="icon" method="post" class="inline-form"><label>店長頭像 <select name="value" disabled></select></label><img id="account-profile-icon" width="48" height="48" alt="" hidden><button type="submit" disabled>變更</button></form>
+<form data-profile-mode="shopname" method="post" class="inline-form"><label>店鋪名稱（改名費 50,000 G） <input name="value" type="text" size="30" required disabled></label><button type="submit" disabled>改名</button></form>
+<form data-profile-mode="owname" method="post" class="inline-form"><label>店長名稱（改名費 50,000 G，變更後須重新登入） <input name="value" type="text" size="20" autocomplete="off" required disabled></label><button type="submit" disabled>改名</button></form>
+<form data-profile-mode="restart" method="post" class="inline-form"><p class="muted">重新開店：店鋪資料全部重設，資金回到 100,000 G，無法復原。<br>創業滿 3 小時才能使用，請輸入 restart。</p><label>重新開店 <input name="value" type="text" size="10" autocomplete="off" required disabled></label><button type="submit" disabled>重新開店</button></form></div>
 <div class="account-procedure-native"><h4>密碼修改</h4>
 <form id="account-password" method="post" class="inline-form">
 <label>新密碼 <input name="password" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
@@ -165,7 +171,7 @@
 <button type="submit" disabled>變更密碼</button>
 </form>
 <p class="muted">變更成功後須重新登入。</p></div>
-<div class="account-procedure-unavailable" aria-label="未開放手續"><p class="muted">以下原版手續尚未接線：</p><p>評論修改</p><p>店長頭像修改</p><p>店鋪名稱修改</p><p>店長名稱修改</p><p>重新開店</p><p>關閉店鋪（刪除帳號）</p></div></div>
+<div class="account-procedure-unavailable" aria-label="未開放手續"><p class="muted">以下原版手續尚未接線：</p><p>關閉店鋪（刪除帳號）</p></div></div>
 <div data-account-page="sweep"><section id="account-sweep-section" hidden>
 <h3 id="account-sweep-title">● 掃除</h3>
 <div class="account-sweep-attendant"><div id="account-sweep-art" hidden></div><p id="account-sweep-advice"></p></div>

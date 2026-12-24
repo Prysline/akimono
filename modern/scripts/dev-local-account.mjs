@@ -84,6 +84,8 @@ const sourcePaths={
  originalIpSource:'modern/tests/original-perl/pinned-ip.cgi',
  originalLoginMainSource:'modern/tests/original-perl/core-main.cgi',
  originalNameSource:'modern/tests/original-perl/core-name.cgi',
+ originalSettingsFormSource:'modern/tests/original-perl/pinned-other.cgi',originalOwnerMainViewSource:'modern/tests/original-perl/core-inc-main.cgi',
+ originalIconListSource:'modern/tests/original-perl/core-icon.cgi',originalImagePluginSource:'modern/tests/original-perl/core-img.cgi',originalNewFormSource:'custom/inc-new.cgi',
  originalStockViewSource:'modern/tests/original-perl/core-stock.cgi',
  originalMarketSurveySource:'modern/tests/original-perl/core-shop-c.cgi',
  originalItemDetailViewSource:'modern/tests/original-perl/core-item-detail.cgi',
@@ -118,6 +120,8 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  enableReviewedOwnerInformation,enableReviewedStableCareerChange,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
+ enableReviewedOwnerProfile:true,ownerProfileSources:{formSource:sources.originalSettingsFormSource,ownerMainSource:sources.originalOwnerMainViewSource,
+  listSource:sources.originalIconListSource,imagePluginSource:sources.originalImagePluginSource,newFormSource:sources.originalNewFormSource},
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
  wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||

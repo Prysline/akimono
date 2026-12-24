@@ -48,6 +48,12 @@ test('a street with two owners advances, settles and closes only the absent one'
    const game=(path,body)=>send('/street/'+operatingStreetId+'/api/account/'+path,body);
    const pages=createAccountEntryClient(async path=>{const {status,body}=await game(path.replace('/api/account/',''));return {status,json:async()=>body}});
    return {game,pages,
+    async rename(value,code){
+     const {revision}=(await game('commerce')).body,reply=await game('profile',{expectedRevision:revision,mode:'owname',value});
+     if(code)return assert.deepEqual([reply.status,reply.body.code],[409,code]);
+     assert.equal(reply.status,200,reply.body.code);assert.equal((await game('commerce')).status,401,'a new name enters again');
+     assert.equal(await this.enter(),401,'the old name is gone');owner.ownerName=value;assert.equal(await this.enter(),200);
+    },
     async visit(){cookies={};await send('/api/platform/master/login',master)},
     async open(){
      await send('/api/platform/master/register',master);await send('/api/platform/master/login',master);
@@ -55,6 +61,11 @@ test('a street with two owners advances, settles and closes only the absent one'
      assert.equal((await send('/api/platform/shop/register',{operatingStreetId,registration:{expectedRevision,ownerName:owner.ownerName,shopName:name+'小店',icon:n,password:owner.password,confirmation:owner.password}})).body.state,'committed');
     },
     async enter(){cookies={};await send('/api/platform/master/login',master);return (await send('/street/'+operatingStreetId+'/api/account/login',owner)).status},
+    async set(mode,value,code){
+     const {revision}=(await game('commerce')).body,reply=await game('profile',{expectedRevision:revision,mode,value});
+     if(code)assert.deepEqual([reply.status,reply.body.code],[409,code]);else assert.equal(reply.status,200,mode+' '+reply.body.code);
+     return (await game('commerce')).body;
+    },
     async trade(){
      const before=(await game('commerce')).body,offer=before.marketOffers.filter(o=>o.canBuy&&o.price<=1000&&o.itemId!==11).sort((a,b)=>b.price-a.price)[0];
      assert.ok(offer,'an affordable wholesale offer');
@@ -64,8 +75,17 @@ test('a street with two owners advances, settles and closes only the absent one'
     }};
   }
   const one=player(1),two=player(2);
-  await one.open();await advance(301);await two.open();await advance(400);
+  await one.open();await advance(301);
+  // Settings of a street with one shop, then of a shared one.
+  assert.equal(await one.enter(),200);assert.equal((await one.set('comment','只有一家')).ownerProfile.comment,'只有一家');
+  await two.open();await advance(400);
   for(const p of [one,two]){assert.equal(await p.enter(),200);await p.trade()}
+  await one.set('shopname','第二小店','PROFILE_DUPLICATE');await one.set('comment','a<b','PROFILE_CHARACTERS');await one.set('restart','restart','PROFILE_AGE');
+  assert.equal((await one.set('icon',9)).ownerArtwork.icon,9);
+  const paid=(await one.game('commerce')).body.shop.money,renamed=(await one.set('shopname','第壹小店')).shop;
+  assert.deepEqual([renamed.shopName,renamed.money],['第壹小店',paid-50000]);
+  assert.match(JSON.stringify((await two.pages.news()).rows),/第一小店將店鋪名稱改成第壹小店了。/);
+  assert.equal((await two.set('comment','歡迎光臨')).ownerProfile.comment,'歡迎光臨');
   // A settlement in between, then trades again whatever EVENT is active.
   await advance(200000);
   for(const p of [one,two]){assert.equal(await p.enter(),200);await p.trade()}
@@ -75,7 +95,7 @@ test('a street with two owners advances, settles and closes only the absent one'
     awards:await pages.newsAwards({guest}),lord:await pages.lord({guest}),...Object.fromEntries(await Promise.all(['ranking','dignity','top'].map(async kind=>[kind,await pages.newsRanking({guest,kind})])))};
    if(!guest)Object.assign(reads,{palace:await pages.palace(),army:await pages.army(),topic:await pages.news({topic:true})});
    for(const [name,view] of Object.entries(reads))assert.equal(view.kind,'ok',name+(guest?' (visitor)':''));
-   assert.deepEqual(reads.streets.groups.map(g=>g.shopname).sort(),['第一小店','第二小店']);
+   assert.deepEqual(reads.streets.groups.map(g=>g.shopname).sort(),['第壹小店','第二小店'].sort());
    assert.deepEqual(reads.byShop.groups.map(g=>g.shopId),[101]);
    assert.deepEqual(reads.ranking.ranking.rows.map(row=>row.shopId),reads.streets.groups.map(g=>g.shopId));
    assert.equal(reads.streets.products.length,2);assert.equal(reads.news.search.targets.length,3);
@@ -83,6 +103,12 @@ test('a street with two owners advances, settles and closes only the absent one'
   for(const p of [one,two]){assert.equal(await p.enter(),200);await readable(p.pages,false)}
   await one.visit();await readable(one.pages,true);
   await advance(500000);assert.equal(await one.enter(),200);await one.trade();
+  // Starting over on a shared street: only the own row, announced to all.
+  const restarted=(await one.set('restart','restart'));
+  assert.deepEqual([restarted.shop.id,restarted.shop.shopName,restarted.shop.money,restarted.ownerProfile.comment,restarted.ownerArtwork.icon],[100,'第壹小店',100000,'',9]);
+  assert.match(JSON.stringify((await one.pages.news()).rows),/第壹小店重新出發了。/);
+  assert.equal(await two.enter(),200);await one.rename('第二店主','PROFILE_DUPLICATE');await one.rename('新任店主');
+  assert.equal((await one.game('commerce')).body.shop.ownerName,'新任店主');await one.trade();
   await advance(300000);
   assert.equal(await one.enter(),200);assert.equal(await two.enter(),403,'the absent owner lost the shop');
   const kept=(await one.game('commerce')).body;assert.equal(kept.shop.id,100);
