@@ -35,7 +35,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -45,6 +45,7 @@ const receiptFields=new Map([
  ['editOwnerProfile',['shopId','mode','moneySpent']],
  ['completeOwnerPalace',['shopId','itemId','consumedCount','dignity']],
  ['submitOwnerRequest',['shopId','request','no','tax']],
+ ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
  ['exchangeOwnerGift',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem']],
  ['useOwnerItem',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem','showcaseCountBefore','showcaseCountAfter','originalFunctionReturn','moneyEarned']],

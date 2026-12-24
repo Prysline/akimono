@@ -5,11 +5,13 @@
 import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isOwnerProfileCommand,projectOwnerProfileLogRows} from './original-r4-owner-profile.mjs';
 import {OWNER_PALACE_KIND,OWNER_PALACE_SOURCE,isOwnerPalaceCommand,projectOwnerPalaceLogRows,projectOwnerPalaceTown} from './original-r4-owner-palace.mjs';
 import {OWNER_REQUEST_KIND,OWNER_REQUEST_SOURCE,isOwnerRequestCommand,projectOwnerRequestFiles} from './original-r4-owner-requests.mjs';
+import {OWNER_ARMY_KIND,OWNER_ARMY_SOURCE,isOwnerArmyCommand,projectOwnerArmyLogRows,projectOwnerArmyFiles} from './original-r4-owner-army.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
  // req-s.cgi writes no announcement and never calls RenewLog.
  [OWNER_REQUEST_KIND,{source:OWNER_REQUEST_SOURCE,accepts:isOwnerRequestCommand,logRows:()=>[],files:projectOwnerRequestFiles,renewsLog:false}],
+ [OWNER_ARMY_KIND,{source:OWNER_ARMY_SOURCE,accepts:isOwnerArmyCommand,logRows:projectOwnerArmyLogRows,files:projectOwnerArmyFiles}],
 ]);
 export const isOwnerActionKind=kind=>actions.has(kind);
 export const ownerActionRenewsLog=kind=>actions.has(kind)&&actions.get(kind).renewsLog!==false;

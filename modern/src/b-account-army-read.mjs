@@ -18,7 +18,10 @@ export function reviewAccountArmy(sources){
    {crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true});
  const token=Object.freeze({committable:false});reviews.set(token,{view,townReview,play,multiPlay});return token;
 }
-export function projectAccountArmy({review,world,actor,observedAtSeconds}){
+// armyFile is the committed street file (present or known absent) when the
+// street keeps one; without it only the original seven-file generation, which
+// proves the absence by itself, can be read.
+export function projectAccountArmy({review,world,actor,observedAtSeconds,armyFile=null}){
  const r=reviews.get(review);
  if(!r||!actor||!Array.isArray(world?.shops)||actor.revision!==world.revision||
     actor.worldId!==world.worldId||actor.streetId!==world.streetId||
@@ -30,7 +33,7 @@ export function projectAccountArmy({review,world,actor,observedAtSeconds}){
  // establish absent army authority. Present or unknown remains unsupported.
  const multi=world.shops.length>1;
  const s=multi?selectOriginalOwnerReadShop({world,ownerId:actor.shopId}):world.shops[0];
- if(!s||world.shops.some(row=>row.guild!=='')||!hasReviewedIndependentAbsentArmyScope(world)||
+ if(!s||world.shops.some(row=>row.guild!=='')||(armyFile===null&&!hasReviewedIndependentAbsentArmyScope(world))||
     world.period.town?.leader!==0||world.period.town?.army!==0||
     world.period.town?.robinb!==0||world.period.eventState?.rebel)return unsupported();
  const decoded=parsePeriodPlay({reviewed:multi?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
@@ -39,6 +42,11 @@ export function projectAccountArmy({review,world,actor,observedAtSeconds}){
     !sameCommittedShops(decoded.shops,world.shops,['id','name','shopname','status','guild','dignity','money','time','foundation']))fail();
  if(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
     decoded.events.rebel||decoded.taxRate!==0)return unsupported();
+ if(armyFile!==null){
+   let now;
+   try{now=multi?originalOwnerReadNow({world,shop:s,observedAtSeconds}):world.nowSeconds;}catch{return unsupported();}
+   return {...describeR4AccountArmyPersonnelView({reviewed:r.view,world,actor,armyFile,observedAtSeconds:now}),scope:'stable-street-army'};
+ }
  if(multi){
    let now;
    try{now=originalOwnerReadNow({world,shop:s,observedAtSeconds});}catch{return unsupported();}

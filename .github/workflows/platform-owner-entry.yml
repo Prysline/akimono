@@ -11,6 +11,7 @@ on:
       - 'modern/tests/platform/e-street-time.mjs'
       - 'modern/tests/platform/e-owner-palace.mjs'
       - 'modern/tests/platform/e-owner-requests.mjs'
+      - 'modern/tests/platform/e-owner-army.mjs'
       - 'modern/tests/support/platform-street.mjs'
       - '.github/workflows/platform-owner-entry.yml'
 permissions:
@@ -53,3 +54,8 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/e-owner-requests.mjs | tee "$RUNNER_TEMP/owner-requests.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-requests.log"; done
+      - name: Two owners hire and dismiss soldiers
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-owner-army.mjs | tee "$RUNNER_TEMP/owner-army.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-army.log"; done

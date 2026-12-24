@@ -9,7 +9,7 @@ import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
  * No original account/session, dragon or guild membership is manufactured.
  */
 import {createHash} from 'node:crypto';
-import {validateStreetLocalFileState,isReviewedRequestPublicationCommand} from './r4-reviewed-request-publication.mjs';
+import {validateStreetLocalFileState,isReviewedRequestPublicationCommand,latestStreetLocalFileTime} from './r4-reviewed-request-publication.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
@@ -95,7 +95,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
       !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
   };
   const localFiles=Object.hasOwn(old??{},'streetLocalFiles');
-  if(localFiles){const f=validateStreetLocalFileState(old.streetLocalFiles,'board')['request.cgi'];if(f.status==='present'&&f.mtime>now)fail('local file clock regression');}
+  if(localFiles&&latestStreetLocalFileTime(validateStreetLocalFileState(old.streetLocalFiles,'board'))>now)fail('local file clock regression');
   if(!exact(old,'source,live,backup,generations'+(Object.hasOwn(old??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||old.source!==R4_INDEPENDENT_DISK||
     !Array.isArray(old.generations)||old.generations.length!==3)fail('source file write prior generation');
   checkedFiles(old.live,liveFileNames(old.live));
@@ -207,7 +207,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const readCodec=registrationProjection===null?codec:multiCodec;
     if(world.revision===0&&world.market===null){if(d!==undefined)fail('fresh world has no disk');return true;}
     if(!exact(d,'source,live,backup,generations'+(enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
-    if(localFiles){const f=validateLocalFiles(d.streetLocalFiles)['request.cgi'];if(f.status==='present'&&f.mtime>fileClock)fail('request file clock');}
+    if(localFiles&&latestStreetLocalFileTime(validateLocalFiles(d.streetLocalFiles))>fileClock)fail('request file clock');
     validateFiles(d.live,liveFileNames(d.live),fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');

@@ -712,7 +712,7 @@ async function showLord(){
  panel.append(element('h3','●軍事狀態'));
  tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],['反叛軍','不明','狀態','平均']]);paint();
 }
-// F120: original mercenary facility, no military forms.
+// F120: original mercenary facility; soldiers can be hired and dismissed.
 async function showArmy(){
  if(pending||mode!=='owner')return;
  const panel=$('account-army-panel');if(!panel)return;
@@ -730,11 +730,27 @@ async function showArmy(){
  panel.append(guide,element('hr'),element('h3',v.shopName+'的雇用狀態'));
  // The wire provides experience points, not a dignity title.
  tableRows(panel,[],[['爵位','經驗值 '+v.dignity+'pt'],['雇用最大值',v.maximum+'人'],['雇用費','@'+v.unitPrice+' G'],['雇用數',v.count+'人'],['狀態','待機']]);
- const reason={'dignity-capacity':'你需要提高你的爵位才能僱傭士兵','funds':'資金不足','time':'所需時間不足'}[v.hireReason];
- panel.append(element('hr'),element('h3','●雇用士兵'));
- if(reason)panel.append(element('p',reason));
- else panel.append(element('p','雇用最大：'+v.hireMaximum+'人'),element('p','消耗時間：40 分鐘'),element('p','可選雇用數：'+v.hireOptions.join('、')));
- panel.append(element('p','目前僅供查閱，軍事操作尚未開放。'));
+ const time='所需時間不足';
+ const act=(title,verb,kind,reason,options,most,minutes)=>{
+  panel.append(element('hr'),element('h3','●'+title));
+  if(reason){panel.append(element('p',reason));return;}
+  if(!v.submissionAvailable){panel.append(element('p','目前無法'+verb+'士兵，請稍後再試。'));return;}
+  const f=element('form'),pick=element('select'),count=element('input'),l=element('label','將士兵 '),m=element('label','人、或者是 '),b=element('button',verb);
+  f.className='inline-form';count.type='text';count.inputMode='numeric';count.size=7;b.type='submit';
+  for(const n of options){const o=element('option',n===most?n+'（最多）':String(n));o.value=String(n);pick.append(o);}
+  l.append(pick);m.append(count);f.append(l,m,element('span','人'),b,element('span','（消費時間：'+minutes+' 分）'));
+  f.addEventListener('submit',event=>{
+   event.preventDefault();
+   if(pending||mode!=='owner'||v.revision!==revision)return;
+   const requestedCount=count.value.trim()===''?Number(pick.value):positive(count.value);
+   if(requestedCount===null){notice('請用正整數填寫人數。');return;}
+   void exclusive(()=>mutate(()=>api.changeArmy({expectedRevision:revision,command:{kind,requestedCount}}),'傭兵所'));
+  });
+  panel.append(f);
+ };
+ act('雇用士兵','雇用','hire-army',{'dignity-capacity':'你需要提高你的爵位才能僱傭士兵',funds:'資金不足',time}[v.hireReason],v.hireOptions,v.hireMaximum,40);
+ if(v.count>0)act('解雇士兵','解雇','fire-army',{time}[v.fireReason],v.fireOptions,v.fireMaximum,10);
+ panel.append(element('p','武裝叛亂與派兵給領主尚未開放。'));
 }
 // req.cgi, req-l.cgi and req-f.cgi: the list, one confirmation and the form.
 const remainingText=s=>s<3600?Math.floor(s/60)+' 分':Math.floor(s/3600)+' 小時 '+Math.floor(s%3600/60)+' 分';
@@ -1471,7 +1487,7 @@ function rejection(code){
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
 const profileRefusals={PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
- REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
+ REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='ok'&&result.details&&result.details.shopId!==ownerId)result.kind='unknown';
@@ -1487,7 +1503,7 @@ async function mutate(call,label){
    notice(rejection(result.code),false,true);return;
  }
  const committedOwner=ownerId;
- await refresh(label+'已由伺服器確認。'+(label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
+ await refresh(label+'已由伺服器確認。'+(label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
  if(label==='密語'&&result.details?.suppressMenu===true&&mode==='owner'&&ownerId===committedOwner){selectOwnerPage('wis');wisSent=true;paint();}
  if(label==='進貨'&&result.details&&mode==='owner'&&ownerId===committedOwner)showAccountMarketReceipt(result);
  if(label==='使用'&&result.useResultStatus){

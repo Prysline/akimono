@@ -4,6 +4,7 @@
  */
 import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
+import {parseArmyFile} from './original-r4-army-files.mjs';
 import {parseAccountRequestCommand,materializeAccountRequestEffect} from './b-account-request-effect.mjs';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
@@ -22,9 +23,19 @@ export function isReviewedRequestPublicationCommand(c,completion=false){
 }
 // Canonical local file coverage: bride still absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
-// 'board' is the complete owner board: goods may be offered as well as cash.
+// 'board' is the complete owner board: goods may be offered as well as cash,
+// and the street may keep an army file (soldiers only, never a rebellion).
+function validArmy(f){
+ if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))return false;
+ const {armyById}=parseArmyFile(f.bytes,[]);
+ return f.bytes.split('\n')[1]===''&&Object.entries(armyById).every(([id,n])=>Number(id)>=100&&n>0);
+}
+/** The clock of the latest write, for the layers that compare it. */
+export const latestStreetLocalFileTime=files=>Math.max(0,...Object.values(files).map(f=>f.mtime??0));
 export function validateStreetLocalFileState(files,completion=false){
- if(!exact(files,['bride.cgi','request.cgi'])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
+ const army=completion==='board'&&files!==null&&typeof files==='object'&&Object.hasOwn(files,'army.cgi');
+ if(army&&!validArmy(files['army.cgi']))fail();
+ if(!exact(files,['bride.cgi','request.cgi',...(army?['army.cgi']:[])])||!exact(files['bride.cgi'],['status'])||files['bride.cgi'].status!=='absent')fail();
  const f=files['request.cgi'];
  if(exact(f,['status'])&&f.status==='absent')return files;
  if(!exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>8192||!nat(f.mtime))fail();

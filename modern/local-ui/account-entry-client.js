@@ -319,6 +319,7 @@ const success=(path,v,payload)=>{
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
+ if(path==='army/personnel')return armyReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
@@ -504,23 +505,31 @@ function palaceView(v){
  }else if(m!==null||v.dignity!==null||v.canComplete!==false)return null;
  return {kind:'ok',revision:v.revision,ownerName:v.ownerName,shopName:v.shopName,canMeet:v.canMeet,canComplete:v.canComplete,submissionAvailable:v.submissionAvailable,dignity:v.dignity,mission:m===null?null:{...m,item:{...m.item}}};
 }
-// F120: only the reviewed stable independent absent-army wire; no submit authority.
+// F120: the owner's barracks. Soldiers can be hired and dismissed on a street
+// that keeps an army file; the older absent-army wire stays read only.
 function armyView(v){
  if(!exact(v,'armyFilePresent,canFire,canHire,code,committable,count,dignity,fireMaximum,fireOptions,fireReason,fireTimeSeconds,hireMaximum,hireOptions,hireReason,hireTimeSeconds,maximum,militaryMutationAvailable,ok,rebellion,revision,riot,scope,shopId,shopName,source,stockTimeSeconds,submissionAvailable,unitPrice')||
-    v.ok!==true||v.code!=='ARMY_FACILITY_VIEW'||!['stable-independent-absent-army','stable-multi-independent-absent-army'].includes(v.scope)||v.source!=='r4-frozen-army-facility-view.v1'||
+    v.ok!==true||v.code!=='ARMY_FACILITY_VIEW'||!['stable-independent-absent-army','stable-multi-independent-absent-army','stable-street-army'].includes(v.scope)||v.source!=='r4-frozen-army-facility-view.v1'||
     !integer(v.revision)||!integer(v.shopId)||v.shopId<100||!label(v.shopName)||
-    v.armyFilePresent!==false||v.committable!==false||v.submissionAvailable!==false||v.militaryMutationAvailable!==false||
-    v.count!==0||v.riot!==false||v.rebellion!==false||v.unitPrice!==1000||
+    typeof v.armyFilePresent!=='boolean'||typeof v.submissionAvailable!=='boolean'||v.committable!==false||v.militaryMutationAvailable!==false||
+    !integer(v.count)||!v.armyFilePresent&&v.count!==0||v.riot!==false||v.rebellion!==false||v.unitPrice!==1000||
+    v.scope!=='stable-street-army'&&(v.armyFilePresent||v.submissionAvailable)||
     !integer(v.dignity)||!integer(v.maximum)||v.maximum!==v.dignity*1000||
     !Number.isSafeInteger(v.stockTimeSeconds)||v.stockTimeSeconds>259200||v.hireTimeSeconds!==2400||v.fireTimeSeconds!==600||
-    !integer(v.hireMaximum)||v.hireMaximum>v.maximum||v.fireMaximum!==0||v.canFire!==false||v.fireReason!=='no-army'||
-    !Array.isArray(v.fireOptions)||v.fireOptions.length!==0||!Array.isArray(v.hireOptions)||v.hireOptions.length>6)return null;
- const reason=v.maximum===0?'dignity-capacity':v.hireMaximum===0?'funds':v.stockTimeSeconds<2400?'time':null;
- if(v.hireReason!==reason||v.canHire!==(reason===null))return null;
- if(reason!==null?v.hireOptions.length!==0:
-    v.hireOptions.length===0||v.hireOptions.some((n,i,a)=>!integer(n)||n===0||n>v.hireMaximum||
-      (i>0&&n<=a[i-1])||![1000,5000,10000,20000,v.hireMaximum].includes(n)))return null;
- return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[]};
+    !integer(v.hireMaximum)||v.hireMaximum>Math.max(0,v.maximum-v.count)||v.fireMaximum!==v.count)return null;
+ const reason=v.maximum<=v.count?'dignity-capacity':v.hireMaximum===0?'funds':v.stockTimeSeconds<2400?'time':null;
+ const fireReason=v.count===0?'no-army':v.stockTimeSeconds<600?'time':null;
+ const choices=(list,open,most)=>Array.isArray(list)&&list.length<=6&&(open?list.length>0:list.length===0)&&
+  list.every((n,i)=>integer(n)&&n>0&&n<=most&&(i===0||n>list[i-1])&&[1000,5000,10000,20000,most].includes(n));
+ if(v.hireReason!==reason||v.canHire!==(reason===null)||v.fireReason!==fireReason||v.canFire!==(fireReason===null)||
+    !choices(v.hireOptions,v.canHire,v.hireMaximum)||!choices(v.fireOptions,v.canFire,v.fireMaximum))return null;
+ return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
+}
+function armyReceipt(v,payload){
+ const d=v.details,c=payload.command;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'cost,count,personnel,shopId,soldiers')&&
+  integer(d.shopId)&&d.shopId>=100&&d.personnel===c.kind&&integer(d.count)&&d.count>0&&d.count<=c.requestedCount&&integer(d.soldiers)&&
+  d.cost===(c.kind==='hire-army'?d.count*1000:0)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
@@ -589,6 +598,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?lordView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   changeArmy:({expectedRevision,command})=>request('army/personnel',{expectedRevision,command:{...command}}),
    army:async()=>{
     try{const response=await fetcher('/api/account/army',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?armyView(v)??uncertain():uncertain();
