@@ -63,11 +63,20 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   await restart();for(const p of [one,two,far])assert.equal(await p.enter(),200);
   for(let i=0;i<5;i++)await advance(9*3600);for(const p of [one,two,far])assert.equal(await p.enter(),200);
   const ledger=(await last()).period.disk.live['guildbal.cgi'].bytes;assert.match(ledger,/^ao\t.*money\t\d+/m);assert.match((await last()).period.disk.live['guild.cgi'].bytes,/'aka'=>\['紅會',300,50,\]/);
+  // Lists and rankings name the guilds; the hall tells this period's fee.
+  assert.match((await view(one,'list')).messages.at(-1),/本期會費.*銷售額的 5%/);
+  for(const guest of [false,true]){
+   // A signed-in browser is refused as a visitor, so the visitor signs out first.
+   if(guest)await one.visit();
+   const lists=await one.pages.streetLists({guest,filters:{ds:101}}),ranking=await one.pages.newsRanking({guest});assert.equal(lists.kind,'ok');assert.equal(ranking.kind,'ok');
+   assert.equal(lists.groups[0]?.guildName,'青會',JSON.stringify(lists.groups));assert.deepEqual(ranking.ranking.rows.map(r=>r.guild?.name).sort(),['紅會','青會'].sort());
+   for(const kind of ['dignity','top'])assert.equal((await one.pages.newsRanking({guest,kind})).kind,'ok',kind);
+  }
+  await one.enter();
   // A titled member sweeps, renames and starts over; the guild is left behind.
   for(const [name,body] of [['sweep',{requestedHours:1}],['profile',{mode:'comment',value:'商會會員'}],['profile',{mode:'restart',value:'restart'}]]){const {revision}=(await one.game('commerce')).body,r=await one.pages[name]({expectedRevision:revision,...body});assert.equal(r.kind,'ok',name+JSON.stringify(r))}
   assert.deepEqual([(await shop(one)).guild,(await shop(one)).user],['',{}]);
   for(const name of ['palace','army','requestBoard','commerce'])assert.equal((await one.pages[name]()).kind,'ok',name);
-  assert.equal((await one.pages.streetLists?.({guest:false}))?.kind??'ok','ok');
   for(const body of [{},{expectedRevision:1},{expectedRevision:1,command:{kind:'x'}},{expectedRevision:1,command:{kind:'leave'},shopId:100}])assert.equal((await one.game('guild/command',body)).status,400);
   assert.equal((await one.game('guild/detail/0')).status,400);assert.equal((await one.game('guild/list/x')).status,400);
   await far.visit();assert.equal((await far.game('guild/list/0')).status,401);assert.equal((await far.game('guild/command',{expectedRevision:(await saves('street-b')).at(-1).revision,command:{kind:'leave'}})).status,401);

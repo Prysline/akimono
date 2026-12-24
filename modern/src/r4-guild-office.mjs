@@ -157,6 +157,9 @@ export function readGuildOffice({view,arg,...input}){
   page.tables.push({title:'',columns:['順位','商會','資金','攻擊力','防禦力','收入','支出','商會內折扣增加率','商會會費費率','會員','評論'],rows:v.rows.map(g=>({link:{view:'detail',arg:g.code},bars:{3:g.attackWidth,4:g.defenseWidth},
    cells:['No.'+g.rank,g.name,money(g.money)+(g.deficit?'（赤字）':''),'','',money(g.income),money(g.outgo),g.dealPercent+'%',g.feePercent+'%',g.member+' '+g.memberCount+'名',g.comment]}))});
   if(v.commandsVisible){
+   // inc-info.cgi estimates this period's fee the same way.
+   const rate=o.guilds.get(shop.guild).feerate;
+   page.messages.push('本期會費（決算時徵收）：'+money(Math.trunc((shop.saletoday??0)*rate/1000))+'／銷售額的 '+rate/10+'%');
    const f=projectGuildCommandForms({review:o.r.forms,street:here,actor:{id:shop.id,status:shop.status,guild:shop.guild,money:shop.money,title:shop.user._so_e??''},guilds:list,stockSeconds:Math.max(0,Math.min(o.streetNow-shop.time,259200))});
    const add=(part,title,make)=>page.forms.push(part.reason?form('',title,'',[],{hint:blocked[part.reason]}):make());
    add(f.fund,'商會捐款',()=>form('fund','商會捐款','捐款',[write('amount','金額（最多 '+money(shop.money-100000)+'）',15)]));
