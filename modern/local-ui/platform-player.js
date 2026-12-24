@@ -35,12 +35,12 @@ if(form){
 }
 const streets=document.querySelector('#streets');
 if(streets){
- const selection=document.querySelector('#selection'),binding=document.querySelector('#binding'),reconcile=document.querySelector('#reconcile'),logout=document.querySelector('#logout');
+ const selection=document.querySelector('#selection'),binding=document.querySelector('#binding'),reconcile=document.querySelector('#reconcile'),enter=document.querySelector('#enter-shop'),logout=document.querySelector('#logout');
  let selected=null,busy=false,activeAccountId=null,restoring=false;
  const registration=createShopRegistrationForm({container:selection,submit:registerObserved});
  const identityLabel=document.querySelector('#identity');
  const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
- function clear(){selected=null;selection.hidden=true;binding.textContent='';reconcile.hidden=true;registration.clear()}
+ function clear(){selected=null;selection.hidden=true;binding.textContent='';reconcile.hidden=true;enter.hidden=true;enter.removeAttribute('href');registration.clear()}
  function invalidate(){activeAccountId=null;clear();streets.replaceChildren();identityLabel.textContent='';logout.disabled=true}
  function lock(value){busy=restoring||value;for(const button of document.querySelectorAll('button'))button.disabled=busy;logout.disabled=busy||activeAccountId===null;registration.lock(busy)}
  function changedSession(){invalidate();throw Object.assign(Error('MASTER_SESSION_CHANGED'),{status:409})}
@@ -56,7 +56,10 @@ if(streets){
   if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed'].includes(row.registrationState))throw Error('invalid selection');
   selected=row.operatingStreetId;selection.hidden=false;
   binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬'}[row.registrationState]);
-  reconcile.hidden=row.registrationState!=='pending';registration.show(row,retry);
+  reconcile.hidden=row.registrationState!=='pending';
+  // E rechecks the binding on entry; this link grants nothing by itself.
+  if(row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}
+  registration.show(row,retry);
  }
  async function selectObserved(id,expected,retry=false){
   await verifyIdentity(expected);
@@ -95,7 +98,7 @@ if(streets){
    if(result?.state!=='committed'||result.accountId!==expected||result.operatingStreetId!==id||result.worldId!==scope.worldId||result.receipt?.worldId!==scope.worldId||!Number.isSafeInteger(result.receipt?.shopId))throw Error('registration receipt unverified');
    const row=await selectObserved(id,expected);
    if(row.registrationState!=='committed'||row.worldId!==scope.worldId||row.binding?.shopId!==result.receipt.shopId||row.binding?.accountId!==expected){clear();throw Error('binding receipt mismatch')}
-   say('開店紀錄已確認；正式店主登入尚未開放。');
+   say('開店紀錄已確認，可以進入店鋪。');
   }catch(error){actionFailure(error)}finally{lock(false)}
  }
  logout.addEventListener('click',async()=>{

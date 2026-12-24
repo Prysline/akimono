@@ -283,7 +283,7 @@ try{
  const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});
  const sessions=createStableOwnerSessions({configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,loginSource:sources.originalLoginSource,
   readWorld:()=>publisher.read(),authenticateOwner:createCredentialOwnerAuthenticator({readCredentialRecord:reader,readCredentials:r=>r.credentials}),
-  readSessionToken:r=>r.token,publishAuthenticatedLogin:ticket=>publisher.publishAuthenticatedLogin(ticket)});
+  readSessionToken:r=>r.token,readRequiredShopId:r=>typeof r.readPlatformShopId==='function'?r.readPlatformShopId():null,publishAuthenticatedLogin:ticket=>publisher.publishAuthenticatedLogin(ticket)});
  const source={mainSource:sources.originalLoginMainSource,configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,
   writeSource:sources.originalDataWriteSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,
   detailSource:sources.originalDetailSource,customSource:sources.originalCustomSource,newSource:sources.originalNewSource,
@@ -348,11 +348,18 @@ try{
   try{return await publisher.registerPlatformOwner(args);}
   finally{finish();}
  }
+ // In-process entry for the trusted platform ingress. The platform supplies
+ // admission and transport facts; this handler still authenticates the owner.
+ async function handlePlatformOwnerRequest({req,res,entry}){
+  requireServing();active++;
+  try{return await accountHandler(req,res,entry);}
+  finally{finish();}
+ }
  // Never expose raw publisher, saveStore, session authority or mutable world.
  // Schedule/managed receipt methods exist only on the trusted private handle.
  return Object.freeze({origin,receipt:opened.receipt,close,
   ...(worldId!==null?{readCommittedSchedule}:{}),
-  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner}:{}),
+  ...(platformRegistration!==null?{inspectPlatformRegistration,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
   ...(platformTime!==null?{submitPlatformSourceTime}:{})});
 }catch(error){
  if(server?.listening)await new Promise(resolve=>server.close(resolve));

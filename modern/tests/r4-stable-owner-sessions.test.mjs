@@ -28,6 +28,22 @@ test('LC-D1 session issue/replacement, exact original timeout equality and stabl
  assert.ok(!JSON.stringify(binding).includes(second.token));
  f.now+=3601;assert.throws(()=>resolve(second.token),/session denied/);
 });
+test('platform shop restriction applies to issue, resolve and revoke, and fails closed',async()=>{
+ const f=fixture();let published=0;
+ const restricted=createStableOwnerSessions({...f.deps,readRequiredShopId:r=>typeof r.shop==='function'?r.shop():r.shop,
+  publishAuthenticatedLogin:()=>{published++;f.world={...f.world,revision:f.world.revision+1};return {ok:true,world:f.world}}});
+ const revoked=()=>{throw Error('master session ended')};
+ for(const shop of [2,undefined,'1'])await assert.rejects(restricted.issue({verified:true,shop}),/login denied/);
+ await assert.rejects(restricted.issue({verified:true,shop:revoked}),/master session ended/);
+ assert.equal(published,0);
+ const {token}=await restricted.issue({verified:true,shop:1});assert.equal(published,1);
+ const resolve=shop=>restricted.resolveAuthenticatedActor({request:{cookie:token,shop},world:f.world});
+ for(const shop of [1,null,()=>1])assert.equal(resolve(shop).shopId,1);
+ for(const shop of [2,undefined])assert.throws(()=>resolve(shop),/session denied/);
+ assert.throws(()=>resolve(revoked),/master session ended/);
+ assert.equal(restricted.revoke({cookie:token,shop:2}),false);assert.equal(resolve(1).shopId,1);
+ assert.equal(restricted.revoke({cookie:token,shop:1}),true);assert.throws(()=>resolve(1),/session denied/);
+});
 test('LC-D1 stable ID prevents original same-name old session alias and plugs into actual preflight',async()=>{
  const f=fixture(),a=f.authority,{token}=await a.issue({verified:true});
  const prepare=createLifecycleCommandPreflight({readWorld:f.deps.readWorld,resolveAuthenticatedActor:a.resolveAuthenticatedActor});

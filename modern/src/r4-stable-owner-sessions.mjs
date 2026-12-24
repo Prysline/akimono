@@ -18,12 +18,12 @@ const tokenPattern=/^[a-f0-9]{64}$/;
 const sessionAuthorities=new WeakSet(),verifiedLoginTickets=new WeakSet();
 export const isVerifiedOwnerLoginTicket=value=>verifiedLoginTickets.has(value);
 export const isStableOwnerSessionAuthority=value=>sessionAuthorities.has(value);
-export function createStableOwnerSessions({configSource,readSource,loginSource,readWorld,authenticateOwner,readSessionToken,publishAuthenticatedLogin=null,clock=()=>Math.floor(Date.now()/1000)}={}){
+export function createStableOwnerSessions({configSource,readSource,loginSource,readWorld,authenticateOwner,readSessionToken,readRequiredShopId=()=>null,publishAuthenticatedLogin=null,clock=()=>Math.floor(Date.now()/1000)}={}){
   if(blob(configSource)!=='87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'||
     blob(readSource)!=='e7a8add7b0291901e71fe797783b664dff1568a0'||
     blob(loginSource)!=='1e5963c52a4ca82d75922b5a1ca3b3db14fef436'||
     !/\$SESSION_TIMEOUT_TIME\s*=\s*3600;/.test(configSource))fail('session source drift');
-  if([readWorld,authenticateOwner,readSessionToken,clock].some(fn=>typeof fn!=='function'))fail('trusted server dependencies required');
+  if([readWorld,authenticateOwner,readSessionToken,readRequiredShopId,clock].some(fn=>typeof fn!=='function'))fail('trusted server dependencies required');
   if(publishAuthenticatedLogin!==null&&typeof publishAuthenticatedLogin!=='function')fail('trusted login publisher required');
   const timeout=3600,byHash=new Map(),byOwner=new Map();
   function now(){const n=clock();if(!Number.isSafeInteger(n)||n<1)fail('server clock');return n;}
@@ -33,6 +33,13 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
   function active(world,b){
     return b.worldId===world.worldId&&b.streetId===world.streetId&&
       world.shops.some(s=>s.id===b.shopId&&s.name===b.ownerName&&s.status===1);
+  }
+  // A trusted platform entry may restrict one request to one committed shop.
+  // null alone means unrestricted; anything else must match exactly. The
+  // reader is re-evaluated at each check, so a revoked admission also throws.
+  function permitted(request,shopId){
+    const required=readRequiredShopId(request);
+    return required===null||required===shopId;
   }
   function remove(hash){
     const old=byHash.get(hash);if(!old)return;
@@ -48,6 +55,7 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
     const current=snapshot();
     if(!exactBinding(b)||b.revision!==current.revision||!active(current,b)||
       encodeMemorySnapshot(current)!==encodeMemorySnapshot(before))fail('login denied');
+    if(!permitted(request,b.shopId))fail('login denied');
     const t=now(),token=randomBytes(32).toString('hex'),hash=digest(token);
     let published=current;
     if(publishAuthenticatedLogin!==null){
@@ -74,7 +82,7 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
     let token;try{token=readSessionToken(request);}catch{fail('session denied');}
     if(typeof token!=='string'||!tokenPattern.test(token))fail('session denied');
     const row=byHash.get(digest(token));
-    if(!row||!active(current,row.binding))fail('session denied');
+    if(!row||!active(current,row.binding)||!permitted(request,row.binding.shopId))fail('session denied');
     row.lastSeen=Math.max(row.lastSeen,t);
     return Object.freeze({...row.binding,revision:current.revision});
   }
@@ -85,7 +93,9 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
   function revoke(request){
     let token;try{token=readSessionToken(request);}catch{return false;}
     if(typeof token!=='string'||!tokenPattern.test(token))return false;
-    const hash=digest(token),present=byHash.has(hash);remove(hash);return present;
+    const hash=digest(token),row=byHash.get(hash);
+    if(!row||!permitted(request,row.binding.shopId))return false;
+    remove(hash);return true;
   }
   const authority=Object.freeze({issue,resolveAuthenticatedActor,reconcileCommittedWorld,revoke});
   sessionAuthorities.add(authority);return authority;

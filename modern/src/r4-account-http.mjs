@@ -7,8 +7,7 @@ import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './l
 import {parseAccountStreetListFilters} from './b-account-street-lists.mjs';
 const cookieName='akimono_owner';
 const cookiePrefix=cookieName+'=';
-const cookieAttrs='; Path=/api/account; HttpOnly; SameSite=Strict';
-const clearCookie=cookiePrefix+cookieAttrs+'; Max-Age=0';
+const localCookieAttrs='; Path=/api/account; HttpOnly; SameSite=Strict';
 const tokenPattern=/^[a-f0-9]{64}$/;
 const exact=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).sort().join(',')===keys;
 function token(req){
@@ -60,33 +59,39 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    throw new TypeError('trusted local account authority required');
  if(library!==null&&typeof library!=='function')throw new TypeError('trusted library projection required');
  if(useResultPresenter!==null&&typeof useResultPresenter!=='function')throw new TypeError('trusted USE presentation required');
- const host=new URL(origin).host;
- return async function handler(req,res){
+ const localOrigin=origin;
+ // The optional third argument is a server-private platform entry. It is
+ // passed in process only and never derived from headers, URL or body here.
+ return async function handler(req,res,platformEntry=null){
+  const origin=platformEntry?platformEntry.publicOrigin:localOrigin,host=new URL(origin).host;
+  const url=platformEntry?platformEntry.url:req.url;
+  const cookieAttrs=platformEntry?'; Path='+platformEntry.cookiePath+'; Secure; HttpOnly; SameSite=Strict':localCookieAttrs;
+  const clearCookie=cookiePrefix+cookieAttrs+'; Max-Age=0';
   try{
-   if(req.headers.host!==host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
+   if(req.headers.host!==host||(!platformEntry&&!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)))return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    // Original library is static public guidance, not a main.cgi Turn or owner read.
-   if(typeof req.url==='string'&&(req.url==='/api/account/library'||req.url.startsWith('/api/account/library?'))){
+   if(typeof url==='string'&&(url==='/api/account/library'||url.startsWith('/api/account/library?'))){
      if(!library)return deny(res,404,'NOT_FOUND');
      if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
-     const match=/^\/api\/account\/library(?:\?t=([0-7]))?$/.exec(req.url);
+     const match=/^\/api\/account\/library(?:\?t=([0-7]))?$/.exec(url);
      if(!match)return deny(res,400,'BAD_REQUEST');
      return send(res,200,library(match[1]===undefined?null:Number(match[1])));
    }
-   const client={ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
+   const client=platformEntry?platformEntry.client:{ip:req.socket.remoteAddress==='::ffff:127.0.0.1'?'127.0.0.1':req.socket.remoteAddress,
      userAgent:typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'',mobile:false};
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
    // client-controlled mobile bypass, session token in body or generic state.
-   const request={token:token(req),client};
-   if(typeof req.url==='string'&&(req.url==='/api/account/market'||req.url.startsWith('/api/account/market?'))){
+   const request={token:token(req),client,...(platformEntry?{readPlatformShopId:platformEntry.readShopId}:{})};
+   if(typeof url==='string'&&(url==='/api/account/market'||url.startsWith('/api/account/market?'))){
      if(typeof publisher.readWholesaleMarket!=='function')return deny(res,404,'NOT_FOUND');
      if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');
-     const match=/^\/api\/account\/market(?:\?pg=(0|[1-9]\d*))?$/.exec(req.url);
+     const match=/^\/api\/account\/market(?:\?pg=(0|[1-9]\d*))?$/.exec(url);
      if(!match||!Number.isSafeInteger(Number(match[1]??0)))return deny(res,400,'BAD_REQUEST');
      const result=publisher.readWholesaleMarket({request,page:Number(match[1]??0)});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
-   const rankingPath=typeof req.url==='string'?/^\/api\/account\/news-(ranking|dignity|top)(\/public)?(?:\?page=(0|[1-9]\d*))?$/.exec(req.url):null;
+   const rankingPath=typeof url==='string'?/^\/api\/account\/news-(ranking|dignity|top)(\/public)?(?:\?page=(0|[1-9]\d*))?$/.exec(url):null;
     if(rankingPath){
       if(typeof publisher.readNewsRanking!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
       const kind=rankingPath[1],guest=Boolean(rankingPath[2]),page=Number(rankingPath[3]??0);
@@ -95,15 +100,15 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
       const result=publisher.readNewsRanking({request,guest,kind,page});
       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
     }
-    const awardPath=typeof req.url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(req.url);
+    const awardPath=typeof url==='string'&&/^\/api\/account\/news-awards(?:\/public)?$/.test(url);
    if(awardPath){
      if(typeof publisher.readNewsAwards!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
-     const guest=req.url.endsWith('/public');
+     const guest=url.endsWith('/public');
      if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
      const result=publisher.readNewsAwards({request,guest});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
-   const newsPath=typeof req.url==='string'?/^\/api\/account\/(news(?:\/public|\/topic)?)(?:\?([^#]*))?$/.exec(req.url):null;
+   const newsPath=typeof url==='string'?/^\/api\/account\/(news(?:\/public|\/topic)?)(?:\?([^#]*))?$/.exec(url):null;
    if(newsPath){
      if(typeof publisher.readStreetNews!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
      const guest=newsPath[1]==='news/public',topic=newsPath[1]==='news/topic';
@@ -129,7 +134,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      const result=publisher.readStreetNews({request,guest,topic,filters});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
-   const surveyPath=typeof req.url==='string'?/^\/api\/account\/(market-survey(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
+   const surveyPath=typeof url==='string'?/^\/api\/account\/(market-survey(?:\/public)?)(?:\?([^#]*))?$/.exec(url):null;
    if(surveyPath){
      if(typeof publisher.readMarketSurvey!=='function'||req.method!=='GET')return deny(res,404,'NOT_FOUND');
      const guest=surveyPath[1]==='market-survey/public';
@@ -146,9 +151,9 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      const result=publisher.readMarketSurvey({request,guest,filters});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }
-   const streetPath=typeof req.url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(req.url):null;
-   if(typeof req.url!=='string'||!req.url.startsWith('/api/account/')||(!streetPath&&req.url.includes('?'))||req.url.includes('#'))return deny(res,404,'NOT_FOUND');
-   const path=streetPath?'/'+streetPath[1]:req.url.slice('/api/account'.length);
+   const streetPath=typeof url==='string'?/^\/api\/account\/(street-lists(?:\/public)?)(?:\?([^#]*))?$/.exec(url):null;
+   if(typeof url!=='string'||!url.startsWith('/api/account/')||(!streetPath&&url.includes('?'))||url.includes('#'))return deny(res,404,'NOT_FOUND');
+   const path=streetPath?'/'+streetPath[1]:url.slice('/api/account'.length);
    if(req.method==='GET'){
      if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
      if(path==='/wis/form'){
@@ -195,6 +200,9 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    if(req.method!=='POST')return deny(res,405,'METHOD_NOT_ALLOWED');
    if(req.headers.origin!==origin)return deny(res,403,'LOCAL_ORIGIN_REQUIRED');
    if(!methods.has(path)&&path!=='/login'&&path!=='/logout')return deny(res,404,'NOT_FOUND');
+   // Platform shops are opened only through the managed registration port,
+   // otherwise a shop would exist without a master account binding.
+   if(platformEntry&&path==='/register')return deny(res,404,'NOT_FOUND');
    let payload;try{payload=await body(req);}catch{return deny(res,400,'BAD_REQUEST');}
    if(path==='/login'){
      if(!exact(payload,'ownerName,password'))return deny(res,400,'BAD_REQUEST');
@@ -222,6 +230,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      details=attachCommittedUseResult(details,result,useResultPresenter);
    return send(res,200,{ok:true,code:result.code,revision:result.world.revision,...(fields?{details}:{})},path==='/password'?clearCookie:undefined);
   }catch(error){
+   platformEntry?.observeFault(error);
    if(res.headersSent){res.destroy();return;}
    if(error instanceof AccountPublicationUncertainError)return send(res,503,{ok:false,code:'ACCOUNT_PUBLICATION_UNCERTAIN',retryable:false});
    if(error instanceof AccountRecoveryRequiredError)return send(res,503,{ok:false,code:'ACCOUNT_RECOVERY_REQUIRED',retryable:false});

@@ -135,6 +135,13 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
      schedule.worldId!==after.worldId)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
   return Object.freeze({operatingStreetId:after.operatingStreetId,worldId:after.worldId,expectedRevision:schedule.worldRevision});
  }
+ // Current master account plus its committed binding on an active street.
+ // Not an owner login: D still verifies the owner's own password.
+ function readOwnerEntryBinding(token,input){
+  const {binding}=describe(request(token),input);
+  if(!binding)fail('PLATFORM_COMMITTED_BINDING_REQUIRED');
+  return binding;
+ }
  function close(){
   if(closed){if(closeError)throw closeError;return}
   if(inflight)fail('PLATFORM_SERVICE_BUSY');
@@ -172,6 +179,17 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
       after.binding?.accountId!==observed.accountId||after.binding?.shopId!==observed.shopId||
       after.binding?.bindingRevision!==observed.bindingRevision)fail('PLATFORM_REGISTRATION_SCOPE_CHANGED');
    return observed;
+  }),
+  readOwnerEntryBinding,
+  // Trusted ingress only. entry carries transport facts, never a shop or
+  // actor. D re-reads the binding through readShopId at every session check,
+  // so master logout or a changed binding also stops an open owner session.
+  handleOwnerRequest:(token,input,{req,res,url,publicOrigin,cookiePath,client}={})=>run(async()=>{
+   const selected=selection(input),trusted=clientContext(client);
+   readOwnerEntryBinding(token,selected);
+   const port=initializer.readOwnerEntryPort(selected.operatingStreetId);
+   return port({req,res,entry:{url,publicOrigin,cookiePath,client:trusted,
+    readShopId:()=>readOwnerEntryBinding(token,selected).shopId}});
   }),
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));

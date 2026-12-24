@@ -1,0 +1,29 @@
+name: Platform owner entry
+on:
+  pull_request:
+    paths:
+      - 'modern/src/**'
+      - 'modern/local-ui/**'
+      - 'modern/scripts/dev-local-account.mjs'
+      - 'modern/tests/platform/e-owner-entry.mjs'
+      - '.github/workflows/platform-owner-entry.yml'
+permissions:
+  contents: read
+jobs:
+  owner-entry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Master account to own shop over HTTPS, with a real browser
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/entry-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/entry-pw/node_modules/.bin/playwright" install --with-deps chromium
+          F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/entry-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-owner-entry.mjs | tee "$RUNNER_TEMP/owner-entry.log"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-entry.log"; done

@@ -201,6 +201,12 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
     }
     // Do not publish private ports in the externally usable serving handle.
     livePorts.set(id,Object.freeze({opened,
+     handleOwnerRequest:managed===null||typeof opened.handlePlatformOwnerRequest!=='function'?null:async ({req,res,entry})=>{
+      requireLive();const live=livePorts.get(id);
+      return opened.handlePlatformOwnerRequest({req,res,entry:Object.freeze({...entry,
+       readShopId:()=>{requireLive();return entry.readShopId()},
+       observeFault:error=>observeDLiveFault(id,live,error)})});
+     },
      registration:managed===null?null:Object.freeze({
       inspectPlatformRegistration:args=>{
        requireLive();const live=livePorts.get(id);
@@ -319,6 +325,15 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
      !live?.registration)fail('D_MANAGED_REGISTRATION_UNAVAILABLE');
   return live.registration;
  }
+ // Server-private owner entry. The platform service proves the master
+ // account and committed binding; D still authenticates the owner password.
+ function readOwnerEntryPort(id){
+  const row=verifiedRow(id);
+  if(row.state!=='active')fail('STREET_NOT_ACTIVE');
+  const port=livePorts.get(id)?.handleOwnerRequest;
+  if(typeof port!=='function')fail('PLATFORM_OWNER_ENTRY_UNAVAILABLE');
+  return port;
+ }
  // Explicit execution, never called by the read-only due planner. The
  // caller supplies the observed revision/generation, not a timestamp.
  async function submitStreetSourceTime(context,request){
@@ -419,5 +434,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }

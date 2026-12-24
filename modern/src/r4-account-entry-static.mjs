@@ -34,9 +34,15 @@ async function approvedRasterEntries(uiRoot){
   return ['/assets/'+path,{type:png?'image/png':'image/gif',bytes}];
  }));
 }
-export async function createAccountEntryStaticHandler({uiRoot}){
+/** Fixed route allowlist shared by the local entry and the HTTPS ingress. */
+export async function loadAccountEntryAssets({uiRoot}){
  const assets=new Map(await Promise.all(entries.map(async ([route,file,type])=>[route,{type,bytes:await readFile(new URL(file,uiRoot))}])));
  for(const [route,asset] of await approvedRasterEntries(uiRoot))assets.set(route,asset);
+ return assets;
+}
+export const accountEntryCsp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export async function createAccountEntryStaticHandler({uiRoot}){
+ const assets=await loadAccountEntryAssets({uiRoot});
  return ({req,res,origin})=>{
   const asset=assets.get(req.url);
   if(!asset)return false;
@@ -46,7 +52,7 @@ export async function createAccountEntryStaticHandler({uiRoot}){
   res.writeHead(200,{'content-type':asset.type,'content-length':asset.bytes.length,
     'cache-control':'no-store','x-content-type-options':'nosniff',
     ...(req.url==='/'?{'x-akimono-approved-raster-manifest':'1'}:{}),
-    'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
+    'content-security-policy':accountEntryCsp});
   res.end(req.method==='HEAD'?undefined:asset.bytes);
   return true;
  };

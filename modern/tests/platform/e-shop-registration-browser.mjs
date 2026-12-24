@@ -70,7 +70,7 @@ test('E61 existing street page actual HTTPS shop registration, stopped denial an
   assert.equal(await page.locator('#shop-registration').isHidden(),true);
   assert.equal(await page.locator('#shop-registration [name=password]').inputValue(),'');
   assert.equal(await page.locator('#shop-registration [name=confirmation]').inputValue(),'');
-  assert.match(await page.locator('#notice').textContent(),/正式店主登入尚未開放/);
+  assert.match(await page.locator('#notice').textContent(),/開店紀錄已確認/);
   assert.deepEqual(errors,[]);
   t.diagnostic('E61_SHOP_UI: '+JSON.stringify({stoppedPosts:0,sourceDenialPending:true,explicitReconcileRetry:true,actualCommitted:true,receiptRevision:receipt.receipt.revision,receiptGeneration:receipt.receipt.generation,otherMasterUnbound:true,ownerIngressUnavailable:true}));
  }finally{try{await playerContext?.close();await adminContext?.close();await browser?.close()}finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}}

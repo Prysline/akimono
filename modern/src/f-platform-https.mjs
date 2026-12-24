@@ -1,17 +1,20 @@
 /** F-owned direct HTTPS entry. E is the only platform dispatcher/authority.
- * No D origin, proxy, session issuance or automatic runtime-pin selection. */
+ * Owner pages are the same local account UI, served here; their requests go
+ * through E. No D origin, session issuance or automatic runtime-pin selection. */
 import {createServer} from 'node:https';
 import {readP05HomepageFiles} from './platform/p05-home.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {createPlatformHttpEndpoint,isPlatformHttpRequest} from './platform/platform-http.mjs';
+import {createPlatformHttpEndpoint,isPlatformHttpRequest,isPlatformStreetRequest} from './platform/platform-http.mjs';
+
+import {accountEntryCsp,loadAccountEntryAssets} from './r4-account-entry-static.mjs';
 
 const credentials=(register)=>'<form id="credentials" method="post" action="/platform/'+(register?'register':'login')+'" class="player-form"><label>帳號 <input name="loginName" required autocomplete="username" minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\\x2d]{2,63}"></label><label>密碼 <input name="password" type="password" required autocomplete="'+(register?'new-password':'current-password')+'" minlength="12" maxlength="128"></label><button type="submit" class="primary" disabled>'+(register?'登記':'登入')+'</button></form>';
 const views=new Map([
  ['/', ['商人物語','<div class="street-home-brand"><img class="street-home-logo" src="/platform/logo.gif" alt="商人物語" width="543" height="181"><div class="street-home-entry"><h2>【開始遊戲】</h2><p>登入主帳號後選擇商店街。主帳號與店主帳號分開。</p><div class="entry-actions"><a class="primary" href="/platform/login">主帳號登入</a><a class="secondary" href="/platform/register">主帳號登記</a></div></div></div>']],
  ['/platform/login',['主帳號登入','<section class="entry-panel"><h2 class="sub-title">● 登入主帳號</h2><p>使用已登記的主帳號，登入後選擇商店街。</p>'+credentials(false)+'<p class="entry-return">尚未登記？ <a href="/platform/register">登記主帳號</a></p></section>']],
  ['/platform/register',['主帳號登記','<section class="entry-panel"><h2 class="sub-title">【開設主帳號】</h2><p>帳號為 3–64 個字元，以英文字母開頭；密碼至少 12 個字元。店舖登記另行辦理。</p>'+credentials(true)+'<p class="entry-return">已有主帳號？ <a href="/platform/login">返回登入</a></p></section>']],
- ['/platform/streets',['選擇商店街','<div class="player-status"><p id="identity" aria-live="polite"></p><button id="logout" type="button" class="secondary" disabled>登出主帳號</button></div><div class="street-layout"><section class="entry-panel"><h2 class="sub-title">● 商店街</h2><p>請選擇商店街，查閱店鋪歸屬。</p><div id="streets" aria-label="可選擇的商店街"></div></section><section id="selection" class="entry-panel" hidden><h2 class="sub-title">● 店鋪歸屬</h2><p id="binding" aria-live="polite"></p><button id="reconcile" type="button" class="secondary" hidden>查核待確認的開店紀錄</button><p class="unavailable">正式店主登入尚未開放；主帳號不能代替店主身分。</p></section></div>']]
+ ['/platform/streets',['選擇商店街','<div class="player-status"><p id="identity" aria-live="polite"></p><button id="logout" type="button" class="secondary" disabled>登出主帳號</button></div><div class="street-layout"><section class="entry-panel"><h2 class="sub-title">● 商店街</h2><p>請選擇商店街，查閱店鋪歸屬。</p><div id="streets" aria-label="可選擇的商店街"></div></section><section id="selection" class="entry-panel" hidden><h2 class="sub-title">● 店鋪歸屬</h2><p id="binding" aria-live="polite"></p><button id="reconcile" type="button" class="secondary" hidden>查核待確認的開店紀錄</button><p><a id="enter-shop" class="primary" hidden>進入店鋪</a></p><p>進入後請以店主名稱與店主密碼登入；主帳號不能代替店主身分。</p></section></div>']]
 ]);
 function page(route,title,body){
  const nav=[['/','首頁'],['/platform/login','登入'],['/platform/register','登記']].map(([href,label])=>'<a href="'+href+'"'+(route===href?' aria-current="page"':'')+'>'+label+'</a>').join('');
@@ -28,8 +31,8 @@ function platformLogo(){
  return bytes;
 }
 const csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
-function send(req,res,status,type,body){
- res.writeHead(status,{'Content-Type':type,'Content-Length':body.length,'Cache-Control':'no-store','Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+function send(req,res,status,type,body,policy=csp){
+ res.writeHead(status,{'Content-Type':type,'Content-Length':body.length,'Cache-Control':'no-store','Content-Security-Policy':policy,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
  res.end(req.method==='HEAD'?undefined:body);
 }
 /** Trusted deployment explicitly supplies reviewed E service options, TLS key/cert,
@@ -43,6 +46,20 @@ export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,
  files.set('/platform/logo.gif',['image/gif',platformLogo()]);
  for(const [route,file] of readP05HomepageFiles())files.set(route,file);
  files.set('/platform/shop-registration.js',['text/javascript; charset=utf-8',readFileSync(new URL('./platform/shop-registration-ui.js',import.meta.url))]);
+ // Exact approved allowlist of the account UI. The page itself has no open
+ // route; E sends it only after master and shop binding checks.
+ const accountAssets=await loadAccountEntryAssets({uiRoot:new URL('../local-ui/',import.meta.url)});
+ const ownerPage=accountAssets.get('/account-entry.html').bytes;
+ for(const [route,asset] of accountAssets){
+  if(route==='/'||route==='/account-entry.html')continue;
+  if(files.has(route))throw Error('F platform asset route conflict');
+  files.set(route,[asset.type,asset.bytes]);
+ }
+ // The loader above verified every raster, as the local entry reports too.
+ const sendOwnerPage=(req,res)=>{
+  res.setHeader('X-Akimono-Approved-Raster-Manifest','1');
+  send(req,res,200,'text/html; charset=utf-8',ownerPage,accountEntryCsp);
+ };
  const server=createServer({key,cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000});
  server.setTimeout(15000,socket=>socket.destroy());
  server.keepAliveTimeout=1000;
@@ -50,10 +67,11 @@ export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,
  const platform=createPlatformService(serviceOptions);
  let endpoint;
  try{
-  endpoint=createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator});
+  endpoint=createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator,sendOwnerPage});
   server.on('request',(req,res)=>{
    // Preserve the raw namespace before any other routing. Never fall through.
    if(isPlatformHttpRequest(req)){void endpoint.handle(req,res);return}
+   if(isPlatformStreetRequest(req)){void endpoint.handleStreet(req,res);return}
    if(req.headers.host!==origin.host||(req.headers.origin!==undefined&&req.headers.origin!==publicOrigin)){
     req.resume();send(req,res,403,'text/plain; charset=utf-8',Buffer.from('Forbidden'));return;
    }

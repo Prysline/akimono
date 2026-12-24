@@ -1,6 +1,7 @@
 /** E browser transport. A trusted HTTPS ingress forwards the configured Host
  * to this loopback-only listener; it must not expose D private origins.
- * No D session issuance or gameplay forwarding; source time is delegated to D.
+ * No D session issuance. Owner requests under /street/<id>/ are handed to the
+ * street's own D handler in process; source time is delegated to D.
  */
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
@@ -18,9 +19,9 @@ function readCookie(req){
 }
 const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
 const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
-const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE']);
+const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE','PLATFORM_OWNER_ENTRY_UNAVAILABLE','PLATFORM_LIVE_PORT_REVOKED']);
 const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE','PLATFORM_SHOP_ALREADY_BOUND','PLATFORM_REGISTRATION_SCOPE_CHANGED']);
-const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED']);
+const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED','PLATFORM_COMMITTED_BINDING_REQUIRED']);
 const dRecovery=new Set(['ACCOUNT_PUBLICATION_UNCERTAIN','ACCOUNT_RECOVERY_REQUIRED']);
 function safeError(error){
  if(error?.publicCode)return [error.status,error.publicCode];
@@ -61,23 +62,35 @@ export function isPlatformHttpRequest(req){
  const path=req.url;
  return typeof path==='string'&&(path==='/api/platform'||path.startsWith('/api/platform/')||path.startsWith('/api/platform?'));
 }
+/** Owner pages and their API live below one exact street prefix, so each
+ * street has its own cookie path. Same no-rewriting rule as above. */
+export function isPlatformStreetRequest(req){
+ return typeof req.url==='string'&&req.url.startsWith('/street/');
+}
+const streetRoute=/^\/street\/(street-[a-z0-9][a-z0-9-]{0,62})(\/(?:api\/account\/.*)?)$/;
 /** One endpoint instance per platform service. The trusted F ingress owns TLS,
  * listener bounds/timeouts and non-platform routing; E owns all platform
  * authentication, admission, dispatch and managed-handle lifecycle. */
-export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator=()=>null}={}){
+export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdministrator=()=>null,sendOwnerPage=null}={}){
  const origin=new URL(publicOrigin);
  if(origin.protocol!=='https:'||origin.origin!==publicOrigin||typeof resolveAdministrator!=='function'||!platform)throw new TypeError('explicit HTTPS origin and platform required');
- const handles=new Map(),buckets=new Map(),adminBusy=new Set();let inflight=0,closing=false,stopPromise,drained;
+ const handles=new Map(),adminBusy=new Set();let inflight=0,closing=false,stopPromise,drained;
  // Bounded fixed-window counters. Never trust forwarded client headers.
- let epoch=0,globalCount=0,last=0;
- function limit(ip){
-  const now=Math.max(last,Date.now());last=now;
-  const window=Math.floor(now/60000);
-  if(window!==epoch){epoch=window;buckets.clear();globalCount=0}
-  const count=buckets.get(ip)??0;
-  if(globalCount>=240||count>=60||(!buckets.has(ip)&&buckets.size>=256))fail(429,'PLATFORM_RATE_LIMIT');
-  buckets.set(ip,count+1);globalCount++;
+ let last=0;
+ function createLimit(perClient,total){
+  const buckets=new Map();let epoch=0,globalCount=0;
+  return ip=>{
+   const now=Math.max(last,Date.now());last=now;
+   const window=Math.floor(now/60000);
+   if(window!==epoch){epoch=window;buckets.clear();globalCount=0}
+   const count=buckets.get(ip)??0;
+   if(globalCount>=total||count>=perClient||(!buckets.has(ip)&&buckets.size>=256))fail(429,'PLATFORM_RATE_LIMIT');
+   buckets.set(ip,count+1);globalCount++;
+  };
  }
+ // One game action issues several reads, so play has its own larger window
+ // and cannot exhaust the master account and administration budget.
+ const limit=createLimit(60,240),playLimit=createLimit(300,1200);
  // Separate smaller bound on password KDF admission; shared with all clients.
  const authTimes=[];
  function authLimit(){
@@ -190,17 +203,58 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    return [200,{operatingStreetId:id,serving:false}];
   }finally{adminBusy.delete(id)}
  }
- async function handle(req,res){
+ // Every owner request needs the current master session and its committed
+ // binding. The page redirects; the API reports which entry is missing.
+ async function dispatchStreet(req,res){
+  if(closing)fail(503,'PLATFORM_STOPPING');
+  const ip=req.socket.remoteAddress;
+  if(!isIP(ip))fail(403,'CLIENT_REQUIRED');
+  playLimit(ip);
+  if(req.headers.host!==origin.host)fail(403,'HOST_DENIED');
+  if(req.headers.origin!==undefined&&req.headers.origin!==publicOrigin)fail(403,'ORIGIN_DENIED');
+  const match=streetRoute.exec(req.url);
+  if(!match||!sendOwnerPage)fail(404,'PLATFORM_ROUTE_NOT_FOUND');
+  const input={operatingStreetId:match[1]},url=match[2],token=readCookie(req);
+  if(url==='/'){
+   if(!['GET','HEAD'].includes(req.method)||req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0)fail(405,'METHOD_NOT_ALLOWED');
+   let location=null;
+   if(!platform.readMaster(token))location='/platform/login';
+   else try{platform.readOwnerEntryBinding(token,input)}catch(error){
+    if(!forbidden.has(error?.code))throw error;
+    location='/platform/streets';
+   }
+   if(location===null){sendOwnerPage(req,res);return}
+   res.writeHead(303,{Location:location,'Content-Length':0,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end();return;
+  }
+  if(req.method==='POST'){
+   if(req.headers.origin!==publicOrigin)fail(403,'CSRF_REQUIRED');
+   if(url==='/api/account/login'||url==='/api/account/password')authLimit();
+  }
+  try{
+   if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
+   const userAgent=typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'';
+   await platform.handleOwnerRequest(token,input,{req,res,url,publicOrigin,
+    cookiePath:'/street/'+match[1]+'/api/account',client:{ip,userAgent,mobile:false}});
+  }catch(error){
+   const code=error?.publicCode??error?.code;
+   if(!res.headersSent&&code==='MASTER_SESSION_REQUIRED')res.setHeader('X-Akimono-Platform-Entry','login');
+   else if(!res.headersSent&&forbidden.has(code))res.setHeader('X-Akimono-Platform-Entry','streets');
+   throw error;
+  }
+ }
+ async function admit(req,res,action){
   if(closing){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_STOPPING'});req.resume();return}
   if(inflight>=16){res.setHeader('Connection','close');send(res,503,{code:'PLATFORM_BUSY'});req.resume();return}
   inflight++;
-  try{const [status,data]=await dispatch(req,res);send(res,status,data)}
+  try{await action()}
   catch(error){
    const [status,code]=safeError(error);
    if(!req.complete){res.setHeader('Connection','close');req.resume()}
    send(res,status,dRecovery.has(code)?{ok:false,code,retryable:false}:{code});
   }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}
  }
+ const handle=(req,res)=>admit(req,res,async()=>{const [status,data]=await dispatch(req,res);send(res,status,data)});
+ const handleStreet=(req,res)=>admit(req,res,()=>dispatchStreet(req,res));
  function beginClose(){closing=true}
  function close(){
   beginClose();
@@ -220,7 +274,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   })();
   return stopPromise;
  }
- return Object.freeze({handle,beginClose,close});
+ return Object.freeze({handle,handleStreet,beginClose,close});
 }
 
 export async function startPlatformHttp(options={}){

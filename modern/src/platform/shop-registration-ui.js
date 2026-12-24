@@ -4,7 +4,7 @@ export function createShopRegistrationForm({container,submit}){
  const form=document.createElement('form');form.id='shop-registration';form.className='player-form';
  form.hidden=true;form.method='post';form.action='/platform/streets';
  const title=document.createElement('h3');title.textContent='開設店鋪';form.append(title);
- const explanation=document.createElement('p');explanation.textContent='請填寫店主資料。開店完成後仍須使用正式店主登入入口。';form.append(explanation);
+ const explanation=document.createElement('p');explanation.textContent='請填寫店主資料。開店完成後，請以這裡設定的店主名稱與密碼進入店鋪。';form.append(explanation);
  const fields={};
  for(const [name,label,type] of [['ownerName','店主名稱','text'],['shopName','店鋪名稱','text'],['icon','店主圖示編號','number'],['password','店主密碼','password'],['confirmation','確認店主密碼','password']]){
   const field=document.createElement('input');field.name=name;field.type=type;field.required=true;
