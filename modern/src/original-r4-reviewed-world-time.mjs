@@ -20,7 +20,7 @@ import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {reviewOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
 import {reviewR4CloseArchiveHash} from './original-r4-close-archive-hash.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
-import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,R4_STREET_TURN_SOURCE} from './original-r4-street-turn.mjs';
+import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena,isArenaPayments,R4_STREET_TURN_SOURCE} from './original-r4-street-turn.mjs';
 import {createIndependentDiskProjection,hasClosedShopArchive,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
 import {applyGameCommand,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 import {reviewR4SortedPreEvent} from './original-r4-sorted-pre-event.mjs';
@@ -44,7 +44,8 @@ const keys=(o)=>Object.keys(o).sort().join(',');
 export function isReviewedWorldTimeCommand(command){
   if(command===null||typeof command!=='object'||Array.isArray(command)||
     command.kind!==REVIEWED_WORLD_TIME_COMMAND||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<0||
-    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind'].includes(keys(command)))return false;
+    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind','arena,exactSeconds,expectedRevision,kind'].includes(keys(command))||
+    Object.hasOwn(command,'arena')&&!isArenaPayments(command.arena))return false;
   try{sourceTimeDuration(command);return true;}catch{return false;}
 }
 const same=(a,b)=>encodeMemorySnapshot(a)===encodeMemorySnapshot(b);
@@ -93,6 +94,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const reviewedPrizes=reviewedCloseHash?reviewR4StreetPrizes({itemDsl:sources.itemDsl,limits:street.reviewedGiftMapUse.limits}):null;
   // One source Turn over several shops, only in the stable account scope.
   const streetTime=stableAccount&&reviewedPrizes!==null;
+  const reviewedArena=streetTime?reviewR4StreetArena({periodSource:sources.periodSource,funcSource:sources.readSource}):null;
   const approved=new Set();
   const identity=w=>createHash('sha256').update(encodeMemorySnapshot(w)).digest('hex');
   function remember(w){if(!disk)return;const key=identity(w);approved.delete(key);approved.add(key);if(approved.size>4096)approved.delete(approved.values().next().value);}
@@ -188,7 +190,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime}).due)
         fail('source Turn gate not due');
     }
-    if(multiRegistration(world))return proposeStreetTurn(world,command,duration);
+    // A shop with an arena account uses the street coordinator, also alone.
+    if(multiRegistration(world)||command.arena||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
@@ -236,7 +239,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   }
   function proposeStreetTurn(world,command,duration){
     const candidate=projectR4StreetTurnCandidate({world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
-      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
+      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
     const {shops,market,period,nowSeconds,evidence,closures}=candidate;
     if(candidate.source!==R4_STREET_TURN_SOURCE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||
        shops.length+closures.length!==world.shops.length)fail('complete street source candidate required');
@@ -271,7 +274,13 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(multiGift?{reviewedMultiGift:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
-    ...(streetTime?{reviewedStreetTime:true}:{}),
+    ...(streetTime?{reviewedStreetTime:true,
+      // Arena payments wait for a settlement and take part in only one.
+      planArenaTurn({world,exactSeconds}){
+        const slices=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+exactSeconds}).effectiveSlices;
+        const settlements=slices.filter(s=>s.dateupdate===1);
+        return {settles:settlements.length>0,exactSeconds:settlements.length>1?settlements[0].timespanSeconds+settlements[1].timespanSeconds-1:exactSeconds};
+      }}:{}),
     reviewedCrossPeriod:Boolean(disk),
     reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){

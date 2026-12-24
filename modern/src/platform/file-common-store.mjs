@@ -9,7 +9,7 @@ const FORMAT='akimono.platform.common-files.v1',FILE='common-files.json',LOCK='.
 const MAX_FILE=1024*1024,MAX_BYTES=8*1024*1024;
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).sort().join()===[...keys].sort().join();
-const nat=n=>Number.isSafeInteger(n)&&n>=0,fileName=s=>typeof s==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(s);
+const nat=n=>Number.isSafeInteger(n)&&n>=0,fileName=s=>typeof s==='string'&&/^[a-z][a-z0-9_-]{0,95}$/.test(s);
 const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const privateMode=st=>process.platform==='win32'||(st.mode&0o077)===0;
 const checkFile=f=>{if(!exact(f,['bytes','mtime'])||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>MAX_FILE||!nat(f.mtime))fail('INVALID_COMMON_FILE')};
@@ -64,7 +64,17 @@ export function createFileCommonStore({directory,mode}={}){
  }catch(error){if(state==='open')fs.rmdirSync(lock);throw error}
  return Object.freeze({
   read(name){ready();if(!fileName(name))fail('INVALID_COMMON_FILE');return Object.hasOwn(current.files,name)?{status:'present',...current.files[name]}:{status:'absent'}},
-  write(name,{bytes,mtime}={}){ready();const next={bytes,mtime};if(!fileName(name))fail('INVALID_COMMON_FILE');checkFile(next);publish(current.revision+1,{...current.files,[name]:next})},
+  write(name,file){this.replace({[name]:file})},
+  // Several files in one step; null removes a file.
+  replace(changes){
+   ready();const files={...current.files},names=Object.keys(changes??{});
+   if(!names.length||!names.every(fileName))fail('INVALID_COMMON_FILE');
+   for(const name of names){
+    if(changes[name]===null){delete files[name];continue}
+    const {bytes,mtime}=changes[name]??{},next={bytes,mtime};checkFile(next);files[name]=next;
+   }
+   publish(current.revision+1,files);
+  },
   close(){if(state==='closed')return;if(state!=='open')fail('COMMON_STORE_UNCERTAIN');fs.rmdirSync(lock);state='closed'}
  });
 }

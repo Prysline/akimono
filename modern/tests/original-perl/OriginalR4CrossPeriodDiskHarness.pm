@@ -48,6 +48,7 @@ sub prepare {
   make_path(map{"$root/$_"} qw(stage backup backup1 backup2 backup3 common session events));
   put("$root/play.cgi",$in->{disk}{initialPlay});
   put("$root/guild.cgi","use utf8;\n".'$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=();1;');
+  put("$root/common/drapay-street.cgi",$in->{settlement}{arena}) if defined $in->{settlement}{arena};
   put("$root/guildbal.cgi",'');put("$root/lasttime.cgi",'clock');
   for my $i(0..2){put("$root/log$i.cgi","live-$i\n");}
   for my $g('',1,2,3){for my $n(@files){put("$root/backup$g/$n","prior-$g/$n\n");}}
@@ -77,6 +78,8 @@ sub prepare {
   for my $n(qw(DataWrite DataFilesBackup DataCommitOrAbort CheckLockStatus)){compileFn($write,$n)}
   eval 'package main;no strict;no warnings;'.substr($read,index($read,'package AutoVar;')) or die $@;
   compileFn(source('period.cgi')."\n",'DragonBalance');
+  # The probe reads its sources whole; the real CGI reads this file by lines.
+  {no warnings 'redefine';my $balance=\&main::DragonBalance;*main::DragonBalance=sub {local $/="\n";$balance->()};}
   my $guild=source('pinned-guildsub.cgi');
   compileFn($guild,'GetGuildDirFiles');compileFn($guild,'MakeGuildFile');
   compileFn(source('pinned-guild.cgi'),'WriteGuildData');

@@ -33,7 +33,7 @@ function parseClock(f){
  if(!m||!m.slice(1).map(Number).every(pos))fail('canonical dr-last required');
  return m.slice(1).map(Number);
 }
-export function materializeScopedDragonRaceFinishEffect({review,world,admission,commonScope,common,observedAtSeconds,prelockDrLast,draws}={}){
+export function materializeScopedDragonRaceFinishEffect({review,world,admission,commonScope,common,observedAtSeconds,prelockDrLast,draws,translate}={}){
  const r=reviews.get(review);
  if(!r||world?.schema!=='akimono.memory-world.v2'||!nonempty(world.worldId)||!nonempty(world.streetId)||
     !nat(world.revision)||!nat(world.nowSeconds)||!pos(observedAtSeconds)||observedAtSeconds<world.nowSeconds||
@@ -74,7 +74,7 @@ export function materializeScopedDragonRaceFinishEffect({review,world,admission,
  if(!exact(common.files,[...baseFiles,...[...towns].map(t=>'drapay-'+t)]))fail('exact payout observation');
  const payoutByStreet=Object.fromEntries([...towns].filter(t=>common.files['drapay-'+t].status==='present').map(t=>[t,bytes('drapay-'+t)]));
  const e=projectRaceFinish({review:r.finish,street:scope.sourceStreetCode,activeByStreet:dir,now:observedAtSeconds,drTime,raceByCode,raceLogByCode,
-  dragonText:bytes('dra-dr'),jockeyText:bytes('dra-jk'),ranchText:bytes('dra-rc'),stableText:bytes('dra-st'),payoutByStreet,draws,imageURL:'./image',imageExt:'.png'});
+  dragonText:bytes('dra-dr'),jockeyText:bytes('dra-jk'),ranchText:bytes('dra-rc'),stableText:bytes('dra-st'),payoutByStreet,draws,imageURL:'./image',imageExt:'.png',...(translate?{translate}:{})});
  if(e.raceCode!==dispatch.raceCode||!e.commentaryAppend||e.raceLogByCode[e.raceCode]!==((raceLogByCode[e.raceCode]??'')+e.commentaryAppend)||e.drawBounds.at(-1)!==2)fail('source effect mismatch');
  const operations=[],nextPay={...payoutByStreet};let pi=0,di=0;
  const payPlace=place=>{

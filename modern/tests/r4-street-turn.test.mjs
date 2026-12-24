@@ -23,7 +23,7 @@ import {reviewR4CloseArchiveHash} from '../src/original-r4-close-archive-hash.mj
 import {reviewNormalCommerceItems} from '../src/reviewed-normal-commerce-items.mjs';
 import {reviewPeriodPlay,serializePeriodPlay} from '../src/original-r4-period-play-file.mjs';
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
-import {projectR4StreetTurnCandidate,reviewR4StreetPrizes} from '../src/original-r4-street-turn.mjs';
+import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena} from '../src/original-r4-street-turn.mjs';
 import {reviewPeriodLog,projectStreetTurnLogRows} from '../src/original-r4-period-log-disk.mjs';
 import {projectR4CrossPeriodCandidate} from '../src/original-r4-cross-period-candidate.mjs';
 
@@ -92,14 +92,19 @@ function sameShops(actual,expected,label){
     else assert.deepEqual(value,expected[i][key],label+' shop '+shop.id+' '+key);
   }
 }
-async function compare(w,exactSeconds,{subdata=[]}={}){
-  const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,sessionFileNames:subdata}),slices=result.evidence.slices;
-  const translations={'経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。'};
+const arenaReview={reviewedArena:reviewR4StreetArena({periodSource,funcSource:readSource})};
+// The probe's money label is the bare number; the label is compared in b82.
+const bare2=row=>[...row.slice(0,-1),bare(row.at(-1))];
+const bare=text=>text.startsWith('賽龍收支')?text.replace(/[\\,]/g,''):text;
+async function compare(w,exactSeconds,{subdata=[],arena=null}={}){
+  const extra=arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{};
+  const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),slices=result.evidence.slices;
+  const translations={'ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。'};
   const samples=slices.flatMap(s=>s.draws.map((n,i)=>s.ranges[i]===LOTO_RANGE?{range:LOTO_RANGE,result:n}:n));
   const initialPlay=serializePeriodPlay({...codec,world:{lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:200,blockip:'',taxRate:0,state:w.period.town,town:{},
     events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops}});
   const n=await native({eventWire:wire(w.period.eventState),startSeconds:w.nowSeconds,shops:w.shops,csv:w.market.originalWholesaleCsv,itemTypes:metadata.items.map(x=>x.type),
-    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata},
+    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata,...(arena?{arena:arena.map(r=>r.join('\t')+'\n').join('')}:{})},
     slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples,disk:{initialPlay,nextid:200}},result.evidence.seed);
   for(const [i,s] of slices.entries()){
     const p=n.slices[i];
@@ -108,16 +113,16 @@ async function compare(w,exactSeconds,{subdata=[]}={}){
     sameShops(s.preEventShops,p.preEvent.shops,'pre '+i);
     if(s.settlement){
       assert.deepEqual(p.preEvent.town,s.settlement.town);assert.equal(p.preEvent.dtPeople,s.settlement.dtPeople);
-      assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3?l[2]:l[3]]),s.settlement.logs,'settlement logs '+i);
+      assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3?l[2]:l[3]]),s.settlement.logs.map(([a,b,m])=>[a,b,bare(m)]),'settlement logs '+i);
     }
     assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs,'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
     sameShops(s.shops,p.shops,'end '+i);
   }
   assert.equal(n.nowSeconds,result.nowSeconds);assert.equal(JSON.stringify(w),before,'input unchanged');
-  assert.deepEqual(projectR4StreetTurnCandidate({world:w,exactSeconds,...common,sessionFileNames:subdata}),result);
+  assert.deepEqual(projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),result);
   assert.equal(n.disk.shops,result.shops.length);
   const {rows}=n.disk;
-  const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>r.trimEnd().split('\t').slice(1));
+  const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>bare2(r.trimEnd().split('\t').slice(1)));
   // The harness logger reads a fourth argument that the lottery opening does
   // not pass, so its text is taken from the EVENT comparison above.
   assert.deepEqual(rows.slice(0,local.length).map(r=>r.trimEnd().split('\t').slice(1)).map(r=>r.length===2?[...r,'抽獎卷的開獎開始了']:r),local,'log file rows');for(const c of result.closures)assert.ok(rows.some(r=>r.includes(w.shops.find(s=>s.id===c.shopId).shopname+'因為沒有上線')));
@@ -164,6 +169,19 @@ test('long several-shop Turns match native Perl through every per-shop EVENT cal
     for(const [key,text] of [['loto','抽獎卷的開獎'],['win','抽中了'],['theft','被偷了'],['guard','被制止了'],['robbery','被搶了'],['fund','補助金'],['fame','雜誌上介紹']])if(m.includes(text))seen.add(key);
   assert.equal(runs[0].slices.length,11);
   for(const key of ['loto','theft','robbery','fund','fame'])assert.ok(seen.has(key),key+' of '+[...seen]);
+});
+test('arena wins and purchases reach each shop at the settlement like native Perl',async()=>{
+  const at=start,rows=()=>[shop(0,[[10,1,20]],{rank:6000,rankingyesterday:1,drmoney:-700000}),shop(1,[[10,1,5]],{rank:3000}),shop(2,[],{rank:20,money:1000,lastlogin:at})];
+  const arena=[[100,-1000000],[101,2500000],[101,-500000],[102,-500000],[149,900000]];
+  const gone=rows().map(s=>s.id===101?{...s,lastlogin:start-604800,foundation:1}:s);
+  const [many,closed,alone,after]=await Promise.all([compare(world(rows()),26000,{arena}),compare(world(gone),26000,{arena}),
+    compare(world([rows()[0]]),26000,{arena:[[100,30000]]}),compare(world(rows()),26000)]);
+  assert.deepEqual(Object.fromEntries(many.result.shops.map(s=>[s.id,s.drmoney])),{100:-1700000,101:2000000,102:-500000});
+  assert.ok(many.result.shops.every(s=>!Object.hasOwn(s,'dragon')));assert.ok(many.result.shops.find(s=>s.id===102).money<0);
+  assert.deepEqual(closed.result.closures.map(c=>c.shopId),[101]);assert.equal(alone.result.shops[0].drmoney,-670000);assert.equal(after.result.shops.find(s=>s.id===100).drmoney,-700000);
+  // Without a settlement, or with two, the payments stay in the shared file.
+  for(const seconds of [301,200000])assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:seconds,...common,...arenaReview,arena}),/one settlement/);
+  assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:26000,...common}),/stable street/);
 });
 test('one shop gives the same street result as the reviewed single-shop projector',()=>{
   const w=world([lively()[1]]),{reviewedPrizes,...single}=common;

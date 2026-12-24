@@ -31,7 +31,7 @@ function parseClock(f){
  if(!m||!m.slice(1).map(Number).every(pos))fail('canonical dr-last required');
  return m.slice(1).map(Number);
 }
-export function materializeScopedDragonRaceProgressEffect({review,world,admission,commonScope,common,observedAtSeconds,prelockDrLast,draws}={}){
+export function materializeScopedDragonRaceProgressEffect({review,world,admission,commonScope,common,observedAtSeconds,prelockDrLast,draws,translate}={}){
  const r=reviews.get(review);
  if(!r||world?.schema!=='akimono.memory-world.v2'||!nonempty(world.worldId)||!nonempty(world.streetId)||
     !nat(world.revision)||!nat(world.nowSeconds)||!pos(observedAtSeconds)||observedAtSeconds<world.nowSeconds||
@@ -65,7 +65,7 @@ export function materializeScopedDragonRaceProgressEffect({review,world,admissio
  const raceLogByCode=[0,1].map(c=>common.files['dra-rlog'+c].status==='present'?bytes('dra-rlog'+c):null);
  const selected='dra-rd'+dispatch.raceCode;
  if(common.files[selected].status!=='present'||!(/^[123],(?:[0-9]|1[01]),[01]$/.test(bytes(selected).split('\n')[0])))return deny();
- const e=projectRaceProgress({review:r.progress,now:observedAtSeconds,drTime,raceByCode,raceLogByCode,draws,sourceGlobalIndex:0,imageURL:'./image',imageExt:'.png'});
+ const e=projectRaceProgress({review:r.progress,now:observedAtSeconds,drTime,raceByCode,raceLogByCode,draws,sourceGlobalIndex:0,imageURL:'./image',imageExt:'.png',...(translate?{translate}:{})});
  if(e.raceCode!==dispatch.raceCode||e.payments.length!==0||!e.commentaryAppend||
     e.raceLogByCode[e.raceCode]!==((raceLogByCode[e.raceCode]??'')+e.commentaryAppend))fail('source effect mismatch');
  // The reviewed translation context is the identity/source-text oracle;

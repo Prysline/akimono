@@ -86,7 +86,7 @@ function validTrace(t){
     sha(t.afterSha256)&&sha(t.effectsSha256);
 }
 export function isReviewedTimeHistoryEntry(entry){
-  if(!exact(entry,'kind,expectedRevision,minutes,trace')&&!exact(entry,'kind,expectedRevision,exactSeconds,trace'))return false;
+  if(!exact(entry,'kind,expectedRevision,minutes,trace')&&!exact(entry,'kind,expectedRevision,exactSeconds,trace')&&!exact(entry,'kind,expectedRevision,exactSeconds,arena,trace'))return false;
   const {trace,...command}=entry;
   return isReviewedWorldTimeCommand(command)&&validTrace(trace)&&(!trace.slices||trace.slices.reduce((n,s)=>n+s.spanSeconds,0)===(command.exactSeconds??command.minutes*60));
 }

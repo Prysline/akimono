@@ -16,6 +16,8 @@ import {projectOriginalPeriodTerritory} from './original-period-territory.mjs';
 import {projectR4PeriodShopExpiry} from './original-r4-period-shop-expiry.mjs';
 import {projectR4CloseShopEffects} from './original-r4-close-shop-effects.mjs';
 import {resolveR4StableCloseArchiveHashOrders} from './original-r4-close-archive-hash.mjs';
+import {R4_DRAGON_BALANCE_SOURCE,reviewR4DragonBalance} from './original-r4-dragon-balance.mjs';
+import {reviewDragonShopLedgerLog,projectDragonShopLedgerLog} from './b-dragon-shop-ledger-log.mjs';
 import {projectR4DignityDecay} from './original-r4-period-dignity-decay.mjs';
 import {projectOriginalSupportEventCallback} from './original-b57-support-event-callbacks.mjs';
 import {projectOriginalInstantEventCallback} from './original-instant-event-callbacks.mjs';
@@ -57,6 +59,17 @@ export function reviewR4StreetPrizes({itemDsl,limits}){
   const r=Object.freeze({tables:Object.freeze([0,1,2,3].map(i=>Object.freeze(rows.slice(i*9,i*9+9))))});
   reviews.add(r);return r;
 }
+
+/** drapay-<street> of the arena, read once by the settlement (period.cgi
+ * DragonBalance and its per-shop ledger). The rows arrive with the command. */
+const arenaReviews=new WeakMap();
+export function reviewR4StreetArena({periodSource,funcSource}){
+  const token=Object.freeze({committable:false});
+  arenaReviews.set(token,{file:reviewR4DragonBalance({periodSource}),ledger:reviewDragonShopLedgerLog({periodSource,funcSource})});
+  return token;
+}
+export const isArenaPayments=rows=>Array.isArray(rows)&&rows.length>=1&&rows.length<=2000&&
+  rows.every(r=>Array.isArray(r)&&r.length===2&&Number.isSafeInteger(r[0])&&r[0]>=1&&Number.isSafeInteger(r[1])&&Math.abs(r[1])<=1e12);
 
 // SortDT: drop closed shops, refresh points, ranked shops first, stable.
 export function sortStreet(shops,sort){
@@ -100,7 +113,7 @@ function withDraws(max,draw,run){
   }
 }
 
-function settle({shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
+function settle({arena,arenaReview,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
   const logs=[],closures=[],top=shops[0],points=shops.map(s=>s.point);
   const count=(top.rankingcount??0)+1;
   logs.push([1,0,'「今期の優勝店は'+top.shopname+'さんでした。'+(count===1?'初優勝':count+'度目の優勝')+'おめでとうございます」']);
@@ -117,6 +130,12 @@ function settle({shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,
   };
   award(0,0,'本次優勝');award(1,1,'可惜第二名的');award(2,2,'勉強得名的');
   for(let i=9;i<shops.length-1;i+=10)award(i,3,'作為特別獎'+(i+1)+'名的');
+  // DragonBalance runs before the prizes; it touches only this one field.
+  if(arena){
+    const due=new Map(shops.map(s=>[s.id,0]));
+    for(const [id,amount] of arena)if(due.has(id))due.set(id,due.get(id)+amount);
+    shops=shops.map(s=>({...s,dragon:due.get(s.id)}));
+  }
   let taxIn=0,sessions=[...sessionFileNames];
   const receipts=[];
   shops=shops.map((shop,i)=>{
@@ -130,9 +149,16 @@ function settle({shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,
       sessions=[...effect.remainingSessions];closures.push({shopId:shop.id,effect});shop=effect.shop;
       logs.push([1,0,shop.shopname+'因為沒有上線所以店鋪被關閉了。']);
     }
-    const ledger=projectOriginalPeriodShopLedger({shop,reviewed:reviewedPeriod.ledger,reviewedDignity:reviewedPeriod.dignity,
+    let arenaLedger=null;
+    if(arenaReview){
+      const money=projectDragonShopLedgerLog({review:arenaReview.ledger,currentShop:{...shop,dragon:shop.dragon??0,drmoney:shop.drmoney??0},format:{prefix:'\\',suffix:'',label:'賽龍收支'}});
+      logs.push(...money.logs);shop=money.shop;
+      arenaLedger={source:R4_DRAGON_BALANCE_SOURCE,committable:false,shops:[shop]};
+    }
+    const ledger=projectOriginalPeriodShopLedger({shop,reviewedDragonSettlement:arenaLedger,reviewed:reviewedPeriod.ledger,reviewedDignity:reviewedPeriod.dignity,
       reviewedActualClose:effect,limits:reviewedPeriod.compiledLimits});
-    let next={...ledger.shop,rankingyesterday:i+1};
+    const {dragon:paid,...settled}=ledger.shop;
+    let next={...settled,rankingyesterday:i+1};
     taxIn+=next.taxyesterday;
     if(next.dignity)next={...next,dignity:projectR4DignityDecay({reviewed:reviewedPeriod.dignity,dignity:next.dignity,
       randomDrawMillionths:draw(1000000)}).dignityAfter};
@@ -206,10 +232,10 @@ function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,
 }
 
 export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,
-  reviewedPrizes,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
+  reviewedPrizes,reviewedArena=null,arena=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||
      !Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50||
-     world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''||(s.dragon??0)!==0||(s.drmoney??0)!==0||
+     world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''||(s.dragon??0)!==0||(s.drmoney??0)!==0&&!arenaReviews.has(reviewedArena)||
        ![undefined,0].includes(s.taxmode))||new Set(world.shops.map(s=>s.id)).size!==world.shops.length||
      !isStableSortedPreEventReview(reviewedR4)||!isStableMultiEventReview(reviewedEvents)||!isStableSoloPeriodReview(reviewedPeriod)||
      reviewedEvents.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||!isStableSoloSortReview(reviewedR4.sort)||!reviews.has(reviewedPrizes)||
@@ -223,6 +249,9 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
   const duration=sourceTimeDuration({exactSeconds}),commandNow=world.nowSeconds+duration.seconds;
   const plan=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:commandNow});
   if(plan.effectiveSlices.length<1||plan.effectiveSlices.length>MAX_SOURCE_TURN_SLICES)fail('bounded source slices');
+  // The original would add an unpaid balance again at a second settlement of
+  // the same command, so a command with payments holds exactly one.
+  if(arena!==null&&(!arenaReviews.has(reviewedArena)||!isArenaPayments(arena)||plan.effectiveSlices.filter(s=>s.dateupdate===1).length!==1))fail('arena payments need one settlement');
   const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,exactSeconds,expectedInterpreter});
   const candidateSettled=world.period.state===CANDIDATE;
   // ITEM metadata is global: DataRead applies the EVENT files once per command.
@@ -239,7 +268,7 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
     shops=pre.shops;demandBase=pre.demandBase;
     let settlement=null;
     if(part.dateupdate===1&&shops.length){
-      settlement=settle({shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
+      settlement=settle({arena,arenaReview:arenaReviews.get(reviewedArena)??null,shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
         sessionFileNames:sessionFileNames.filter(n=>!closures.some(c=>c.effect.deletedSessions.includes(n))),
         // Absent owners are always found at the command's first settlement.
         archiveOrders:shop=>{

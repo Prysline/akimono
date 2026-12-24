@@ -24,7 +24,7 @@ function decimal(v,crossPeriod=false){
   if(!pattern.test(s)||!Number.isSafeInteger(Math.trunc(Number(s)))||Number(s)<0)fail('invalid costtoday decimal');
   return s;
 }
-const fieldMin=(k,signedCash)=>k==='profitstock'||(k==='money'&&signedCash)?-Number.MAX_SAFE_INTEGER:0;
+const fieldMin=(k,signedCash)=>k==='profitstock'||((k==='money'||k==='drmoney')&&signedCash)?-Number.MAX_SAFE_INTEGER:0;
 function field(v,k,crossPeriod=false,signedCash=false){
   if(textFields.has(k)||crossPeriod&&k==='job')return safeText(v,k);
   if(k==='rankingyesterday'&&v==='')return '';

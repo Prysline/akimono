@@ -37,7 +37,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],scenery:['info','風景'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],dwarf:['social','宅急便'],mail:['social','郵局'],board:['social','留言板'],homes:['facility','住宅區'],church:['facility','教會'],wis:['social','密語']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],scenery:['info','風景'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],arena:['facility','競技場'],dwarf:['social','宅急便'],mail:['social','郵局'],board:['social','留言板'],homes:['facility','住宅區'],church:['facility','教會'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -327,7 +327,7 @@ function paint(){
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-guest-scenery','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-arena','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-guest-scenery','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -396,7 +396,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,talkRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
+let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,talkRequest=0,arenaRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
@@ -948,6 +948,58 @@ async function showDwarf(){
 }
 // letter.cgi: one box for all streets. Opening the inbox marks it as read, but
 // the page still shows what was new, as the original did.
+// slime.cgi: races and dragons of all streets. Every page is drawn from the
+// same few parts; the server has already chosen the words.
+const arenaTabs=[['news','商物運動'],['race','賽龍'],['race','重賞賽',1],['ranch','牧場'],['stable','龍房'],['jockey','騎師']],
+ arenaLists=[['schedule','時程表'],['dragons','賽龍列表'],['parents','隱居龍列表'],['ranches','牧場列表'],['stables','小屋一覽'],['jockeys','騎師列表']],
+ arenaPaged=['news','dragons','parents','ranches','stables','jockeys'],arenaFields={name:'名稱',fm:'性別',dist:'距離',emp:'訓練方針',lar:'設施',ent:'龍房',rcode:'比賽',jock:'騎師',str:'跑法',pr:'對象',check:'確認'};
+const arenaRefusals={ARENA_FUNDS:'資金不足。',ARENA_NAME:'這個名稱不能使用。名稱須為 6～20 個字，而且不能包含符號或禁用字詞。',ARENA_CAPACITY:'已達上限，無法再增加。',ARENA_OWNED:'已經擁有了。',ARENA_RANCH:'必須先擁有牧場。',ARENA_EARLY:'現在還不能再擴建。',ARENA_LEVEL:'這項設施已經不能再擴建。',
+ ARENA_CLOSED:'報名已經截止。',ARENA_RACING:'這頭龍正在參賽。',ARENA_PRIZE:'這場比賽只限沒有獲勝過的龍參加。',ARENA_JOCKEY:'這位騎師現在無法出賽。',ARENA_RETIRE:'還不能引退，或確認文字不正確。',ARENA_BREED:'現在無法繁殖。',ARENA_GONE:'資料已經變更，請重新開啟競技場。'};
+async function showArena(view='news',number=0){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-arena-panel'),request=++arenaRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取競技場…'));
+ const v=await api.arena(view,number);
+ if(request!==arenaRequest||mode!=='owner')return;
+ panel.replaceChildren();
+ const go=(text,to,n=0)=>{const b=actionButton(text,()=>void showArena(to,n));b.className='text-link';return b;},image=key=>{const i=element('img');i.src='/assets/image/'+key+'.png';i.alt='';return i;};
+ for(const row of [arenaTabs,arenaLists]){const line=element('div');line.className='inline-form';for(const [to,text,n=0] of row){const b=go('['+text+']',to,n);if(to===view&&(arenaPaged.includes(to)||n===number)){const now=element('strong');now.append(b);line.append(now,' ');}else line.append(b,' ');}panel.append(line);}
+ if(v.kind==='gone'){panel.append(element('p','這頭龍已經不在了。'));return;}
+ if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','競技場狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ const title=element('h4','● '+v.title);if(v.weather)title.append(' ',image(v.weather));panel.append(title);
+ for(const text of v.messages)panel.append(element('p',text));
+ if(view==='race')panel.append(go('參賽龍詳細','entries',number));
+ for(const t of v.tables){
+  if(t.title)panel.append(element('h4','● '+t.title));
+  const box=element('div');box.className='arena-table';
+  if(t.rows.length)tableRows(box,t.columns,t.rows.map(r=>r.cells.map((c,i)=>{
+   const at=t.columns[0]==='龍卷編號'?1:0;if(i!==at||!r.image&&!r.link)return c;
+   const cell=element('span');if(r.image)cell.append(image(r.image),' ');cell.append(r.link?go(c,r.link.view,r.link.number):c);return cell;
+  })));else box.append(element('p','目前沒有資料。'));
+  panel.append(box);
+ }
+ if(v.bars.length)tableRows(panel,[],v.bars.map(b=>{const bar=element('span');bar.className='arena-bar';b.parts.forEach((n,i)=>{const part=element('i');part.style.width=n+'%';if(i)part.className='grown';bar.append(part);});return [b.label,bar,b.text];}));
+ for(const text of v.notices)panel.append(element('p',text));
+ for(const f of v.forms){
+  const form=element('form'),inputs=[],b=element('button',f.submit);form.append(element('h4','● '+f.title));
+  for(const x of f.fields){
+   const input=element(x.options?'select':'input');if(x.options)x.options.forEach((o,i)=>{const c=element('option',o.label);c.value=String(i);input.append(c);});else{input.type='text';input.size=20;input.maxLength=20;}
+   const l=element('label',(arenaFields[x.name]??x.name)+' ');l.append(input);form.append(l,' ');if(x.name==='check'&&f.hint)form.append(f.hint,' ');inputs.push([x,input]);
+  }
+  b.type='submit';form.append(f.fields.some(x=>x.options&&!x.options.length)?'目前沒有可選的對象。':b);for(const text of f.advice)form.append(element('p','・'+text));
+  form.addEventListener('submit',event=>{
+   event.preventDefault();if(pending)return;
+   const command={kind:f.kind,...f.fixed};for(const [x,input] of inputs)command[x.name]=x.options?x.options[Number(input.value)].value:input.value.trim();
+   let done=false;void exclusive(async()=>{const r=await api.submitArena(command);done=r.kind==='ok'&&r.details.shopId===ownerId;
+    notice(done?(['ent','torace','retire','preg'].includes(f.kind)?'手續完成。':'手續完成。費用會在下次決算時扣除。'):r.kind==='denied'&&arenaRefusals[r.code]?arenaRefusals[r.code]:r.kind==='denied'?rejection(r.code):'競技場結果未能確認，勿重送。請先重新開啟競技場查看。');
+   }).then(()=>{if(done)void showArena(...(['retire','preg'].includes(f.kind)?['ranch']:[view,number]));});
+  });
+  panel.append(form);
+ }
+ if(view==='news'){if(!v.news.length)panel.append(element('p','沒有資訊。'));for(const n of v.news){const p=element('p');p.append(element('small',n.time),' ',n.category?element('strong','['+n.category+'] '+n.text):n.text);panel.append(p);}}
+ if(v.commentary.length){const box=element('div');box.className='arena-commentary';box.append(element('strong','實況播報員'));for(const line of v.commentary){const p=element('p');for(const part of line)p.append(part.image?image(part.image):part.text);box.append(p);}panel.append(box);}
+ if(arenaPaged.includes(view)&&v.lastPage>0){const pages=element('div');pages.className='inline-form';for(let n=0;n<=v.lastPage;n++)pages.append(n===v.page?element('strong','['+(n+1)+']'):go('['+(n+1)+']',view,n),' ');panel.append(pages);}
+}
 // treebbs.cgi: every street reads and writes the same board.
 const boardKinds=['(選擇)','聯絡','問題','回答','情報','委託','意見','感想','交易','解決','其他'];
 async function showBoard(where={}){
@@ -1701,8 +1753,8 @@ function hideOwner(){
  for(const id of ['account-status-shop','account-status-money','account-status-time','account-status-rank','account-status-point'])if($(id))$(id).textContent='';
  for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
- streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;sceneryRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-guest-scenery-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;arenaRequest++;sceneryRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-arena-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-guest-scenery-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;accountUseSelection=null;accountMarketSelection=null;accountMarketReceipt=null;accountMarketDetails=new WeakMap();
@@ -1898,7 +1950,7 @@ for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addE
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
-const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
+const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-arena-open')?.addEventListener('click',()=>void showArena());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){

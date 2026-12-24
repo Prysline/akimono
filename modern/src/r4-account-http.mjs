@@ -36,7 +36,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/arena/command','submitArena'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -49,6 +49,7 @@ const receiptFields=new Map([
  ['submitOwnerHouse',['shopId','house','count']],
  ['submitMail',['shopId','mail','count']],
  ['submitBoard',['shopId','number']],
+ ['submitArena',['shopId','done']],
  ['submitOwnerDwarf',['shopId','parcel','count','tax']],
  ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
@@ -206,6 +207,12 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        if(typeof publisher.readBoard!=='function')return deny(res,404,'NOT_FOUND');
        const [,page,thread,root,number]=post,rootNo=Number(thread??root);
        const result=publisher.readBoard({request,selection:thread?{view:'thread',page:0,rootNo}:root?{view:'detail',page:0,rootNo,number:Number(number)}:{view:'list',page:Number(page??0)}});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
+     const arena=/^\/arena\/([a-z]{1,12})\/(0|[1-9]\d{0,8})$/.exec(path);
+     if(arena){
+       if(typeof publisher.readArena!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readArena({request,view:arena[1],number:Number(arena[2])});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path==='/dwarf'||path==='/house'||path==='/mail'){

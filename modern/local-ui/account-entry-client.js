@@ -320,6 +320,7 @@ const success=(path,v,payload)=>{
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
  if(path==='board/command')return boardReceipt(v);
+ if(path==='arena/command')return arenaReceipt(v,payload);
  if(path==='mail/command')return mailReceipt(v,payload);
  if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
@@ -597,6 +598,21 @@ function boardReceipt(v){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='BOARD_DONE'&&integer(v.revision)&&exact(d,'number,shopId')&&integer(d.shopId)&&d.shopId>=100&&integer(d.number)&&d.number>0?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+// slime.cgi: every arena page is titles, tables, forms and plain text pieces.
+const arenaImage=v=>v===null||/^dragon(?:w[12]|[1-4][1-5])$/.test(v);
+function arenaView(v,view,number){
+ const keys='bars,code,commentary,forms,lastPage,messages,news,notices,number,ok,page,revision,shopId,tables,title,view,weather',all=(rows,check)=>Array.isArray(rows)&&rows.every(r=>r!==null&&typeof r==='object'&&check(r)),words=rows=>Array.isArray(rows)&&rows.every(label);
+ if(!exact(v,keys)||v.ok!==true||v.code!=='OWNER_ARENA'||v.view!==view||v.number!==number||![v.revision,v.shopId,v.page,v.lastPage].every(integer)||v.shopId<100||!label(v.title)||!words(v.messages)||!words(v.notices)||!arenaImage(v.weather)||
+  !all(v.tables,t=>label(t.title)&&words(t.columns)&&all(t.rows,r=>words(r.cells)&&arenaImage(r.image)&&(r.link===null||['dragon','parent'].includes(r.link?.view)&&integer(r.link.number))))||
+  !all(v.forms,f=>label(f.title)&&label(f.kind)&&label(f.submit)&&(f.hint===null||label(f.hint))&&f.fixed!==null&&typeof f.fixed==='object'&&words(f.advice)&&all(f.fields,x=>label(x.name)&&(x.options===null||all(x.options,o=>integer(o.value)&&label(o.label)))))||
+  !all(v.bars,b=>label(b.label)&&label(b.text)&&Array.isArray(b.parts)&&b.parts.every(integer))||!all(v.news,n=>label(n.time)&&label(n.text)&&(n.category===null||label(n.category)))||
+  !Array.isArray(v.commentary)||!v.commentary.every(line=>all(line,p=>label(p.text)||typeof p.image==='string'&&arenaImage(p.image))))return null;
+ return {kind:'ok',...structuredClone(v)};
+}
+function arenaReceipt(v,payload){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='ARENA_DONE'&&integer(v.revision)&&exact(d,'done,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.done===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 // letter.cgi: the box shared by all streets, and who can be written to.
 function mailView(v){
  if(!exact(v,'capacity,code,inbox,ok,remaining,revision,sent,shopId,streets,unread')||v.ok!==true||v.code!=='OWNER_MAIL'||![v.revision,v.capacity,v.remaining,v.unread].every(integer)||!integer(v.shopId)||v.shopId<100||
@@ -708,6 +724,13 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      return v?.code==='STREET_BOARD_ARTICLE_UNAVAILABLE'?{kind:'gone'}:uncertain();
     }catch{return uncertain();}
    },
+   arena:async(view,number=0)=>{
+    try{const response=await fetcher('/api/account/arena/'+view+'/'+number,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();if(response.status===200)return arenaView(v,view,number)??uncertain();
+     return v?.code==='ARENA_GONE'?{kind:'gone'}:uncertain();
+    }catch{return uncertain();}
+   },
+   submitArena:command=>request('arena/command',{command:structuredClone(command)}),
    submitBoard:command=>request('board/command',{command:structuredClone(command)}),
    mail:async()=>{
     try{const response=await fetcher('/api/account/mail',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});

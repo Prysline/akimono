@@ -13,6 +13,9 @@ test('shared files survive reopening and refuse a second owner or foreign change
  let store=open({directory,mode:'create'});assert.deepEqual(store.read('box'),{status:'absent'});
  assert.throws(()=>open({directory,mode:'open'}),code('COMMON_STORE_LOCKED'));
  store.write('box',{bytes:'一,行\n',mtime:5});store.write('board',{bytes:'',mtime:6});
+ store.replace({pay:{bytes:'100\t-5\n',mtime:7},board:{bytes:'新\n',mtime:7}});store.replace({pay:null,taken:{bytes:'x',mtime:8}});
+ assert.deepEqual([store.read('pay'),store.read('board').bytes,store.read('taken').bytes],[{status:'absent'},'新\n','x']);
+ assert.throws(()=>store.replace({box:null,'../x':null}),code('INVALID_COMMON_FILE'));assert.throws(()=>store.replace({}),code('INVALID_COMMON_FILE'));store.write('board',{bytes:'',mtime:6});
  for(const name of ['','Box','../box','__proto__'])assert.throws(()=>store.read(name),code('INVALID_COMMON_FILE'));
  for(const bad of [{bytes:1,mtime:1},{bytes:'x',mtime:-1},{bytes:'x'},{bytes:'x'.repeat(1024*1024+1),mtime:1}])assert.throws(()=>store.write('box',bad),code('INVALID_COMMON_FILE'));
  assert.deepEqual(store.read('box'),{status:'present',bytes:'一,行\n',mtime:5});store.close();store.close();assert.throws(()=>store.read('box'),code('COMMON_STORE_CLOSED'));
