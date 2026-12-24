@@ -319,6 +319,7 @@ const success=(path,v,payload)=>{
  if(path==='profile')return profileReceipt(v,payload);
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
+ if(path==='board/command')return boardReceipt(v);
  if(path==='mail/command')return mailReceipt(v,payload);
  if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
@@ -581,6 +582,21 @@ function houseView(v){
  const {ok,code,...rest}=v;
  return {kind:'ok',...structuredClone(rest),couples:v.couples.map(c=>({...structuredClone(c),status:houseStates[c.status],age:c.age.replace('時間',' 小時').replace('日',' 天'),fund:c.fund.replace('万',' 萬 ').replace('億',' 億 ').replace('円以下','G 以下')}))};
 }
+// treebbs.cgi: a page of topics, one topic or one article with its reply form.
+function boardView(v,s){
+ const kind=s.number?'detail':s.rootNo?'thread':'list',rest={list:'nextPage,pages,pageSizeTopics,previousPage,rows,topicCount',thread:'rootNo,rows,summary',detail:'article,related,replyDraft,rootNo'}[kind].split(',');
+ if(v===null||typeof v!=='object'||v.ok!==true||v.view!==kind||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||!rest.every(k=>Object.hasOwn(v,k)))return null;
+ const head=r=>r!==null&&typeof r==='object'&&[r.number,r.rootNo,r.depth,r.category].every(integer)&&r.category<11&&[r.subjectText,r.shopName,r.town].every(label);
+ const article=r=>head(r)&&label(r.timeLabel)&&Array.isArray(r.messageParts)&&r.messageParts.every(p=>label(p.text)&&(p.kind==='text'||p.kind==='source-link'&&(p.href===null||/^https?:\/\//.test(p.href))));
+ const all=(rows,check)=>Array.isArray(rows)&&rows.every(check);
+ if(kind==='list'?!(all(v.rows,r=>head(r)&&label(r.timeLabel)&&typeof r.isNew==='boolean')&&integer(v.topicCount)&&[v.previousPage,v.nextPage].every(n=>n===null||integer(n))):
+    kind==='thread'?!(all(v.rows,article)&&all(v.summary,head)):!(article(v.article)&&all(v.related,head)&&label(v.replyDraft?.subjectText)&&v.replyDraft.parentNo===s.number&&v.replyDraft.rootNo===s.rootNo))return null;
+ return {kind:'ok',...structuredClone(Object.fromEntries(['shopId',...rest].map(k=>[k,v[k]])))};
+}
+function boardReceipt(v){
+ const d=v.details;
+ return exact(v,'code,details,ok,revision')&&v.code==='BOARD_DONE'&&integer(v.revision)&&exact(d,'number,shopId')&&integer(d.shopId)&&d.shopId>=100&&integer(d.number)&&d.number>0?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 // letter.cgi: the box shared by all streets, and who can be written to.
 function mailView(v){
  if(!exact(v,'capacity,code,inbox,ok,remaining,revision,sent,shopId,streets,unread')||v.ok!==true||v.code!=='OWNER_MAIL'||![v.revision,v.capacity,v.remaining,v.unread].every(integer)||!integer(v.shopId)||v.shopId<100||
@@ -686,6 +702,13 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?sceneryView(v,guest)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   board:async({page=0,rootNo=0,number=0}={})=>{
+    try{const response=await fetcher('/api/account/board'+(number?'/article/'+rootNo+'/'+number:rootNo?'/thread/'+rootNo:'/page/'+page),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();if(response.status===200)return boardView(v,{rootNo,number})??uncertain();
+     return v?.code==='STREET_BOARD_ARTICLE_UNAVAILABLE'?{kind:'gone'}:uncertain();
+    }catch{return uncertain();}
+   },
+   submitBoard:command=>request('board/command',{command:structuredClone(command)}),
    mail:async()=>{
     try{const response=await fetcher('/api/account/mail',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?mailView(v)??uncertain():uncertain();

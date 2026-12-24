@@ -1,6 +1,7 @@
 /** Local loopback account HTTP boundary. The publisher remains the ONLY
  * durable authority. No generic commands, raw worlds, reset, UI or proxy trust.
  * Startup owns the account store and wires session readers to request DTOs. */
+import {BOARD_BODY_LIMIT} from './original-r4-owner-board.mjs';
 import {attachCommittedUseResult} from './r4-account-use-result.mjs';
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
 import {AccountPublicationUncertainError,AccountRecoveryRequiredError} from './local-world-save-store.mjs';
@@ -18,11 +19,11 @@ function token(req){
  const value=values[0].slice(cookiePrefix.length);
  return tokenPattern.test(value)?value:null;
 }
-async function body(req){
+async function body(req,limit=4096){
  if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type']??''))throw new RangeError('JSON required');
  const chunks=[];let length=0;
  for await(const chunk of req){
-   length+=chunk.length;if(length>4096)throw new RangeError('body limit');
+   length+=chunk.length;if(length>limit)throw new RangeError('body limit');
    chunks.push(chunk);
  }
  const result=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
@@ -35,7 +36,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -47,6 +48,7 @@ const receiptFields=new Map([
  ['submitOwnerRequest',['shopId','request','no','tax']],
  ['submitOwnerHouse',['shopId','house','count']],
  ['submitMail',['shopId','mail','count']],
+ ['submitBoard',['shopId','number']],
  ['submitOwnerDwarf',['shopId','parcel','count','tax']],
  ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
@@ -199,6 +201,13 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readScenery({request,guest});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
+     const post=/^\/board(?:\/page\/(\d{1,4})|\/thread\/([1-9]\d{0,8})|\/article\/([1-9]\d{0,8})\/([1-9]\d{0,8}))?$/.exec(path);
+     if(post){
+       if(typeof publisher.readBoard!=='function')return deny(res,404,'NOT_FOUND');
+       const [,page,thread,root,number]=post,rootNo=Number(thread??root);
+       const result=publisher.readBoard({request,selection:thread?{view:'thread',page:0,rootNo}:root?{view:'detail',page:0,rootNo,number:Number(number)}:{view:'list',page:Number(page??0)}});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(path==='/dwarf'||path==='/house'||path==='/mail'){
        const name={'/dwarf':'readOwnerDwarf','/house':'readOwnerHouse','/mail':'readMail'}[path];
        if(typeof publisher[name]!=='function')return deny(res,404,'NOT_FOUND');
@@ -231,7 +240,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    // Platform shops are opened only through the managed registration port,
    // otherwise a shop would exist without a master account binding.
    if(platformEntry&&path==='/register')return deny(res,404,'NOT_FOUND');
-   let payload;try{payload=await body(req);}catch{return deny(res,400,'BAD_REQUEST');}
+   let payload;try{payload=await body(req,path==='/board/command'?BOARD_BODY_LIMIT:undefined);}catch{return deny(res,400,'BAD_REQUEST');}
    if(path==='/login'){
      if(!exact(payload,'ownerName,password'))return deny(res,400,'BAD_REQUEST');
      if(typeof publisher.refreshMainSourceTime==='function'){

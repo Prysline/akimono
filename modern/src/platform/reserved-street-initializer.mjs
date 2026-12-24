@@ -138,7 +138,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    try{return [{code:streetCode(row.operatingStreetId),label:row.operatingStreetId,shops:live.opened.readShopNames()}]}
    catch(error){if(row.operatingStreetId===id)throw error;return []}
   });
-  return Object.freeze({streetCode:streetCode(id),streets,read:name=>commonStore.read(name),write:(name,file)=>commonStore.write(name,file)});
+  return Object.freeze({streetCode:streetCode(id),label:id,streets,read:name=>commonStore.read(name),write:(name,file)=>commonStore.write(name,file)});
  }
  // This remains a trusted server-private capability. The exact D103.1
  // initialization build does not have the separately reviewed launch export.

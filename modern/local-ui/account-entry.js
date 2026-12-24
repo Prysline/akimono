@@ -37,7 +37,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],scenery:['info','風景'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],dwarf:['social','宅急便'],mail:['social','郵局'],homes:['facility','住宅區'],church:['facility','教會'],wis:['social','密語']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','宮殿'],scenery:['info','風景'],news:['info','新聞'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],dwarf:['social','宅急便'],mail:['social','郵局'],board:['social','留言板'],homes:['facility','住宅區'],church:['facility','教會'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -327,7 +327,7 @@ function paint(){
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-guest-scenery','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-guest-scenery','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -396,7 +396,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
+let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,talkRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
@@ -948,6 +948,56 @@ async function showDwarf(){
 }
 // letter.cgi: one box for all streets. Opening the inbox marks it as read, but
 // the page still shows what was new, as the original did.
+// treebbs.cgi: every street reads and writes the same board.
+const boardKinds=['(選擇)','聯絡','問題','回答','情報','委託','意見','感想','交易','解決','其他'];
+async function showBoard(where={}){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-board-panel'),request=++talkRequest,page=where.page??0;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取留言板…'));
+ const v=where.write?{kind:'ok',shopId:ownerId}:await api.board(where);
+ if(request!==talkRequest||mode!=='owner')return;
+ panel.replaceChildren();
+ if(v.kind==='gone'){panel.append(element('p','這篇文章已經不在了。'),actionButton('文章列表',()=>void showBoard({page})));return;}
+ if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','留言板狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ const tabs=element('div');tabs.className='inline-form';
+ tabs.append(actionButton('[文章列表]',()=>void showBoard({page})),' ',actionButton('[發新文章]',()=>void showBoard({page,write:true})));panel.append(tabs);
+ const link=(text,to)=>{const b=actionButton(text,()=>void showBoard({page,...to}));b.className='text-link';return b;};
+ const title=r=>link(r.subjectText||'（無標題）',{rootNo:r.rootNo,number:r.number});
+ const form=(kind,subject,fixed)=>{
+  const f=element('form'),field=(text,input)=>{const row=element('p'),l=element('label',text+' ');l.append(input);row.append(l);f.append(row);return input;};
+  const sub=element('input'),msg=element('textarea'),category=element('select'),b=element('button','發表文章');
+  sub.type='text';sub.size=38;sub.maxLength=200;sub.value=subject;msg.rows=10;msg.cols=62;msg.maxLength=2500;boardKinds.forEach((text,i)=>{const o=element('option',text);o.value=String(i);category.append(o);});
+  field('標題',sub);field('內容（最多 2500 字）',msg);field('文章種類',category);b.type='submit';f.append(b);
+  f.addEventListener('submit',event=>{
+   event.preventDefault();if(!sub.value.trim()){notice('請輸入標題。');return;}if(!msg.value.trim()){notice('沒有輸入訊息內容。');return;}if(pending)return;
+   let done=false;void exclusive(async()=>{const r=await api.submitBoard({kind,...fixed,subject:sub.value,message:msg.value,category:Number(category.value)});done=r.kind==='ok'&&r.details.shopId===ownerId;
+    notice(done?'文章發表完成。':r.kind==='denied'&&profileRefusals[r.code]?profileRefusals[r.code]:r.kind==='denied'?rejection(r.code):'留言板結果未能確認，勿重送。請先重新開啟留言板查看。');
+   }).then(()=>{if(done)void showBoard();});
+  });
+  panel.append(f);
+ };
+ if(where.write){panel.append(element('p','◇文章標題應有助於理解文章內容。'),element('p','◇發問之前請先在圖書館查閱資料。'));form('new','',{});return;}
+ const article=r=>{
+  const box=element('article'),text=element('p');text.className='board-message';
+  for(const part of r.messageParts){if(part.href){const a=element('a',part.text);a.href=part.href;a.target='_blank';a.rel='noopener noreferrer';text.append(a);}else text.append(part.text);}
+  box.append(element('h4','■ '+r.subjectText),element('p','發言者：'+r.shopName+'（'+r.town+'）　發言日：'+r.timeLabel+(r.category?'　'+boardKinds[r.category]:'')),text,element('hr'));return box;
+ };
+ const tree=(heading,rows,selected)=>{
+  panel.append(element('h4','▼'+heading));
+  for(const r of rows){const line=element('p');line.style.paddingLeft=Math.min(r.depth,8)*1.5+'em';line.append(title(r),' - '+r.shopName+' ',element(r.number===selected?'strong':'span','No.'+r.number));panel.append(line);}
+ };
+ if(where.number){
+  panel.append(article(v.article));if(v.related.length){tree('相關發言',v.related,v.article.number);panel.append(actionButton('顯示全部回覆',()=>void showBoard({page,rootNo:v.rootNo})));}
+  panel.append(element('h4','● 回覆表單'));form('reply',v.replyDraft.subjectText,{parentNo:v.replyDraft.parentNo,rootNo:v.replyDraft.rootNo});return;
+ }
+ if(where.rootNo){tree('全部回覆',v.summary);panel.append(element('hr'),...v.rows.map(article));return;}
+ if(!v.rows.length){panel.append(element('p','目前還沒有文章。'));return;}
+ tableRows(panel,['No.','標題','店名','街道','日期','種類'],v.rows.map(r=>{
+  const cell=element('span');cell.append(r.depth===0?link('◆',{rootNo:r.rootNo}):r.depth===1?'├◇':'│　└◇',title(r));if(r.isNew){const mark=element('strong',' <-');mark.title='24 小時內的新文章';cell.append(mark);}
+  return [String(r.number),cell,r.shopName,r.town,r.timeLabel,r.category&&r.category<10?boardKinds[r.category]:''];
+ }));
+ if(v.topicCount>10){const pages=element('div');pages.className='inline-form';for(let n=0;n*10<v.topicCount;n++)pages.append(n*10===page?element('strong','['+(n+1)+']'):link('['+(n+1)+']',{page:n*10}),' ');panel.append(pages);}
+}
 async function showUnreadLetters(){
  const line=$('account-shop-letters');if(!line||typeof api.mail!=='function')return;
  const v=await api.mail();line.hidden=true;
@@ -1651,8 +1701,8 @@ function hideOwner(){
  for(const id of ['account-status-shop','account-status-money','account-status-time','account-status-rank','account-status-point'])if($(id))$(id).textContent='';
  for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
- streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;sceneryRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-guest-scenery-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;sceneryRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-guest-scenery-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;accountUseSelection=null;accountMarketSelection=null;accountMarketReceipt=null;accountMarketDetails=new WeakMap();
@@ -1687,7 +1737,7 @@ function rejection(code){
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
 const profileRefusals={PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
- REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
+ REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',BOARD_MESSAGE:'沒有輸入訊息內容。',BOARD_SUBJECT:'請輸入標題。',BOARD_GONE:'要回覆的文章已經不在了，請重新開啟留言板。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
  DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
@@ -1848,7 +1898,7 @@ for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addE
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
-const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
+const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){

@@ -970,3 +970,4 @@ body[data-account-native="1"] .account-shelf-item-link{white-space:nowrap;text-a
  body[data-account-native="1"] #account-balance-art,.account-native-balance{width:min(100%,540px)}
  .account-native-balance .account-owner-source-metric{flex-wrap:nowrap;min-width:max-content;white-space:nowrap}
 }
+.board-message{white-space:pre-wrap;overflow-wrap:anywhere}

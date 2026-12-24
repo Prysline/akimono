@@ -51,6 +51,9 @@ const sourcePaths={
  originalHometownMapSource:'custom/inc-hometown.cgi',originalBrideTimeSource:'modern/tests/original-perl/pinned-time.cgi',
  originalScenerySource:'modern/tests/original-perl/pinned-town-scenery.cgi',originalSceneryMapSource:'custom/inc-town.cgi',
  originalDwarfSource:'modern/tests/original-perl/pinned-dwarf.cgi',originalDwarfEditSource:'modern/tests/original-perl/pinned-inc-dwarf-edit.cgi',originalDwarfFormSource:'modern/tests/original-perl/pinned-inc-dwarf-form.cgi',originalDwarfViewSource:'modern/tests/original-perl/pinned-inc-dwarf.cgi',
+ originalGuildBoardSource:'modern/tests/original-perl/pinned-gd-bbs.cgi',originalGuildBoardEditSource:'modern/tests/original-perl/pinned-inc-gd-bbs.cgi',originalGuildMenuSource:'modern/tests/original-perl/pinned-inc-gd.cgi',
+ originalMessageBoardSource:'modern/tests/original-perl/pinned-treebbs.cgi',originalMessageBoardConfigSource:'modern/tests/original-perl/pinned-inc-treebbs.cgi',originalMessageBoardEditSource:'modern/tests/original-perl/pinned-inc-treebbs-edit.cgi',originalMessageBoardViewSource:'modern/tests/original-perl/pinned-inc-treebbs-view.cgi',
+ originalMessageBoardListSource:'modern/tests/original-perl/pinned-inc-treebbs-list.cgi',originalMessageBoardThreadSource:'modern/tests/original-perl/pinned-inc-treebbs-all.cgi',originalMessageBoardDecoderSource:'modern/tests/original-perl/pinned-inc-dec.cgi',
  originalLetterSource:'modern/tests/original-perl/pinned-letter.cgi',originalLetterEditSource:'modern/tests/original-perl/pinned-inc-letter-edit.cgi',originalLetterFormSource:'modern/tests/original-perl/pinned-inc-letter-form.cgi',originalLetterViewSource:'modern/tests/original-perl/pinned-inc-letter.cgi',originalLetterHelperSource:'modern/tests/original-perl/pinned-plug-letter.cgi',originalSubSource:'modern/tests/original-perl/pinned-sub.cgi',
  originalArmySubmitSource:'modern/tests/original-perl/pinned-army-s.cgi',
  originalArmySource:'modern/tests/original-perl/pinned-army.cgi',
@@ -292,6 +295,9 @@ export async function readReservedAccountWorldSchedule({directory,worldId,runtim
 // E2.10 candidate lifecycle: share exactly one startup path with CLI.
 // The optional D106 platformRegistration is supplied only by the trusted
 // reserved-world supervisor, never read from env or player HTTP.
+const boardSourceStrings=sources=>({guildView:sources.originalGuildBoardSource,guildEdit:sources.originalGuildBoardEditSource,guildMenu:sources.originalGuildMenuSource,
+ street:sources.originalMessageBoardSource,streetConfig:sources.originalMessageBoardConfigSource,streetEdit:sources.originalMessageBoardEditSource,streetView:sources.originalMessageBoardViewSource,list:sources.originalMessageBoardListSource,all:sources.originalMessageBoardThreadSource,decoder:sources.originalMessageBoardDecoderSource,
+ sub:sources.originalSubSource,query:sources.originalDataReadSource,config:sources.originalConfigSource,wis:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource},page:sources.originalStreetPageSource,time:sources.originalBrideTimeSource});
 const letterSourceStrings=sources=>({wrapper:sources.originalLetterSource,edit:sources.originalLetterEditSource,form:sources.originalLetterFormSource,view:sources.originalLetterViewSource,helper:sources.originalLetterHelperSource,
  sub:sources.originalSubSource,query:sources.originalDataReadSource,config:sources.originalConfigSource});
 async function startAccountServer({directory,port,worldId=null,runtimePin=null,initialize=true,platformRegistration=null,platformTime=null,platformCommon=null,enableReviewedMultiOwnerLifecycle=false,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false,enableReviewedUseResult=false}){
@@ -326,7 +332,7 @@ try{
    'sweep-s':sources.originalSweepSubmitSource,buy:sources.originalRequestBuyViewSource,'buy-s':sources.originalBuySource,
    'item-m':sources.originalRequestItemFormSource,'item-s':sources.originalRequestItemSubmitSource,
    'sc-s':sources.originalShowcaseSource,new:sources.originalNewSource}}};
- publisher=createAccountWorldPublisher({mail:platformCommon===null?null:{sources:{...letterSourceStrings(sources),time:sources.originalBrideTimeSource},port:platformCommon},
+ publisher=createAccountWorldPublisher({common:platformCommon===null?null:{port:platformCommon,mail:{...letterSourceStrings(sources),time:sources.originalBrideTimeSource},board:boardSourceStrings(sources)},
   saveStore,streetModule,historyPolicy,checkpointStore,sourceTurn,platformTime,enableReviewedMultiOwnerLifecycle,
   ownerLogin:{...source,readClientContext:request=>request.client},registration:source,registrationClock:()=>Math.floor(Date.now()/1000),ownerClockSources,sourceSchedule:scheduleSources(sources),platformRegistration,streetListSources:streetListSourceStrings(sources),palaceSources:palaceSourceStrings(sources),lordSources:lordSourceStrings(sources),scenerySources:{town:sources.originalScenerySource,custom:sources.originalSceneryMapSource},armySources:armySourceStrings(sources),newsSources:newsSourceStrings(sources),newsAwardSources:awardSourceStrings(sources),newsRankingSources:rankingSourceStrings(sources),
   wholesaleMarketSources:{marketListSource:sources.originalWholesaleMarketListSource,wholeSource:sources.originalWholeSource,pageSource:sources.originalWholesalePageSource,compilerSource:sources.originalCompilerSource,itemDsl:sources.itemDsl,configSource:sources.originalConfigSource,localeSource:sources.originalWholesaleLocaleSource,imageSource:sources.originalWholesaleImageSource,showcaseSource:sources.originalShowcaseSource,turnSource:sources.originalTurnSource},
