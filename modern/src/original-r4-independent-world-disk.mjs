@@ -19,7 +19,7 @@ import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay} from './original-r
 import {reviewR4LifecycleHeader,projectR4LifecycleHeader} from './original-r4-lifecycle-header.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
 import {reviewBackupDisk} from './original-r4-backup-disk.mjs';
-import {reviewPeriodLog,projectCrossPeriodLogRows,projectReviewedEventLogRows} from './original-r4-period-log-disk.mjs';
+import {reviewPeriodLog,projectCrossPeriodLogRows,projectStreetTurnLogRows,projectReviewedEventLogRows} from './original-r4-period-log-disk.mjs';
 import {projectOriginalSoloSort} from './original-period-solo-sort.mjs';
 import {reviewOriginalCommerceLocale} from './original-r4-commerce-locale.mjs';
 import {reviewOriginalWholesaleBuyLog,projectOriginalWholesaleBuyLog} from './original-r4-buy-log.mjs';
@@ -203,12 +203,12 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!==''||d.live['guildbal.cgi'].bytes!==''||d.live['guild.cgi'].bytes!==guild)fail('live source bytes differ from world');
     parsePeriodPlay({...readCodec,bytes:d.live['play.cgi'].bytes});
-    for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...readCodec,bytes:f['play.cgi'].bytes});}
+    for(const f of [d.backup,...d.generations])if(f!==null){validateFiles(f,backups,fileClock);parsePeriodPlay({...(multiCodec??codec),bytes:f['play.cgi'].bytes});}
     if(!withinIndependentDiskCapacity(d))fail('independent source file history capacity');
     return true;
   }
   function validate(world){return validateDisk(world);}
-  function finalize({before,command,applied,logRows=[],closures=[]}){
+  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
@@ -217,7 +217,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const multiTrade=multiDiscard||multiBuy||multiSweep||multiShowcase||multiGift;
     if(before.shops.length>1&&(command.kind!=='register-owner'&&
        !(stableAccount&&street.reviewedOwnerLogin===true&&command.kind==='owner-login')&&
-       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade))fail('multi-shop ordinary disk command not reviewed');
+       !(stableAccount&&street.reviewedAccountPasswordChange===true&&command.kind==='change-owner-password')&&!multiTrade&&!(stableAccount&&streetTurn===true)))fail('multi-shop ordinary disk command not reviewed');
     // Frozen main.cgi does not DataWrite on normal password login. Only the
     // private authenticated index changes; no play/backup/log file rewrite.
     if(command.kind==='owner-login'){
@@ -360,7 +360,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       }
     }else if(before.shops.some(s=>!shops.some(n=>n.id===s.id)))fail('shop removal requires a source closure');
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade?{disk:d,observedAtSeconds}:null);
+    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade||streetTurn&&shops.length>1?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,
@@ -406,5 +406,6 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     return taxRate;
   }
   return Object.freeze({validate,finalize,readLifecycleHeader,readPlayTaxRate,readStreetFileAbsence,finalizeRequest,crossLogs:candidate=>projectCrossPeriodLogRows({reviewed:log,candidate}),
+    streetLogs:candidate=>projectStreetTurnLogRows({reviewed:log,candidate}),
     normalLogs:(logs,nowSeconds)=>projectReviewedEventLogRows({reviewed:log,logs,nowSeconds})});
 }

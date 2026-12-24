@@ -82,7 +82,7 @@ export function projectOriginalSparseAllPlus({
   if(world?.market?.source!==ORIGINAL_SPARSE_MARKET_SOURCE||
     !validateSourceSparseMarket(world.market)||
     world.events!==null||!Array.isArray(world.shops)||
-    (world.shops.length!==1&&!(world.shops.length===0&&r4PeriodPopulation===true&&reviewedEventTimeSlice===true)))
+    (world.shops.length!==1&&!(world.shops.length<=50&&r4PeriodPopulation===true&&reviewedEventTimeSlice===true)))
     bad('requires original sparse market and exactly one shop');
   if(!Array.isArray(compiled?.limits)||compiled.limits.length!==79)
     bad('79 source caps required');
@@ -129,9 +129,8 @@ export function projectOriginalSparseAllPlus({
     world.period.dtPeople:reviewed.population;
   const derivedPlus=r4DataReadOverlay===null?null:reviewedR4OverlayPlus(r4DataReadOverlay,world,reviewed);
   // An empty street holds no stock against CheckWholeStore; $#DT is -1.
-  const shop=world.shops[0]??{item:Array(79).fill(0)};
-  if(!Array.isArray(shop?.item)||shop.item.length!==79||
-    shop.item.some(v=>!Number.isSafeInteger(v)||v<0))
+  if(world.shops.some(shop=>!Array.isArray(shop?.item)||shop.item.length!==79||
+    shop.item.some(v=>!Number.isSafeInteger(v)||v<0)))
     bad('79 safe shop inventories required');
   const next=[...world.market.wholesale];
   const slots=new Set(world.market.sparseWrittenSlots);
@@ -169,8 +168,9 @@ export function projectOriginalSparseAllPlus({
     const cap=limit.wslimit<0?-limit.wslimit:
       Math.trunc(limit.wslimit*(world.shops.length||1)+0.99);
     safe(cap,'compiled source CheckWholeStore cap');
-    if(shop.item[i]+next[i]>cap){
-      next[i]=cap-Math.min(shop.item[i],cap);
+    const held=world.shops.reduce((n,shop)=>n+shop.item[i],0);
+    if(held+next[i]>cap){
+      next[i]=cap-Math.min(held,cap);
       slots.add(i);
     }
     if(next[i]<0){next[i]=0;slots.add(i);}

@@ -77,7 +77,7 @@ import {reviewOriginalB60HappyEvent}
   from './original-b60-happy-event-nowfunc.mjs';
 import {reviewOriginalB61SwordDemand}
   from './original-b61-sword-demand-event.mjs';
-import {reviewR4PreEventItemOverlay,validateR4OrdinaryEventContext,projectR4CommerceReadItems} from './original-r4-pre-event-item-overlay.mjs';
+import {reviewR4PreEventItemOverlay,validateR4OrdinaryEventContext,projectR4CommerceReadItems,isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {attachR4ReviewedTimeController} from './original-r4-reviewed-world-time.mjs';
 import {reviewR4WorldTransitionGate,allowR4UnsettledWorldTransition}
   from './original-r4-world-transition-gate.mjs';
@@ -425,7 +425,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const noGuild=guild===undefined||guild===null||guild===0||
         guild===''||guild===false;
       const multi=world?.shops?.length>1;
-      if(multi)return Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod&&eventState&&Object.keys(eventState).length===0&&world.events===null&&selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id})&&validateSourceSparseMarket(world.market));
+      if(multi)return Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod&&isOrdinaryEventState(eventState??null)&&world.events===null&&selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id})&&validateSourceSparseMarket(world.market));
       return reviewedEvents&&noGuild&&
         world?.events===null&&world.shops?.length===1&&
         validateSourceSparseMarket(world.market);
@@ -553,7 +553,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse,reviewedStableGiftVariants:enableReviewedStableGiftVariants})&&
         (rule===giftUseRule||(enableReviewedStableGiftVariants&&giftUseVariants.includes(rule)&&rule.useId===command.useId))&&
         world.shops.length>1&&world.shops.length<=12&&command.expectedRevision===world.revision&&world.events===null&&
-        world.period?.eventState&&Object.keys(world.period.eventState).length===0&&validateSourceSparseMarket(world.market)&&
+        isOrdinaryEventState(world.period?.eventState??null)&&validateSourceSparseMarket(world.market)&&
         selectOriginalOwnerReadShop({world,ownerId:command.shopId})===shop&&Number.isSafeInteger(shop.lastlogin)&&
         command.observedAtSeconds>=shop.lastlogin&&originalOwnerReadNow({world,shop,observedAtSeconds:command.observedAtSeconds})===command.observedAtSeconds);
     }}:{}),
@@ -888,7 +888,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         (world?.period===undefined||
           (eventState!==null&&eventState!==undefined&&
            typeof eventState==='object'&&!Array.isArray(eventState)&&
-           Object.keys(eventState).length===0)||knownOrdinaryEvents(world));
+           Object.keys(eventState).length===0)||(multi?isOrdinaryEventState(eventState??null):knownOrdinaryEvents(world)));
       return Object.freeze([giftUseRule,...giftUseVariants,swordUseRule,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
@@ -1242,8 +1242,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         let now=world.nowSeconds;
         if(multi){
           if(!registrationReview||!reviewedVoucher||!enableReviewedCrossPeriod||!isReviewedMultiShowcaseCommand(command)||
-             command.expectedRevision!==world.revision||world.events!==null||!world.period?.eventState||
-             Object.keys(world.period.eventState).length!==0||selectOriginalOwnerReadShop({world,ownerId:command.shopId})!==before||
+             command.expectedRevision!==world.revision||world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)||
+             selectOriginalOwnerReadShop({world,ownerId:command.shopId})!==before||
              !Number.isSafeInteger(before.lastlogin)||command.observedAtSeconds<before.lastlogin)bad('independent multi-owner showcase scope');
           now=originalOwnerReadNow({world,shop:before,observedAtSeconds:command.observedAtSeconds});
         }else if(Object.hasOwn(command,'observedAtSeconds'))bad('single-owner showcase clock');

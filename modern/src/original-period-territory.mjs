@@ -75,12 +75,12 @@ export function reviewOriginalPeriodTerritory({
 }
 export function projectOriginalPeriodTerritory({
   reviewed,town,dtPeople,shopCount,taxIn,drawMillionths,leaderShopExists,
-  activeEventKeys,
+  activeEventKeys,reviewedStreet=false,
 }){
   if(reviewed?.source!==B46_TERRITORY_SOURCE)
     fail('source review required');
   if(leaderShopExists!==false||!Array.isArray(activeEventKeys)||
-     activeEventKeys.length!==0||shopCount!==1||
+     activeEventKeys.length!==0||!(shopCount===1||reviewedStreet===true&&Number.isSafeInteger(shopCount)&&shopCount>=1&&shopCount<=50)||
      !Number.isSafeInteger(taxIn)||taxIn<0||
      (taxIn!==0&&reviewed.reviewedSaleTax!==true))
     fail('unreviewed active event, leader, guild tax or shop count');

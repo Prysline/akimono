@@ -19,7 +19,7 @@ import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {R4_HASH_POLICY,R4_COMMAND_HASH_POLICY} from './original-r4-perl-hash-replay.mjs';
-import {R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command-draws.mjs';
+import {R4_STREET_DRAW_POLICY,R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command-draws.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const MAX_REVIEWED_HISTORY_COMMANDS=128;
 export const MAX_REVIEWED_HISTORY_WIRE_BYTES=500000;
@@ -37,6 +37,14 @@ const unit=n=>integer(n,0,999999);
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 function traceFrom(result){
   const t=result?.details?.sourceTrace;
+  if(t?.drawPolicy===R4_STREET_DRAW_POLICY){
+    // Fifty shops draw far more samples than one: keep digests of them.
+    const trace={drawPolicy:t.drawPolicy,hashPolicy:t.hashPolicy,seed:t.seed,interpreter:t.interpreter,
+      slices:t.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,
+        drawCount:s.draws.length,drawsSha256:digest(JSON.stringify([s.ranges,s.draws])),effectsSha256:digest(JSON.stringify(s.logs))})),
+      afterSha256:digest(encodeMemorySnapshot(result.world)),...(t.closedShopIds?{closedShopIds:[...t.closedShopIds]}:{})};
+    if(!validTrace(trace))fail('invalid street source trace');return trace;
+  }
   if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY){
     const trace={drawPolicy:t.drawPolicy,hashPolicy:t.hashPolicy,seed:t.seed,interpreter:t.interpreter,
       slices:t.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,preEventDraws:s.preEventDraws,eventDrawRanges:s.eventDrawRanges,eventSamples:s.eventSamples.map((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?n?.result:n),effectsSha256:digest(JSON.stringify(s.logs))})),afterSha256:digest(encodeMemorySnapshot(result.world)),...(t.closedShopIds?{closedShopIds:[...t.closedShopIds]}:{})};
@@ -56,6 +64,14 @@ function traceFrom(result){
   return trace;
 }
 function validTrace(t){
+  if(t?.drawPolicy===R4_STREET_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&
+    (!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&
+    t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
+    typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&
+    arr(t.slices,1,MAX_SOURCE_TURN_SLICES,s=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,drawCount,drawsSha256,effectsSha256')&&
+      [0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&
+      s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&integer(s.drawCount,0,50*175+400)&&sha(s.drawsSha256)&&sha(s.effectsSha256))&&
+    t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   return exact(t,'drawPolicy,hashPolicy,seed,interpreter,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,afterSha256,effectsSha256')&&
     t.drawPolicy===R4_TIME_DRAW_POLICY&&t.hashPolicy===R4_HASH_POLICY&&
@@ -185,6 +201,7 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
   }
   for(const entry of commands){
     if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner'&&
+       !(streetModule.reviewedStreetTime===true&&entry?.kind===REVIEWED_WORLD_TIME_COMMAND)&&
        !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedAccountPasswordChange===true&&isPasswordChangeCommand(entry)&&Object.hasOwn(entry,'observedAtSeconds')&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(entry,streetModule.reviewedRequestCompletion===true)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
@@ -247,8 +264,10 @@ function verifyMultiShopAnchor({anchor,proof,streetModule,createInitialWorld,isO
     withinBounds(prefix);
     if(prefix.anchorKind==='checkpoint'&&prefix.checkpoint?.generation>cursor.checkpoint.generation)fail('retained checkpoint generation order');
     const prior=decodeMemorySnapshot(prefix.anchor);
-    if(prior.shops.length>target.shops.length||
-       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c,streetModule.reviewedRequestCompletion===true))&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c))&&!(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,streetModule)))))fail('unreviewed multi-shop checkpoint lineage');
+    // A source Turn may close shops; the replay below proves which ones.
+    const turned=streetModule.reviewedStreetTime===true&&prefix.commands.some(c=>c.kind===REVIEWED_WORLD_TIME_COMMAND);
+    if(!turned&&(prior.shops.length>target.shops.length||
+       (prior.shops.length===target.shops.length&&prefix.commands.some(c=>!['owner-login','change-owner-password'].includes(c.kind)&&!(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(c,streetModule.reviewedRequestCompletion===true))&&!(streetModule.reviewedWisSubdata===true&&isWisKind(c.kind))&&!(streetModule.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c))&&!(streetModule.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c))&&!(streetModule.reviewedMultiSweep===true&&isReviewedMultiSweepCommand(c))&&!(streetModule.reviewedMultiShowcase===true&&isReviewedMultiShowcaseCommand(c))&&!(streetModule.reviewedMultiGift===true&&isReviewedMultiGiftCommand(c,streetModule))))))fail('unreviewed multi-shop checkpoint lineage');
     segments.push({world:target,proof:prefix});
     cursor=prefix;target=prior;ceiling=null;
   }

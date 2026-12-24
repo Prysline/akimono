@@ -1,6 +1,7 @@
 /** Frozen item-t.cgi, ordinary independent no-guild branch.
  * Caller supplies only requested count; all prices/caps/flags are reviewed sources.
  * No external guild money or account authentication is manufactured. */
+import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
@@ -50,7 +51,7 @@ export function isReviewedMultiDiscardCommand(c){
 export function projectOriginalDiscard({reviewed,world,command}){
   const multi=world.shops?.length>1;
   if(!reviews.has(reviewed)||command.kind!=='discard-item'||!validShopId(reviewed,command.shopId)||(multi?(!reviewed.stableSingleSource||!isReviewedMultiDiscardCommand(command)||command.expectedRevision!==world.revision||
-       world.events!==null||!world.period?.eventState||Object.keys(world.period.eventState).length!==0):
+       world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)):
        (world.shops?.length!==1||Object.hasOwn(command,'observedAtSeconds')))||
      !Number.isSafeInteger(command.itemId)||command.itemId<1||command.itemId>79||!safe(command.count)||!command.count||
      !validateSourceSparseMarket(world.market))fail('independent source discard command');

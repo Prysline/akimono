@@ -1,5 +1,6 @@
 /** Frozen sweep.cgi/sweep-s.cgi and stock.cgi view gate.
  * Original form threshold is NOT an additional submission guard. */
+import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {parseDsl} from './parse-dsl.mjs';
@@ -71,8 +72,7 @@ export function projectOriginalSweep({reviewed,world,command}){
  let c,now=world.nowSeconds;
  if(multi){
    if(!reviews.has(reviewed)||reviewed.stableSingleSource!==true||!isReviewedMultiSweepCommand(command)||
-      command.expectedRevision!==world.revision||world.events!==null||!world.period?.eventState||
-      Object.keys(world.period.eventState).length!==0)fail('independent multi-owner sweep command');
+      command.expectedRevision!==world.revision||world.events!==null||!isOrdinaryEventState(world.period?.eventState??null))fail('independent multi-owner sweep command');
    const s=selectOriginalOwnerReadShop({world,ownerId:command.shopId});
    if(!s||!safe(s.trush??0)||!safe(s.time)||!safe(s.lastlogin)||command.observedAtSeconds<s.lastlogin)fail('trusted sweep actor or clock');
    now=originalOwnerReadNow({world,shop:s,observedAtSeconds:command.observedAtSeconds});

@@ -44,7 +44,7 @@ sub prepare {
   $main::MAX_MONEY=1000000000;
   $main::DTlasttime=$in->{startSeconds};$main::DTnextid=$in->{disk}{nextid};
   $main::DTblockip='';$main::DTTaxrate=0;$main::DTtown={};%main::GUILD_DETAIL=();
-  %main::id2idx=($main::DT[0]{id}=>0);
+  %main::id2idx=map{$main::DT[$_]{id}=>$_}0..$#main::DT;
   make_path(map{"$root/$_"} qw(stage backup backup1 backup2 backup3 common session events));
   put("$root/play.cgi",$in->{disk}{initialPlay});
   put("$root/guild.cgi","use utf8;\n".'$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=();1;');
@@ -72,7 +72,7 @@ sub prepare {
   @main::DTindexnamelist=grep{length}split(/\s+/,$fields);
   @main::STATEnamelist=grep{length}split(/\s+/,$state);
   die 'source disk columns' unless @main::DTindexnamelist==32&&@main::STATEnamelist==11;
-  for my $k(@main::DTindexnamelist){die "explicit original shop field $k required" unless exists $main::DT[0]{$k};}
+  for my $k(@main::DTindexnamelist){die "explicit original shop field $k required" if grep{!exists $_->{$k}}@main::DT;}
   compileFn($read,'GetPath','R4DiskGetPath');compileFn($read,'DataRead');
   for my $n(qw(DataWrite DataFilesBackup DataCommitOrAbort CheckLockStatus)){compileFn($write,$n)}
   eval 'package main;no strict;no warnings;'.substr($read,index($read,'package AutoVar;')) or die $@;
@@ -111,10 +111,10 @@ sub finish {
   $main::DTlasttime=$now;
   main::WriteGuildData();main::DataWrite();
   {local @main::LOG=@rows;main::RenewLog();}
-  my $stage={map {$_=>get("$root/stage/$_")} qw(guild.cgi guildbal.cgi play.cgi log0.cgi)};
+  my $stage={map {$_=>get("$root/stage/$_")} grep{-e "$root/stage/$_"||!$in->{shops}} qw(guild.cgi guildbal.cgi play.cgi log0.cgi)};
   main::DataCommitOrAbort(0);
   die 'commit marker left behind' if -e "$root/commit.cgi";
-  my $live={map {$_=>get("$root/$_")} qw(guild.cgi guildbal.cgi play.cgi log0.cgi log1.cgi log2.cgi)};
+  my $live={map {$_=>get("$root/$_")} grep{-e "$root/$_"||!$in->{shops}} qw(guild.cgi guildbal.cgi play.cgi log0.cgi log1.cgi log2.cgi)};
   my @generations=map{snapshot("$root/backup$_")}1..3;
   my $backup=snapshot("$root/backup");
   my $mtime=0+(stat("$root/lasttime.cgi"))[9];

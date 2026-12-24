@@ -13,6 +13,7 @@ import {isWisKind} from './r4-reviewed-wis-subdata.mjs';
 import {parseAccountWisCommand} from './b-account-wis.mjs';
 import {applyGameCommand,createSourceReviewedMemoryWorldAdapter,encodeMemorySnapshot} from './game-core-contract.mjs';
 import {hasClosedShopArchive} from './original-r4-independent-world-disk.mjs';
+import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {appendReviewedWorldHistory} from './reviewed-world-time-history.mjs';
 import {REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {isOperatingStreetId,validatePlatformRegistrationIntent,createPlatformRegistrationBinding,samePlatformRegistrationIntent,samePlatformRegistrationSubmission,platformRegistrationReceipt} from './r4-platform-registration-binding.mjs';
@@ -341,7 +342,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     // One Turn is bounded. The bound exceeds the source absence limit, so a
     // longer gap closes the absent shops first and the rest follows, if any.
     const exactSeconds=Math.min(request.plan.nowAfter-lockedLastSeconds,MAX_SOURCE_TURN_SECONDS);
-    if(before.shops.length!==1||exactSeconds<1)
+    if(before.shops.length!==1&&!(streetModule.reviewedStreetTime===true&&reviewedMultiLifecycle(before))||exactSeconds<1)
       return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
     const result=commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds},
       {sourceTurn:sourceTurnReview});
@@ -504,8 +505,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const command={kind:'discard-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,count:body.count};
     if(world.shops.length>1){
-      if(!multiDiscardEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
-         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiDiscardEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }
@@ -526,8 +526,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const command={kind:'sweep-shop',expectedRevision:world.revision,shopId:actor.shopId,requestedHours:body.requestedHours};
     if(world.shops.length>1){
-      if(!multiSweepEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
-         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiSweepEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }
@@ -550,7 +549,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
       requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice};
     if(world.shops.length>1){
-      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }
@@ -573,8 +572,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'edit-showcase',expectedRevision:world.revision,shopId:actor.shopId,shelf:body.shelf,
       itemId:body.itemId,per:body.per,priceOverride:body.priceOverride};
     if(world.shops.length>1){
-      if(!multiShowcaseEnabled||!reviewedMultiLifecycle(world)||!world.period?.eventState||
-         Object.keys(world.period.eventState).length!==0)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      if(!multiShowcaseEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
     }
@@ -599,8 +597,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     // No mutation or world-time advance; never use a peer's identity or quote.
     let scope;
     const single=owner&&world.shops.length===1&&world.shops[0].id===owner.id;
-    if(owner&&world.shops.length>1&&multiBuyEnabled&&reviewedMultiLifecycle(world)&&world.period?.eventState&&
-       Object.keys(world.period.eventState).length===0&&registrationClock&&selectOriginalOwnerReadShop({world,ownerId:owner.id})===owner){
+    if(owner&&world.shops.length>1&&multiBuyEnabled&&reviewedMultiLifecycle(world)&&isOrdinaryEventState(world.period?.eventState??null)&&registrationClock&&selectOriginalOwnerReadShop({world,ownerId:owner.id})===owner){
       try{scope={ownerId:owner.id,observedAtSeconds:originalOwnerReadNow({world,shop:owner,observedAtSeconds:registrationClock()})};}
       catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
     }
@@ -794,7 +791,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&Object.keys(world.period?.eventState??{}).length===0,buyMutationReviewed:multiBuyEnabled&&Object.keys(world.period?.eventState??{}).length===0,sweepMutationReviewed:multiSweepEnabled&&Object.keys(world.period?.eventState??{}).length===0,showcaseMutationReviewed:multiShowcaseEnabled&&Object.keys(world.period?.eventState??{}).length===0,giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0,giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&Object.keys(world.period?.eventState??{}).length===0}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&isOrdinaryEventState(world.period?.eventState??null),buyMutationReviewed:multiBuyEnabled&&isOrdinaryEventState(world.period?.eventState??null),sweepMutationReviewed:multiSweepEnabled&&isOrdinaryEventState(world.period?.eventState??null),showcaseMutationReviewed:multiShowcaseEnabled&&isOrdinaryEventState(world.period?.eventState??null),giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null),giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null)}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
@@ -828,8 +825,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount};
     if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
     if(world.shops.length>1){
-      if(!multiGiftEnabled||world.shops.length>12||!reviewedMultiLifecycle(world)||!world.period?.eventState||
-        Object.keys(world.period.eventState).length!==0||command.itemId!==79||
+      if(!multiGiftEnabled||world.shops.length>12||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null)||command.itemId!==79||
         (command.useId!==0&&(!variants||streetModule.reviewedStableGiftVariants!==true||command.useId>4)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();

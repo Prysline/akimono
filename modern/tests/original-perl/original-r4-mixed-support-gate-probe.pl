@@ -635,7 +635,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
     my $preCount=$before-scalar(@R4_MULTI_DRAWS);
     no warnings 'uninitialized';
     my $pre=$json->decode($json->encode({
-      shop=>$DT[0],wholesale=>[map {0+($_//0)} @main::DTwholestore[0..78]],
+      shop=>$DT[0],($in->{shops}?(shops=>[@DT]):()),wholesale=>[map {0+($_//0)} @main::DTwholestore[0..78]],
       csv=>join(',',@main::DTwholestore),town=>$STATE,dtPeople=>0+$main::DTpeople,
       preEventDrawCount=>$preCount,preEventLogs=>[@LOG],
       plus=>[map {0+($ITEM[$_]{plus}//0)}1..79],
@@ -645,7 +645,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
     R4MultiOriginalEventSlice();
     push @results,$json->decode($json->encode({
       preEvent=>$pre,activeOrder=>[@prior],eventOrder=>[@runtimeHashKeys],nowOrder=>[@R4_NOW_KEYS],
-      shop=>$DT[0],eventState=>{%DTevent},eventWire=>join(',',%DTevent),
+      shop=>$DT[0],($in->{shops}?(shops=>[@DT]):()),eventState=>{%DTevent},eventWire=>join(',',%DTevent),
       logs=>[@LOG],ranges=>[@R4_MULTI_RANGES],
     }));
     $cursor+=$span;

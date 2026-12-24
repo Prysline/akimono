@@ -19,6 +19,7 @@ import {projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 import {reviewOriginalSoloPeriodPhaseChain} from './original-period-solo-chain.mjs';
 import {reviewR4CloseArchiveHash} from './original-r4-close-archive-hash.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
+import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,R4_STREET_TURN_SOURCE} from './original-r4-street-turn.mjs';
 import {createIndependentDiskProjection,hasClosedShopArchive,independentCandidateWorld,R4_SETTLED_STATE} from './original-r4-independent-world-disk.mjs';
 import {applyGameCommand,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from './game-core-contract.mjs';
 import {reviewR4SortedPreEvent} from './original-r4-sorted-pre-event.mjs';
@@ -88,6 +89,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
   // initialize the crossing CAS adapter. Retain bounded canonical digests.
+  const reviewedPrizes=reviewedCloseHash?reviewR4StreetPrizes({itemDsl:sources.itemDsl,limits:street.reviewedGiftMapUse.limits}):null;
+  // One source Turn over several shops, only in the stable account scope.
+  const streetTime=stableAccount&&reviewedPrizes!==null;
   const approved=new Set();
   const identity=w=>createHash('sha256').update(encodeMemorySnapshot(w)).digest('hex');
   function remember(w){if(!disk)return;const key=identity(w);approved.delete(key);approved.add(key);if(approved.size>4096)approved.delete(approved.values().next().value);}
@@ -101,6 +105,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const multiShowcase=stableAccount&&disk!==null&&street.reviewedStableShowcase===true;
   const multiGift=stableAccount&&disk!==null&&street.reviewedStableGiftUse===true;
   const reviewedMultiCommand=command=>command?.kind==='register-owner'||
+    (streetTime&&isReviewedWorldTimeCommand(command))||
     (stableAccount&&street.reviewedOwnerLogin===true&&command?.kind==='owner-login')||
     (stableAccount&&street.reviewedAccountPasswordChange===true&&command?.kind==='change-owner-password')||
     (wisReview!==null&&isWisKind(command?.kind))||
@@ -171,7 +176,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     const duration=sourceTimeDuration(command);
     const durationFields=stableTime?{exactSeconds:command.exactSeconds}:{minutes:command.minutes};
     validate(world);
-    if(world.shops.length!==1)fail('reviewed time requires one shop');
+    if(world.shops.length!==1&&!(streetTime&&multiRegistration(world)))fail('reviewed time requires one shop');
     if(stableTime){
       // Replay checks the same source gate, not merely a claimed duration.
       // The current disk contract verifies lasttime.cgi and play's clock.
@@ -180,6 +185,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime}).due)
         fail('source Turn gate not due');
     }
+    if(multiRegistration(world))return proposeStreetTurn(world,command,duration);
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
@@ -225,6 +231,22 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     }};
     return disk?disk.finalize({before:world,command,applied,logRows:disk.normalLogs(trace.logs,nowSeconds)}):applied;
   }
+  function proposeStreetTurn(world,command,duration){
+    const candidate=projectR4StreetTurnCandidate({world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
+      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
+    const {shops,market,period,nowSeconds,evidence,closures}=candidate;
+    if(candidate.source!==R4_STREET_TURN_SOURCE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||
+       shops.length+closures.length!==world.shops.length)fail('complete street source candidate required');
+    const sourceTrace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,
+      slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,
+        draws:s.draws,ranges:s.ranges,logs:s.eventLogs})),...(closures.length?{closedShopIds:closures.map(c=>c.shopId)}:{})};
+    return disk.finalize({before:world,command,streetTurn:true,closures,logRows:disk.streetLogs(candidate),
+      applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_STREET_TURN_SOURCE,exactSeconds:command.exactSeconds,
+        elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.naturalSaleCount,0),
+        itemTurnAffectedSlices:evidence.slices.reduce((n,s)=>n+s.itemTurnAffectedShops,0),settlementReceipt:null,
+        streetSettlements:evidence.slices.filter(s=>s.settlement).map(s=>s.settlement.receipts),sourceTrace,totalDraws:evidence.drawsUsed,
+        scope:'reviewed independent local street with several shops'}}});
+  }
   function proposeRequest(world,command){
     validate(world);requireProvenance(world);
     const effect=projectReviewedRequestPublication({review:requestReview,world,command,taxRate:disk.readPlayTaxRate(world),completion:requestCompletion});
@@ -245,6 +267,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(multiGift?{reviewedMultiGift:true}:{}),
     reviewedNormalTime:true,
     reviewedStableSourceTime:stableTime,
+    ...(streetTime?{reviewedStreetTime:true}:{}),
     reviewedCrossPeriod:Boolean(disk),
     reviewedRegistrationRequestClock:stableAccount&&Boolean(disk),
     ...(disk?{finalizeReviewedTransition({before,command,applied}){

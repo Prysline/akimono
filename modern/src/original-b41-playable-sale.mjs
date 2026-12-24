@@ -155,7 +155,7 @@ function usesFullCatalog(reviewed,shop){
 export function turnSaleRules(reviewed,shop){
   return usesFullCatalog(reviewed,shop)?fullCatalogs.get(reviewed).saleRules:reviewed?.p3TurnItems?.rules;
 }
-function turnUpkeepCosts(reviewed,shop){
+export function turnUpkeepCosts(reviewed,shop){
   return usesFullCatalog(reviewed,shop)?fullCatalogs.get(reviewed).upkeepCosts:reviewed.p3TurnItems?.costs;
 }
 /** Shelf shapes agree and their number is reviewed for this source identity. */

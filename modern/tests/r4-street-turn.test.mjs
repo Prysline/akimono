@@ -1,0 +1,173 @@
+// A street with several shops: one source Turn compared with native Perl.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {execFile} from 'node:child_process';
+import {createStandardStreetModule} from '../src/standard-street-module.mjs';
+import {createPeriodMemoryWorld,createMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
+import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/original-period-world-seed.mjs';
+import {reviewR4SortedPreEvent} from '../src/original-r4-sorted-pre-event.mjs';
+import {reviewR4PreEventItemOverlay} from '../src/original-r4-pre-event-item-overlay.mjs';
+import {reviewR4HashPolicy} from '../src/original-r4-perl-hash-replay.mjs';
+import {reviewOriginalR4DeclarativeEventCycle} from '../src/original-r4-declarative-event-cycle.mjs';
+import {reviewOriginalR4MultiEventFixture} from '../src/original-r4-multi-event-order-fixture.mjs';
+import {reviewOriginalSoloPeriodPhaseChain} from '../src/original-period-solo-chain.mjs';
+import {loadStandardStreetModel} from '../src/standard-street-model.mjs';
+import {reviewOriginalSupportEventCallbacks} from '../src/original-b57-support-event-callbacks.mjs';
+import {reviewOriginalInstantEventCallbacks} from '../src/original-instant-event-callbacks.mjs';
+import {reviewOriginalLotoStartfunc,LOTO_RANGE} from '../src/original-b58-loto-startfunc.mjs';
+import {reviewOriginalB60HappyEvent} from '../src/original-b60-happy-event-nowfunc.mjs';
+import {reviewR4CloseArchiveHash} from '../src/original-r4-close-archive-hash.mjs';
+import {reviewNormalCommerceItems} from '../src/reviewed-normal-commerce-items.mjs';
+import {reviewPeriodPlay,serializePeriodPlay} from '../src/original-r4-period-play-file.mjs';
+import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
+import {projectR4StreetTurnCandidate,reviewR4StreetPrizes} from '../src/original-r4-street-turn.mjs';
+import {reviewPeriodLog,projectStreetTurnLogRows} from '../src/original-r4-period-log-disk.mjs';
+import {projectR4CrossPeriodCandidate} from '../src/original-r4-cross-period-candidate.mjs';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),perlDir=path.join(root,'modern/tests/original-perl');
+const perl=name=>readFile(path.join(perlDir,name),'utf8');
+const [itemDsl,rebelDsl,configSource]=await Promise.all(['custom/inc-item-data.cgi','custom/inc-rebel-data.cgi','_config.cgi'].map(p=>readFile(path.join(root,p),'utf8')));
+const [adminSource,readSource,writeSource,turnSource,wholeSource,compilerSource,buySource,itemSource,calcSource,marketSource,detailSource,periodSource,useSource,helperSource,showcaseSource,userSource,customSource]=
+  await Promise.all(['core-inc-admin-func.cgi','inc-func.cgi','write.cgi','inc-turn.cgi','whole.cgi','inc-makeitem.cgi','buy-s.cgi','item.cgi','calc.cgi','market.cgi','core-detail.cgi','period.cgi','use.cgi','core-inc-item.cgi','sc-s.cgi','pinned-user.cgi','pinned-custom.cgi'].map(perl));
+const street=createStandardStreetModule({itemDsl,rebelDsl,originalAdminInitSource:adminSource,originalDataReadSource:readSource,originalDataWriteSource:writeSource,
+  originalTurnSource:turnSource,originalWholeSource:wholeSource,originalConfigSource:configSource,originalCompilerSource:compilerSource,originalBuySource:buySource,
+  originalBuyItemSource:itemSource,originalBuyCalcSource:calcSource,originalMarketSource:marketSource,originalItemSource:itemSource,originalDetailSource:detailSource,
+  originalPeriodSource:periodSource,originalUseSource:useSource,originalItemHelperSource:helperSource,originalShowcaseSource:showcaseSource,enableReviewedMarketCommerce:true});
+const src={itemDsl,rebelDsl,turnSource,compilerSource,readSource,writeSource,detailSource,compiledCatalog:street.reviewedEventCatalog},stable={stableSingleSource:true};
+const reviewedDataRead=reviewR4PreEventItemOverlay(src),support=reviewOriginalSupportEventCallbacks(src,stable);
+const common={street,reviewedDataRead,reviewedHash:reviewR4HashPolicy(src),reviewedR4:reviewR4SortedPreEvent(src,stable),
+  reviewedEvents:reviewOriginalR4MultiEventFixture({...src,reviewedSeven:reviewOriginalR4DeclarativeEventCycle({...src,reviewedParams:reviewedDataRead.params}),
+    reviewedSupportCallbacks:support,reviewedInstantCallbacks:reviewOriginalInstantEventCallbacks(src,stable),
+    reviewedLotoCallbacks:reviewOriginalLotoStartfunc({...src,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},stable),
+    reviewedHappyEvent:reviewOriginalB60HappyEvent(src,stable),reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},stable),
+  reviewedPeriod:reviewOriginalSoloPeriodPhaseChain({periodSource,configSource,itemDsl,model:loadStandardStreetModel(itemDsl,rebelDsl),compilerSource,
+    originalAddItemSource:useSource,detailSource,readSource,writeSource,adminSource,bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',
+    compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true,includeReviewedActualCloseShop:true},stable),
+  reviewedCloseHash:reviewR4CloseArchiveHash({readSource,turnSource,writeSource,userSource}),
+  reviewedPrizes:reviewR4StreetPrizes({itemDsl,limits:street.reviewedGiftMapUse.limits})};
+const metadata=reviewNormalCommerceItems({itemDsl,compilerSource,turnSource,showcaseSource}),rules=metadata.saleRules;
+const codec={reviewed:reviewPeriodPlay({writeSource,incFuncSource:readSource,detailSource,configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true}),
+  townReview:reviewTownFiles({custom:customSource,read:readSource,write:writeSource})};
+const logReview=reviewPeriodLog({log:await perl('pinned-log.cgi'),period:periodSource,dsl:itemDsl,config:configSource},stable);
+const wire=state=>Object.entries(state).flat().join(',');
+
+const template=(()=>{
+  const repository=createMemoryWorldAdapter(createPeriodMemoryWorld({worldId:'street-turn',streetId:'standard-street',nowSeconds:1000000,
+    period:createOriginalPeriodSeed(reviewOriginalPeriodBootstrap({periodSource,adminSource,readSource,writeSource,reviewedB41:street.reviewedB41}))}));
+  for(const command of [{kind:'initialize-source-market'},{kind:'open-shop',shopId:1,ownerName:'a',shopName:'a'},{kind:'reviewed-sparse-all-plus',timespanSeconds:3600,randomDraws:Array(59).fill(0)}]){
+    let result;
+    for(let n=command.randomDraws?59:0;n<=118;n++){
+      result=executeMemoryCommand({repository,streetModule:street,command:{...command,expectedRevision:repository.read().revision,...(command.randomDraws?{randomDraws:Array(n).fill(0)}:{})}});
+      if(result.ok||!command.randomDraws)break;
+    }
+    assert.equal(result.ok,true,JSON.stringify(result.details));
+  }
+  return repository.read();
+})();
+const start=template.nowSeconds;
+// shelves: [ITEM, price rate, stock]
+function shop(i,shelves=[],fields={},items={}){
+  const item=Array(79).fill(0);item[62]=1;item[78]=5;
+  for(const [id,,stock] of shelves)item[id-1]=stock;
+  for(const [id,n] of Object.entries(items))item[id-1]=n;
+  const count=Math.max(1,shelves.length);
+  return {...structuredClone(template.shops[0]),id:100+i,name:'owner'+i,shopname:'第'+i+'商店',item,showcasecount:count,
+    showcase:Array.from({length:count},(_,n)=>shelves[n]?.[0]??0),price:Array.from({length:count},(_,n)=>shelves[n]?Math.trunc(rules[shelves[n][0]].unitPrice*shelves[n][1]):0),
+    pass:'',comment:'',remoteaddr:'',dignity:0,rankingcount:0,rankingyesterday:0,profitstock:0,taxmode:0,drmoney:0,trush:0,guild:'',blocklogin:'',nocheckip:'',job:'',
+    exp:{},user:{},itemtoday:{},itemyesterday:{},...fields};
+}
+const world=(shops,events={},fields={})=>({...structuredClone(template),shops,period:{...structuredClone(template.period),eventState:events},...fields});
+const native=(input,seed)=>new Promise((resolve,reject)=>{
+  const child=execFile('perl',['original-r4-mixed-support-gate-probe.pl','--cross-period-turn'],{cwd:perlDir,encoding:'utf8',maxBuffer:64*1024*1024,
+    env:{...process.env,PERL_HASH_SEED:seed,PERL_PERTURB_KEYS:'0'}},(error,stdout,stderr)=>error?reject(new Error(stderr||error.message)):resolve(JSON.parse(stdout)));
+  child.stdin.end(JSON.stringify(input));
+});
+function sameShops(actual,expected,label){
+  assert.deepEqual(actual.map(s=>s.id),expected.map(s=>s.id),label+' order');
+  for(const [i,shop] of actual.entries())for(const [key,value] of Object.entries(shop)){
+    if(key==='costtoday')assert.ok(Math.abs(value-expected[i][key])<1e-6,label+' '+key);
+    else assert.deepEqual(value,expected[i][key],label+' shop '+shop.id+' '+key);
+  }
+}
+async function compare(w,exactSeconds,{subdata=[]}={}){
+  const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,sessionFileNames:subdata}),slices=result.evidence.slices;
+  const translations={'経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。'};
+  const samples=slices.flatMap(s=>s.draws.map((n,i)=>s.ranges[i]===LOTO_RANGE?{range:LOTO_RANGE,result:n}:n));
+  const initialPlay=serializePeriodPlay({...codec,world:{lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:200,blockip:'',taxRate:0,state:w.period.town,town:{},
+    events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops}});
+  const n=await native({eventWire:wire(w.period.eventState),startSeconds:w.nowSeconds,shops:w.shops,csv:w.market.originalWholesaleCsv,itemTypes:metadata.items.map(x=>x.type),
+    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata},
+    slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples,disk:{initialPlay,nextid:200}},result.evidence.seed);
+  for(const [i,s] of slices.entries()){
+    const p=n.slices[i];
+    assert.equal(p.preEvent.preEventDrawCount,s.preEventDraws,'draws '+i);
+    assert.deepEqual(p.preEvent.wholesale,s.market.wholesale,'market '+i);assert.equal(p.preEvent.csv,s.market.originalWholesaleCsv);
+    sameShops(s.preEventShops,p.preEvent.shops,'pre '+i);
+    if(s.settlement){
+      assert.deepEqual(p.preEvent.town,s.settlement.town);assert.equal(p.preEvent.dtPeople,s.settlement.dtPeople);
+      assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3?l[2]:l[3]]),s.settlement.logs,'settlement logs '+i);
+    }
+    assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs,'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
+    sameShops(s.shops,p.shops,'end '+i);
+  }
+  assert.equal(n.nowSeconds,result.nowSeconds);assert.equal(JSON.stringify(w),before,'input unchanged');
+  assert.deepEqual(projectR4StreetTurnCandidate({world:w,exactSeconds,...common,sessionFileNames:subdata}),result);
+  assert.equal(n.disk.shops,result.shops.length);
+  const {rows}=n.disk;
+  const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>r.trimEnd().split('\t').slice(1));
+  // The harness logger reads a fourth argument that the lottery opening does
+  // not pass, so its text is taken from the EVENT comparison above.
+  assert.deepEqual(rows.slice(0,local.length).map(r=>r.trimEnd().split('\t').slice(1)).map(r=>r.length===2?[...r,'抽獎卷的開獎開始了']:r),local,'log file rows');for(const c of result.closures)assert.ok(rows.some(r=>r.includes(w.shops.find(s=>s.id===c.shopId).shopname+'因為沒有上線')));
+  return {result,native:n,slices};
+}
+const lively=()=>[
+  shop(0,[[10,1,20]],{rank:6000,rankingyesterday:1},{11:3}),
+  shop(1,[[10,0.8,15],[40,1.2,30]],{rank:3000,rankingyesterday:2,money:-4000},{64:1}),
+  shop(2,[[1,1,100],[2,0.9,80],[3,1,50]],{rank:90}),
+  shop(3,[[70,1,1]],{rank:9900,dignity:30,exp:{10:200}},{11:2}),
+  shop(4,[],{rank:50}),
+];
+test('several shops share demand, market caps and one original EVENT loop like native Perl',async()=>{
+  const spans=[301,60,3600,25999];
+  await Promise.all(spans.map(async span=>{
+    const {slices}=await compare(world(lively(),span===301?{}:{'plusup-tetu':start+900000,happy:start+1000}),span);
+    assert.equal(slices.length,1);
+  }));
+});
+test('a street settlement ranks, awards, taxes and decays every shop like native Perl',async()=>{
+  const lots=Array.from({length:23},(_,i)=>shop(i,i%3?[[i%2?10:40,1,i%2?i%20:5+i]]:[],{rank:100*i,rankingyesterday:i%5?23-i:0,dignity:i%4*9,profitstock:i*30000}));
+  const [first,,wide]=await Promise.all([compare(world(lively()),26000),compare(world(lively(),{happy:start+300000}),200000),compare(world(lots),26001)]);
+  assert.equal(first.result.shops.length,5);
+  assert.deepEqual(first.result.shops.map(s=>s.rankingyesterday).sort(),[1,2,3,4,5]);
+  assert.equal(first.slices[0].settlement.receipts.length,5);
+  assert.equal(wide.slices[0].settlement.logs.filter(l=>l[2].startsWith('作為特別獎')&&l[0]===2).length,2);
+});
+test('one, several or all absent owners lose their shops in the same settlement like native Perl',async()=>{
+  const gone={lastlogin:start-604800,foundation:1},stay={lastlogin:start+200000-604800,foundation:1};
+  const row=(i,fields)=>shop(i,[[10,1,5+i]],{rank:1000*i,...fields});
+  const subdata=['100-wis.cgi','101-wis.cgi','102-wis.cgi','1001-wis.cgi'];
+  const [some,all]=await Promise.all([
+    compare(world([row(0,gone),row(1,stay),row(2,gone),row(3,{lastlogin:start,foundation:1})]),200000,{subdata}),
+    compare(world([row(0,gone),row(1,gone)],{'plusup-tetu':start+25990}),160000,{subdata}),
+  ]);
+  assert.deepEqual(some.result.closures.map(c=>c.shopId).sort(),[100,102]);assert.deepEqual(some.result.shops.map(s=>s.id).sort(),[101,103]);
+  assert.deepEqual(some.native.disk.subdata,['1001-wis.cgi','101-wis.cgi']);
+  assert.deepEqual(all.result.shops,[]);assert.equal(all.result.period.settledCount,1);
+});
+test('long several-shop Turns match native Perl through every per-shop EVENT callback',async()=>{
+  const seen=new Set(),at=start+1209600;
+  const runs=await Promise.all(['a','b','c','d'].map(name=>compare({...world(lively().map(s=>({...s,lastlogin:at})),{'ken-sale':start+500000}),worldId:'street-turn-'+name},1209600)));
+  for(const {slices} of runs)for(const s of slices)for(const [,,m] of s.eventLogs)
+    for(const [key,text] of [['loto','抽獎卷的開獎'],['win','抽中了'],['theft','被偷了'],['guard','被制止了'],['robbery','被搶了'],['fund','補助金'],['fame','雜誌上介紹']])if(m.includes(text))seen.add(key);
+  assert.equal(runs[0].slices.length,11);
+  for(const key of ['loto','theft','robbery','fund','fame'])assert.ok(seen.has(key),key+' of '+[...seen]);
+});
+test('one shop gives the same street result as the reviewed single-shop projector',()=>{
+  const w=world([lively()[1]]),{reviewedPrizes,...single}=common;
+  const a=projectR4StreetTurnCandidate({world:w,exactSeconds:26000,...common});
+  assert.throws(()=>projectR4StreetTurnCandidate({world:{...w,shops:[{...w.shops[0],id:1}]},exactSeconds:301,...common}),/stable street/);
+  assert.equal(projectR4CrossPeriodCandidate({world:w,exactSeconds:26000,...single}).shops[0].id,a.shops[0].id);
+});

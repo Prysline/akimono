@@ -31,6 +31,12 @@ function isCandidateSettledPeriod(p){
   const fields=['leader','money','in','out','develop','devem','safety','safem','army','robina','robinb','people'];
   return p?.source==='standard-street-original-period-bootstrap.v1'&&p.state==='source-cross-period-candidate-not-committed'&&Object.keys(p).length===keys.length&&keys.every(k=>Object.hasOwn(p,k))&&p.periodSeconds===129600&&p.clockShiftSeconds===10800&&Number.isSafeInteger(p.settledCount)&&p.settledCount>0&&Number.isSafeInteger(p.lastSettledBoundarySeconds)&&p.lastSettledBoundarySeconds>=0&&(p.lastSettledBoundarySeconds+10800)%129600===0&&Number.isSafeInteger(p.dtPeople)&&p.dtPeople>0&&p.town&&Object.keys(p.town).length===fields.length&&fields.every(k=>Number.isSafeInteger(p.town[k])&&p.town[k]>=0)&&p.town.leader===0&&p.town.people>0;
 }
+// Commerce runs normally while one of these EVENTs is active; they only
+// change ITEM metadata that DataRead applies. Any other active EVENT refuses.
+export function isOrdinaryEventState(state){
+  return state!==null&&typeof state==='object'&&!Array.isArray(state)&&
+    Object.entries(state).every(([code,until])=>durable.includes(code)&&Number.isSafeInteger(until)&&until>=0);
+}
 export function validateR4PreEventPeriod({reviewed,period,activeOrder,candidateSettled=false}){
   if(!reviews.has(reviewed)||!period||!period.eventState||typeof period.eventState!=='object'||Array.isArray(period.eventState)||(!validateOriginalPeriodSeed({...period,eventState:{}})&&!(candidateSettled===true&&isCandidateSettledPeriod(period))))fail('known source nonsettled city and EVENT required');
   const keys=Object.keys(period.eventState);

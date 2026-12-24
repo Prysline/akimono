@@ -15,6 +15,12 @@ export function createR4TimeDraws(args){
 export function createR4CrossPeriodDraws(args){
   return createDraws(args,R4_CROSS_PERIOD_DRAW_POLICY,225*MAX_SOURCE_TURN_SLICES);
 }
+// Up to 50 shops: 121 sale draws and one decay each, prizes, city, market and
+// EVENT draws, where a lottery alone may take 50 tickets per shop.
+export const R4_STREET_DRAW_POLICY='akimono.r4.street-draws.v1';
+export function createR4StreetDraws(args){
+  return createDraws(args,R4_STREET_DRAW_POLICY,(50*175+400)*MAX_SOURCE_TURN_SLICES);
+}
 function createDraws({world,minutes,exactSeconds},policy,budget){
   const duration=sourceTimeDuration({minutes,exactSeconds});
   if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!int(world.revision)||!int(world.nowSeconds))fail('bounded server world/command identity');

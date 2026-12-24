@@ -160,6 +160,13 @@ export function projectReviewedEventLogRows({reviewed,logs,nowSeconds}){
     return row(nowSeconds,call[0],call[1],call.length===5?call[3]:call[2]);
   }).reverse();
 }
+// Rows of one several-shop Turn: each slice's settlement, then its EVENTs.
+export function projectStreetTurnLogRows({reviewed,candidate}){
+  check(reviewed);
+  if(candidate?.source!=='r4-reviewed-street-turn-candidate.v1'||candidate.committable!==false)fail('street turn candidate required');
+  return candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]),...s.eventLogs])
+    .map(c=>row(candidate.nowSeconds,...c)).reverse();
+}
 export function projectCrossPeriodLogRows({reviewed,candidate}){
   check(reviewed);
   if(candidate?.source!=='r4-reviewed-cross-period-candidate.v1'||candidate.committable!==false||![0,1].includes(candidate.evidence.slices[0]?.dateupdate))fail('cross-period candidate required');

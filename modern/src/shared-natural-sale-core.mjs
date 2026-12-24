@@ -22,7 +22,7 @@ export function projectSharedNaturalSale({
   shop,rule=null,saleRules=null,upkeepCosts,spanSeconds,randomDraws,
   popularOverride=null,population=500000,saleSpeed=12,
   popDownRate=5,baseUpkeep=0,reviewedSignedCash=false,recordShelfSales=false,
-  sourceDemandBaseBefore=null,
+  sourceDemandBaseBefore=null,streetDemand=null,
 }){
   int(spanSeconds,'timespan',1);int(population,'population',1);
   int(saleSpeed,'speed',1);int(popDownRate,'pop down',1);
@@ -114,7 +114,14 @@ export function projectSharedNaturalSale({
     return randomDraws[used++]/1000000;
   };
   const sourcePopular=r=>popularOverride??r.popularSeconds;
-  for(const status of market.values()){
+  // Several shops share one denominator, one market status and the average
+  // rank; projectStreetDemand scanned every shop of the street beforehand.
+  if(streetDemand!==null&&!streetDemands.has(streetDemand))fail('reviewed street demand required');
+  if(streetDemand!==null)for(const [id,status] of market){
+    const shared=streetDemand.market.get(id);
+    if(!shared)fail('street demand does not cover this shop');
+    Object.assign(status,shared);
+  }else for(const status of market.values()){
     Object.assign(status,calculateSourceMarketStatus({stock:status.stock,weightedPrice:status.weightedPrice,popular:sourcePopular(status.rule),population,saleSpeed}));
   }
 
@@ -127,11 +134,14 @@ export function projectSharedNaturalSale({
     showcasedWithStock.add(id);
     const status=market.get(id);
     const rankWeight=temprank<100?99:temprank;
-    if(temprank===0)fail('unreviewed zero-rank source shop normalization');
+    const averageRank=streetDemand===null?temprank:streetDemand.averageRank;
+    if(averageRank===0)fail('unreviewed zero-rank source shop normalization');
     // Frozen inc-turn skips buypeople assignment when POP is zero.
     // The item still contributes to the display group and upkeep above.
     const popular=sourcePopular(r);
-    const visitors=popular===0?0:population*saleSpeed/popular*
+    const visitors=popular===0?0:streetDemand!==null?rankWeight/averageRank*
+      (population*saleSpeed/popular*spanSeconds/86400*weight/(status.buypeoplebase+1)):
+      population*saleSpeed/popular*
       spanSeconds/86400 * weight/(status.buypeoplebase+1)*
       (rankWeight/temprank);
     let saleRank=ratio;
@@ -202,4 +212,37 @@ export function projectSharedNaturalSale({
       costtoday,_sale_count_:saleRecords,
     },sold,soldByItem,...(recordShelfSales?{shelfSales}:{}),drawsUsed:used,
     ...(sourceDemandBase===null?{}:{sourceDemandBase:Object.freeze(sourceDemandBase)})};
+}
+
+const streetDemands=new WeakSet();
+/** The first inc-turn loop and GetMarketStatus over every shop of a street,
+ * in @DT order. buypeoplebase keeps adding across the slices of one command.
+ */
+export function projectStreetDemand({shops,saleRules,population=500000,saleSpeed=12,sourceDemandBaseBefore={}}){
+  if(!Array.isArray(shops)||shops.length<1||shops.length>50||!saleRules||typeof saleRules!=='object')fail('source street required');
+  int(population,'population',1);int(saleSpeed,'speed',1);
+  const base={...sourceDemandBaseBefore},status=new Map();let rankSum=0;
+  for(const shop of shops){
+    let group=null,open=true;
+    for(const [shelf,id] of shop.showcase.entries()){
+      if(id===0)continue;
+      const rule=saleRules[id],price=shop.price[shelf],stock=int(shop.item[id-1],'source showcased stock');
+      if(!rule||rule.itemId!==id||!rule.itemType||price<1)fail('displayed ITEM price or rule not source reviewed');
+      if(open){
+        if(group!==null&&group!==rule.itemType){open=false;group=null;}
+        else group=rule.itemType;
+      }
+      if(!stock)continue;
+      if(open)base[id]=(base[id]??0)+(rule.unitPrice/price)**(shelf===0?4:3);
+      const row=status.get(id)??{stock:0,weightedPrice:0,rule};
+      row.stock+=stock;row.weightedPrice=int(row.weightedPrice+stock*price,'street shelf value');
+      status.set(id,row);
+    }
+    rankSum+=int(shop.rank,'rank')+(group===null?0:1000);
+  }
+  if(Object.values(base).some(n=>!Number.isFinite(n)))fail('unsafe command-local source demand base');
+  const market=new Map([...status].map(([id,row])=>[id,Object.freeze({buypeoplebase:base[id]??0,
+    ...calculateSourceMarketStatus({stock:row.stock,weightedPrice:row.weightedPrice,popular:row.rule.popularSeconds,population,saleSpeed})})]));
+  const result=Object.freeze({market,averageRank:rankSum/shops.length,sourceDemandBase:Object.freeze(base)});
+  streetDemands.add(result);return result;
 }

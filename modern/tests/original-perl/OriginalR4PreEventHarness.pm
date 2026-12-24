@@ -93,7 +93,7 @@ if(exists $input->{settlement}){
     *main::l=sub {$_[0]};
   }
   my $s=$input->{settlement};
-  $main::STATE=$s->{town};$main::DTpeople=$s->{dtPeople};$main::DTusercount=1;
+  $main::STATE=$s->{town};$main::DTpeople=$s->{dtPeople};$main::DTusercount=$input->{shops}?scalar(@{$input->{shops}}):1;
   $main::NOW_TIME=$s->{commandNowSeconds};
   $main::EXPIRE_TIME=604800;$main::DEFINE_FUNCUPDATE=0;
   $main::PROFIT_DAY_COUNT=3;$main::EXP_DOWN_RATE=60;$main::EXP_DOWN_POINT=5;
@@ -118,7 +118,7 @@ for my $code(@order){
   eval "package main;no strict;no warnings;".$generated{$code}."\n1;" or die $@;
 }
 $main::DTpeople=$input->{dtPeople} if exists $input->{dtPeople};
-@main::DT=($input->{shop});
+@main::DT=$input->{shops}?@{$input->{shops}}:($input->{shop});
 @main::DTwholestore=length($input->{csv})?map{length($_)?0+$_:undef}split(/,/,$input->{csv},-1):();
 
 if($input->{disk}){
