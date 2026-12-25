@@ -1,5 +1,6 @@
 /** Frozen normal marriage and shared house storage. Pure source effects only. */
 import {createHash} from 'node:crypto';
+import {isGoodsCount,streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
 const pins={wrapper:'18aa0de78bd75eb3c34c2b83139db457af045624',town:'cb1fa718d210d7fae5ef8ee01f9bdc29d276f251',edit:'faed450880743d798c878377fc99ba8755b93fde',form:'ceafe188e2a833f7285582b5562f3df801fb8217',view:'6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5',map:'0c05ed554306830c78262e7f7ce71ee49fd6e671',calc:'586354a9a300e26d0e12a4efa512fa25760e3197',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a'};
@@ -10,10 +11,10 @@ const places=Object.freeze(Array.from({length:10},(_,i)=>101+i));
 const fields=['no','tm','mode','ida','idb','stock','cnt','money','place','reform'];
 const msg=(key,...args)=>({key,args});
 export function reviewSharedHouse(sources){
- for(const [k,sha] of Object.entries(pins)){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
    const s=sources?.[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
  }
- const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl);
+ const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl,streetProfileOf(pins,sources));
  const items=new Map(model.items.map(x=>[x.id,{...x,limit:compileLiteralItemLimit(x.limitRaw).limit,flags:x.flagRaw.split('|')}]));
  const token=Object.freeze({source:'r4-original-shared-house.v1',committable:false,places});reviews.set(token,items);return token;
 }
@@ -34,7 +35,7 @@ export function serializeSharedHouses(rows){
 export function projectSharedHouse({reviewed,shops,actorId,brideBytes,nowSeconds,command}){
  const items=reviews.get(reviewed);
  if(!items||!Array.isArray(shops)||!pos(actorId)||!nat(nowSeconds)||!record(command)||!['new','agree','end','dis','con','more','plus','minus','divorce'].includes(command.kind))fail('reviewed normal house context');
- if(shops.some(s=>!record(s)||!pos(s.id)||s.status!==1||!Number.isSafeInteger(s.money)||typeof s.name!=='string'||typeof s.shopname!=='string'||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))||new Set(shops.map(s=>s.id)).size!==shops.length)fail('active shop rows');
+ if(shops.some(s=>!record(s)||!pos(s.id)||s.status!==1||!Number.isSafeInteger(s.money)||typeof s.name!=='string'||typeof s.shopname!=='string'||!Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(nat))||new Set(shops.map(s=>s.id)).size!==shops.length)fail('active shop rows');
  const next=structuredClone(shops),actor=next.find(s=>s.id===actorId),byId=id=>next.find(s=>s.id===id);
  if(!actor)fail('actor not active');
  const raw=parseSharedHouses(brideBytes);let rows=raw.filter(r=>byId(r.ida)&&byId(r.idb));

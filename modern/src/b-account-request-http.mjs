@@ -2,7 +2,7 @@
  * D owns authenticated actor, clock, committed world, publication and replay.
  * No handler may turn the raw source CGI form's hidden actor into authority.
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {parseAccountRequestCommand} from './b-account-request-effect.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const nat=n=>Number.isSafeInteger(n)&&n>=0,pos=n=>nat(n)&&n>0;
@@ -88,7 +88,7 @@ export async function dispatchAccountRequestHttp({method,path,publisher,request,
  if(!['/request-board','/request-board/public','/request-board/new','/request-board/mutate'].includes(path)&&!detail)return null;
  if(path==='/request-board/mutate'){
    if(method!=='POST'||typeof publisher?.mutateOwnerRequestBoard!=='function')return unavailable();
-   let decoded;try{decoded=parseAccountRequestCommand(body)}catch{return bad()}
+   let decoded;try{decoded=parseAccountRequestCommand(body,publisher.goodsCount??STANDARD_STREET_PROFILE.itemCount)}catch{return bad()}
    const r=await publisher.mutateOwnerRequestBoard({request,body:decoded});
    return r?.ok===false?{ok:false,code:r.code}:projectAccountRequestHttpResult(r);
  }

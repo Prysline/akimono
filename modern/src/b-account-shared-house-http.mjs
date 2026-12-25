@@ -1,7 +1,7 @@
 /** Narrow house HTTP boundary. D authenticates the request and owns all
  * state, file writes, source time, ACL, logs and publication. No retries.
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {parseAccountSharedHouseCommand} from './b-account-shared-house-effect.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const nat=n=>Number.isSafeInteger(n)&&n>=0,pos=n=>nat(n)&&n>0,str=x=>typeof x==='string';
@@ -105,7 +105,7 @@ export async function dispatchAccountSharedHouseHttp({method,path,publisher,requ
  if(!['/house','/house/public','/house/town','/house/propose','/house/mutate'].includes(path)&&!detail&&!construct)return null;
  if(path==='/house/mutate'){
    if(method!=='POST'||typeof publisher?.mutateOwnerSharedHouse!=='function')return unavailable();
-   let decoded;try{decoded=parseAccountSharedHouseCommand(body)}catch{return bad()}
+   let decoded;try{decoded=parseAccountSharedHouseCommand(body,publisher.goodsCount??STANDARD_STREET_PROFILE.itemCount)}catch{return bad()}
    const r=await publisher.mutateOwnerSharedHouse({request,body:decoded});
    return r?.ok===false?{ok:false,code:r.code}:projectAccountHouseHttpResult(r);
  }

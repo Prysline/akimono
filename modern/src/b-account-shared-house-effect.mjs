@@ -8,7 +8,7 @@ import {projectSharedHouse} from './original-r4-shared-house.mjs';
 const fail=m=>{throw new RangeError('Account house effect: '+m)};
 const nat=n=>Number.isSafeInteger(n)&&n>=0,pos=n=>nat(n)&&n>0;
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
-export function parseAccountSharedHouseCommand(body){
+export function parseAccountSharedHouseCommand(body,maxItem=MAX_GOODS_ID){
  if(!exact(body,['expectedRevision','command'])||!nat(body.expectedRevision))fail('request envelope');
  const c=body.command;
  if(c?.kind==='new'){
@@ -17,7 +17,7 @@ export function parseAccountSharedHouseCommand(body){
    if(!exact(c,['kind','no','place'])||!pos(c.no)||!pos(c.place)||c.place<101||c.place>110)fail('construction command');
  }else if(c?.kind==='plus'||c?.kind==='minus'){
    if(!exact(c,['kind','no','item','count'])||!pos(c.no)||!nat(c.count))fail('storage command');
-   if(c.item!==-1&&(c.kind==='plus'?(!pos(c.item)||c.item>MAX_GOODS_ID):(!nat(c.item)||c.item>8)))fail('storage selection');
+   if(c.item!==-1&&(c.kind==='plus'?(!pos(c.item)||c.item>maxItem):(!nat(c.item)||c.item>8)))fail('storage selection');
  }else if(!exact(c,['kind','no'])||!['agree','end','dis','more','divorce'].includes(c.kind)||!pos(c.no))fail('member command');
  return structuredClone(body);
 }

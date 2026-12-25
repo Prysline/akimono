@@ -1,3 +1,4 @@
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SLICES,SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
@@ -175,7 +176,7 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
   if(!shop||shop.status!==1||shop.name!==command.ownerName||shop.shopname!==command.shopName||
      shop.icon!==command.icon||shop.remoteaddr!==command.sourceIpToken||shop.pass!==''||
      shop.foundation!==command.observedAtSeconds||shop.lastlogin!==command.observedAtSeconds||
-     shop.time!==command.observedAtSeconds-43200)fail('registration successor identity or request clock');
+     shop.time!==command.observedAtSeconds-(streetModule.profile??STANDARD_STREET_PROFILE).openingSeconds)fail('registration successor identity or request clock');
   return clock;
 }
 export function appendReviewedWorldHistory({proof,before,command,result,isOrdinaryCommand,verifyOrdinaryDraws,streetModule=null,continuation=null}){

@@ -2,6 +2,7 @@
  * the page quote are the already reviewed ones; this file binds them to one
  * owner command. Rebellions (rebelon, rside, lside) are not offered: they need
  * the rebel EVENT, which no Turn runs yet. */
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {readOriginalDignityConfig,sourceDignityLevel} from './original-r4-balance-view.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
@@ -55,12 +56,12 @@ export function projectOwnerArmy({reviewed,world,command}){
  return {shops:e.shops.map(row=>row.id===s.id?{...row,lastlogin:now}:row),
   receipt:{action:OWNER_ARMY_KIND,source:OWNER_ARMY_SOURCE,shopId:s.id,personnel:command.personnel.kind,count,unitPrice,cost,soldiers:armyAfter,timeSeconds,armyBytes:e.armyWrite.bytes}};
 }
-const money=n=>'\\'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const money=(n,sign)=>sign+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 /** PushLog(0,id,...): only the owner reads it. The first sentence keeps the
  * frozen zh_TW wording, including its misplaced unit after the total. */
-export function projectOwnerArmyLogRows({command,receipt:r,nowSeconds}){
+export function projectOwnerArmyLogRows({command,receipt:r,nowSeconds,profile=STANDARD_STREET_PROFILE}){
  if(!isOwnerArmyCommand(command)||r?.source!==OWNER_ARMY_SOURCE||r.shopId!==command.shopId||r.personnel!==command.personnel.kind||!safe(nowSeconds))fail('committed personnel required');
- const text=r.personnel==='hire-army'?'在軍營僱傭了 '+r.count+' 名矮人士兵 @'+money(r.unitPrice)+'(合計'+money(r.cost)+'名)':'解僱'+r.count+'名矮人士兵';
+ const text=r.personnel==='hire-army'?'在軍營僱傭了 '+r.count+' 名矮人士兵 @'+money(r.unitPrice,profile.currencyPrefix)+'(合計'+money(r.cost,profile.currencyPrefix)+'名)':'解僱'+r.count+'名矮人士兵';
  return [[nowSeconds,0,r.shopId,text+'/消費時間'+formatOriginalBalanceDuration(r.timeSeconds)].join('\t')+'\n'];
 }
 /** WriteArmy: the whole file is replaced in the same commit as play.cgi. */

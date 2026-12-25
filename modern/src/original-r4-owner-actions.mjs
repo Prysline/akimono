@@ -32,7 +32,7 @@ export const isOwnerActionKind=kind=>actions.has(kind);
 export const ownerActionRenewsLog=kind=>actions.has(kind)&&actions.get(kind).renewsLog!==false;
 /** The street lists the kinds it has reviewed sources for. */
 export const isOwnerActionCommand=(command,street)=>actions.has(command?.kind)&&
- street?.reviewedOwnerActions?.includes(command.kind)===true&&actions.get(command.kind).accepts(command);
+ street?.reviewedOwnerActions?.includes(command.kind)===true&&actions.get(command.kind).accepts(command,street.profile);
 export const isReviewedMultiOwnerActionCommand=(command,street)=>isOwnerActionCommand(command,street)&&Object.hasOwn(command,'observedAtSeconds');
 export const ownerActionSource=kind=>actions.get(kind).source;
 export const projectOwnerActionLogRows=input=>actions.get(input.command.kind).logRows(input);

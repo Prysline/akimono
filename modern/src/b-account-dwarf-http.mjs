@@ -4,19 +4,20 @@
  * The publisher must resolve request against committed authority and return
  * a post-publication owner projection (never a private source effect).
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const exact=(x,keys)=>plain(x)&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const pos=n=>nat(n)&&n>0;
 const fail=()=>{throw new RangeError('Account dwarf HTTP: invalid local DTO');};
-export function decodeAccountDwarfLocalBody(body){
+/** maxItem: the goods of the street that receives the request. */
+export function decodeAccountDwarfLocalBody(body,maxItem=STANDARD_STREET_PROFILE.itemCount){
  if(!exact(body,['expectedRevision','command'])||!nat(body.expectedRevision))fail();
  const c=body.command;
  if(!plain(c))fail();
  if(c.kind==='new'){
   if(!exact(c,['kind','toId','itemId','count','price','unit','notice'])||
-     !pos(c.toId)||c.toId===99||!pos(c.itemId)||c.itemId>MAX_GOODS_ID||
+     !pos(c.toId)||c.toId===99||!pos(c.itemId)||c.itemId>maxItem||
      !nat(c.count)||!pos(c.price)||typeof c.unit!=='boolean'||typeof c.notice!=='boolean')fail();
   // NoticeDwarf is a different, non-atomic source transaction. Do not
   // silently strip a notice or turn it into the local-only command.
@@ -57,7 +58,7 @@ export async function dispatchAccountDwarfHttp({method,path,publisher,request,bo
   return r?.ok===false?{ok:false,code:r.code}:projectAccountDwarfHttpResult(r);
  }
  if(method!=='POST'||typeof publisher?.mutateOwnerDwarfLocal!=='function')return {ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'};
- let decoded;try{decoded=decodeAccountDwarfLocalBody(body);}catch{return {ok:false,code:'BAD_REQUEST'};}
+ let decoded;try{decoded=decodeAccountDwarfLocalBody(body,publisher.goodsCount);}catch{return {ok:false,code:'BAD_REQUEST'};}
  if(!decoded.ok)return decoded;
  const r=await publisher.mutateOwnerDwarfLocal({request,body:{expectedRevision:decoded.expectedRevision,command:decoded.command}});
  return r?.ok===false?{ok:false,code:r.code}:projectAccountDwarfHttpResult(r);

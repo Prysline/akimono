@@ -1,5 +1,6 @@
 /** Frozen CheckUseItem disclosure, not a transaction gate. */
 import {createHash} from 'node:crypto';
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 const pins={
   "itemDsl": "7a18185e98b32aee82ca1ce30d6f3c395157dbcb",
@@ -18,7 +19,7 @@ const literal=v=>{
   return v;
 };
 export function reviewOriginalUseDisclosure(sources){
-  for(const [key,sha] of Object.entries(pins)){
+  for(const [key,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
     const s=sources[key];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
   }

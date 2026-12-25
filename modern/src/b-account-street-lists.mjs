@@ -1,6 +1,6 @@
 /** B candidate: live read of shop-a/shop-b through D's sole committed world.
  * No new transaction, storage, account, clock, or peer-purchase authority. */
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,isGoodsCount,STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
@@ -14,14 +14,14 @@ export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
  // invalid supplied credentials must not fall back to the guest branch.
  const read=sources.read;
  if(typeof read!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(read)+'\0').update(read).digest('hex')!=='e7a8add7b0291901e71fe797783b664dff1568a0')fail();
- const parsed=parseDsl(itemDsl,'custom/inc-item-data.cgi');
+ const {typeCount}=streetModule.profile??STANDARD_STREET_PROFILE,parsed=parseDsl(itemDsl,'custom/inc-item-data.cgi');
  const define=parsed.blocks.find(x=>x.kind==='DEFINE');
  const field=(b,k)=>b?.fields?.[k]?.length===1?b.fields[k][0].value:null;
  const defaultScale=field(define,'scale');
- const types=new Map(Array.from({length:11},(_,i)=>[field(define,'type'+i),i]));
+ const types=new Map(Array.from({length:typeCount+1},(_,i)=>[field(define,'type'+i),i]));
  const entries=streetModule.marketBuyRegistry?.entries, metadata=streetModule.catalog?.items;
  const blocks=parsed.blocks.filter(x=>x.kind==='ITEM');
- if(parsed.issues.length||!defaultScale||types.size!==11||types.has(null)||!isGoodsCount(entries?.length)||!isGoodsCount(metadata?.length)||!isGoodsCount(blocks.length))fail();
+ if(parsed.issues.length||!defaultScale||types.size!==typeCount+1||types.has(null)||!isGoodsCount(entries?.length)||!isGoodsCount(metadata?.length)||!isGoodsCount(blocks.length))fail();
  // The original ITEM[0] is a selector sentinel and has no sort field.
  // Its adapter-only sort is outside 0..78 and is never used to order items.
  const catalog=[{no:0,name:'なし',type:0,sort:entries.length,scale:''}];
@@ -29,7 +29,7 @@ export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
    const m=metadata.find(x=>x.id===e.itemId), block=blocks[sort];
    const scale=field(block,'scale')??defaultScale, type=types.get(field(block,'type'));
    if(!m||e.sort!==sort||Number(field(block,'no'))!==e.itemId||m.name!==e.itemName||m.name!==field(block,'name')||
-      m.scaleRaw!==field(block,'scale')||m.typeRaw!==field(block,'type')||!type||
+      m.scaleRaw!==scale||m.typeRaw!==field(block,'type')||!type||
       !/^[\p{L}\p{N}]+$/u.test(scale))fail();
    catalog.push(Object.freeze({no:e.itemId,name:e.itemName,type,sort,scale}));
  }
@@ -65,6 +65,7 @@ export function projectAccountStreetLists({review,world,actor=null,guest=false,f
  if(guest?actor!==null:(!s||actor?.revision!==world.revision||
     actor.worldId!==world.worldId||actor.streetId!==world.streetId||
     s.id!==actor.shopId||s.name!==actor.ownerName))fail();
+ if(filters.itn>=r.catalog.length||filters.tp>=r.typeChoices.length)return {ok:false,code:'BAD_REQUEST'};
  if(filters.ds&&!world.shops.some(x=>x.id===filters.ds))return {ok:false,code:'BAD_REQUEST'};
  const input={reviewed:r.reviewed,shops:world.shops,catalog:r.catalog,viewerId:guest?0:actor.shopId,
    guest,mobile:false,sendItem:filters.senditem};

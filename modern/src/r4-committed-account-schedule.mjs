@@ -2,6 +2,7 @@
  * Only the publisher / reserved-world inspection can attest a committed
  * snapshot. This helper performs the source arithmetic and DTO validation.
  */
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {isStreetRule} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewOriginalR4TurnTrigger,projectOriginalR4TurnTrigger} from './original-r4-turn-trigger.mjs';
@@ -12,7 +13,8 @@ const sec=n=>Number.isSafeInteger(n)&&n>=0;
 const positive=n=>sec(n)&&n>0;
 const hash=s=>typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null;
 export function reviewCommittedAccountSchedule(sources){
- if(hash(sources?.turnSource)!=='b8a4980275f475a952846a8d6072fad45f8dff50')fail();
+ const pins={turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'};
+ if(hash(sources?.turnSource)!==streetSourcePins(pins,streetProfileOf(pins,sources)).turnSource)fail();
  const gate=reviewOriginalR4TurnTrigger(sources);
  const partition=reviewOriginalR4TimeSlices(sources);
  const token=Object.freeze({});reviews.set(token,{gate,partition});return token;

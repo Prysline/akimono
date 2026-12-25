@@ -2,6 +2,7 @@
  * Input must be the authoritative committed receipt and its exact owner row.
  * No command, RNG, ledger, receipt schema, history or HTTP changes. */
 import {createHash} from 'node:crypto';
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {formatOriginalBalanceDuration} from './original-r4-balance-view.mjs';
 const pins={submitSource:'bf895cb9c4672fe984cc9be352d52a856d3ac4e3',useSource:'1bf4537cc41e344c144d840d43175c4c232765bb',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',calcSource:'586354a9a300e26d0e12a4efa512fa25760e3197',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',localeSource:'a512f6887cee214e66828769a382ad2b18bcd5b3'};
@@ -9,16 +10,16 @@ const reviews=new WeakMap(),fail=m=>{throw new RangeError('R4 original USE resul
 const field=(b,k)=>b.fields[k]?.at(-1)?.value;
 const truth=s=>s!==null&&s!==undefined&&s!==''&&s!=='0';
 export function reviewOriginalUseResult(sources){
- for(const [k,sha] of Object.entries(pins)){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
   const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
  }
- const parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
- if(parsed.issues.length||parsed.counts.items!==79||parsed.counts.uses!==116)fail('source catalog');
+ const profile=streetProfileOf(pins,sources),parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
+ if(parsed.issues.length||parsed.counts.items!==profile.itemCount||parsed.counts.uses!==profile.sourceCounts.uses)fail('source catalog');
  const items=new Map(),uses=new Map(),labels={};
  const defaultScale=field(parsed.blocks.find(b=>b.kind==='DEFINE'),'scale');
  for(const b of parsed.blocks.filter(b=>b.kind==='ITEM')){
   const id=Number(field(b,'no')),name=field(b,'name'),scale=field(b,'scale')??defaultScale;
-  if(!nat(id)||id<1||id>79||items.has(id)||!name||!scale)fail('source item metadata');
+  if(!nat(id)||id<1||id>profile.itemCount||items.has(id)||!name||!scale)fail('source item metadata');
   items.set(id,{name,scale});
   let useScale=scale;
   for(const [useId,u] of parsed.blocks.filter(u=>u.kind==='USE'&&u.ownerItemLine===b.startLine).entries()){
@@ -26,15 +27,15 @@ export function reviewOriginalUseResult(sources){
    uses.set(id+':'+useId,{scale:useScale});
   }
  }
- if(items.size!==79||uses.size!==116)fail('source metadata count');
+ if(items.size!==profile.itemCount||uses.size!==profile.sourceCounts.uses)fail('source metadata count');
  for(const key of ['結果','実行できませんでした','費用','時間#A','入手','消費','残%1','これ以上持てないので%1を%2%3破棄しました']){
   const marker='msgid '+JSON.stringify(key)+'\nmsgstr ',i=sources.localeSource.indexOf(marker);
   if(i<0)fail('source locale '+key);
   labels[key]=JSON.parse(sources.localeSource.slice(i+marker.length).split('\n')[0]);
  }
- const reviewed=Object.freeze({source:'r4-frozen-use-result.v1',itemCount:79,useCount:116});reviews.set(reviewed,{items,uses,labels});return reviewed;
+ const reviewed=Object.freeze({source:'r4-frozen-use-result.v1',itemCount:profile.itemCount,useCount:profile.sourceCounts.uses,currencyPrefix:profile.currencyPrefix});reviews.set(reviewed,{items,uses,labels});return reviewed;
 }
-const money=n=>'\\'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const money=(n,sign)=>sign+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const msg=(labels,key,...values)=>labels[key].replace(/%([1-9])/g,(_,n)=>String(values[Number(n)-1]));
 function messages(rows){
  if(!Array.isArray(rows)||rows.some(s=>s!==null&&typeof s!=='string'))fail('source message rows');
@@ -51,7 +52,7 @@ export function describeOriginalUseResult({reviewed,receipt,shop}){
  if(!use)fail('source USE identity');
  const base={source:reviewed.source,title:labels['結果'],itemId:receipt.itemId,useId:receipt.useId,effectiveCount:receipt.effectiveCount};
  if(!receipt.effectiveCount)return {...base,performed:false,lines:[{kind:'message',text:labels['実行できませんでした']}]};
- if(shop?.id!==receipt.shopId||shop.status!==1||!Array.isArray(shop.item)||shop.item.length!==79||!shop.item.every(nat)||
+ if(shop?.id!==receipt.shopId||shop.status!==1||!Array.isArray(shop.item)||shop.item.length!==reviewed.itemCount||!shop.item.every(nat)||
     !nat(receipt.moneySpent)||!nat(receipt.timeSpentSeconds)||!nat(receipt.useTimeSeconds)||
     receipt.timeSpentSeconds!==receipt.useTimeSeconds*receipt.effectiveCount||
     !Object.hasOwn(receipt,'originalResultNg'))fail('committed full-commerce result required');
@@ -70,7 +71,7 @@ export function describeOriginalUseResult({reviewed,receipt,shop}){
  };
  message(receipt.originalFunctionReturn);
  lines.push({kind:'count',text:String(receipt.effectiveCount)+use.scale,count:receipt.effectiveCount,scale:use.scale});
- if(receipt.moneySpent)lines.push({kind:'money',text:labels['費用']+':'+money(receipt.moneySpent),amount:receipt.moneySpent});
+ if(receipt.moneySpent)lines.push({kind:'money',text:labels['費用']+':'+money(receipt.moneySpent,reviewed.currencyPrefix),amount:receipt.moneySpent});
  lines.push({kind:'time',text:labels['時間#A'].replaceAll('#A','')+':'+formatOriginalBalanceDuration(receipt.timeSpentSeconds),seconds:receipt.timeSpentSeconds});
  for(const text of messages(receipt.originalAddMsg))message(text);
  if(acquired.length){

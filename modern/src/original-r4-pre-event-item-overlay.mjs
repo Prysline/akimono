@@ -1,3 +1,5 @@
+import {STANDARD_STREET_PROFILE,URON_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
+import {isStreetTurnRules} from './original-r4-street-turn.mjs';
 import {turnSaleRules} from './original-b41-playable-sale.mjs';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 import {isReviewedNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
@@ -13,18 +15,25 @@ import {R4_MANUAL_COMMERCE_EVENT_CODES,reviewManualCommerceEvents,projectManualC
 const fail=s=>{throw new RangeError('R4 DataRead ITEM overlay: '+s)};
 const reviews=new WeakSet(),overlays=new WeakSet();
 const durable=['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel',...R4_MANUAL_COMMERCE_EVENT_CODES];
+// Timed EVENTs of the udon street. Which street may have which is checked
+// against its own catalog by validateR4PreEventPeriod.
+const anyDurable=new Set([...durable,...URON_STREET_PROFILE.timedEvents]);
 const manual=code=>R4_MANUAL_COMMERCE_EVENT_CODES.includes(code);
 const pins={itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a',compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0'};
-export function reviewR4PreEventItemOverlay(sources){
-  for(const [k,sha] of Object.entries(pins)){
+/** turnRules: the reviewed turn rules of a street other than the standard one. */
+export function reviewR4PreEventItemOverlay(sources,turnRules=null){
+  if(turnRules!==null&&!isStreetTurnRules(turnRules))fail('reviewed street turn rules');
+  const profile=turnRules?.profile??STANDARD_STREET_PROFILE;
+  for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
     const s=sources[k];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
   const {itemDsl,rebelDsl,compilerSource,turnSource,readSource}=sources;
-  const catalog=reviewOriginalCompiledEventCatalog({itemDsl,rebelDsl,compilerSource,turnSource});
-  const params=reviewR4EventItemParams({catalog,compilerSource,model:loadStandardStreetModel(itemDsl,rebelDsl)});
+  const catalog=turnRules?.eventCatalog??reviewOriginalCompiledEventCatalog({itemDsl,rebelDsl,compilerSource,turnSource});
+  const params=turnRules?.params??reviewR4EventItemParams({catalog,compilerSource,model:loadStandardStreetModel(itemDsl,rebelDsl)});
   if(!readSource.includes('foreach(keys(%DTevent)){require(GetPath($ITEM_DIR,"event",$_));}'))fail('DataRead order drift');
-  const r=Object.freeze({catalog,params,manual:reviewManualCommerceEvents({itemDsl,rebelDsl,compilerSource,turnSource,readSource}),committable:false});reviews.add(r);return r;
+  const r=Object.freeze({profile,catalog,params,manual:turnRules?null:reviewManualCommerceEvents({itemDsl,rebelDsl,compilerSource,turnSource,readSource}),
+    durable:Object.freeze(turnRules?catalog.compiled.filter(e=>turnRules.timed(e.code)||e.code==='rebel').map(e=>e.code):durable),committable:false});reviews.add(r);return r;
 }
 // Candidate-only city shape. It conveys no runtime authorization; the
 // continuation coordinator keeps its own private source lineage.
@@ -44,12 +53,12 @@ function isRuledUnsettledPeriod(p){
 // change ITEM metadata that DataRead applies. Any other active EVENT refuses.
 export function isOrdinaryEventState(state){
   return state!==null&&typeof state==='object'&&!Array.isArray(state)&&
-    Object.entries(state).every(([code,until])=>durable.includes(code)&&Number.isSafeInteger(until)&&until>=0);
+    Object.entries(state).every(([code,until])=>anyDurable.has(code)&&Number.isSafeInteger(until)&&until>=0);
 }
 export function validateR4PreEventPeriod({reviewed,period,activeOrder,candidateSettled=false}){
   if(!reviews.has(reviewed)||!period||!period.eventState||typeof period.eventState!=='object'||Array.isArray(period.eventState)||(!validateOriginalPeriodSeed({...period,eventState:{}})&&!(candidateSettled===true&&isCandidateSettledPeriod(period))&&!isRuledUnsettledPeriod(period)))fail('known source nonsettled city and EVENT required');
   const keys=Object.keys(period.eventState);
-  if(!Array.isArray(activeOrder)||activeOrder.length!==keys.length||new Set(activeOrder).size!==keys.length||activeOrder.some(k=>!Object.hasOwn(period.eventState,k)||!durable.includes(k)||!Number.isSafeInteger(period.eventState[k])||period.eventState[k]<0))fail('complete reviewed active EVENT order required');
+  if(!Array.isArray(activeOrder)||activeOrder.length!==keys.length||new Set(activeOrder).size!==keys.length||activeOrder.some(k=>!Object.hasOwn(period.eventState,k)||!reviewed.durable.includes(k)||!Number.isSafeInteger(period.eventState[k])||period.eventState[k]<0))fail('complete reviewed active EVENT order required');
   // An EVENT outside %EVENT reserves no group.
   const groups=activeOrder.filter(code=>!manual(code)).map(code=>reviewed.catalog.compiled.find(e=>e.code===code)?.group);
   if(groups.some(g=>!g)||new Set(groups).size!==groups.length)fail('conflicting source EVENT groups');
@@ -72,11 +81,11 @@ export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusRe
   // Only this read projection accepts an explicit stable multi-store owner;
   // the transactional ordinary EVENT validator below remains single-shop.
   if(multi){
-    if(world.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||
+    if(world.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!==reviewed.profile.ruleModuleId||
        !selectOriginalOwnerReadShop({world,ownerId}))fail('reviewed multi-store read context required');
     validateR4PreEventPeriod({reviewed,period:world.period,activeOrder:Object.keys(world.period.eventState),candidateSettled});
   }
-  if(!isReviewedNormalCommerceItems(normalCommerce)||plusReview?.plusSeconds?.length!==79||
+  if(!isReviewedNormalCommerceItems(normalCommerce)||plusReview?.plusSeconds?.length!==reviewed.profile.itemCount||
      (!multi&&!validateR4OrdinaryEventContext({reviewed,world,candidateSettled})))fail('reviewed read-only ITEM context required');
   const activeOrder=Object.keys(world.period.eventState),seen=new Map();
   for(const code of activeOrder){
@@ -125,7 +134,7 @@ export function reviewedR4OverlayPlus(overlay,world,reviewed){
  */
 export function validateR4OrdinaryEventContext({reviewed,world,candidateSettled=false}){
   try{
-    if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||world.shops?.length!==1)return false;
+    if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!==reviewed.profile.ruleModuleId||world.shops?.length!==1)return false;
     const order=Object.keys(world.period.eventState);
     validateR4PreEventPeriod({reviewed,period:world.period,activeOrder:order,candidateSettled});
     return order.every(code=>code==='happy'||code==='rebel'||manual(code)||reviewed.params.rules[code].every(r=>['popular','point','plus'].includes(r.field)));

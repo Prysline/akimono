@@ -4,7 +4,7 @@
  * No arbitrary Perl/expression evaluation; only this reviewed DSL.
  */
 import {createHash} from 'node:crypto';
-import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
+import {streetProfileOf,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {isSourceShowcaseListedPrice} from './shared-showcase-price.mjs';
 
@@ -30,10 +30,13 @@ const one=(b,k)=>{
   if(b.fields[k]?.length!==1)fail('missing or duplicate '+k+' at '+b.startLine);
   return b.fields[k][0].value;
 };
-export function reviewNormalCommerceItems(sources,profile=STANDARD_STREET_PROFILE){
+export function reviewNormalCommerceItems(sources,profile=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources)){
   const itemPin=Object.entries(profile.contentPins).find(([file])=>file.endsWith('/inc-item-data.cgi'))?.[1];
+  // A street's own turn file is reviewed with its turn rules; both read ITEMs alike.
+  const ownTurn=streetSourcePins({turnSource:pins.turnSource},profile).turnSource;
   for(const [key,sha] of Object.entries({itemDsl:itemPin,...pins})){
     const s=sources[key];
+    if(key==='turnSource'&&typeof s==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')===ownTurn)continue;
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)
       fail('frozen source drift '+key);
   }

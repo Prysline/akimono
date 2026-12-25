@@ -16,9 +16,10 @@ export function reviewOriginalBuyDetail(sources,profile=STANDARD_STREET_PROFILE)
  // Frozen ITEM names/scales/info use single literal GetString tokens, not
  // macro expansion or arbitrary markup. Fail on unreviewed source syntax.
  const literal=s=>{if(/[\s$'",\\]/.test(s)||/<(?!\/?B>)/i.test(s))fail('unreviewed ITEM text');return s};
+ const unit=field(parsed.blocks.find(b=>b.kind==='DEFINE'),'scale');
  const items={};
  for(const b of parsed.blocks.filter(b=>b.kind==='ITEM')){
-  const id=Number(field(b,'no')),name=literal(field(b,'name')),scale=literal(field(b,'scale')),info=literal(field(b,'info'));
+  const id=Number(field(b,'no')),name=literal(field(b,'name')),scale=literal(field(b,'scale')||unit),info=literal(field(b,'info'));
   if(!safe(id)||id<1||id>profile.itemCount||items[id]||!name||!scale)fail('source ITEM identity');
   items[id]=Object.freeze({name,scale,info});
  }

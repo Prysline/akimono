@@ -8,13 +8,13 @@ import {projectRequestBoard} from './original-r4-request-board.mjs';
 const fail=m=>{throw new RangeError('Account request effect: '+m)};
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const pos=n=>nat(n)&&n>0;
-const item=n=>n===-1||pos(n)&&n<=MAX_GOODS_ID;
+const item=(n,maxItem)=>n===-1||pos(n)&&n<=maxItem;
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
-export function parseAccountRequestCommand(body){
+export function parseAccountRequestCommand(body,maxItem=MAX_GOODS_ID){
  if(!exact(body,['expectedRevision','command'])||!nat(body.expectedRevision))fail('request envelope');
  const c=body.command;
  if(c?.kind==='new'){
-   if(!exact(c,['kind','itemno','num','prn','pr','unit'])||!item(c.itemno)||!item(c.prn)||c.itemno===c.prn||!pos(c.num)||!pos(c.pr)||typeof c.unit!=='boolean')fail('new command');
+   if(!exact(c,['kind','itemno','num','prn','pr','unit'])||!item(c.itemno,maxItem)||!item(c.prn,maxItem)||c.itemno===c.prn||!pos(c.num)||!pos(c.pr)||typeof c.unit!=='boolean')fail('new command');
  }else if(!exact(c,['kind','no'])||!['plus','end','thank'].includes(c.kind)||!pos(c.no))fail('selection command');
  return structuredClone(body);
 }

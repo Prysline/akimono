@@ -1,4 +1,4 @@
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {reviewR4StreetLord} from './original-r4-street-lord.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
@@ -54,10 +54,14 @@ export function isReviewedWorldTimeCommand(command){
   try{sourceTimeDuration(command);return true;}catch{return false;}
 }
 const same=(a,b)=>encodeMemorySnapshot(a)===encodeMemorySnapshot(b);
+const STANDARD_JOBS=['drug','tool','weapon','armor','material','book','peddle','cow'];
 const ordinaryKinds=['initialize-source-market','open-shop','edit-showcase','market-buy','use-item','discard-item','sweep-shop','change-owner-password','owner-login','register-owner'];
-export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null,requestSources=null}){
-  if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
-  const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources);
+export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=null,enableReviewedCrossPeriod=false,enableReviewedStableSourceTime=false,wisSources=null,localFileSources=null,requestSources=null,streetKit=null}){
+  // A street with its own kit always runs the street-wide Turn with its rules.
+  const rules=streetKit?.turnRules??null,profile=rules?.profile??STANDARD_STREET_PROFILE,jobs=rules?profile.jobs:STANDARD_JOBS;
+  if(rules){if(!street?.reviewedEventCatalog||!enableReviewedStableSourceTime)fail('street rules need the stable street time');}
+  else if(!street?.reviewedB41||!street.reviewedAllPlus||!street.reviewedNayuta||!street.reviewedEventCatalog||!street.reviewedLoto||!street.reviewedB59Iron||!street.reviewedB60Happy||!street.reviewedB61Sword||!street.reviewedSupportEventCallbacks||!street.reviewedInstantEventCallbacks)fail('all normal source dependencies required');
+  const data=reviewedDataRead??reviewR4PreEventItemOverlay(sources,rules);
   const stableAccount=street.reviewedAccountRegistration===true;
   if(wisSources!==null&&(!stableAccount||!enableReviewedCrossPeriod))fail('WIS needs account disk');
   const wisReview=wisSources===null?null:reviewAccountWis(wisSources);
@@ -76,32 +80,33 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const stableTrigger=stableTime?reviewOriginalR4TurnTrigger(sources):null;
   const options={stableSingleSource:stableTime};
   const sorted=reviewR4SortedPreEvent(sources,options);
-  const hash=reviewR4HashPolicy(sources);
-  const seven=reviewOriginalR4DeclarativeEventCycle({
+  const hash=reviewR4HashPolicy(sources,profile);
+  const seven=rules?null:reviewOriginalR4DeclarativeEventCycle({
     compiledCatalog:street.reviewedEventCatalog,reviewedParams:data.params,itemDsl:sources.itemDsl,turnSource:sources.turnSource,readSource:sources.readSource});
   const eventSources={...sources,compiledCatalog:street.reviewedEventCatalog};
-  const support=stableTime?reviewOriginalSupportEventCallbacks(eventSources,options):street.reviewedSupportEventCallbacks;
-  const instant=stableTime?reviewOriginalInstantEventCallbacks(eventSources,options):street.reviewedInstantEventCallbacks;
-  const loto=stableTime?reviewOriginalLotoStartfunc({...eventSources,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},options):street.reviewedLoto;
-  const happy=stableTime?reviewOriginalB60HappyEvent(eventSources,options):street.reviewedB60Happy;
-  const events=reviewOriginalR4MultiEventFixture({
+  const support=rules?null:stableTime?reviewOriginalSupportEventCallbacks(eventSources,options):street.reviewedSupportEventCallbacks;
+  const instant=rules?null:stableTime?reviewOriginalInstantEventCallbacks(eventSources,options):street.reviewedInstantEventCallbacks;
+  const loto=rules?null:stableTime?reviewOriginalLotoStartfunc({...eventSources,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},options):street.reviewedLoto;
+  const happy=rules?null:stableTime?reviewOriginalB60HappyEvent(eventSources,options):street.reviewedB60Happy;
+  const events=rules?null:reviewOriginalR4MultiEventFixture({
     compiledCatalog:street.reviewedEventCatalog,reviewedSeven:seven,turnSource:sources.turnSource,readSource:sources.readSource,
     reviewedSupportCallbacks:support,reviewedInstantCallbacks:instant,
     reviewedLotoCallbacks:loto,reviewedHappyEvent:happy,reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword,reviewedManualEvents:data.manual},options);
   const enabledKinds=stableAccount?['initialize-source-market','register-owner','owner-login','change-owner-password',...(street.reviewedDiscard===true?['discard-item']:[]),...(street.reviewedSweep===true?['sweep-shop']:[]),...(street.reviewedOwnerActions??[]),...(street.reviewedStableMarketBuy===true?['market-buy']:[]),...(street.reviewedStableShowcase===true?['edit-showcase']:[]),...((street.reviewedStableGiftUse===true||street.reviewedStableShowcaseResize===true||street.reviewedStableBookWork===true||street.reviewedStableCareerChange===true)?['use-item']:[])]:ordinaryKinds;
   const disk=enableReviewedCrossPeriod?createIndependentDiskProjection({sources,sort:stableAccount?reviewOriginalSoloSort(sources,{stableSingleSource:true}):sorted.sort,street,
     enableReviewedWisSubdata:wisReview!==null,localFileSources,enableReviewedRequestPublication:requestReview!==null,enableReviewedRequestCompletion:requestCompletion,verifyCommittedMultiWorld(world){validate(world);requireProvenance(world);}}):null;
-  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedActualCloseShop:closable,includeReviewedSaleTax:true},options):null;
-  const reviewedCloseHash=reviewedPeriod&&closable?reviewR4CloseArchiveHash(sources):null;
+  const reviewedPeriod=enableReviewedCrossPeriod?reviewOriginalSoloPeriodPhaseChain({...sources,model:rules?.model??loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedActualCloseShop:closable,includeReviewedSaleTax:true},options,profile):null;
+  const reviewedCloseHash=reviewedPeriod&&closable?reviewR4CloseArchiveHash(sources,profile):null;
   // A structurally valid settled snapshot is NOT an acquisition proof.
   // Only exact derived successors or an authenticated replay anchor may
   // initialize the crossing CAS adapter. Retain bounded canonical digests.
-  const reviewedPrizes=reviewedCloseHash?reviewR4StreetPrizes({itemDsl:sources.itemDsl,limits:street.reviewedGiftMapUse.limits}):null;
+  const reviewedPrizes=reviewedCloseHash&&!rules?reviewR4StreetPrizes({itemDsl:sources.itemDsl,limits:street.reviewedGiftMapUse.limits}):null;
   // One source Turn over several shops, only in the stable account scope.
-  const streetTime=stableAccount&&reviewedPrizes!==null;
+  const streetTime=stableAccount&&reviewedCloseHash!==null;
+  if(rules&&!streetTime)fail('street rules need closures');
   const reviewedArena=streetTime?reviewR4StreetArena({periodSource:sources.periodSource,funcSource:sources.readSource}):null;
   const reviewedGuild=streetTime&&sources.guildSource!==undefined?reviewR4StreetGuild(sources):null;
-  const reviewedLord=streetTime&&localFileSources!==null?reviewR4StreetLord({compiledCatalog:street.reviewedEventCatalog,rebelDsl:sources.rebelDsl,turnSource:sources.turnSource,
+  const reviewedLord=!rules&&streetTime&&localFileSources!==null?reviewR4StreetLord({compiledCatalog:street.reviewedEventCatalog,rebelDsl:sources.rebelDsl,turnSource:sources.turnSource,
     periodSource:sources.periodSource,detailSource:sources.detailSource,configSource:sources.configSource}):null;
   // A lord, a tax or a rebellion: only the street-wide Turn computes these.
   const lordOf=world=>{
@@ -168,16 +173,16 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       // Ordinary commerce/save scope is not the much narrower normal-turn
       // projection scope. No unreviewed time passage is granted here.
       const limits=street.reviewedGiftMapUse.limits;
-      if(!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
+      if(!Array.isArray(shop.item)||shop.item.length!==profile.itemCount||
          shop.item.some((n,i)=>!Number.isSafeInteger(n)||n<0||
            !Number.isSafeInteger(limits[i]?.limit)||n>limits[i].limit)||
          !Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
          shop.showcase?.length!==shop.showcasecount||shop.price?.length!==shop.showcasecount||
-         !['','drug','tool','weapon','armor','material','book','peddle','cow'].includes(shop.job??''))
+         !jobs.includes(shop.job??'')&&(shop.job??'')!=='')
         fail('ordinary source stock, career or shelf shape');
       const exp=shop.exp??{};
       if(typeof exp!=='object'||Array.isArray(exp)||Object.entries(exp).some(([id,n])=>
-        !/^[1-9][0-9]*$/.test(id)||Number(id)>MAX_GOODS_ID||
+        !/^[1-9][0-9]*$/.test(id)||Number(id)>profile.itemCount||
         !Number.isSafeInteger(n)||n<0||n>1000)||Object.values(exp).reduce((a,b)=>a+b,0)>3600)
         fail('ordinary source EXP bounds');
     }
@@ -211,7 +216,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         fail('source Turn gate not due');
     }
     // A shop with an arena account uses the street coordinator, also alone.
-    if(multiRegistration(world)||lordOf(world)!==null||command.arena||command.guild||guildStreet(world)||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
+    if(rules||multiRegistration(world)||lordOf(world)!==null||command.arena||command.guild||guildStreet(world)||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
@@ -259,7 +264,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   }
   function proposeStreetTurn(world,command,duration){
     const withGuild=Boolean(command.guild)||guildStreet(world),lord=lordOf(world);
-    const candidate=projectR4StreetTurnCandidate({world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
+    const candidate=projectR4StreetTurnCandidate({rules,world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
       reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),...(lord?{reviewedLord,lord}:{}),
       ...(withGuild?{reviewedGuild,guildFiles:guildFilesOf(world),guild:command.guild??null}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
     const {shops,market,period,nowSeconds,evidence,closures}=candidate;
@@ -299,7 +304,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     ...(streetTime?{reviewedStreetTime:true,
       // Arena payments wait for a settlement and take part in only one.
       planArenaTurn({world,exactSeconds}){
-        const slices=projectOriginalR4TimeSlices({reviewed:street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+exactSeconds}).effectiveSlices;
+        const slices=projectOriginalR4TimeSlices({reviewed:rules?.turnSlices??street.reviewedB41.turnSlices,lastSeconds:world.nowSeconds,nowSeconds:world.nowSeconds+exactSeconds}).effectiveSlices;
         const settlements=slices.filter(s=>s.dateupdate===1);
         return {settles:settlements.length>0,exactSeconds:settlements.length>1?settlements[0].timespanSeconds+settlements[1].timespanSeconds-1:exactSeconds};
       }}:{}),

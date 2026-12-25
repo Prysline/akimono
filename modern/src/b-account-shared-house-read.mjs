@@ -2,7 +2,7 @@
  * explicit anonymous admission, reloaded generation and observed source file.
  * This adapter owns no IO, session, clock, publication or mutation capability.
  */
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,isGoodsCount,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
@@ -39,7 +39,7 @@ export function reviewAccountSharedHouseRead(sources){
  });
  if(new Set(items.map(i=>i.id)).size!==blocks.length)fail('source item identity');
  // Exact pinned _config.cgi @term, including the original backslash prefix.
- const terms=Object.freeze(['\\','','円','サラ金生活']);
+ const terms=Object.freeze([streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources).currencyPrefix,'','円','サラ金生活']);
  const token=Object.freeze({committable:false});reviews.set(token,{viewReview,items:Object.freeze(items),terms});return token;
 }
 function score(s){

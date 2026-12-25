@@ -46,6 +46,7 @@ const reviews=new WeakSet();
  * rules are accepted; without them this file runs the standard street.
  * See uron-street-turn-rules.mjs for the parts and what each returns. */
 const streetTurnRules=new WeakSet();
+export const isStreetTurnRules=rules=>streetTurnRules.has(rules);
 export function registerStreetTurnRules(rules){
   if(!rules?.profile||['check','overlay','itemTurn','prizes','refill','timed','start','happy'].some(k=>typeof rules[k]!=='function'))fail('complete street turn rules');
   const token=Object.freeze({...rules});streetTurnRules.add(token);return token;

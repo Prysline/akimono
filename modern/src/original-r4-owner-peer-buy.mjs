@@ -3,7 +3,7 @@
  * The rule is the already reviewed peer purchase; this file binds it to one
  * owner command. A purchase changes the buyer, the seller and, between guild
  * members, the money of a guild. The seller learns of it only from the books. */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE,findStreetRuleProfile} from './platform/street-rule-profiles.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {readStreetGuildFiles,writeGuildLedger,GUILD_FIELDS} from './original-r4-street-guild.mjs';
@@ -19,7 +19,7 @@ const reviews=new WeakMap(),SEND_ITEM_TIME=1200,MAX_MONEY=999999999;
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=m=>{throw new RangeError('R4 owner peer buy: '+m)};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).sort().join()===keys;
-const money=n=>'\\'+n.toLocaleString('en-US');
+const money=(n,sign)=>sign+n.toLocaleString('en-US');
 export function reviewOwnerPeerBuy({buyForm,buy,calc,item,detail,guild,itemDsl,rebelDsl,readSource,writeSource,customSource,configSource}){
  const token=Object.freeze({committable:false});
  reviews.set(token,{rule:reviewGuildPeerPurchase({buy,calc,item,detail,guild,itemDsl,rebelDsl}),form:reviewOriginalBuyForm({formSource:buyForm,submitSource:buy,calcSource:calc,itemSource:item,configSource}),
@@ -90,8 +90,8 @@ export function projectOwnerPeerBuy({reviewed,world,command}){
   data.set(code,row);
  }
  // Frozen zh_TW.po; it names the surcharge between guilds a discount as well.
- const message='購買'+seller.shopname+'的'+item.name+q.count+item.scale+'@'+money(q.saleprice)+'(合計'+money(q.saleprice*q.count)+')'+(item.flag.includes('h')?'雇用於':'購買於')+
-  '/消費時間'+formatOriginalBalanceDuration(q.usetime)+(q.type>0?'/商會內折扣@'+money(q.margin):q.type===-1?'/商會內沒有折扣輔助':'');
+ const sign=(findStreetRuleProfile(world.streetId)??STANDARD_STREET_PROFILE).currencyPrefix,message='購買'+seller.shopname+'的'+item.name+q.count+item.scale+'@'+money(q.saleprice,sign)+'(合計'+money(q.saleprice*q.count,sign)+')'+(item.flag.includes('h')?'雇用於':'購買於')+
+  '/消費時間'+formatOriginalBalanceDuration(q.usetime)+(q.type>0?'/商會內折扣@'+money(q.margin,sign):q.type===-1?'/商會內沒有折扣輔助':'');
  return {shops:world.shops.map(s=>s.id===buyer.id?{...take(s,e.after.buyer,buyerFields),lastlogin:now}:s.id===seller.id?take(s,e.after.seller,sellerFields):s),
   receipt:{action:OWNER_PEER_BUY_KIND,source:OWNER_PEER_BUY_SOURCE,shopId:buyer.id,sellerId:seller.id,itemId:p.itemId,purchasedCount:q.count,unitPrice:q.saleprice,
    totalPaid:q.saleprice*q.count,timeConsumedSeconds:q.usetime,guildType:q.type,guildMargin:q.margin,message,...(q.type>0?{guildLedger:writeGuildLedger(data,guilds.keys())}:{})}};

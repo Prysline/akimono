@@ -3,7 +3,7 @@
  * performs lock/stage/DataWrite/publication/recovery and controls availability.
  * No IO, session, standalone state, transaction or HTTP authority here.
  */
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,isGoodsCount,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {reviewRequestBoard} from './original-r4-request-board.mjs';
@@ -39,7 +39,7 @@ export function reviewScopedAccountRequest(sources){
   const s=sources[k];if(!text(s)||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
  }
  const items=compileOriginalItemNames(sources);
- const token=Object.freeze({committable:false});reviews.set(token,{effect,view,items:Object.freeze(items),terms:Object.freeze(['\\','','円'])});return token;
+ const token=Object.freeze({committable:false});reviews.set(token,{effect,view,items:Object.freeze(items),terms:Object.freeze([streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources).currencyPrefix,'','円'])});return token;
 }
 function context({review,world,actor=null,guest=false,generation,observedAtSeconds,requestFile,playHeader}){
  const r=reviews.get(review);
