@@ -6,12 +6,13 @@ use FindBin;
 use File::Temp ();
 use File::Copy ();
 
-# Whole turns of the udon street by the original program: its rule files are
+# Whole turns of the udon street, or with AKIMONO_STREET=watlas of the sea
+# street (shared inc-turn.cgi, its own seas), by the original program: its rule files are
 # compiled by the original inc-makeitem.cgi into a temporary folder, then its
 # own inc-turn.cgi runs with the original settlement, market and closing code.
 # Shops, times and random samples come on STDIN. "l" returns the frozen
 # zh_TW wording of the few lines that JavaScript logs already translated.
-my $here=$FindBin::Bin;my $street="$here/../../streets/uron/custom";
+my $here=$FindBin::Bin;my $name=$ENV{AKIMONO_STREET}||'uron';die "street $name" unless $name=~/^(uron|watlas)$/;my $street="$here/../../streets/$name/custom";
 sub text {open my $f,'<:encoding(UTF-8)',$_[0] or die "$_[0] $!";local $/;my $t=<$f>;$t=~s/\r\n/\n/g;return $t;}
 BEGIN {no warnings 'redefine';*CORE::GLOBAL::rand=sub (;$) {return main::Sample($_[0]||1);};}
 our (@S,$U,@LOG,@CLOSED);
@@ -21,6 +22,7 @@ sub Sample {
   return $value/1000000*$n;
 }
 my %wording=('経営者不在'=>'沒有上線','%1が経営者不在のため閉店しました。'=>'%1因為沒有上線所以店鋪被關閉了。','ドラゴンレースの収支'=>'賽龍收支',
+  '都市%1は，産物が底を突き交易価値を失いました。'=>'城市 %1 產品見底了並失去了貿易價值。',
   '%1%2が不穏な動きを見せています。'=>'%1%2已經開始出現不穩定的跡象了。','%1%2が街に攻め込み，反乱を起こしました！'=>'%1%2入侵了街道，叛亂發生了！',
   '%1%2が攻める時機をうかがっているようです。'=>'%1%2似乎在等待合適的攻擊時機。','ギルド「%1」は滅びました。'=>'商會「%1」已被消滅。','ギルド「%1」が結成されました。'=>'商會「%1」被建立了。');
 sub l {my ($t,@v)=@_;$t=$wording{$t}//$t;$t=~s/%(\d)/$v[$1-1]/g;return $t;}
@@ -29,11 +31,11 @@ sub OutError {die "OutError @_"}
 sub settings {
   my $t=text("$here/../../../_config.cgi");$t=~s/^sub RequireFile\n\{[\s\S]*?^\}\n//m or die 'config';
   eval "no strict; no warnings;\n$t" or die "config $@";
-  no strict 'vars';no warnings 'once';$CUSTOM_DIR='./custom';$MYDIR='uron';@term=("\x{ffe5}",'');
+  no strict 'vars';no warnings 'once';$CUSTOM_DIR='./custom';$MYDIR=$name;@term=("\x{ffe5}",'');
 }
 if(@ARGV&&$ARGV[0] eq 'compile'){
   chdir $ARGV[1] or die $!;settings();no strict 'vars';no warnings 'once';
-  $Q{admin}=$MASTER_PASSWORD;$Q{mode}='';$ENV{HTTP_REFERER}='';$ENV{SCRIPT_NAME}='/uron/admin.cgi';
+  $Q{admin}=$MASTER_PASSWORD;$Q{mode}='';$ENV{HTTP_REFERER}='';$ENV{SCRIPT_NAME}="/$name/admin.cgi";
   open STDOUT,'>',File::Spec->devnull or die $!;
   my $t=text("$here/inc-makeitem.cgi");$t=~s/^exit;$/return 1;/m or die 'compiler end';
   eval "no strict; no warnings;\n$t" or die "compiler $@";
@@ -44,7 +46,7 @@ my $dir=File::Temp->newdir('uron-turn-XXXXXX',TMPDIR=>1);
 mkdir "$dir/$_" or die $! for qw(custom data common data/lock data/session data/subdata);
 for my $name(qw(inc-item-data.cgi inc-rebel-data.cgi)){
   my $t=text("$street/$name");
-  if($name eq 'inc-item-data.cgi'){
+  if($name eq 'inc-item-data.cgi'&&$street=~/uron/){
     # The two approved lottery corrections, as in original-uron-events.pl.
     $t=~s/\{moneystock\}\+=/{money}+=/ or die 'moneystock';
     my $row=sub {my ($head,$below,$n)=@_;return "$head (\$rnd<$below) {\$hit=$n;\$hit$n++;}\n"};
@@ -66,7 +68,7 @@ eval "no strict; no warnings;\n".join('',map{section($func,$_)}qw(GetPath GetDTP
   $t=~s/^1;$//mg;eval "no strict; no warnings;\n$t\n1;" or die "guild and army $@";}
 my %file=map{$_=>text($_)}"$here/whole.cgi","$here/core-detail.cgi","$here/market.cgi";
 eval "package main; no strict; no warnings;\n$file{$_}\n1;" or die "$_ $@" for sort keys %file;
-my $turn=text("$street/inc-turn.cgi");my $period=text("$here/period.cgi");my $item=text("$here/core-inc-item.cgi");
+my $turn=text($name eq 'uron'?"$street/inc-turn.cgi":"$here/inc-turn.cgi");my $period=text("$here/period.cgi");my $item=text("$here/core-inc-item.cgi");
 eval "no strict; no warnings;\n$item\n1;" or die "item $@";
 { package event; no strict 'vars'; no warnings;
   sub WriteLog {main::PushLog(@_[0,1,2]);return 0;} sub GetMoneyString {return main::GetMoneyString(@_);} }
@@ -82,7 +84,8 @@ eval "no strict; no warnings;\n$item\n1;" or die "item $@";
   # A settlement file is read again for each settlement of one command.
   sub RequireFile {
     return 1 if $_[0] eq 'inc-item.cgi';
-    if($_[0] eq 'inc-event.cgi'){load("$ITEM_DIR/funcevent.cgi") unless defined &event::loto;return 1;}
+    if($_[0] eq 'inc-event.cgi'){load("$ITEM_DIR/funcevent.cgi") if -e "$ITEM_DIR/funcevent.cgi"&&!defined &event::loto;return 1;}
+    if($_[0] eq 'inc-atlas.cgi'){no strict;no warnings;my $sea=text("$street/inc-atlas.cgi");eval "package main;\n$sea" or die "atlas $@";return 1;}
     die $_[0] unless $_[0] eq 'inc-period.cgi';
     no strict;no warnings;eval "$period" or die "period $@";return 1;
   }
@@ -101,6 +104,7 @@ eval "no strict; no warnings;\n$item\n1;" or die "item $@";
   };
   for(@{$req->{runs}}){
     $q=$_;$NOW_TIME=$q->{now};
+    put(GetPath($_),$q->{seas}{$_}) for keys %{$q->{seas}||{}};
     put(GetPath('army'),$q->{army}) if defined $q->{army};put(GetPath($COMMON_DIR,"drapay-$MYDIR"),$q->{arena}) if defined $q->{arena};
     if(my $g=$q->{guild}){
       put(GetPath($GUILD_FILE),$g->{definitions});put(GetPath($GUILDBAL_FILE),$g->{ledger});load(GetPath($GUILD_FILE));
@@ -108,7 +112,7 @@ eval "no strict; no warnings;\n$item\n1;" or die "item $@";
       for my $c(keys %{$g->{common}}){my $at=$NOW_TIME-($g->{rebuild}?5:20);put("$COMMON_DIR/$c.pl",$g->{common}{$c});utime($at,$at,"$COMMON_DIR/$c.pl") or die $!;}
     }@S=@{$q->{samples}};$U=0;@LOG=();@CLOSED=();
     { no strict;no warnings;eval "$turn\n1;" or die "turn $@"; }
-    my %files=(($q->{guild}?(guild=>{definitions=>staged($GUILD_FILE),ledger=>staged($GUILDBAL_FILE),common=>[GetGuildDirFiles()]}):()),(defined $q->{army}?(army=>staged('army'),taxRate=>0+$DTTaxrate):()));
+    my %files=(($q->{seas}?(seas=>{map{$_=>staged($_)}grep{defined staged($_)}map{"sea$_"}1..6}):()),($q->{guild}?(guild=>{definitions=>staged($GUILD_FILE),ledger=>staged($GUILDBAL_FILE),common=>[GetGuildDirFiles()]}):()),(defined $q->{army}?(army=>staged('army'),taxRate=>0+$DTTaxrate):()));
     push @out,{%files,used=>$U,logs=>[@LOG],closed=>[@CLOSED],people=>0+$DTpeople,town=>{map{$_=>0+($STATE->{$_}||0)}keys %{$q->{town}}},
       market=>[map{0+($_||0)}@DTwholestore[0..$MAX_ITEM-1]],events=>{map{$_=>0+$DTevent{$_}}keys %DTevent},
       shops=>[map{my $s=$_;+{(map{$_=>0+($s->{$_}||0)}qw(id money rank saletoday saleyesterday drmoney paytoday payyesterday taxtoday taxyesterday costtoday costyesterday profitstock rankingcount rankingyesterday trush time dignity)),

@@ -121,7 +121,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
     if(index<=last)bad('original period phase order/source drift '+key);
     last=index;
   }
-  if(typeof itemDsl!=='string'||itemDsl.includes('sub UpdateResetAfter')!==standard||
+  if(typeof itemDsl!=='string'||itemDsl.includes('sub UpdateResetAfter')!==(standard||profile.afterSettlement===true)||
      standard&&(!itemDsl.includes('UpdateTodayEraseTech();')||
      !itemDsl.includes('next if $expsum<=4000;')))
     bad('Standard Street after-period skill callback drift');

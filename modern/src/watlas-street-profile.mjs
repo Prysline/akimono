@@ -13,7 +13,10 @@ export const WATLAS_STREET_PROFILE=defineStreetRuleProfile({
  peerGoods:58,openingMoney:200000,openingGoods:[[4,1],[24,10]],openingSeconds:50400,openingNews:'開設新商店了。',
  typeCount:9,
  sourceCounts:{items:88,uses:136,events:4,functions:7},
- turnCounts:{events:4,chancelessEvents:2,goodsEvents:0,refilledGoods:87},
+ // The rumours start at 150%: more than once a day on average.
+ turnCounts:{greatestChance:1500,events:4,chancelessEvents:2,goodsEvents:0,refilledGoods:87},
+ // UpdateResetAfter: see watlas-street-turn-rules.mjs.
+ afterSettlement:true,
  shelfCosts:[0,2000,4000,8000,16000,32000,64000,128000],
  currencyPrefix:'￥',
  rumourEvents:[],

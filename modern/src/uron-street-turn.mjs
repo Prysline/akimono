@@ -4,7 +4,7 @@
  * FUNCTURN blocks of its rule file (goods 10 and 77) are repeated here in the
  * original order: goods by number, then shops in @DT order.
  */
-import {parseDsl} from './parse-dsl.mjs';
+import {reviewStreetPrizes,isStreetPrizes} from './street-prizes.mjs';
 import {registerStreetSaleStyle} from './shared-natural-sale-core.mjs';
 const fail=m=>{throw new RangeError('udon street turn: '+m);};
 const HATCHING=10,CHICKEN=20,GOOSE=21,GROWING=77,RIPE=78,DAY=86400;
@@ -35,27 +35,9 @@ export function projectUronItemTurn({shops,spanSeconds,draw,limits}){
  return {shops:next,logs};
 }
 
-const prizeReviews=new WeakSet();
-/** UpdateTodayPrize of this street: places 1, 2, 3, then 10, 20, ... */
-export function reviewUronPrizes({itemDsl,model,limits}){
- const from=itemDsl.indexOf('my @TOP123=('),to=itemDsl.indexOf('TopGetItem($DT[0]',from);
- if(from<0||to<from||limits?.length!==83)fail('prize tables');
- const tables=[[]];
- for(const line of itemDsl.slice(from,to).split('\n')){
-  if(/^\t{3}\],\s*$/.test(line)){tables.push([]);continue;}
-  const m=/^\s*\['([^']+)',\s*\[\[@@ITEMNO "([^"]+)", (\d+)\],/.exec(line);if(!m)continue;
-  const item=model.items.find(i=>i.name===m[2]);if(!item)fail('prize goods '+m[2]);
-  tables.at(-1).push(Object.freeze({label:m[1],itemId:item.id,itemName:item.name,count:Number(m[3]),limit:limits[item.id-1].limit}));
- }
- tables.pop();
- if(tables.map(t=>t.length).join()!=='7,4,4,3')fail('prize table sizes');
- const blocks=parseDsl(itemDsl,'custom/inc-item-data.cgi').blocks,common=blocks.find(b=>b.kind==='DEFINE').fields.scale?.at(-1)?.value??'',scales=[];
- for(const b of blocks)if(b.kind==='ITEM')scales[Number(b.fields.no[0].value)-1]=b.fields.scale?.at(-1)?.value??common;
- const review=Object.freeze({tables:Object.freeze(tables.map(Object.freeze)),scales:Object.freeze(scales)});
- prizeReviews.add(review);return review;
-}
+export const reviewUronPrizes=sources=>reviewStreetPrizes({...sources,sizes:'7,4,4,3'});
 export function projectUronPrizes({reviewed,shops,draw}){
- if(!prizeReviews.has(reviewed))fail('reviewed prizes');
+ if(!isStreetPrizes(reviewed))fail('reviewed prizes');
  const logs=[],next=shops.map(s=>({...s,item:[...s.item]}));
  const award=(place,table,head)=>{
   const shop=next[place];if(!shop)return;

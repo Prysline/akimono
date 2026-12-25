@@ -129,7 +129,7 @@ function withDraws(max,draw,run){
   }
 }
 
-function settle({rules,lord,eventState,arena,arenaReview,guild,guildFee,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
+function settle({rules,lord,eventState,arena,arenaReview,guild,guildFee,files=null,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
   guild?.openPeriod();
   const logs=[],closures=[],top=shops[0],points=shops.map(s=>s.point);
   const count=(top.rankingcount??0)+1;
@@ -197,9 +197,11 @@ function settle({rules,lord,eventState,arena,arenaReview,guild,guildFee,shops,to
   if(unrest)logs.push(...unrest.logs);
   if(city.insolvent)logs.push([2,0,'街資金が底をつき，街の護衛軍に給料を支払えないようです。']);
   // UpdateResetAfter needs over 4000 EXP; the reviewed holding cap is 3600.
-  if(shops.some(s=>Object.values(s.exp??{}).reduce((a,b)=>a+b,0)>4000))fail('unreviewed high EXP');
+  if(!rules?.afterSettlement&&shops.some(s=>Object.values(s.exp??{}).reduce((a,b)=>a+b,0)>4000))fail('unreviewed high EXP');
+  const after=rules?.afterSettlement?.({shops,files,nowSeconds,draw:()=>draw(1000000)})??null;
+  if(after){shops=after.shops;logs.push(...after.logs);}
   if(guild){const made=guild.closePeriod(shops);shops=made.shops;logs.push(...made.logs);}
-  return {shops,town:city.town,dtPeople:city.dtPeople,rebelUntil:unrest?.activeUntilSeconds??null,logs,closures,receipts,taxIn};
+  return {shops,town:city.town,dtPeople:city.dtPeople,rebelUntil:unrest?.activeUntilSeconds??null,logs,closures,receipts,taxIn,files:after?.files??null};
 }
 
 function events({rules,shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,eventOrder,inventory,draw,resolveNowOrder,rebellion}){
@@ -271,7 +273,7 @@ function events({rules,shops,reviewed,startSeconds,spanSeconds,eventState,active
 }
 
 export function projectR4StreetTurnCandidate({rules=null,world,exactSeconds,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,
-  reviewedPrizes,reviewedArena=null,arena=null,reviewedGuild=null,guildFiles=null,guild:guildInput=null,reviewedLord=null,lord:lordInput=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
+  reviewedPrizes,reviewedArena=null,arena=null,reviewedGuild=null,guildFiles=null,guild:guildInput=null,reviewedLord=null,lord:lordInput=null,streetFiles=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||rules!==null&&!streetTurnRules.has(rules)||world.streetId!==(rules?.profile.ruleModuleId??'standard-street')||
      !Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50||
      world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''&&!(isStreetGuildReview(reviewedGuild)&&isGuildCode(s.guild))||(s.dragon??0)!==0||(s.drmoney??0)!==0&&!arenaReviews.has(reviewedArena)||
@@ -291,6 +293,9 @@ export function projectR4StreetTurnCandidate({rules=null,world,exactSeconds,stre
   // The original would add an unpaid balance again at a second settlement of
   // the same command, so a command with payments holds exactly one.
   if(arena!==null&&(!arenaReviews.has(reviewedArena)||!isArenaPayments(arena)||plan.effectiveSlices.filter(s=>s.dateupdate===1).length!==1))fail('arena payments need one settlement');
+  // Files of the street that its settlement reads and writes, by name.
+  if((streetFiles===null)===Boolean(rules?.afterSettlement))fail('files of the street');
+  let writtenFiles={};
   if((guildFiles===null)!==(reviewedGuild===null)||guildFiles===null&&guildInput!==null)fail('guild files and their review');
   // lord: the committed tax rate and army file. Without them the street has
   // no lord, no tax and no rebellion.
@@ -314,7 +319,7 @@ export function projectR4StreetTurnCandidate({rules=null,world,exactSeconds,stre
     shops=pre.shops;demandBase=pre.demandBase;
     let settlement=null;const before=[];
     if(part.dateupdate===1&&shops.length){
-      settlement=settle({rules,lord:lordReview,eventState:period.eventState,arena,arenaReview:arenaReviews.get(reviewedArena)??null,guild,guildFee:guildFeeReview(reviewedGuild),shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
+      settlement=settle({rules,lord:lordReview,eventState:period.eventState,arena,arenaReview:arenaReviews.get(reviewedArena)??null,guild,guildFee:guildFeeReview(reviewedGuild),files:streetFiles,shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
         sessionFileNames:sessionFileNames.filter(n=>!closures.some(c=>c.effect.deletedSessions.includes(n))),
         // Absent owners are always found at the command's first settlement.
         archiveOrders:shop=>{
@@ -322,6 +327,9 @@ export function projectR4StreetTurnCandidate({rules=null,world,exactSeconds,stre
           return resolveR4StableCloseArchiveHashOrders({reviewed:reviewedCloseHash,world,exactSeconds,shop,expectedInterpreter:initialHash.interpreter}).archiveHashOrders;
         }});
       shops=settlement.shops;closures.push(...settlement.closures);
+      // As in the original, a second settlement of one command reads the files
+      // as they were before the command.
+      if(settlement.files)writtenFiles={...writtenFiles,...settlement.files};
       period={...period,town:settlement.town,dtPeople:settlement.dtPeople,settledCount:period.settledCount+1,
         lastSettledBoundarySeconds:now+spanSeconds,state:CANDIDATE};
       if(settlement.rebelUntil!==null){
@@ -359,7 +367,7 @@ export function projectR4StreetTurnCandidate({rules=null,world,exactSeconds,stre
   const made=guild?.finish(shops)??null;if(made)shops=made.shops;
   // DataWrite sorts once more before the rows are written.
   return Object.freeze({source:R4_STREET_TURN_SOURCE,committable:false,worldStateWritten:false,
-    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,...(lordReview===null?{}:{lord:{taxRate,armyBytes}}),...(made?{guild:{files:made.files,dissolved:made.dissolved,logs:made.logs}}:{}),
+    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,...(streetFiles===null?{}:{streetFiles:writtenFiles}),...(lordReview===null?{}:{lord:{taxRate,armyBytes}}),...(made?{guild:{files:made.files,dissolved:made.dissolved,logs:made.logs}}:{}),
     evidence:{drawPolicy:tape.policy,hashPolicy:hash.policy,seed:hash.seed,interpreter:hash.interpreter,
       dataReadOrder:initialHash.initialOrder,plusSeconds:overlay.plusSeconds,drawsUsed:used,slices}});
 }
