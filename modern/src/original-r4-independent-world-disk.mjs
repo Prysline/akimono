@@ -1,6 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining,ownerActionKeepsPeriod,ownerActionTaxRate} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionChangesMarket,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining,ownerActionKeepsPeriod,ownerActionTaxRate} from './original-r4-owner-actions.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -290,7 +290,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        !(multiOwnerAction?ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:applied.shops.find(row=>row.id===command.shopId),nowSeconds:observedAtSeconds}):
          applied.shops.find(row=>row.id===command.shopId)?.lastlogin===observedAtSeconds)))
       fail('multi-shop ordinary command must preserve other source state');
-    if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!ownerActionKeepsPeriod({command,before:before.period,after:applied.period})||
+    if(isOwnerActionKind(command.kind)&&(!ownerAction||!ownerActionChangesMarket(command.kind)&&!same(applied.market??before.market,before.market)||!ownerActionKeepsPeriod({command,before:before.period,after:applied.period})||
        applied.receipt?.source!==ownerActionSource(command.kind)||applied.receipt.shopId!==command.shopId))fail('source owner action');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');

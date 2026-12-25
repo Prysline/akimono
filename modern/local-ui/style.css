@@ -813,6 +813,13 @@ body[data-account-native="1"] #account-balance-art{justify-content:space-between
 .account-procedure-native,.account-procedure-unavailable{width:min(100%,500px);margin:0 auto}
 .account-procedure-native h4{font-weight:400;margin:10px auto}
 body[data-account-native="1"] .account-procedure-native .inline-form{justify-content:center;flex-wrap:wrap;gap:8px}
+.account-icon-grid[hidden],.account-use-item[hidden]{display:none}
+#account-profile>form,.account-procedure-native>#account-password{border-top:1px solid #a99d8e;padding:8px 4px;align-items:center}
+#account-profile>form:first-child{border-top:0}
+body[data-account-native="1"] #account-profile label,body[data-account-native="1"] #account-password label{display:inline-flex;flex-direction:row;align-items:center;font-size:inherit;flex-wrap:wrap;justify-content:center;gap:4px}
+#account-profile p{flex-basis:100%;margin:0}
+body[data-account-native="1"] #account-use-rows .account-use-item:not([hidden]){display:flex;align-items:center;justify-content:center;gap:4px;margin:12px auto 2px;padding-top:8px;border-top:1px solid #a99d8e;width:min(100%,560px)}
+#account-use-rows .account-use-item~.account-use-offer .account-use-summary{justify-content:center;border-bottom:0;padding:1px 0}
 .account-procedure-unavailable p{margin:0;padding:9px 4px;border-top:1px solid #a99d8e}
 @media(max-width:640px){.account-native-balance{font-size:13px;display:block}.account-native-balance tbody{display:block}.account-native-balance tr{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);gap:2px;margin:2px}.account-native-balance .account-balance-name{grid-column:1/-1}.account-procedure-native .inline-form{flex-direction:column}.account-procedure-native input,.account-procedure-native button{min-height:44px;max-width:100%}}
 
@@ -916,7 +923,7 @@ body[data-account-native="1"] #account-sweep-preset-label{font-size:15px}
 #account-icon-list{width:100%;max-width:100%;min-width:0;text-align:center}
 #account-icon-list[hidden]{display:none}
 #account-icon-title{font-size:15px;font-weight:400;margin:10px 0 14px}
-#account-icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,390px);margin:0 auto 10px;gap:2px}
+#account-icon-grid,.account-icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,390px);margin:0 auto 10px;gap:2px}
 .account-icon-cell{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;background:#F0E9DB;border:1px solid #b8ad9d;padding:2px;box-sizing:border-box}
 .account-icon-cell img{display:block;width:48px;height:auto;max-width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;flex-shrink:1;min-width:0}
 @media(max-width:640px){.account-icon-cell{flex-direction:column;gap:1px;padding:1px}.account-icon-cell span{font-size:12px}#account-icon-close{min-height:44px}}

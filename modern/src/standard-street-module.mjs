@@ -8,6 +8,7 @@ import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
 import {streetStockShops} from './market-buy-core.mjs';
+import {OWNER_USE_KIND,UNKNOWN_USE,reviewOwnerUse,isOwnUseRule,describeOwnerUse,projectOwnerUse} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
@@ -215,7 +216,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
-  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerLordSources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,peerBuyFormSource=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,enableReviewedOwnerUse=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerLordSources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,peerBuyFormSource=null,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,originalUserSource=null,originalErrorSource=null,originalGuildSource=null,originalGuildsubSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
   enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,enableReviewedStableCareerChange=false,
@@ -435,6 +436,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       calcSource:originalBuyCalcSource,itemSource:originalBuyItemSource,configSource:originalConfigSource,
       marketListSource:originalMarketListSource,pageSource:originalMarketPageSource}):null;
   if(peerBuyFormSource!==null&&(!registrationReview||originalBuySource===null||originalGuildSource===null))bad('purchases between shops require account registration, the buy command and the guild rule');
+  if(typeof enableReviewedOwnerUse!=='boolean'||enableReviewedOwnerUse&&(!registrationReview||originalUseSubmitSource===null||!enableReviewedCrossPeriod))bad('owner item use requires account registration, the USE sources and the source disk');
+  const ownerUseReview=enableReviewedOwnerUse?reviewOwnerUse({submitSource:originalUseSubmitSource,useSource:originalUseSource,itemDsl}):null;
   const ownerPeerReview=peerBuyFormSource===null?null:reviewOwnerPeerBuy({buyForm:peerBuyFormSource,buy:originalBuySource,calc:originalBuyCalcSource,item:originalBuyItemSource,detail:originalDetailSource,guild:originalGuildSource,itemDsl,rebelDsl,
     readSource:originalDataReadSource,writeSource:originalDataWriteSource,customSource:originalCustomSource,configSource:originalConfigSource});
   const reviewedVoucher=enableReviewedMarketCommerce?reviewOriginalWholesaleVoucher({itemDsl,buySource:originalBuySource,helperSource:originalItemHelperSource}):null;
@@ -817,6 +820,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       ...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),
       ...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),
       ...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),
+      ...(ownerUseReview?[OWNER_USE_KIND]:[]),
       ...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[]),
       ...(passwordChangeReview?['change-owner-password']:[]),
       ...(loginReview?['owner-login']:[]),
@@ -870,7 +874,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
-    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerUseReview?[OWNER_USE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
     ...(ownerLordReview?{readOwnerRebellion:input=>readOwnerRebellion({...input,reviewed:ownerLordReview}),refuseOwnerRebellion:input=>refuseOwnerRebellion({...input,reviewed:ownerLordReview}),
       readOwnerLord:input=>readOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)}),refuseOwnerLord:input=>refuseOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)})}:{}),
     ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
@@ -960,10 +964,15 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
         ...careerChangeUses,partyUse,selfAdvertiseUse].filter(Boolean)
-        .filter(rule=>!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63)||(stableBookWork&&rule.itemId===13)||(stableCareer&&rule.itemId===78))
+        .filter(rule=>ownerUseReview?isOwnUseRule(rule)&&(shop?.item?.[rule.itemId-1]??0)>0:!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63)||(stableBookWork&&rule.itemId===13)||(stableCareer&&rule.itemId===78))
         .map(rule=>{
           const owned=shop?.item?.[rule.itemId-1]??0;
           const sourceName=model.items.find(x=>x.id===rule.itemId)?.name;
+          const page=ownerUseReview?describeOwnerUse({reviewed:ownerUseReview,rule,item:shop.item}):null;
+          // As on item.cgi: neither the name nor what it would take.
+          if(page&&!page.known)return Object.freeze({itemId:rule.itemId,useId:rule.useId,itemName:sourceName,useName:UNKNOWN_USE,
+            owned,materials:[],materialRoutes:[],moneyPerUse:0,timePerUseSeconds:0,maxUseCount:0,singleUseOnly:Boolean(rule.singleUseOnly),
+            unknown:true,supported:true,canUse:false,reason:'材料不足'});
           const materials=rule.uses.length?
             rule.uses.map(x=>({itemId:x.itemId,count:x.countPerUse})):
             (rule.requiresOwnedItem?[{itemId:rule.itemId,count:1}]:[]);
@@ -989,7 +998,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
                   output.itemId===row.itemId&&output.countPerUse>0)||
                 (row.itemId===26&&provider?.itemId===25&&
                  provider.inlineCallback?.kind==='milk-cow'))
-              .filter(provider=>!registrationReview||(stableGiftUse&&provider.itemId===79&&(provider.useId===0||enableReviewedStableGiftVariants)));
+              .filter(provider=>!registrationReview||ownerUseReview!==null||(stableGiftUse&&provider.itemId===79&&(provider.useId===0||enableReviewedStableGiftVariants)));
             const availableProvider=providers.find(provider=>
               provider.uses.every(input=>
                 (shop?.item?.[input.itemId-1]??0)>=input.countPerUse)&&
@@ -1026,7 +1035,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           const missing=materials.find(row=>
             (shop?.item?.[row.itemId-1]??0)<row.count);
           const validMarket=world?.market&&
-            useItem.validateWorld({world,rule});
+            useItem.validateWorld({world:ownerUseReview?{...world,shops:[shop]}:world,rule});
           // Display-only original CheckUseItem count ceiling. Actual server
           // request still runs the shared preflight and may be clipped.
           const timeMaximum=shop&&actualTime>0?
@@ -1070,12 +1079,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
             missing?'材料不足：'+
               (model.items.find(item=>item.id===missing.itemId)?.name??
                 '未知材料')+'需要 '+missing.count+' 件':
-            shop.money<rule.money?'資金不足':
+            rule.money>0&&shop.money<rule.money?'資金不足':
             shop.time+actualTime>now?'可用行動時間不足':
-            multi?'尚未審閱的多店交易':null;
+            multi&&!ownerUseReview?'尚未審閱的多店交易':null;
           return Object.freeze({
             itemId:rule.itemId,useId:rule.useId,
             itemName:sourceName,useName:rule.name,
+            ...(page?{info:page.info,scale:page.scale,action:page.action,consumption:materials.map((_,i)=>rule.uses.length?rule.uses[i].probabilityPermille:0)}:{}),
             owned,materials,materialRoutes,moneyPerUse:rule.money,
             timePerUseSeconds:actualTime,
             proficiency:exp,requiredProficiency:rule.needExperience??0,maxUseCount,maxUseCountReason,
@@ -1265,6 +1275,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           },
         };
       }
+      if(command.kind===OWNER_USE_KIND&&ownerUseReview)return projectOwnerUse({reviewed:ownerUseReview,useItem,world,command});
       if(command.kind===OWNER_PEER_BUY_KIND&&ownerPeerReview)return projectOwnerPeerBuy({reviewed:ownerPeerReview,world,command});
       if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
       if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});

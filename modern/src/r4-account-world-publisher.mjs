@@ -44,6 +44,7 @@ import {parseAccountLordOfficeCommand} from './b-account-lord-office-effect.mjs'
 import {projectAccountLordOfficeHttpResult} from './b-account-external-office-http.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind,ownerActionCloses} from './original-r4-owner-actions.mjs';
+import {OWNER_USE_KIND,isOwnerUseCommand} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,isPeerOffer,isPeerPurchase} from './original-r4-owner-peer-buy.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
@@ -88,6 +89,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   const multiSweepEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiSweep===true;
   const multiOwnerActionsEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiOwnerActions===true;
   const multiShowcaseEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiShowcase===true;
+  const ownerUseEnabled=streetModule.reviewedOwnerActions?.includes(OWNER_USE_KIND)===true;
   const multiGiftEnabled=enableReviewedMultiOwnerLifecycle&&streetModule.reviewedMultiGift===true;
   if(wisEnabled&&(typeof streetModule.previewReviewedWisCommand!=='function'||typeof streetModule.describeReviewedWisForm!=='function'))fail();
   if(ownerClockSources!==null&&!registrationReview)fail();
@@ -1145,7 +1147,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return Object.freeze({ok:true,code:'OWNER_COMMERCE',revision:world.revision,nowSeconds:world.nowSeconds,
       shop:Object.freeze({id:s.id,shopName:s.shopname,ownerName:s.name,money:s.money,time:s.time,showcaseCount:s.showcasecount,
         showcase:Object.freeze([...s.showcase]),prices:Object.freeze([...s.price]),garbage:s.trush}),
-      ...(multi?{observedAtSeconds,mutationsReviewed:false,discardMutationReviewed:multiDiscardEnabled&&isOrdinaryEventState(world.period?.eventState??null),buyMutationReviewed:multiBuyEnabled&&isOrdinaryEventState(world.period?.eventState??null),profileMutationReviewed:multiOwnerActionsEnabled&&isOrdinaryEventState(world.period?.eventState??null),sweepMutationReviewed:multiSweepEnabled&&isOrdinaryEventState(world.period?.eventState??null),showcaseMutationReviewed:multiShowcaseEnabled&&isOrdinaryEventState(world.period?.eventState??null),giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null),giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null)}:{}),
+      ...(multi?{observedAtSeconds,mutationsReviewed:false,...(ownerUseEnabled?{useMutationReviewed:multiOwnerActionsEnabled&&isOrdinaryEventState(world.period?.eventState??null)}:{}),discardMutationReviewed:multiDiscardEnabled&&isOrdinaryEventState(world.period?.eventState??null),buyMutationReviewed:multiBuyEnabled&&isOrdinaryEventState(world.period?.eventState??null),profileMutationReviewed:multiOwnerActionsEnabled&&isOrdinaryEventState(world.period?.eventState??null),sweepMutationReviewed:multiSweepEnabled&&isOrdinaryEventState(world.period?.eventState??null),showcaseMutationReviewed:multiShowcaseEnabled&&isOrdinaryEventState(world.period?.eventState??null),giftMapMutationReviewed:multiGiftEnabled&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null),giftVariantsMutationReviewed:multiGiftEnabled&&streetModule.reviewedStableGiftVariants===true&&world.shops.length<=12&&isOrdinaryEventState(world.period?.eventState??null)}:{}),
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
@@ -1162,7 +1164,16 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   function useOwnerGiftMap(input){return exchangeGiftInternal(input,false);}
   function exchangeOwnerGift(input){return exchangeGiftInternal(input,true);}
-  function useOwnerItem(input){return exchangeGiftInternal(input,true,true);}
+  function useOwnerItem(input){return ownerUseEnabled?useOwnItem(input):exchangeGiftInternal(input,true,true);}
+  // item-s.cgi: every reviewed use that needs no other shop.
+  function useOwnItem({request,body}={}){
+    const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount'],
+      valid:b=>isOwnerUseCommand({kind:OWNER_USE_KIND,shopId:100,draw:0,...b})});
+    if(denied)return denied;
+    const result=commitInternal({...command,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount,draw:randomInt(2**40)},{});
+    // The page shows the receipt of the use itself.
+    return result.ok?Object.freeze({...result,details:result.details.use}):result;
+  }
   function exchangeGiftInternal({request,body}={},variants=false,allReviewed=false){
     assertAvailable();
     if(!registrationReview||(allReviewed?(streetModule.reviewedStableShowcaseResize!==true&&streetModule.reviewedStableBookWork!==true&&streetModule.reviewedStableCareerChange!==true):(streetModule.reviewedStableGiftUse!==true||(variants&&streetModule.reviewedStableGiftVariants!==true))))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');

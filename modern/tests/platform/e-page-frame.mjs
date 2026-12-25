@@ -46,6 +46,30 @@ test('two owners see the complete page frame on a desktop and on a phone',{timeo
     assert.equal(await heading.count(),1,title);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),title+' fits '+width);
    }
+   // shop-a.cgi: two searches and the survey, nothing in Japanese. other.cgi: the portraits.
+   await p.locator('[data-account-group=trade]').click();await p.locator('[data-account-owner-target=account-street-lists-open]').click();
+   await p.locator('#account-street-lists-panel .account-trade-controls').waitFor();
+   assert.deepEqual(await p.locator('#account-street-lists-panel .account-trade-controls button').allInnerTexts(),['搜尋商品','搜尋店名','市場調查']);
+   assert.equal(await p.locator('#account-street-lists-panel select[aria-label=商品搜尋] option').first().innerText(),'無');
+   await p.locator('#account-street-lists-panel button').filter({hasText:'搜尋店名'}).click();await p.locator('#account-street-lists-panel h3').filter({hasText:'依店名顯示'}).waitFor();
+   await p.locator('[data-account-group=self]').click();await p.locator('[data-account-owner-target=account-password]').click();
+   await p.locator('#account-profile-icons').click();assert.equal(await p.locator('#account-profile-icon-grid img:visible').count(),25);await p.locator('#account-profile-icons').click();
+   // item.cgi and item-m.cgi: from the warehouse to one use, its table and its result.
+   await p.locator('[data-account-group=self]').click();await p.locator('[data-account-owner-target=account-warehouse]').click();
+   const tool=p.locator('#account-warehouse a:visible, #account-warehouse button:visible').filter({hasText:'展示架擴建拆卸工具'});await tool.first().waitFor();await tool.first().click();
+   const offer=p.locator('.account-item-use-links button').filter({hasText:'將展示架改為3個'});await offer.waitFor();await offer.click();
+   const detail=p.locator('.account-use-detail:visible');await detail.waitFor();
+   const facts=await detail.locator('.account-use-facts > tr').evaluateAll(rows=>rows.map(x=>[x.children[0].textContent,x.children[1].textContent]));
+   assert.deepEqual(facts,[['備註','將展示架改為3個'],['費用','￥30,000'],['時間','1小時30分'],['使用','展示架擴建拆卸工具1剩下1消耗']],JSON.stringify(facts));
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'use page fits '+width);
+   assert.equal(await detail.locator('form button').innerText(),'施工');
+   if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/use-'+width+'.png'});
+   // The tool is spent: only the last width builds.
+   if(width===390){
+    await detail.locator('form button').click();await p.locator('#account-use-result').filter({hasText:'結果'}).waitFor();
+    assert.match(await p.locator('#account-use-result').innerText(),/展示架/);
+    if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/use-result.png'});
+   }
    await x.close();
   }
   assert.deepEqual(errors,[]);

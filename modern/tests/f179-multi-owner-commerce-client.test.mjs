@@ -56,7 +56,8 @@ test('F179 exact served client reads managed multi-owner commerce and commits re
  assert.equal(a.ownerClock.remainingSeconds,raw.observedAtSeconds-raw.shop.time);
  assert.ok(raw.observedAtSeconds>=raw.nowSeconds);assert.equal(a.observedAtSeconds,raw.observedAtSeconds);
  for(let j=0;j<flags.length;j++){assert.equal(raw[flags[j]],true);assert.equal(allow(a,actions[j],offers[j]),true);}
- assert.equal(allow(a,'use',{itemId:63,useId:0}),false);
+ // item-s.cgi is open to every owner of a shared street.
+ assert.equal(raw.useMutationReviewed,true);assert.equal(allow(a,'use',{itemId:63,useId:0}),true);assert.equal(allow(a,'use',{itemId:63,useId:0,unknown:true}),false);
  const market=await clients[1].wholesaleMarket();assert.equal(market.kind,'ok');assert.equal(market.revision,a.revision);assert.equal(market.guest,false);
  const r=await clients[1].gift({expectedRevision:a.revision,itemId:79,useId:3,requestedCount:1});assert.equal(r.kind,'ok');assert.equal(r.details.shopId,101);
  const after=await clients[1].commerce();assert.equal(after.kind,'ok');assert.equal(after.revision,a.revision+1);

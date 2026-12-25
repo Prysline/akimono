@@ -81,7 +81,7 @@ export function validateDwarfFileBytes(bytes){
 /** The parcel list of the authenticated owner and what the form may offer. */
 export function readOwnerDwarf({reviewed,world,actor,nowSeconds}){
  const r=reviews.get(reviewed);if(!r)fail('source review required');
- const ask=view=>projectDwarfView({review:r.view,view,shops:world.shops,actorId:actor.shopId,dwarfBytes:dwarfBytes(world),nowSeconds,items:r.items,terms:['',' G','',''],townTaxRate:taxRate(r,world)});
+ const ask=view=>projectDwarfView({review:r.view,view,shops:world.shops,actorId:actor.shopId,dwarfBytes:dwarfBytes(world),nowSeconds,items:r.items,terms:['￥','','',''],townTaxRate:taxRate(r,world)});
  const list=ask('list'),form=ask('compose').forms[0],options=name=>(form?.fields.find(f=>f.name===name)?.options??[]).map(({value,label})=>({value,label}));
  const row=x=>({no:x.no,itemLabel:x.itemLabel,reference:x.referencePrice,price:x.priceLabel,peer:x.peerName==='なし'?null:x.peerName,mode:x.mode,
   remaining:x.remainingLabel.replace('あと','').replace('時間',' 小時 ').replace('分',' 分').trim()});
