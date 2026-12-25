@@ -28,7 +28,7 @@ test('an owner of an udon street opens every page',{timeout:400000},()=>withStre
    }
    // Money carries the street's own sign in the awards and the ranking too.
    await p.locator('[data-account-group=info]').click();await p.locator('[data-account-owner-target=account-owner-news-open]').click();
-   for(const tab of ['[得獎]','[排名]']){await p.getByRole('button',{name:tab}).click();await p.waitForLoadState('networkidle');const text=await p.locator('#account-owner-news-panel').innerText();assert.match(text,/￥\d/,tab);assert.doesNotMatch(text,/\\\d/,tab)}
+   for(const tab of ['[得獎]','[排名]']){await p.getByRole('button',{name:tab}).click();const panel=p.locator('#account-owner-news-panel');await panel.filter({hasText:/￥\d/}).waitFor();const text=await panel.innerText();assert.match(text,/￥\d/,tab);assert.doesNotMatch(text,/\\\d/,tab)}
    // The guide, the credits and the hall are the street's own.
    await p.locator('[data-account-group=info]').click();await p.locator('[data-account-owner-target=account-hall-open]').click();await p.getByText('●原創烏龍麵店').waitFor();
    await p.locator('#account-hall-panel').getByRole('button',{name:'[蕎麥麵]'}).click();await p.getByText('●原創蕎麥麵店').waitFor();
