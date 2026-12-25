@@ -1,6 +1,6 @@
-# Checks taken over from the branch-only F129, F186, B24 and D138 jobs.
+# Checks taken over from the branch-only F129, F186, B24, D128 and D138 jobs.
 # Nothing else on the pull request runs these files.
-name: Product HTTPS entry, WIS menu, barracks and managed time
+name: Product HTTPS entry, WIS menu, barracks, debt and managed time
 on:
   pull_request:
     paths:
@@ -10,6 +10,7 @@ on:
       - 'modern/tests/platform/f129-https-platform.mjs'
       - 'modern/tests/browser/f186-wis-menu.mjs'
       - 'modern/tests/offline/b24-account-army-http.test.mjs'
+      - 'modern/tests/offline/d128-signed-cash-publication.test.mjs'
       - 'modern/tests/offline/d138-managed-source-time.test.mjs'
       - '.github/workflows/product-browser-army-time.yml'
 permissions:
@@ -67,6 +68,22 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/offline/b24-account-army-http.test.mjs | tee "$RUNNER_TEMP/b24.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/b24.log"; done
+  signed-cash:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Legal purchases into debt, recovery and the next turn
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/offline/d128-signed-cash-publication.test.mjs | tee "$RUNNER_TEMP/d128.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/d128.log"; done
   managed-time:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
