@@ -39,9 +39,11 @@ test('two owners see the complete page frame on a desktop and on a phone',{timeo
    for(const [group,target,title] of [['self','account-shop-scene'],['trade','account-requests-open','委託所'],['trade','account-palace-open','皇宮'],['facility','account-owner-lord-open','領主情報'],['facility','account-army-open','傭兵所'],['social','account-dwarf-open','宅急便']]){
     await p.locator('[data-account-group='+group+']').click();await p.locator('[data-account-owner-target='+target+']').click();
     if(!title){await p.locator('#account-shop-scene').waitFor();continue}
-    const page=p.locator('[data-account-page]:visible');await page.locator('.account-speaker').first().waitFor();
+    const page=p.locator('[data-account-page]:visible'),heading=page.locator(':is(h3,h4):visible').filter({hasText:new RegExp('^●\\s*'+title+'$')});
+    // The page before it stays until this one has been read.
+    await heading.first().waitFor();await page.locator('.account-speaker').first().waitFor();
     assert.equal(await page.locator('>button:visible').count(),0,title+' has no second way in');
-    assert.equal(await page.locator(':is(h3,h4):visible').filter({hasText:new RegExp('^●\\s*'+title+'$')}).count(),1,title);
+    assert.equal(await heading.count(),1,title);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),title+' fits '+width);
    }
    await x.close();
