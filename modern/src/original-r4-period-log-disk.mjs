@@ -1,6 +1,7 @@
 /** B50 original log calls (identity locale/money formatter) and actual RenewLog.
  * Explicit isolated source fixture, not a production logging/commit API.
  */
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,lstat,realpath,rename,open} from 'node:fs/promises';
 import {constants as fsConstants} from 'node:fs';
@@ -12,10 +13,10 @@ import os from 'node:os';
 const pins={log:'0f9143c49d1552233f27754e3937e1cdc2740f0a',period:'6183e88e9dd69a16606a1064c8084e9a1411dbd5',dsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'};
 const reviews=new WeakSet(),stableReviews=new WeakSet(),streetReviews=new WeakMap();
 const fail=m=>{throw new RangeError('R4 period log: '+m)};
-export function reviewPeriodLog(sources,{stableSingleSource=false,includeReviewedStreetRenewal=false}={}){
+export function reviewPeriodLog(sources,{stableSingleSource=false,includeReviewedStreetRenewal=false,profile=STANDARD_STREET_PROFILE}={}){
   if(typeof includeReviewedStreetRenewal!=='boolean')fail('explicit street log source opt-in');
   if(typeof stableSingleSource!=='boolean')fail('explicit stable source log identity');
-  for(const [k,sha] of Object.entries(pins)){
+  for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
   const scales={};

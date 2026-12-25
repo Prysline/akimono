@@ -1,3 +1,4 @@
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 /** Read-only original stock.cgi and plug/market.cgi::GetMarketStatus.
  * Not a new pricing engine, mutation, RNG, or multiplayer claim.
@@ -11,16 +12,16 @@ const pins={stockViewSource:'8465b8dd3c0d2ef8c81078b617806fcc9ed469ae',marketSou
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 warehouse view: '+m)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-export function reviewOriginalWarehouse(sources){
- for(const [key,pin] of Object.entries(pins)){
+export function reviewOriginalWarehouse(sources,profile=STANDARD_STREET_PROFILE){
+ for(const [key,pin] of Object.entries(streetSourcePins(pins,profile))){
   const s=sources[key];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('frozen source drift '+key);
  }
  const d=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.find(b=>b.kind==='DEFINE');
- const types=Array.from({length:10},(_,i)=>({id:i+1,name:d.fields['type'+(i+1)][0].value}));
+ const types=Array.from({length:profile.typeCount},(_,i)=>({id:i+1,name:d.fields['type'+(i+1)][0].value}));
  if(!/\$SALE_SPEED\s*=\s*12\s*;/.test(sources.configSource))fail('source SALE_SPEED');
  if(sources.marketSurveySource!=null&&createHash('sha1').update('blob '+Buffer.byteLength(sources.marketSurveySource)+'\0').update(sources.marketSurveySource).digest('hex')!=='2cfdc8acbae1b2259cbf966d8e490b6a6329355f')fail('frozen source drift marketSurveySource');
  if(sources.itemDetailViewSource!=null&&createHash('sha1').update('blob '+Buffer.byteLength(sources.itemDetailViewSource)+'\0').update(sources.itemDetailViewSource).digest('hex')!=='9b4db56d6702d6b3475af0331fdcf1a27ed8d3c8')fail('frozen source drift itemDetailViewSource');
- const review=Object.freeze({itemDetailReviewed:sources.itemDetailViewSource!=null,surveyReviewed:sources.marketSurveySource!=null,types:Object.freeze(types.map(Object.freeze)),saleSpeed:12});reviews.add(review);return review;
+ const review=Object.freeze({itemDetailReviewed:sources.itemDetailViewSource!=null,surveyReviewed:sources.marketSurveySource!=null,itemCount:profile.itemCount,types:Object.freeze(types.map(Object.freeze)),saleSpeed:12});reviews.add(review);return review;
 }
 export function originalMarketBalance(per){
  if(!safe(per)||per>1000)fail('source supply point');
@@ -60,9 +61,9 @@ export function describeOriginalMarketGraph(per,{mobile=false,noimage=false}={})
 }
 export function describeOriginalWarehouse({reviewed,world,normalCommerce,overlay,order,limits,ownerId=null}){
  const shop=selectOriginalOwnerReadShop({world,ownerId});
- if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||!shop||!safe(world.period?.dtPeople)||world.period.dtPeople===0||!Array.isArray(order)||order.length!==79||new Set(order).size!==79||!Array.isArray(limits)||limits.length!==79)fail('source view inputs');
+ if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||!shop||!safe(world.period?.dtPeople)||world.period.dtPeople===0||!Array.isArray(order)||order.length!==reviewed.itemCount||new Set(order).size!==reviewed.itemCount||!Array.isArray(limits)||limits.length!==reviewed.itemCount)fail('source view inputs');
  const blocked=(shop.trush??0)>5000000;
- const market=aggregateDisplayedMarket(world.shops,overlay);
+ const market=aggregateDisplayedMarket(world.shops,overlay,reviewed.itemCount);
  const rows=[],marketItems=[],survey=[];
  for(const id of order){
   const item=normalCommerce.items[id-1],count=shop.item[id-1],experience=shop.exp?.[id]??0,soldToday=shop.itemtoday?.[id]??0,soldYesterday=shop.itemyesterday?.[id]??0;
@@ -83,13 +84,13 @@ export function describeOriginalWarehouse({reviewed,world,normalCommerce,overlay
 /** Fresh CGI GetMarketStatus: duplicate shelves each contribute the entire owned
  * quantity. Zero lowest-price is Perl false and can be replaced on later shelves.
  * No cross-street aggregation, mutation or cached market authority. */
-function aggregateDisplayedMarket(shops,overlay){
+function aggregateDisplayedMarket(shops,overlay,itemCount){
  const market=new Map();
  for(const shop of shops){
-  if(!Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item)||shop.item.length!==79||
+  if(!Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item)||shop.item.length!==itemCount||
    shop.showcase.length!==shop.price.length||shop.showcase.length<1||shop.showcase.length>8||shop.showcasecount!==shop.showcase.length)fail('source shelf shape');
   for(const [shelf,id] of shop.showcase.entries()){
-   if(!safe(id)||id>79)fail('source displayed ITEM id');
+   if(!safe(id)||id>itemCount)fail('source displayed ITEM id');
    if(!id)continue;
    const stock=shop.item[id-1];if(!safe(stock))fail('source stock');
    if(!stock)continue;
@@ -107,15 +108,15 @@ function aggregateDisplayedMarket(shops,overlay){
 }
 const surveyReviews=new WeakSet();
 /** Original compiler assigns sort from @out_item insertion order before id sort. */
-export function reviewOriginalMarketSurvey(sources){
- const warehouse=reviewOriginalWarehouse(sources);
+export function reviewOriginalMarketSurvey(sources,profile=STANDARD_STREET_PROFILE){
+ const warehouse=reviewOriginalWarehouse(sources,profile);
  if(!warehouse.surveyReviewed)fail('source shop-c required');
  for(const [key,sha] of Object.entries({compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',localeSource:'a512f6887cee214e66828769a382ad2b18bcd5b3',pageSource:'aa8b04dcec124276cb5b4eeeba650137b4449779'})){
   const s=sources[key];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
  }
  const blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.filter(b=>b.kind==='ITEM');
  const items=blocks.map(b=>Object.freeze({id:Number(b.fields.no[0].value),name:b.fields.name[0].value}));
- if(items.length!==79||new Set(items.map(x=>x.id)).size!==79||items.some(x=>!safe(x.id)||x.id<1||x.id>79))fail('source ITEM sort');
+ if(items.length!==profile.itemCount||new Set(items.map(x=>x.id)).size!==profile.itemCount||items.some(x=>!safe(x.id)||x.id<1||x.id>profile.itemCount))fail('source ITEM sort');
  const labels={};
  for(const key of ['なし','すべて','商店通り','相場表示','商品で検索','店名で検索','相場を調査','商品名','今期','前期','総売上数','最安値','最高値','販売相場','標準価格','需要供給バランス']){
   const marker='msgid '+JSON.stringify(key)+'\nmsgstr ',i=sources.localeSource.indexOf(marker);
@@ -128,7 +129,7 @@ function addSourceSales(totals,raw){
  if(raw==null)return;
  if(typeof raw!=='object'||Array.isArray(raw))fail('source sales map');
  for(const [key,count] of Object.entries(raw)){
-  const id=Number(key);if(!/^[1-9]\d*$/.test(key)||!safe(id)||id>79||!safe(count))fail('source sales count');
+  const id=Number(key);if(!/^[1-9]\d*$/.test(key)||!safe(id)||id>=totals.length||!safe(count))fail('source sales count');
   totals[id]+=count;if(!safe(totals[id]))fail('source summed sales');
  }
 }
@@ -137,15 +138,15 @@ function addSourceSales(totals,raw){
  * Do not publish private owner stock maps, credentials or WorldState. */
 export function describeOriginalMarketSurvey({reviewed,shops,normalCommerce,overlay,population,viewerId=null,mobile=false,page=0,tp=0,itn=0,senditem=0}){
  if(!surveyReviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!overlay?.saleRules||!Array.isArray(shops)||
-  !safe(population)||population===0||typeof mobile!=='boolean'||!Number.isSafeInteger(page)||![tp,itn,senditem].every(safe)||tp>10||itn>79||
+  !safe(population)||population===0||typeof mobile!=='boolean'||!Number.isSafeInteger(page)||![tp,itn,senditem].every(safe)||tp>10||itn>reviewed.items.length||
   (viewerId!==null&&(!safe(viewerId)||viewerId===0)))fail('source survey inputs');
- const ids=new Set(),today=Array(80).fill(0),yesterday=Array(80).fill(0),labels=reviewed.labels;
+ const ids=new Set(),today=Array(reviewed.items.length+1).fill(0),yesterday=Array(reviewed.items.length+1).fill(0),labels=reviewed.labels;
  for(const shop of shops){
   if(!shop||shop.status!==1||!safe(shop.id)||shop.id===0||ids.has(shop.id)||typeof shop.shopname!=='string'||!shop.shopname.length)fail('active same-street shop required');
   ids.add(shop.id);addSourceSales(today,shop.itemtoday);addSourceSales(yesterday,shop.itemyesterday);
  }
  if(viewerId!==null&&!ids.has(viewerId))fail('viewer outside street');
- const market=aggregateDisplayedMarket(shops,overlay),rows=[];
+ const market=aggregateDisplayedMarket(shops,overlay,reviewed.items.length),rows=[];
  for(const {id,name} of reviewed.items){
   const a=market.get(id);if(!a)continue;
   const item=normalCommerce.items[id-1],popular=overlay.saleRules[id].popularSeconds;
@@ -173,7 +174,7 @@ export function describeOriginalMarketSurvey({reviewed,shops,normalCommerce,over
 export function describeOriginalOwnerWarehouse({reviewed,shops,ownerId,normalCommerce,overlay,population,limits,tp=0,mobile=false}){
  if(!surveyReviews.has(reviewed)||!reviewed.warehouse.itemDetailReviewed||!isReviewedNormalCommerceItems(normalCommerce)||
     !overlay?.saleRules||!Array.isArray(shops)||!safe(ownerId)||!ownerId||!safe(population)||!population||
-    !Array.isArray(limits)||limits.length!==79||limits.some(r=>!safe(r?.limit))||
+    !Array.isArray(limits)||limits.length!==reviewed.items.length||limits.some(r=>!safe(r?.limit))||
     !safe(tp)||tp>10||typeof mobile!=='boolean')fail('authenticated source warehouse inputs');
  const ids=new Set();
  for(const s of shops){
@@ -181,8 +182,8 @@ export function describeOriginalOwnerWarehouse({reviewed,shops,ownerId,normalCom
   ids.add(s.id);
  }
  const shop=shops.find(s=>s.id===ownerId);
- if(!shop||!safe(shop.trush??0)||!Array.isArray(shop.item)||shop.item.length!==79||!shop.item.every(safe))fail('source warehouse owner');
- const market=aggregateDisplayedMarket(shops,overlay),blocked=(shop.trush??0)>5000000,storageRows=[],retailRows=[],marketItems=[];
+ if(!shop||!safe(shop.trush??0)||!Array.isArray(shop.item)||shop.item.length!==reviewed.items.length||!shop.item.every(safe))fail('source warehouse owner');
+ const market=aggregateDisplayedMarket(shops,overlay,reviewed.items.length),blocked=(shop.trush??0)>5000000,storageRows=[],retailRows=[],marketItems=[];
  for(const {id,name} of reviewed.items){
   const item=normalCommerce.items[id-1],count=shop.item[id-1],experience=shop.exp?.[id]??0,soldToday=shop.itemtoday?.[id]??0,soldYesterday=shop.itemyesterday?.[id]??0;
   if(![count,experience,soldToday,soldYesterday].every(safe))fail('source owner warehouse row');

@@ -52,7 +52,7 @@ export const isOwnerEntry=(profile,key,value)=>profile.ownerCounters.includes(ke
 export function streetSourcePins(shared,profile){
  const own=name=>Object.entries(profile.contentPins).find(([file])=>file.endsWith('/'+name))?.[1];
  return Object.fromEntries(Object.entries(shared).map(([key,pin])=>[key,
-  own({itemDsl:'inc-item-data.cgi',rebelDsl:'inc-rebel-data.cgi',turnSource:'inc-turn.cgi'}[key])??pin]));
+  own({itemDsl:'inc-item-data.cgi',dsl:'inc-item-data.cgi',rebelDsl:'inc-rebel-data.cgi',rebel:'inc-rebel-data.cgi',turnSource:'inc-turn.cgi'}[key])??pin]));
 }
 const profiles=Object.freeze([STANDARD_STREET_PROFILE]);
 export const listStreetRuleProfiles=()=>profiles;

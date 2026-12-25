@@ -3,6 +3,7 @@
  * and GetDTPoint. A private credential authority must be supplied later;
  * never copy legacy plaintext/password hash into the modern game snapshot.
  */
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewR4LifecycleHeader,projectR4LifecycleHeader} from './original-r4-lifecycle-header.mjs';
 import {loadStandardStreetModel,createStandardStreetShop} from './standard-street-model.mjs';
@@ -14,8 +15,8 @@ const reviews=new WeakMap();
 const textFields=new Set(['name','shopname','pass','comment','remoteaddr','guild','blocklogin','nocheckip','job','rankingyesterday']);
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.values(x).forEach(freeze);Object.freeze(x)}return x;};
-export function reviewRegistrationState(sources){
-  for(const [k,sha] of Object.entries(pins)){
+export function reviewRegistrationState(sources,profile=STANDARD_STREET_PROFILE){
+  for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
     const s=sources?.[k];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
@@ -23,7 +24,7 @@ export function reviewRegistrationState(sources){
   reviewOriginalSoloSort({detailSource:sources.detail,readSource:sources.read},{stableSingleSource:true});
   const fields=sources.read.match(/@DTindexnamelist=\s*qw\(([\s\S]*?)\)\s*;/)?.[1].trim().split(/\s+/);
   if(!fields||fields.length!==32||new Set(fields).size!==32)fail('source scalar schema');
-  const model=loadStandardStreetModel(sources.dsl,sources.rebel);
+  const model=loadStandardStreetModel(sources.dsl,sources.rebel,profile);
   const token=Object.freeze({committable:false});reviews.set(token,{header,fields,model});return token;
 }
 export function projectRegistrationState({reviewed,header,shops,nowSeconds,identity}){

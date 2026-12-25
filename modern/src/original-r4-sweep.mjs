@@ -1,5 +1,6 @@
 /** Frozen sweep.cgi/sweep-s.cgi and stock.cgi view gate.
  * Original form threshold is NOT an additional submission guard. */
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {isAbsentGuild,isGuildCode} from './original-r4-street-guild.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
@@ -9,9 +10,9 @@ const pins={formSource:'720d950c288c44b2ac664193a7c9e96c5a2b18d0',submitSource:'
 const reviews=new WeakSet();
 const fail=s=>{throw new RangeError('R4 original sweep: '+s)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-export function reviewOriginalSweep(sources,{stableSingleSource=false}={}){
+export function reviewOriginalSweep(sources,{stableSingleSource=false,profile=STANDARD_STREET_PROFILE}={}){
  if(typeof stableSingleSource!=='boolean')fail('explicit stable shop review');
- for(const [k,sha] of Object.entries(pins)){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
    const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('frozen source drift '+k);
  }
  const d=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.find(b=>b.kind==='DEFINE');
