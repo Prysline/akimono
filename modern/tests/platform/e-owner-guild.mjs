@@ -80,5 +80,13 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   for(const body of [{},{expectedRevision:1},{expectedRevision:1,command:{kind:'x'}},{expectedRevision:1,command:{kind:'leave'},shopId:100}])assert.equal((await one.game('guild/command',body)).status,400);
   assert.equal((await one.game('guild/detail/0')).status,400);assert.equal((await one.game('guild/list/x')).status,400);
   await far.visit();assert.equal((await far.game('guild/list/0')).status,401);assert.equal((await far.game('guild/command',{expectedRevision:(await saves('street-b')).at(-1).revision,command:{kind:'leave'}})).status,401);
+  // A guild member closes the own shop: the guild and the street go on.
+  assert.equal(await two.enter(),200);assert.notEqual((await shop(two)).guild,'');
+  const bye=await two.pages.profile({expectedRevision:(await two.game('commerce')).body.revision,mode:'close',value:'closeshop'});assert.equal(bye.kind,'ok',JSON.stringify(bye));
+  assert.equal(await shop(two),undefined);await restart();
+  for(let i=0;i<5;i++)await advance(9*3600);
+  assert.equal(await one.enter(),200);assert.equal(await far.enter(),200);
+  for(const p of [one,far])for(const name of ['commerce','streetLists','newsRanking'])assert.equal((await p.pages[name]()).kind,'ok',name);
+  assert.equal((await one.game('guild/list/0')).status,200);
  },{streets:['street-a','street-b']});
 });

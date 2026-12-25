@@ -2,7 +2,7 @@
  * change, no simulated time, and on a shared street the request clock. The
  * street, history, save and publisher layers ask this list, so another such
  * command needs its rule module and one entry here. */
-import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isOwnerProfileCommand,projectOwnerProfileLogRows} from './original-r4-owner-profile.mjs';
+import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isOwnerProfileCommand,projectOwnerProfileLogRows,closesOwnerShop} from './original-r4-owner-profile.mjs';
 import {OWNER_PALACE_KIND,OWNER_PALACE_SOURCE,isOwnerPalaceCommand,projectOwnerPalaceLogRows,projectOwnerPalaceTown} from './original-r4-owner-palace.mjs';
 import {OWNER_REQUEST_KIND,OWNER_REQUEST_SOURCE,isOwnerRequestCommand,projectOwnerRequestFiles} from './original-r4-owner-requests.mjs';
 import {OWNER_ARMY_KIND,OWNER_ARMY_SOURCE,isOwnerArmyCommand,projectOwnerArmyLogRows,projectOwnerArmyFiles} from './original-r4-owner-army.mjs';
@@ -36,8 +36,12 @@ export const projectOwnerActionTown=({command,town,...rest})=>actions.get(comman
 export const projectOwnerActionFiles=({command,...rest})=>actions.get(command.kind).files?.(rest)??null;
 /** A command that saves play.cgi stamps the owner's login; one that changes
  * only a street file leaves the owner's row exactly as it was. */
-export const ownerActionStampsActor=({command,before,after,nowSeconds})=>actions.get(command?.kind)?.savesShop?.(command)===false?
+export const ownerActionStampsActor=({command,before,after,nowSeconds})=>ownerActionCloses(command)?before!==undefined&&after===undefined:actions.get(command?.kind)?.savesShop?.(command)===false?
  JSON.stringify(before)===JSON.stringify(after):after?.lastlogin===nowSeconds;
+/** Only closing the own shop removes a row, and only the owner's. */
+export const ownerActionCloses=command=>closesOwnerShop(command);
+/** The rows before the command that must still be there after it, in order. */
+export const ownerActionRemaining=({command,shops})=>ownerActionCloses(command)?shops.filter(s=>s.id!==command.shopId):shops;
 /** Another shop stays as it was, except where the original changes it too. */
 export const ownerActionKeepsPeer=({command,before,after})=>JSON.stringify(before)===JSON.stringify(after)||
  actions.get(command?.kind)?.keepsPeer?.({command,before,after})===true;

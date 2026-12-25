@@ -45,7 +45,8 @@ const keys=(o)=>Object.keys(o).sort().join(',');
 export function isReviewedWorldTimeCommand(command){
   if(command===null||typeof command!=='object'||Array.isArray(command)||
     command.kind!==REVIEWED_WORLD_TIME_COMMAND||!Number.isSafeInteger(command.expectedRevision)||command.expectedRevision<0||
-    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind','arena,exactSeconds,expectedRevision,kind','exactSeconds,expectedRevision,guild,kind','arena,exactSeconds,expectedRevision,guild,kind'].includes(keys(command))||
+    !['expectedRevision,kind,minutes','exactSeconds,expectedRevision,kind','arena,exactSeconds,expectedRevision,kind','exactSeconds,expectedRevision,guild,kind','arena,exactSeconds,expectedRevision,guild,kind'].includes(keys(command).replace(/^(arena,)?closing,(?=exactSeconds,)/,'$1'))||
+    Object.hasOwn(command,'closing')&&command.closing!==true||
     Object.hasOwn(command,'guild')&&!isGuildTurnInput(command.guild)||
     Object.hasOwn(command,'arena')&&!isArenaPayments(command.arena))return false;
   try{sourceTimeDuration(command);return true;}catch{return false;}
@@ -191,8 +192,11 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       // Replay checks the same source gate, not merely a claimed duration.
       // The current disk contract verifies lasttime.cgi and play's clock.
       const locked=disk.readLifecycleHeader(world).lasttime;
-      if(locked!==world.nowSeconds||!projectOriginalR4TurnTrigger({reviewed:stableTrigger,
-        nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime}).due)
+      // The one exception is marked in the command: the street catches up
+      // before the owner of one of its last two shops closes.
+      const {due}=projectOriginalR4TurnTrigger({reviewed:stableTrigger,
+        nowSeconds:locked+duration.seconds,lasttimeMtime:world.period.disk.live['lasttime.cgi'].mtime});
+      if(locked!==world.nowSeconds||(command.closing?due||world.shops.length!==2:!due))
         fail('source Turn gate not due');
     }
     // A shop with an arena account uses the street coordinator, also alone.

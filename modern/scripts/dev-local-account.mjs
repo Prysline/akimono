@@ -156,7 +156,7 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  ownerArmySources:{...armySourceStrings(sources),command:sources.originalArmySubmitSource},
  ownerPalaceSources:{viewSource:sources.originalPalaceViewSource,handlerSource:sources.originalPalaceSubmitSource,palaceConfigSource:sources.originalPalaceConfigSource},
  enableReviewedOwnerProfile:true,ownerProfileSources:{formSource:sources.originalSettingsFormSource,ownerMainSource:sources.originalOwnerMainViewSource,
-  listSource:sources.originalIconListSource,imagePluginSource:sources.originalImagePluginSource,newFormSource:sources.originalNewFormSource},
+  listSource:sources.originalIconListSource,imagePluginSource:sources.originalImagePluginSource,newFormSource:sources.originalNewFormSource,turnSource:sources.originalTurnSource},
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
  wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||

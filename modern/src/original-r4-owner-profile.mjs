@@ -1,5 +1,5 @@
 /** Owner settings of the frozen user.cgi on an account street: comment, icon,
- * shop name, owner name and starting over. The rules are the already reviewed ones; this file only binds
+ * shop name, owner name, starting over and closing the shop. The rules are the already reviewed ones; this file only binds
  * them to a stable shop ID and one command. The browser never supplies the
  * actor or the clock. Name duplicates are decided by the publisher, which owns
  * the login index that GetDoubleName reads. */
@@ -8,10 +8,13 @@ import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-ow
 import {reviewOriginalOwnerIcon,isOwnerIcon} from './original-r4-owner-icon.mjs';
 import {reviewOriginalShopComment,checkOriginalShopComment} from './original-r4-shop-comment.mjs';
 import {reviewOriginalOwnerRename,planOriginalOwnerRename} from './original-r4-owner-rename.mjs';
+import {reviewR4CloseArchiveHash,resolveR4VoluntaryCloseArchiveHashOrders} from './original-r4-close-archive-hash.mjs';
+import {reviewR4CloseShopEffects,projectR4CloseShopEffects} from './original-r4-close-shop-effects.mjs';
 import {reviewR4RestartState,projectR4RestartState} from './original-r4-restart-shop-state.mjs';
 export const OWNER_PROFILE_KIND='edit-owner-profile';
 export const OWNER_PROFILE_SOURCE='r4-frozen-user-settings.v1';
-const modes=['comment','icon','shopname','owname','restart'];
+const modes=['comment','icon','shopname','owname','restart','close'];
+const CONFIRMATIONS={restart:'restart',close:'closeshop'};
 const RESTART_AGE_SECONDS=10800;
 const reviews=new WeakMap();
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
@@ -23,15 +26,19 @@ export function reviewOriginalOwnerProfile(sources){
  if(rename.cost!==token.renameCost||comment.maxLength!==token.commentLength||icon.count!==token.iconCount)fail('source limits');
  const restart=reviewR4RestartState({sourceTexts:{membership:sources.submitSource,form:sources.formSource,compiler:sources.compilerSource,
   dsl:sources.itemDsl,core:sources.readSource,writer:sources.writeSource,subdata:sources.userSource},detailSource:sources.detailSource},{stableSingleSource:true});
- reviews.set(token,{comment,rename,restart});return token;
+ const closing=sources.turnSource===undefined?null:{effects:reviewR4CloseShopEffects({writeSource:sources.writeSource,readSource:sources.readSource,configSource:sources.configSource},{fullCommerce:true}),
+  hash:reviewR4CloseArchiveHash({readSource:sources.readSource,turnSource:sources.turnSource,writeSource:sources.writeSource,userSource:sources.userSource})};
+ reviews.set(token,{comment,rename,restart,closing});return token;
 }
 export function isOwnerProfileCommand(c){
  const clocked=c&&Object.hasOwn(c,'observedAtSeconds');
  return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
   Object.keys(c).sort().join(',')===(clocked?'expectedRevision,kind,mode,observedAtSeconds,shopId,value':'expectedRevision,kind,mode,shopId,value')&&
   c.kind===OWNER_PROFILE_KIND&&safe(c.expectedRevision)&&safe(c.shopId)&&c.shopId>=100&&(!clocked||safe(c.observedAtSeconds))&&
-  modes.includes(c.mode)&&(c.mode==='icon'?isOwnerIcon(c.value):c.mode==='restart'?c.value==='restart':typeof c.value==='string'&&c.value.length<=100);
+  modes.includes(c.mode)&&(c.mode==='icon'?isOwnerIcon(c.value):Object.hasOwn(CONFIRMATIONS,c.mode)?c.value===CONFIRMATIONS[c.mode]:typeof c.value==='string'&&c.value.length<=100);
 }
+/** user.cgi::cls: the one setting after which the shop is gone. */
+export const closesOwnerShop=c=>isOwnerProfileCommand(c)&&c.mode==='close';
 export const isReviewedMultiOwnerProfileCommand=c=>isOwnerProfileCommand(c)&&Object.hasOwn(c,'observedAtSeconds');
 /** The original refusals, in the original order. duplicateName answers for
  * the login index; replay of a committed command passes its proven result. */
@@ -39,6 +46,10 @@ export function planOwnerProfile({reviewed,shop,mode,value,nowSeconds,duplicateN
  const r=reviews.get(reviewed);
  if(!r||!shop||!modes.includes(mode)||!safe(nowSeconds))fail('trusted committed shop required');
  if(mode==='icon')return isOwnerIcon(value)?{ok:true,shop:{...shop,icon:value,lastlogin:nowSeconds},cost:0}:reject('characters');
+ if(mode==='close'){
+  if(!r.closing)fail('closing sources required');
+  return value===CONFIRMATIONS.close?{ok:true,shop:null,cost:0}:reject('close-confirmation');
+ }
  if(mode==='restart'){
   if(value!=='restart')return reject('confirmation');
   if(nowSeconds-shop.foundation<=RESTART_AGE_SECONDS)return reject('age');
@@ -68,14 +79,26 @@ export function projectOwnerProfile({reviewed,world,command}){
  const plan=planOwnerProfile({reviewed,shop:s,mode:command.mode,value:command.value,nowSeconds:now,
   duplicateName:({kind,name})=>kind==='owname'&&world.shops.some(row=>row.name===name)});
  if(!plan.ok)fail('source refusal '+plan.reason);
- return {shops:world.shops.map(row=>row.id===s.id?plan.shop:row),
+ return {shops:command.mode==='close'?world.shops.filter(row=>row.id!==s.id):world.shops.map(row=>row.id===s.id?plan.shop:row),
   receipt:{action:OWNER_PROFILE_KIND,source:OWNER_PROFILE_SOURCE,shopId:s.id,mode:command.mode,moneySpent:plan.cost,timeSpentSeconds:0}};
+}
+/** What CloseShop archives and deletes for the owner's own closing. Private:
+ * the save layer writes it, nothing returns it. */
+export function projectOwnerClosure({reviewed,world,command}){
+ const closing=reviews.get(reviewed)?.closing,s=world?.shops?.find(row=>row.id===command?.shopId);
+ if(!closing||!closesOwnerShop(command)||command.expectedRevision!==world.revision||s?.status!==1)fail('closing command required');
+ const shop={...s,itemyesterday:s.itemyesterday??{},itemtoday:s.itemtoday??{},exp:s.exp??{},user:s.user??{}};
+ // The archive hash order is that of this shop alone, at the request clock.
+ const {archiveHashOrders}=resolveR4VoluntaryCloseArchiveHashOrders({reviewed:closing.hash,shopId:s.id,
+  world:{worldId:world.worldId,streetId:world.streetId,revision:world.revision,nowSeconds:command.observedAtSeconds??world.nowSeconds,shops:[shop]}});
+ return {shopId:s.id,effect:projectR4CloseShopEffects({reviewed:closing.effects,shopId:s.id,shop,reason:'自行關店',archiveHashOrders,sessionFileNames:Object.keys(world.period?.disk?.subdata??{})})};
 }
 /** New names and a restart are announced: PushLog(1,0,...) in user.cgi. */
 export function projectOwnerProfileLogRows({before,after,command,receipt,nowSeconds}){
  if(!isOwnerProfileCommand(command)||receipt?.action!==OWNER_PROFILE_KIND||receipt.source!==OWNER_PROFILE_SOURCE||
-  receipt.shopId!==command.shopId||receipt.mode!==command.mode||before?.id!==command.shopId||after?.id!==command.shopId||!safe(nowSeconds))fail('committed setting required');
+  receipt.shopId!==command.shopId||receipt.mode!==command.mode||before?.id!==command.shopId||(command.mode==='close'?after!==undefined:after?.id!==command.shopId)||!safe(nowSeconds))fail('committed setting required');
  if(command.mode==='restart')return [[nowSeconds,1,0,before.shopname+'重新出發了。'].join('\t')+'\n'];
+ if(command.mode==='close')return [[nowSeconds,1,0,before.shopname+'將店鋪關閉了。'].join('\t')+'\n'];
  const key={shopname:'shopname',owname:'name'}[command.mode];
  if(!key)return [];
  if(after[key]!==command.value)fail('committed name');

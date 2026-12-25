@@ -6,6 +6,7 @@ import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resi
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {streetStockShops} from './market-buy-core.mjs';
 import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
@@ -13,7 +14,7 @@ import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerD
 import {OWNER_ARMY_KIND,reviewOriginalOwnerArmy,refuseOwnerArmy,projectOwnerArmy,readOwnerArmy} from './original-r4-owner-army.mjs';
 import {OWNER_REQUEST_KIND,reviewOriginalOwnerRequests,refuseOwnerRequest,projectOwnerRequest,readOwnerRequests} from './original-r4-owner-requests.mjs';
 import {OWNER_PALACE_KIND,reviewOriginalOwnerPalace,refuseOwnerPalace,projectOwnerPalace} from './original-r4-owner-palace.mjs';
-import {OWNER_PROFILE_KIND,reviewOriginalOwnerProfile,planOwnerProfile,projectOwnerProfile} from './original-r4-owner-profile.mjs';
+import {OWNER_PROFILE_KIND,reviewOriginalOwnerProfile,planOwnerProfile,projectOwnerClosure,projectOwnerProfile} from './original-r4-owner-profile.mjs';
 import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
 import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
 import {reviewOriginalOwnerLogin,projectOriginalOwnerLoginCommand} from './original-r4-owner-login.mjs';
@@ -863,7 +864,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(ownerArmyReview?{refuseOwnerArmy:input=>refuseOwnerArmy({...input,reviewed:ownerArmyReview}),readOwnerArmy:input=>readOwnerArmy({...input,reviewed:ownerArmyReview})}:{}),
     ...(ownerRequestReview?{refuseOwnerRequest:input=>refuseOwnerRequest({...input,reviewed:ownerRequestReview}),readOwnerRequests:input=>readOwnerRequests({...input,reviewed:ownerRequestReview})}:{}),
     ...(ownerPalaceReview?{refuseOwnerPalace:input=>refuseOwnerPalace({...input,reviewed:ownerPalaceReview})}:{}),
-    ...(profileReview?{reviewedOwnerProfile:true,ownerProfileRules:profileReview,planOwnerProfile:input=>planOwnerProfile({...input,reviewed:profileReview})}:{}),
+    ...(profileReview?{reviewedOwnerProfile:true,ownerProfileRules:profileReview,planOwnerProfile:input=>planOwnerProfile({...input,reviewed:profileReview}),projectOwnerClosure:input=>projectOwnerClosure({...input,reviewed:profileReview})}:{}),
     ...(sweepReview?{reviewedSweep:true,describeSweep:(world,{ownerId=null,observedAtSeconds=null}={})=>describeOriginalSweep({reviewed:sweepReview,world,ownerId,observedAtSeconds})}:{}),
     ...(reviewedDiscard?{reviewedDiscard:true,listDiscardOffers:(world,{ownerId=null}={})=>listOriginalDiscardOffers({reviewed:reviewedDiscard,world,ownerId})}:{}),
     ...(warehouseReview?{describeWarehouse(world,{ownerId=null}={}){
@@ -1090,8 +1091,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const shelf=marketStock>0?buyRegistry.order.slice(0,entry.sort)
         .filter(row=>world.market.wholesale[row.wholesaleIndex]>0).length:null;
       const quote=rule&&marketStock>0?
-        buyRegistry.quote({rule,marketStock,shop,shopCount:multi?world.shops.length:1}):null;
-      const validZeroStock=rule?.zeroPriceReviewed!==true||world.shops.reduce((sum,s)=>sum+s.item[entry.shopIndex],0)+marketStock<=rule.wholesaleLimit*world.shops.length;
+        buyRegistry.quote({rule,marketStock,shop,shopCount:streetStockShops(world)}):null;
+      const validZeroStock=rule?.zeroPriceReviewed!==true||world.shops.reduce((sum,s)=>sum+s.item[entry.shopIndex],0)+marketStock<=rule.wholesaleLimit*streetStockShops(world);
       const canBuy=Boolean(quote&&validZeroStock&&marketBuy.validateWorld(world)&&
         (registrationReview&&reviewedVoucher?Number.isSafeInteger(shop?.id)&&shop.id>=100:shop?.id===1)&&shop.status===1&&
         shop.item[entry.shopIndex]<entry.stockLimit);

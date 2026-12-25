@@ -30,7 +30,8 @@ function sweepReceipt(v){
 
 function profileReceipt(v,payload){
  const d=v.details;
- return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&
+ // Closing one of the last two shops may first bring the street up to date.
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&(v.revision===payload.expectedRevision+1||payload.mode==='close'&&v.revision===payload.expectedRevision+2)&&
   exact(d,'mode,moneySpent,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.mode===payload.mode&&d.moneySpent===(d.mode==='shopname'||d.mode==='owname'?50000:0)?
   {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }

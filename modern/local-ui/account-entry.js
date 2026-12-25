@@ -15,10 +15,10 @@ const sourceItemName=id=>sourceItemNames[id]??'未陳列';
 // Static ITEM scale and info only, frozen Standard Street DSL 7a18185e98b32aee82ca1ce30d6f3c395157dbcb; no owner state.
 const sourceItemDetails=Object.freeze({"1":["份","可以做藥的草"],"2":["枚","鞣製野獸皮革"],"3":["根","跟手臂一樣粗的樹枝"],"4":["捆","木材"],"5":["kg","一整塊鐵"],"6":["kg","一整塊秘銀"],"7":["kg","一整塊奧利哈鋼"],"8":["個","蘊含魔力的礦石"],"9":["份","可以採集各種礦物"],"10":["組","寫書的基本工具包"],"11":["枚","夢想快速致富（抽獎日<B>機率</B>大概是2天抽1次）"],"12":["份","收集材料完美之選的山區。"],"13":["本","當需要錢的時候"],"14":["份","到劍市的地圖"],"15":["本","合成藥物的技術書籍"],"16":["本","對於那些想成為製皮匠的人"],"17":["本","對於那些立志成為木工的人"],"18":["技","鐵匠老爹直傳"],"19":["知識","魔法的基礎知識"],"20":["本","武器的代表「劍」的鍛造方法"],"21":["本","迴避型防禦裝備「盾牌」的製作方法"],"22":["本","抗打擊系防禦装備「鎧」的製作方法"],"23":["本","魔法攻擊裝備「法杖」的製作方法"],"24":["精隨","早點發現差異"],"25":["頭","有點可怕的家畜"],"26":["瓶","飲用對健康管理很有幫助"],"27":["隻","每次慶祝都不要錯過"],"28":["瓶","是傳說中的英雄喜歡的朗姆酒"],"29":["雙","這些是非常時尚的靴子"],"30":["個","恢復體力的藥"],"31":["個","一種藥"],"32":["個","恢復魔力的藥"],"33":["個","一種藥"],"34":["個","一種藥"],"35":["個","用米諾牛乳做的高檔優格，有點米諾味"],"36":["個","由米諾牛乳製成的高級起司，實在太米諾了"],"37":["組","各種修行套件"],"38":["魂","拼命分解"],"39":["組","拆解和打包工作所需的套件"],"40":["把","拿來當土產最好了"],"41":["把","鐵劍"],"42":["把","鋼鐵劍"],"43":["把","秘銀劍"],"44":["把","奧利哈鋼劍"],"45":["個","有總比沒有好"],"46":["個","給小孩子練習用的"],"47":["個","鐵盾"],"48":["個","鋼鐵盾"],"49":["個","秘銀盾"],"50":["個","奧利哈鋼盾"],"51":["個","沒有防寒效果"],"52":["個","幾乎沒什麼用的胸甲"],"53":["個","鐵鎧"],"54":["個","鋼鐵鎧"],"55":["個","秘銀鎧"],"56":["個","奧利哈鋼鎧"],"57":["把","玩具杖"],"58":["把","鐵杖"],"59":["把","鋼鐵杖"],"60":["把","秘銀杖"],"61":["把","奧利哈鋼杖"],"62":["包","可以變得受歡迎，但也會失敗…"],"63":["組","展架擴建或拆除所需的一套工具。"],"64":["架","他們會監視商店"],"65":["本","當不該做卻不得不做的時候…"],"66":["本","對於立志成為飾品匠的人"],"67":["個","非常有手工製作感的耳環"],"68":["個","秘銀戒指"],"69":["個","奧利哈鋼手鐲"],"70":["個","紀念傳奇英雄的項鍊"],"71":["組","皮製装備組合商品"],"72":["組","木製装備組合商品"],"73":["組","鐵製装備組合商品"],"74":["組","鋼鐵製装備組合商品"],"75":["組","秘銀製装備組合商品"],"76":["組","奧利哈鋼製装備組合商品"],"77":["組","突然想開派對的時候"],"78":["組","對於那些想換工作的人"],"79":["枚","得到你想要的！"]});
 const $=id=>document.getElementById(id);
+const back=()=>{const a=document.createElement('a');a.className='text-link';a.href='/platform/streets';a.textContent='［選擇商店街］';return a;};
 if(platformStreet!==null){
  // Shops behind the platform are opened from the street page, not in here.
  $('account-register-open').hidden=true;
- const back=()=>{const a=document.createElement('a');a.className='text-link';a.href='/platform/streets';a.textContent='［選擇商店街］';return a;};
  $('account-logout').before(back(),' ');$('account-login').append(back());
 }
 const login=$('account-login'),registration=$('account-register'),password=$('account-password');
@@ -1878,7 +1878,7 @@ const profileRefusals={PEER_GONE:'商店可能已經關門了。',PEER_STALE:'�
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 100,000 G。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
  PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
  REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',BOARD_MESSAGE:'沒有輸入訊息內容。',BOARD_SUBJECT:'請輸入標題。',BOARD_GONE:'要回覆的文章已經不在了，請重新開啟留言板。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
- DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。'};
+ DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。',PROFILE_CLOSE_CONFIRMATION:'要關閉店鋪，請輸入 closeshop。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='ok'&&result.details&&result.details.shopId!==ownerId)result.kind='unknown';
@@ -1892,6 +1892,10 @@ async function mutate(call,label){
  if(result.kind==='denied'){
    mode='unknown';revision=null;hideOwner();
    notice(rejection(result.code),false,true);return;
+ }
+ // The shop is gone: nothing of this street is left to read as its owner.
+ if(result.kind==='ok'&&result.details?.mode==='close'){
+  mode='unknown';revision=null;hideOwner();notice('店鋪已經關閉。感謝您參與本遊戲。');if(platformStreet!==null)$('account-notice').append(' ',back());return;
  }
  const committedOwner=ownerId;
  await refresh(label+'已由伺服器確認。'+(label==='購買'&&result.details?' 已買進 '+result.details.purchasedCount+' 件，每件 '+moneyText(result.details.unitPrice)+'，合計 '+moneyText(result.details.totalPaid)+'。':label==='教會'&&result.details?{new:' 已送出求婚。',agree:' 恭喜兩位結婚！',end:' 已取消求婚並取回資金。',dis:' 已拒絕求婚。',con:' 房子蓋好了。',more:' 房子已擴建。',plus:' 已存放'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',minus:' 已取出'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',divorce:' 已離婚。'}[result.details.house]:label==='宅急便'&&result.details?{new:' 包裹已寄出。',receive:' 已付款並領取貨物。',reject:' 已拒絕接收。',delete:' 已刪除寄出的包裹，未被接收的貨物已退回。'}[result.details.parcel]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
@@ -2004,7 +2008,7 @@ function paintOwnerProfile(commerce){
  panel.hidden=!profile;if($('account-shop-comment'))$('account-shop-comment').textContent=profile?.comment??'';
  if(!profile)return;
  const form=m=>panel.querySelector('[data-profile-mode="'+m+'"]'),icons=form('icon').elements.value;
- form('comment').elements.value.value=profile.comment;form('shopname').elements.value.value='';form('owname').elements.value.value='';form('restart').elements.value.value='';
+ form('comment').elements.value.value=profile.comment;form('shopname').elements.value.value='';form('owname').elements.value.value='';form('restart').elements.value.value='';if(form('close'))form('close').elements.value.value='';
  icons.replaceChildren();
  for(const [value,text] of [[1+Math.floor(Math.random()*25),'隨機'],...Array.from({length:25},(_,i)=>[i+1,'圖像'+(i+1)])]){const o=element('option',text);o.value=String(value);icons.append(o);}
  icons.selectedIndex=0;$('account-profile-icon').hidden=true;
@@ -2016,7 +2020,7 @@ $('account-profile')?.addEventListener('change',e=>{
 $('account-profile')?.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null||!currentCommerce(sceneCommerce)||!allowsCommerceMutation(sceneCommerce,'profile'))return;
  const profileMode=e.target.dataset.profileMode,raw=e.target.elements.value.value,expectedRevision=revision;
- void exclusive(()=>mutate(()=>api.profile({expectedRevision,mode:profileMode,value:profileMode==='icon'?Number(raw):raw}),{comment:'變更評論',icon:'變更頭像',shopname:'店鋪改名',owname:'店長改名',restart:'重新開店'}[profileMode]));
+ void exclusive(()=>mutate(()=>api.profile({expectedRevision,mode:profileMode,value:profileMode==='icon'?Number(raw):raw}),{comment:'變更評論',icon:'變更頭像',shopname:'店鋪改名',owname:'店長改名',restart:'重新開店',close:'關店'}[profileMode]));
 });
 sweep.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null||sweepOffer?.canSweep!==true||!currentCommerce(sceneCommerce)||!allowsCommerceMutation(sceneCommerce,'sweep'))return;

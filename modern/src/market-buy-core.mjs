@@ -9,6 +9,10 @@
  * accounting and BEFORE SetWholeStore; unreviewed effects fail closed.
  */
 export const MARKET_BUY_COMMAND='market-buy';
+// CheckWholeStore caps street stock by the shops present at a Turn. An owner
+// may close a shop after it, and the original trades on with the surplus until
+// the next Turn, so an account street is held to its most shops, not today's.
+export const streetStockShops=world=>world.shops.some(s=>s.id>=100)?50:world.shops.length;
 
 function fail(reason){throw new RangeError('shared market buy: '+reason);}
 function safe(value,label,min=0){
@@ -94,7 +98,7 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
   if(inMarket===0)fail('original wholesale item sold out');
   if(zero){
     const limit=safe(rule.wholesaleLimit,'reviewed zero-price wholesale limit',1);
-    const shopCount=world.shops.length;
+    const shopCount=streetStockShops(world);
     // The reviewed zero-price rules have literal LIMIT 1/1. Frozen
     // CheckWholeStore counts every street shop, never just the buyer.
     // Keep the single-shop bound and reject impossible stock, not synthesize supply.
@@ -104,7 +108,7 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
        checkedProduct(limit,shopCount,'zero-price street cap'))
       fail('original zero-price total street stock cap');
   }
-  const quote=marketBuy.quote({rule,marketStock:inMarket,shop,...(multi?{shopCount:world.shops.length}:{})});
+  const quote=marketBuy.quote({rule,marketStock:inMarket,shop,shopCount:streetStockShops(world)});
   if(inMarket>0&&(!quote||typeof quote!=='object'))
     fail('missing source-reviewed market quote');
   const price=inMarket>0?

@@ -36,7 +36,7 @@ export async function withStreet(run,{streets=['street-a']}={}){
   };
   function player(n,operatingStreetId=streets[0]){
    let cookies={};
-   const name=['第一','第二'][n-1],master={loginName:['firstplayer','secondplayer'][n-1],password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
+   const name=['第一','第二','第三'][n-1],master={loginName:['firstplayer','secondplayer','thirdplayer'][n-1],password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
    const send=(path,body)=>new Promise((resolve,reject)=>{
     const bytes=body===undefined?null:JSON.stringify(body);
     const req=request({host:'127.0.0.1',localAddress:'127.0.0.'+n,port,path,ca:cert,agent:false,method:bytes===null?'GET':'POST',headers:{Origin:origin,'User-Agent':'street-time '+n,Cookie:Object.values(cookies).join('; '),
@@ -48,6 +48,12 @@ export async function withStreet(run,{streets=['street-a']}={}){
    const game=(path,body)=>send('/street/'+operatingStreetId+'/api/account/'+path,body);
    const pages=createAccountEntryClient(async(path,{body:sent})=>{const {status,body}=await game(path.replace('/api/account/',''),sent&&JSON.parse(sent));return {status,json:async()=>body}});
    return {game,pages,owner,
+    /** What the platform tells this account about the street. */
+    async binding(){return (await send('/api/platform/streets')).body},
+    async register(){
+     const {expectedRevision}=(await send('/api/platform/shop/registration-revision',{operatingStreetId})).body;
+     return send('/api/platform/shop/register',{operatingStreetId,registration:{expectedRevision,ownerName:owner.ownerName,shopName:name+'小店',icon:n,password:owner.password,confirmation:owner.password}});
+    },
     /** A visitor of the street: the master account alone. */
     async visit(){cookies={};await send('/api/platform/master/login',master)},
     async open(){

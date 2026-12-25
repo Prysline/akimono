@@ -20,6 +20,7 @@ on:
       - 'modern/tests/platform/e-owner-arena.mjs'
       - 'modern/tests/platform/e-owner-guild.mjs'
       - 'modern/tests/platform/e-owner-peer.mjs'
+      - 'modern/tests/platform/e-owner-close.mjs'
       - 'modern/tests/support/platform-street.mjs'
       - '.github/workflows/platform-owner-entry.yml'
 permissions:
@@ -107,3 +108,8 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/e-owner-peer.mjs | tee "$RUNNER_TEMP/owner-peer.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-peer.log"; done
+      - name: Owners close their shops until the street is empty
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-owner-close.mjs | tee "$RUNNER_TEMP/owner-close.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-close.log"; done

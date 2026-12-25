@@ -1,6 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining} from './original-r4-owner-actions.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -270,9 +270,16 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
        (applied.period!==undefined&&!same(applied.period,before.period))||logRows.length||
        applied.shops.length!==before.shops.length+1||!same(applied.shops.slice(0,-1),before.shops)))
       fail('registration must preserve prior world and shops');
+    // The owner may close the own shop: every other row stays in its place.
+    const ownerClose=ownerAction&&ownerActionCloses(command),kept=ownerActionRemaining({command,shops:before.shops});
+    if(ownerClose){
+      if(closures.length||!same(applied.shops,kept))fail('source voluntary closure');
+      // The archived row is private: it goes to the save, never to a receipt.
+      closures=[street.projectOwnerClosure({world:before,command})];
+    }
     if(multiTrade&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
-       applied.shops.length!==before.shops.length||!same(applied.period??before.period,before.period)||logRows.length||
-       before.shops.some((row,i)=>row.id!==applied.shops[i]?.id||
+       applied.shops.length!==kept.length||!same(applied.period??before.period,before.period)||logRows.length||
+       kept.some((row,i)=>row.id!==applied.shops[i]?.id||
          row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i]}):same(row,applied.shops[i])))||
        !(multiOwnerAction?ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:applied.shops.find(row=>row.id===command.shopId),nowSeconds:observedAtSeconds}):
          applied.shops.find(row=>row.id===command.shopId)?.lastlogin===observedAtSeconds)))
@@ -291,7 +298,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const {disk:unused,...period}=raw;
     if(period.state===CANDIDATE)period.state=R4_SETTLED_STATE;
     const shops=applied.shops.map((s,i)=>{
-      if(laterRegistration&&i<before.shops.length||multiTrade&&s.id!==command.shopId&&same(s,before.shops[i]))return s;
+      if(laterRegistration&&i<before.shops.length||multiTrade&&s.id!==command.shopId&&same(s,kept[i]))return s;
       let next={...s};
       if(command.kind==='open-shop'){
         // Local single account has no original login/password/IP/session.
@@ -307,6 +314,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     let header=stableAccount&&old?sourceHeader(before):initialHeader;
     const sourceTown=header.town;
     if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt})};
+    // cls remembers the address of the owner who left, as new.cgi does.
+    if(ownerClose)header={...projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'close-shop',actorId:command.shopId}).canonicalReloadHeader,town:header.town};
     const registeredShop=registration?shops.at(-1):null;
     if(registration){
       if(!stableAccount||!old||shops.length!==before.shops.length+1||header.lasttime!==before.nowSeconds||
@@ -382,14 +391,15 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(kept.length)d.subdata=Object.fromEntries(kept);else delete d.subdata;
     }
     if(closures.length){
-      // A source Turn closed these shops: same command, same generation. The
-      // server advanced time by itself, so there is no visitor to record.
+      // A source Turn or the owner closed these shops: same command, same
+      // generation. The archive keeps no visitor data: a Turn has no visitor,
+      // and an owner's network address stays out of it.
       const closed=closures.map(c=>c.shopId),left=before.shops.filter(s=>!closed.includes(s.id)).map(s=>s.id).sort();
       if(!closeArchive||!old||new Set(closed).size!==closed.length||closures.some(c=>c.effect?.shop?.id!==c.shopId)||
          !same(left,shops.map(s=>s.id).sort())||before.shops.length!==shops.length+closed.length)fail('source closure scope');
       let previous=old.live[archives[0]]??null,previousOld=old.live[archives[1]]??null;
       for(const {effect} of closures){
-        const g=projectR4CloseShopArchiveGeneration({reviewed:closeArchive,effect,previous,previousOld,nowSeconds:now,
+        const g=projectR4CloseShopArchiveGeneration({reviewed:closeArchive,effect,previous,previousOld,nowSeconds:observedAtSeconds,
           scriptName:'',remoteAddress:'',remoteHost:'',trueIp:'',user:''});
         previous=g.live;previousOld=g.old;
       }
@@ -401,7 +411,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       }
     }else if(before.shops.some(s=>!shops.some(n=>n.id===s.id)))fail('shop removal requires a source closure');
     const next={...applied,...(clockedRegistration?{nowSeconds:now}:{}),shops,period:{...period,disk:d}};
-    validateDisk({...after,period:next.period},laterRegistration||multiRepass||multiTrade||streetTurn&&shops.length>1?{disk:d,observedAtSeconds}:null);
+    validateDisk({...after,period:next.period},laterRegistration||multiRepass||(multiTrade||streetTurn)&&shops.length>1?{disk:d,observedAtSeconds}:null);
     return next;
   }
   // Internal source header read: use the same exact world/disk validation,

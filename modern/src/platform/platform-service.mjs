@@ -124,7 +124,8 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    registrationState:row?.state??(bindings.listClosed().some(r=>r.accountId===scope.accountId&&
     r.operatingStreetId===scope.operatingStreetId&&r.worldId===scope.worldId)?'closed':'unbound'),binding});
  }
- // A source Turn may close a shop whose owner stayed away. Release exactly
+ // A source Turn may close a shop whose owner stayed away, and an owner may
+ // close the own shop. Release exactly
  // the bindings D confirms, so those accounts can open a shop there again.
  async function releaseClosedShops(id){
   for(const row of bindings.listIntents()){
@@ -204,8 +205,12 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    const selected=selection(input),trusted=clientContext(client);
    readOwnerEntryBinding(token,selected);
    const port=initializer.readOwnerEntryPort(selected.operatingStreetId);
-   return port({req,res,entry:{url,publicOrigin,cookiePath,client:trusted,
+   const result=await port({req,res,entry:{url,publicOrigin,cookiePath,client:trusted,
     readShopId:()=>readOwnerEntryBinding(token,selected).shopId}});
+   // Only the owner settings can close a shop. A missed release is made up
+   // for at the next Turn and whenever the street is served again.
+   if(req.method==='POST'&&/\/api\/account\/profile$/.test(new URL(req.url,publicOrigin).pathname))await releaseClosedShops(selected.operatingStreetId);
+   return result;
   }),
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));

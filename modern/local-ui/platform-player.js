@@ -55,7 +55,7 @@ if(streets){
  function show(row,retry=false){
   if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed','closed'].includes(row.registrationState))throw Error('invalid selection');
   selected=row.operatingStreetId;selection.hidden=false;
-  binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪因超過 7 天未登入已閉店，可以重新開店'}[row.registrationState]);
+  binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
   reconcile.hidden=row.registrationState!=='pending';
   // E rechecks the binding on entry; this link grants nothing by itself.
   if(row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}

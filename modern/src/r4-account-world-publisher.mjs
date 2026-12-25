@@ -39,7 +39,7 @@ import {OWNER_HOUSE_KIND,isHouseCommand} from './original-r4-owner-house.mjs';
 import {OWNER_DWARF_KIND,isDwarfParcelCommand} from './original-r4-owner-dwarf.mjs';
 import {OWNER_ARMY_KIND} from './original-r4-owner-army.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
-import {isOwnerActionKind} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,ownerActionCloses} from './original-r4-owner-actions.mjs';
 import {OWNER_PEER_BUY_KIND,isPeerOffer,isPeerPurchase} from './original-r4-owner-peer-buy.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
@@ -191,7 +191,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       // private credential successor is included by a reviewed command. A
       // source Turn that closes absent owners retires exactly their records;
       // the stale login index row stays, as in the original user.cgi.
-      const closedShopIds=command.kind===REVIEWED_WORLD_TIME_COMMAND?proposal.details?.sourceTrace?.closedShopIds??[]:[];
+      // An owner who closes the own shop retires that one record the same way.
+      const closedShopIds=ownerActionCloses(command)?[command.shopId]:command.kind===REVIEWED_WORLD_TIME_COMMAND?proposal.details?.sourceTrace?.closedShopIds??[]:[];
       let nextCredentials,nextDirectory;
       try{nextCredentials=validateCommittedOwnerCredentials({world:proposal.world,records:(transition?.records??ownerCredentials).filter(r=>!closedShopIds.includes(r.binding.shopId))});nextDirectory=validateOwnerDirectory(transition?.directory??ownerDirectory);}
       catch{return Object.freeze({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED',world:before,details:null});}
@@ -340,8 +341,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     catch{recoveryBlocked=true;throw new AccountRecoveryRequiredError();}
   }
   // Source closure evidence for the platform, never an absence guess: shop IDs
-  // are issued once below DTnextid, and only a source Turn that also writes
-  // the closed-shop archive can remove one.
+  // are issued once below DTnextid, and only a source Turn or its owner can
+  // remove one, which also writes the closed-shop archive.
   function isPlatformShopClosed({worldId,ruleModuleId,shopId}={}){
     assertAvailable();
     const before=repository.read();
@@ -350,7 +351,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return !world.shops.some(s=>s.id===shopId)&&hasClosedShopArchive(world.period.disk)&&
       shopId<streetModule.readReviewedLifecycleHeader(world).nextid;
   }
-  function refreshMainSourceTime(){
+  // closing: the owner of one of the last two shops leaves. A street with one
+  // shop keeps no file newer than its own time, so time first catches up.
+  function refreshMainSourceTime({closing=false}={}){
     assertAvailable();
     if(!sourceTurnReview)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     // One source NOW_TIME sample; the same authenticated reload is shared
@@ -366,18 +369,18 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     try{request=projectOriginalR4RequestTurn({reviewed:sourceTurnReview,route:'main',
       nowSeconds,lasttimeMtime,lockedLastSeconds});}
     catch{return deny('SOURCE_TIME_SCOPE_UNREVIEWED');}
-    if(!request.due)return Object.freeze({ok:true,code:'SOURCE_TURN_NOT_DUE',revision:before.revision});
+    if(!request.due&&(!closing||nowSeconds<=lockedLastSeconds))return Object.freeze({ok:true,code:'SOURCE_TURN_NOT_DUE',revision:before.revision});
     // An empty street waits: its next registration resets DTlasttime anyway.
     if(before.shops.length===0)return deny('SOURCE_STREET_VACANT');
     // One Turn is bounded. The bound exceeds the source absence limit, so a
     // longer gap closes the absent shops first and the rest follows, if any.
-    let exactSeconds=Math.min(request.plan.nowAfter-lockedLastSeconds,MAX_SOURCE_TURN_SECONDS);
+    let exactSeconds=Math.min((request.plan?.nowAfter??nowSeconds)-lockedLastSeconds,MAX_SOURCE_TURN_SECONDS);
     if(before.shops.length!==1&&!(streetModule.reviewedStreetTime===true&&reviewedMultiLifecycle(before))||exactSeconds<1)
       return deny('SOURCE_TIME_SCOPE_UNREVIEWED');
     const turn=arenaTransfer?streetModule.planArenaTurn({world:before,exactSeconds}):null;
     const guilds=guildFiles?.plan({world:before,settles:turn.settles})??{input:null,ending:[]};
     const advance=arena=>{
-      const commit=()=>commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds,...(arena?{arena}:{}),...(guilds.input?{guild:guilds.input}:{})},
+      const commit=()=>commitInternal({kind:REVIEWED_WORLD_TIME_COMMAND,expectedRevision:before.revision,exactSeconds,...(request.due?{}:{closing:true}),...(arena?{arena}:{}),...(guilds.input?{guild:guilds.input}:{})},
         {sourceTurn:sourceTurnReview});
       if(!guilds.ending.length)return commit();
       // As with the arena rows: between the mark and its removal nothing else may run.
@@ -604,16 +607,30 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return {world,actor,shop,now,command};
   }
   function editOwnerProfile({request,body}={}){
-    const {denied,world,actor,shop,now,command}=beginOwnerAction({request,body,kind:'edit-owner-profile',fields:['expectedRevision','mode','value'],
-      valid:b=>['comment','icon','shopname','owname','restart'].includes(b.mode)&&
+    const begin=body=>beginOwnerAction({request,body,kind:'edit-owner-profile',fields:['expectedRevision','mode','value'],
+      valid:b=>['comment','icon','shopname','owname','restart','close'].includes(b.mode)&&
         (b.mode==='icon'?Number.isSafeInteger(b.value)&&b.value>=1&&b.value<=25:typeof b.value==='string'&&b.value.length<=100)});
-    if(denied)return denied;
+    let begun=begin(body);
+    if(begun.denied)return begun.denied;
+    if(body.mode==='close'&&body.value==='closeshop'&&begun.world.shops.length===2){
+      const turn=refreshMainSourceTime({closing:true});
+      if(!turn.ok)return deny(turn.code);
+      begun=begin({...body,expectedRevision:turn.revision});
+      if(begun.denied)return begun.denied;
+      // The same moment for both, unless the street was too far behind.
+      if(begun.world.shops.length===2){
+        if(begun.now-begun.world.nowSeconds>60)return deny('REVISION_CONFLICT');
+        begun.now=begun.command.observedAtSeconds=begun.world.nowSeconds;
+      }
+    }
+    const {world,actor,shop,now,command}=begun;
     // GetDoubleName reads the login index, not the current shop rows.
     const plan=streetModule.planOwnerProfile({shop,mode:body.mode,value:body.value,nowSeconds:now,
       duplicateName:({kind,name})=>kind==='owname'?ownerDirectory.some(row=>row.ownerName===name)||world.shops.some(row=>row.name===name):
         ownerDirectory.some(row=>row.shopName===name)});
     if(!plan.ok)return deny('PROFILE_'+plan.reason.replaceAll('-','_').toUpperCase());
     Object.assign(command,{mode:body.mode,value:body.value});
+    if(body.mode==='close')return commitInternal(command,{revoke:()=>passwordChange.sessions.revoke(request)});
     if(body.mode!=='owname')return commitInternal(command,{});
     // The private record follows the new name in the same commit, and the
     // owner enters again under it, as the original asks.
