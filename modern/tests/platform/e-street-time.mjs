@@ -69,7 +69,14 @@ test('a street with two owners advances, settles and closes only the absent one'
     async trade(){
      const before=(await game('commerce')).body,offer=before.marketOffers.filter(o=>o.canBuy&&o.price<=1000&&o.itemId!==11).sort((a,b)=>b.price-a.price)[0];
      assert.ok(offer,'an affordable wholesale offer');
-     assert.equal((await game('buy',{expectedRevision:before.revision,itemId:offer.itemId,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price})).status,200);
+     const bought=await game('buy',{expectedRevision:before.revision,itemId:offer.itemId,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+     // Random EVENTs and settlements may leave a shop without the money, even in
+     // debt. Then the purchase is refused and nothing changes.
+     if(before.shop.money<offer.price){
+      assert.deepEqual([bought.status,bought.body.code],[409,'SOURCE_BOUNDARY_REJECTED']);
+      const same=(await game('commerce')).body;assert.deepEqual([same.revision,same.shop],[before.revision,before.shop]);return same;
+     }
+     assert.equal(bought.status,200,JSON.stringify([bought.body,offer,before.shop.money,before.nowSeconds]));
      assert.equal((await game('showcase',{expectedRevision:before.revision+1,shelf:0,itemId:offer.itemId,per:80,priceOverride:0})).status,200);
      const after=(await game('commerce')).body;assert.equal(after.shop.showcase[0],offer.itemId);return after;
     }};
