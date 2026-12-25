@@ -9,7 +9,7 @@ function memory(){
     read:n=>files.has(n)?{status:'present',...files.get(n)}:{status:'absent'},
     replace(changes){if(broken)throw new Error('stopped');for(const [n,f] of Object.entries(changes))if(f===null)files.delete(n);else files.set(n,f);}}};
 }
-const world=({guilds=new Map(),ledger={},mtime=100,shops=[]}={})=>({shops,period:{disk:{live:{
+const world=({guilds=new Map(),ledger={},mtime=101,shops=[]}={})=>({shops,period:{disk:{live:{
   'guild.cgi':{bytes:writeGuildFile(guilds),mtime},'guildbal.cgi':{bytes:writeGuildLedger(new Map(Object.entries(ledger)),guilds.keys()),mtime}}}}});
 const loaded=new Map([['aka',{shortname:'紅會',dealrate:300,feerate:30}]]);
 test('a Turn is told the shared definitions only when it refreshes the list',()=>{
@@ -17,7 +17,9 @@ test('a Turn is told the shared definitions only when it refreshes the list',()=
   assert.deepEqual(d.plan({world:world(),settles:true}),none);
   files.set(GUILD_DEFINITIONS_FILE,guildDefinitionsFile(new Map([['aka',definition()]]),100));
   const rows=[['aka','紅會',300,30]];
-  assert.deepEqual(d.plan({world:world({mtime:100}),settles:false}),none);
+  assert.deepEqual(d.plan({world:world({mtime:101}),settles:false}),none);
+  // Founded in the very second of a Turn: still refreshed.
+  assert.deepEqual(d.plan({world:world({mtime:100}),settles:false}).input,{rows,rebuild:true});
   assert.deepEqual(d.plan({world:world({mtime:99}),settles:false}).input,{rows,rebuild:true});
   assert.deepEqual(d.plan({world:world({guilds:loaded}),settles:true}).input,{rows,rebuild:false});
   assert.deepEqual(d.plan({world:world({guilds:loaded,ledger:{aka:{money:-1}}}),settles:true}).ending,['aka']);

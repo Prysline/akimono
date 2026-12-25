@@ -46,8 +46,9 @@ export function createGuildDissolution({port}){
     plan({world,settles}){
       const live=world.period.disk.live,loaded=parseGuildFile(live['guild.cgi'].bytes),rows=readGuildDefinitions(port);
       // inc-turn.cgi compares file times; a listed guild without a definition is
-      // refreshed as the guild hall page does.
-      const newest=Math.max(0,...[...rows.values()].map(d=>d.mtime)),rebuild=live['guild.cgi'].mtime<newest||[...loaded.keys()].some(c=>!rows.has(c));
+      // refreshed as the guild hall page does. The original's strict comparison
+      // loses a guild founded in the very second of a Turn, so equal times refresh.
+      const newest=Math.max(0,...[...rows.values()].map(d=>d.mtime)),rebuild=rows.size>0&&live['guild.cgi'].mtime<=newest||[...loaded.keys()].some(c=>!rows.has(c));
       if(!settles&&!rebuild||!loaded.size&&!rows.size&&!world.shops.some(s=>s.guild))return {input:null,ending:[]};
       const money=parseGuildLedger(live['guildbal.cgi'].bytes);
       return {input:{rows:guildTurnRows(rows),rebuild},ending:settles?[...loaded.keys()].filter(c=>(money.get(c)?.money??0)<0&&rows.has(c)):[]};
