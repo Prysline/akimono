@@ -725,7 +725,7 @@ test('D24 read-only full ITEM projection uses source POP overlay without expandi
   assert.equal(projected[62].popular,metadata.items[62].popular);
   assert.deepEqual(world,before);
   assert.throws(()=>projectR4CommerceReadItems({...input,normalCommerce:{...metadata}}),/reviewed read-only ITEM context/);
-  world.period.eventState={rebel:world.nowSeconds+1000};
+  world.period.eventState={guildbattle:world.nowSeconds+1000};
   assert.throws(()=>projectR4CommerceReadItems(input),/reviewed read-only ITEM context/);
 });
 

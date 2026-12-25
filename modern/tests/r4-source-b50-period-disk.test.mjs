@@ -231,7 +231,7 @@ test('R4 cross-period play codec preserves sparse wholesale, ordered EVENT and m
   assert.deepEqual(read(bytes.replace('14,20,37,200','37,200,14,20')),got);
   assert.throws(()=>read(bytes.replace('14,20,37,200','14,20,14,200')),/invalid map/);
   assert.throws(()=>write({...world,events:null}),/explicit empty EVENT/);
-  assert.throws(()=>write({...world,events:{rebel:123}}),/unreviewed EVENT/);
+  assert.throws(()=>write({...world,events:{guildbattle:123}}),/unreviewed EVENT/);
   assert.throws(()=>write({...world,wholesaleCsv:'0'}),/numeric view mismatch/);
   assert.throws(()=>serialize(world),/explicit empty EVENT/);
 });

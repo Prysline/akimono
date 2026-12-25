@@ -11,7 +11,7 @@ import {validateOriginalPeriodSeed} from './original-period-world-seed.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 const fail=s=>{throw new RangeError('R4 DataRead ITEM overlay: '+s)};
 const reviews=new WeakSet(),overlays=new WeakSet();
-const durable=['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy'];
+const durable=['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel'];
 const pins={itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a',compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0'};
 export function reviewR4PreEventItemOverlay(sources){
   for(const [k,sha] of Object.entries(pins)){
@@ -29,7 +29,14 @@ export function reviewR4PreEventItemOverlay(sources){
 function isCandidateSettledPeriod(p){
   const keys=['source','state','periodSeconds','clockShiftSeconds','settledCount','lastSettledBoundarySeconds','dtPeople','town','eventState'];
   const fields=['leader','money','in','out','develop','devem','safety','safem','army','robina','robinb','people'];
-  return p?.source==='standard-street-original-period-bootstrap.v1'&&p.state==='source-cross-period-candidate-not-committed'&&Object.keys(p).length===keys.length&&keys.every(k=>Object.hasOwn(p,k))&&p.periodSeconds===129600&&p.clockShiftSeconds===10800&&Number.isSafeInteger(p.settledCount)&&p.settledCount>0&&Number.isSafeInteger(p.lastSettledBoundarySeconds)&&p.lastSettledBoundarySeconds>=0&&(p.lastSettledBoundarySeconds+10800)%129600===0&&Number.isSafeInteger(p.dtPeople)&&p.dtPeople>0&&p.town&&Object.keys(p.town).length===fields.length&&fields.every(k=>Number.isSafeInteger(p.town[k])&&p.town[k]>=0)&&p.town.leader===0&&p.town.people>0;
+  return p?.source==='standard-street-original-period-bootstrap.v1'&&p.state==='source-cross-period-candidate-not-committed'&&Object.keys(p).length===keys.length&&keys.every(k=>Object.hasOwn(p,k))&&p.periodSeconds===129600&&p.clockShiftSeconds===10800&&Number.isSafeInteger(p.settledCount)&&p.settledCount>0&&Number.isSafeInteger(p.lastSettledBoundarySeconds)&&p.lastSettledBoundarySeconds>=0&&(p.lastSettledBoundarySeconds+10800)%129600===0&&Number.isSafeInteger(p.dtPeople)&&p.dtPeople>0&&p.town&&Object.keys(p.town).length===fields.length&&fields.every(k=>Number.isSafeInteger(p.town[k])&&(p.town[k]>=0||['out','develop','safety'].includes(k)))&&p.town.people>0;
+}
+// A rebellion or a lord changes the city before its first settlement too.
+// Everything but those town fields must still be the original seed.
+function isRuledUnsettledPeriod(p){
+  const seed={leader:0,money:0,in:0,out:0,develop:5001,devem:0,safety:5001,safem:0,army:0,robina:2000,robinb:0},town=p?.town;
+  return p?.settledCount===0&&Boolean(town)&&typeof town==='object'&&Object.keys(town).length===Object.keys(seed).length&&
+    Object.keys(seed).every(k=>Number.isSafeInteger(town[k])&&(town[k]>=0||k==='develop'||k==='safety'))&&validateOriginalPeriodSeed({...p,town:seed,eventState:{}});
 }
 // Commerce runs normally while one of these EVENTs is active; they only
 // change ITEM metadata that DataRead applies. Any other active EVENT refuses.
@@ -38,7 +45,7 @@ export function isOrdinaryEventState(state){
     Object.entries(state).every(([code,until])=>durable.includes(code)&&Number.isSafeInteger(until)&&until>=0);
 }
 export function validateR4PreEventPeriod({reviewed,period,activeOrder,candidateSettled=false}){
-  if(!reviews.has(reviewed)||!period||!period.eventState||typeof period.eventState!=='object'||Array.isArray(period.eventState)||(!validateOriginalPeriodSeed({...period,eventState:{}})&&!(candidateSettled===true&&isCandidateSettledPeriod(period))))fail('known source nonsettled city and EVENT required');
+  if(!reviews.has(reviewed)||!period||!period.eventState||typeof period.eventState!=='object'||Array.isArray(period.eventState)||(!validateOriginalPeriodSeed({...period,eventState:{}})&&!(candidateSettled===true&&isCandidateSettledPeriod(period))&&!isRuledUnsettledPeriod(period)))fail('known source nonsettled city and EVENT required');
   const keys=Object.keys(period.eventState);
   if(!Array.isArray(activeOrder)||activeOrder.length!==keys.length||new Set(activeOrder).size!==keys.length||activeOrder.some(k=>!Object.hasOwn(period.eventState,k)||!durable.includes(k)||!Number.isSafeInteger(period.eventState[k])||period.eventState[k]<0))fail('complete reviewed active EVENT order required');
   const groups=activeOrder.map(code=>reviewed.catalog.compiled.find(e=>e.code===code)?.group);
@@ -47,7 +54,7 @@ export function validateR4PreEventPeriod({reviewed,period,activeOrder,candidateS
 }
 function applyOrdinaryItemParams(reviewed,activeOrder,items){
   for(const code of activeOrder){
-    if(code==='happy')continue;
+    if(code==='happy'||code==='rebel')continue; // no ITEM metadata
     if(reviewed.params.rules[code].some(r=>!['popular','point','plus'].includes(r.field)))fail('unreviewed field overlay');
     items=projectR4EventItemParams({reviewed:reviewed.params,eventCode:code,items}).items;
   }
@@ -69,7 +76,7 @@ export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusRe
      (!multi&&!validateR4OrdinaryEventContext({reviewed,world,candidateSettled})))fail('reviewed read-only ITEM context required');
   const activeOrder=Object.keys(world.period.eventState),seen=new Map();
   for(const code of activeOrder){
-    if(code==='happy')continue;
+    if(code==='happy'||code==='rebel')continue;
     for(const r of reviewed.params.rules[code]){
       const key=r.itemId+':'+r.field;
       if(seen.has(key)&&seen.get(key)!==code)fail('read-only EVENT order not established');
@@ -81,7 +88,9 @@ export function projectR4CommerceReadItems({reviewed,world,normalCommerce,plusRe
   if(items.some(item=>!Number.isSafeInteger(item.popular)||item.popular<0))fail('invalid read-only ITEM popularity');
   return Object.freeze(items.map((item,i)=>Object.freeze({...normalCommerce.items[i],popular:item.popular,point:item.point})));
 }
-export function projectR4PreEventItemOverlay({reviewed,world,activeOrder,saleReview,plusReview,candidateSettled=false}){
+export function projectR4PreEventItemOverlay({reviewed,world,activeOrder,saleReview,plusReview,candidateSettled=false,rebellion=false}){
+  // Only the street-wide Turn also fights the rebellion.
+  if(activeOrder?.includes?.('rebel')&&rebellion!==true)fail('rebel EVENT needs the street-wide Turn');
   validateR4PreEventPeriod({reviewed,period:world?.period,activeOrder,candidateSettled});
   if(world.schema!=='akimono.memory-world.v2'||world.events!==null||!saleReview?.p3TurnItems||plusReview?.plusSeconds?.length!==79)fail('source-reviewed P3 inventory and all PLUS required');
   const rules=turnSaleRules(saleReview,world.shops?.[0]);
@@ -112,6 +121,6 @@ export function validateR4OrdinaryEventContext({reviewed,world,candidateSettled=
     if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||world.shops?.length!==1)return false;
     const order=Object.keys(world.period.eventState);
     validateR4PreEventPeriod({reviewed,period:world.period,activeOrder:order,candidateSettled});
-    return order.every(code=>code==='happy'||reviewed.params.rules[code].every(r=>['popular','point','plus'].includes(r.field)));
+    return order.every(code=>code==='happy'||code==='rebel'||reviewed.params.rules[code].every(r=>['popular','point','plus'].includes(r.field)));
   }catch{return false}
 }

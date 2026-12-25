@@ -47,7 +47,9 @@ function wireArray(a,k,n){
   if(!Array.isArray(a)||a.length!==n)fail('array size '+k);
   return a.map(v=>integer(v,k)).join(',');
 }
-const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy']);
+// A rebellion can leave these below zero until the next settlement.
+const stateMin=k=>k==='develop'||k==='safety'?-Number.MAX_SAFE_INTEGER:0;
+const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel']);
 function eventWire(events){
   if(!plain(events)||Object.keys(events).length>normalEvents.size)fail('known EVENT map required');
   return Object.entries(events).flatMap(([code,until])=>{
@@ -110,7 +112,7 @@ export function serializePeriodPlay({reviewed,townReview,world}){
   check(reviewed);
   if(!plain(world)||!plain(world.events)||(!reviewed.crossPeriod&&Object.keys(world.events).length!==0)||!Array.isArray(world.shops)||world.shops.length>(reviewed.stableMultiSource?50:reviewed.twoShopSource?2:1))fail(reviewed.stableMultiSource?'reviewed stable multi active shop count required':reviewed.twoShopSource?'explicit empty EVENT and reviewed active shop count required':'explicit empty EVENT and zero/one active shop required');
   const lines=[String(integer(world.lasttime,'lasttime',1)),
-    [integer(world.people,'people'),integer(world.nextid,'nextid',1),safeText(world.blockip,'blockip'),integer(world.taxRate,'taxRate'),reviewed.stateFields.map(k=>integer(world.state?.[k],k)).join(':')].join(','),
+    [integer(world.people,'people'),integer(world.nextid,'nextid',1),safeText(world.blockip,'blockip'),integer(world.taxRate,'taxRate'),reviewed.stateFields.map(k=>integer(world.state?.[k],k,stateMin(k))).join(':')].join(','),
     reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',79),reviewed.crossPeriod?eventWire(world.events):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
   for(const s of (reviewed.twoShopSource||reviewed.stableMultiSource?sourceOrderedShops(world):world.shops)){
     const shelves=integer(s.showcasecount,'showcasecount',1);
@@ -135,7 +137,7 @@ export function parsePeriodPlay({reviewed,townReview,bytes}){
   if(!(reviewed.stableMultiSource?rows.length>=6&&rows.length<=106&&rows.length%2===0:(reviewed.twoShopSource?[6,8,10]:[6,8]).includes(rows.length))||(!reviewed.crossPeriod&&rows[3]!=='')||rows[5]!=='//')fail('unreviewed play layout or EVENT');
   const h=rows[1].split(',');if(h.length!==5)fail('world header');
   const values=h[4].split(':');if(values.length!==11)fail('state fields');
-  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k)])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],79).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
+  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k,stateMin(k))])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],79).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
   for(let row=6;row<rows.length;row+=2){
     const cols=rows[row].split(',');if(cols.length!==32)fail('shop fields');
     const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,fieldMin(k,reviewed.signedCash))]));

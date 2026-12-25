@@ -1,3 +1,4 @@
+import {reviewR4StreetLord} from './original-r4-street-lord.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
@@ -99,6 +100,15 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   const streetTime=stableAccount&&reviewedPrizes!==null;
   const reviewedArena=streetTime?reviewR4StreetArena({periodSource:sources.periodSource,funcSource:sources.readSource}):null;
   const reviewedGuild=streetTime&&sources.guildSource!==undefined?reviewR4StreetGuild(sources):null;
+  const reviewedLord=streetTime&&localFileSources!==null?reviewR4StreetLord({compiledCatalog:street.reviewedEventCatalog,rebelDsl:sources.rebelDsl,turnSource:sources.turnSource,
+    periodSource:sources.periodSource,detailSource:sources.detailSource,configSource:sources.configSource}):null;
+  // A lord, a tax or a rebellion: only the street-wide Turn computes these.
+  const lordOf=world=>{
+    if(reviewedLord===null||!world.period.disk||world.revision===0)return null;
+    const taxRate=disk.readPlayTaxRate(world),army=world.period.disk.streetLocalFiles['army.cgi'];
+    if(!world.period.town.leader&&!world.period.eventState.rebel&&!taxRate&&!world.shops.some(s=>s.taxmode))return null;
+    return {taxRate,armyBytes:army?.status==='present'?army.bytes:null};
+  };
   const guildFilesOf=world=>{const live=world.period.disk.live;return {definitions:live['guild.cgi'].bytes,ledger:live['guildbal.cgi'].bytes};};
   const guildStreet=world=>reviewedGuild!==null&&Boolean(world.period.disk)&&(world.shops.some(s=>s.guild)||guildFilesOf(world).definitions!==EMPTY_GUILD_FILE||guildFilesOf(world).ledger!=='');
   const approved=new Set();
@@ -200,7 +210,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         fail('source Turn gate not due');
     }
     // A shop with an arena account uses the street coordinator, also alone.
-    if(multiRegistration(world)||command.arena||command.guild||guildStreet(world)||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
+    if(multiRegistration(world)||lordOf(world)!==null||command.arena||command.guild||guildStreet(world)||streetTime&&world.shops[0].drmoney)return proposeStreetTurn(world,command,duration);
     validateP3Inventory(world.shops[0],street.reviewedGiftMapUse,street.reviewedB41);
     const input=disk?independentCandidateWorld(world):world;
     const args={world:input,...durationFields,street,reviewedR4:sorted,reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})};
@@ -247,9 +257,9 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     return disk?disk.finalize({before:world,command,applied,logRows:disk.normalLogs(trace.logs,nowSeconds)}):applied;
   }
   function proposeStreetTurn(world,command,duration){
-    const withGuild=Boolean(command.guild)||guildStreet(world);
+    const withGuild=Boolean(command.guild)||guildStreet(world),lord=lordOf(world);
     const candidate=projectR4StreetTurnCandidate({world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
-      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),
+      reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),...(lord?{reviewedLord,lord}:{}),
       ...(withGuild?{reviewedGuild,guildFiles:guildFilesOf(world),guild:command.guild??null}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
     const {shops,market,period,nowSeconds,evidence,closures}=candidate;
     if(candidate.source!==R4_STREET_TURN_SOURCE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||
@@ -257,7 +267,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     const sourceTrace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,
       slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,
         draws:s.draws,ranges:s.ranges,logs:s.eventLogs})),...(closures.length?{closedShopIds:closures.map(c=>c.shopId)}:{})};
-    return disk.finalize({before:world,command,streetTurn:true,closures,...(withGuild?{guildFiles:candidate.guild.files}:{}),logRows:disk.streetLogs(candidate),
+    return disk.finalize({before:world,command,streetTurn:true,closures,...(withGuild?{guildFiles:candidate.guild.files}:{}),...(lord?{lord:candidate.lord}:{}),logRows:disk.streetLogs(candidate),
       applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_STREET_TURN_SOURCE,exactSeconds:command.exactSeconds,
         elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.naturalSaleCount,0),
         itemTurnAffectedSlices:evidence.slices.reduce((n,s)=>n+s.itemTurnAffectedShops,0),settlementReceipt:null,

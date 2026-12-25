@@ -91,10 +91,12 @@ const commandPerlProgram=[
   'my %EVENT;for my $code (@{$in->{codes}}){$EVENT{$code}={code=>$code};}',
   'my %DTevent=split(/,/,join(",",map { @$_ } @{$in->{active}}));',
   'my @initial=keys(%DTevent);my @all=keys(%EVENT);my @steps;',
-  'for my $step (@{$in->{steps}}){my @prior=keys(%DTevent);',
+  'for my $step (@{$in->{steps}}){',
+  'for my $row (@{$step->{before}//[]}){$DTevent{$row->[0]}=$row->[1];}my @prior=keys(%DTevent);',
   'for my $code (@{$step->{expired}}){delete $DTevent{$code};}',
   'for my $row (@{$step->{started}}){$DTevent{$row->[0]}=$row->[1];}',
-  'push @steps,{prior=>[@prior],now=>[keys(%DTevent)]};}',
+  'push @steps,{prior=>[@prior],now=>[keys(%DTevent)]};',
+  'for my $code (@{$step->{after}//[]}){delete $DTevent{$code};}}',
   'print encode_json({version=>"$^V",arch=>$Config{archname},initial=>[@initial],all=>[@all],steps=>[@steps],now=>[keys(%DTevent)]});'
 ].join('\n');
 export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,steps=[],expectedInterpreter=null}){
@@ -105,13 +107,19 @@ export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,
   if(active.some(([k,v])=>!reviewed.declarationOrder.includes(k)||!integer(v)))fail('invalid active EVENT wire');
   let known=keys;const expected=[];
   for(const step of steps){
-    if(!step||Object.keys(step).sort().join(',')!=='expired,started')fail('exact hash mutation step');
-    const {expired,started}=step;
+    // before: period.cgi assigns the rebellion ahead of the EVENT stage.
+    // after: the rebel NOWFUNC ends itself once every callback was listed.
+    if(!step||Object.keys(step).filter(k=>k!=='before'&&k!=='after').sort().join(',')!=='expired,started')fail('exact hash mutation step');
+    const {expired,started,before=[],after=[]}=step;
+    if(!Array.isArray(before)||before.some(row=>!Array.isArray(row)||row.length!==2||row[0]!=='rebel'||!integer(row[1]))||before.length>1||
+       !Array.isArray(after)||after.length>1||after.some(k=>k!=='rebel'))fail('only the rebellion changes outside the EVENT stage');
+    known=[...new Set([...known,...before.map(row=>row[0])])];
     if(!Array.isArray(expired)||new Set(expired).size!==expired.length||expired.some(k=>!known.includes(k)))fail('invalid expired operations');
     const survivors=known.filter(k=>!expired.includes(k));
     if(!Array.isArray(started)||started.length>17||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
     const next=[...survivors,...started.map(row=>row[0])];
-    expected.push({prior:known,now:next});known=next;
+    if(after.some(k=>!next.includes(k)))fail('invalid ended rebellion');
+    expected.push({prior:known,now:next,plain:!before.length});known=next.filter(k=>!after.includes(k));expected.at(-1).left=known;
   }
   let value;
   try{
@@ -123,8 +131,8 @@ export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,
      !keysEqual(value.initial,keys)||!keysEqual(value.all,reviewed.declarationOrder)||
      !keysEqual(value.now,known)||!Array.isArray(value.steps)||value.steps.length!==steps.length||
      value.steps.some((s,i)=>!keysEqual(s.prior,expected[i].prior)||!keysEqual(s.now,expected[i].now)||
-       s.prior.join(',')!==(i?value.steps[i-1].now:value.initial).join(','))||
-     value.now.join(',')!==(steps.length?value.steps.at(-1).now:value.initial).join(','))
+       expected[i].plain&&s.prior.join(',')!==(i?value.steps[i-1].now.filter(k=>expected[i-1].left.includes(k)):value.initial).join(','))||
+     value.now.join(',')!==(steps.length?value.steps.at(-1).now.filter(k=>known.includes(k)):value.initial).join(','))
     fail('invalid native command hash history');
   const interpreter=value.version+'/'+value.arch;
   if(expectedInterpreter!==null&&interpreter!==expectedInterpreter)fail('interpreter fingerprint mismatch');

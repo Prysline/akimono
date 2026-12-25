@@ -22,8 +22,9 @@ export function projectSharedNaturalSale({
   shop,rule=null,saleRules=null,upkeepCosts,spanSeconds,randomDraws,
   popularOverride=null,population=500000,saleSpeed=12,
   popDownRate=5,baseUpkeep=0,reviewedSignedCash=false,recordShelfSales=false,
-  sourceDemandBaseBefore=null,streetDemand=null,
+  sourceDemandBaseBefore=null,streetDemand=null,plusTaxRate=0,
 }){
+  if(int(plusTaxRate,'user tax rate')>80)fail('user tax rate');
   int(spanSeconds,'timespan',1);int(population,'population',1);
   int(saleSpeed,'speed',1);int(popDownRate,'pop down',1);
   int(baseUpkeep,'base upkeep');
@@ -160,8 +161,8 @@ export function projectSharedNaturalSale({
         r.point/10*take*priceRate),spanSeconds/3);
       rankUp+=contribution;
       const proceeds=int(take*listed,'proceeds');
-      // Frozen item.cgi::GetSaleTax; base source UserTaxRate is zero.
-      const {tax:sourceTax}=calculateSourceSaleTax({basePrice:r.unitPrice,count:take,totalPrice:proceeds});
+      // Frozen item.cgi::GetSaleTax; UserTaxRate is zero without a lord's tax.
+      const {tax:sourceTax}=calculateSourceSaleTax({basePrice:r.unitPrice,count:take,totalPrice:proceeds,plusTaxRate});
       const tax=int(sourceTax,'sale tax');
       money=int(money+proceeds-tax,'money after sale',cashMin);
       trush=int(trush+proceeds,'trush after sale');

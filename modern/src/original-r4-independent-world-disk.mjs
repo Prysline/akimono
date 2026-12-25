@@ -179,19 +179,21 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     fail('frozen new-shop announcement source');
   const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
   const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
-  const initialHeader={nextid:100,blockip:'',town:{}};
+  const initialHeader={nextid:100,blockip:'',town:{},taxRate:0};
   function sourceHeader(world){
     const p=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
     if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
     // DTtown has no other home than this wire. The palace task is its only
     // reviewed key on an independent street.
     if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^[0-5]$/.test(v)))fail('unreviewed shared town data');
-    return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip,town:p.town};
+    // DTTaxrate has no other home either; only a lord or a rebellion sets it.
+    if(!safe(p.taxRate)||p.taxRate>40)fail('committed play tax rate');
+    return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip,town:p.town,taxRate:p.taxRate};
   }
   function wire(world,header=null){
     if(!world.market||world.period.eventState===null)fail('known source market and events required');
     const h=stableAccount?(header??sourceHeader(world)):initialHeader;
-    return serializePeriodPlay({...worldCodec(world),world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:0,
+    return serializePeriodPlay({...worldCodec(world),world:{lasttime:world.nowSeconds,people:world.period.dtPeople,nextid:h.nextid,blockip:h.blockip,taxRate:h.taxRate,
       state:world.period.town,town:h.town,events:world.period.eventState,wholesale:world.market.wholesale,wholesaleCsv:world.market.originalWholesaleCsv,shops:world.shops}});
   }
   const entry=(bytes,mtime)=>({bytes,mtime});
@@ -228,7 +230,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     return true;
   }
   function validate(world){return validateDisk(world);}
-  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false,guildFiles=null}){
+  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false,guildFiles=null,lord=null}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
@@ -330,6 +332,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       header={...header,town:sourceTown};
       if(header.lasttime!==now)fail('source registration header clock');
     }
+    // Registration and closing rebuild the header from their own fields.
+    if(lord!==null&&(!streetTurn||!localFiles||!safe(lord.taxRate)||lord.taxRate>40))fail('lord data without its source Turn');
+    header={...header,taxRate:lord?.taxRate??(old&&stableAccount?sourceHeader(before).taxRate:0)};
     const play=wire(after,header);
     const newRows=[...logRows];
     // Local ordinary operation messages are explicit adapter logs, not a
@@ -385,6 +390,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }
     const actionFiles=ownerAction?projectOwnerActionFiles({command,files:d.streetLocalFiles,receipt:applied.receipt,nowSeconds:observedAtSeconds}):null;
     if(actionFiles)d.streetLocalFiles=actionFiles;
+    // WriteArmy of the rebel EVENT, in the same commit as play.cgi.
+    if(lord&&lord.armyBytes!==null)d.streetLocalFiles={...d.streetLocalFiles,'army.cgi':{status:'present',bytes:lord.armyBytes,mtime:now}};
     if(ownerAction&&command.kind===OWNER_PROFILE_KIND&&command.mode==='restart'&&Object.hasOwn(d,'subdata')){
       // user.cgi::restart unlinks every "<id>-*.cgi" of the restarted shop.
       const kept=Object.entries(d.subdata).filter(([n])=>!n.startsWith(command.shopId+'-'));

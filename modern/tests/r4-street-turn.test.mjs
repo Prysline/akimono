@@ -26,6 +26,8 @@ import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena} from '../src/original-r4-street-turn.mjs';
 import {reviewR4StreetGuild,writeGuildFile,writeGuildLedger,parseGuildLedger} from '../src/original-r4-street-guild.mjs';
 import {reviewPeriodLog,projectStreetTurnLogRows} from '../src/original-r4-period-log-disk.mjs';
+import {reviewR4StreetLord,EMPTY_ARMY_FILE} from '../src/original-r4-street-lord.mjs';
+import {parseArmyFile} from '../src/original-r4-army-files.mjs';
 import {projectR4CrossPeriodCandidate} from '../src/original-r4-cross-period-candidate.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),perlDir=path.join(root,'modern/tests/original-perl');
@@ -96,18 +98,20 @@ function sameShops(actual,expected,label){
 const arenaReview={reviewedArena:reviewR4StreetArena({periodSource,funcSource:readSource})};
 // The probe's money label is the bare number; the label is compared in b82.
 const bare2=row=>[...row.slice(0,-1),bare(row.at(-1))];
-const bare=text=>text.startsWith('賽龍收支')?text.replace(/[\\,]/g,''):text;
+const bare=text=>text.startsWith('賽龍收支')||text.endsWith('分配給居民了。')?text.replace(/[\\,]/g,''):text;
 const guildReview={reviewedGuild:reviewR4StreetGuild({guildSource:await perl('pinned-guild.cgi'),guildsubSource:await perl('pinned-guildsub.cgi'),periodSource})};
 const guildDefinition=([,shortname,dealrate,feerate])=>'name=正式'+shortname+'\nshortname='+shortname+'\ndealrate='+dealrate+'\nfeerate='+feerate+'\nmember=會員\n';
-async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null}={}){
-  const extra={...(arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{}),...(guild?{...guildReview,guildFiles:guild.files,guild:guild.input}:{})};
+const lordReview={reviewedLord:reviewR4StreetLord({...src,periodSource,configSource})};
+const armyOf=(bytes,ids)=>parseArmyFile(bytes,ids);
+async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null,lord=null}={}){
+  const extra={...(lord?{...lordReview,lord}:{}),...(arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{}),...(guild?{...guildReview,guildFiles:guild.files,guild:guild.input}:{})};
   const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),slices=result.evidence.slices;
-  const translations={'ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。','ギルド「%1」は滅びました。':'商會「%1」已被消滅。','ギルド「%1」が結成されました。':'商會「%1」被建立了。'};
+  const translations={'%1%2が不穏な動きを見せています。':'%1%2已經開始出現不穩定的跡象了。','%1%2が街に攻め込み，反乱を起こしました！':'%1%2入侵了街道，叛亂發生了！','%1%2が攻める時機をうかがっているようです。':'%1%2似乎在等待合適的攻擊時機。','ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。','ギルド「%1」は滅びました。':'商會「%1」已被消滅。','ギルド「%1」が結成されました。':'商會「%1」被建立了。'};
   const samples=slices.flatMap(s=>s.draws.map((n,i)=>s.ranges[i]===LOTO_RANGE?{range:LOTO_RANGE,result:n}:n));
   const initialPlay=serializePeriodPlay({...codec,world:{lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:200,blockip:'',taxRate:0,state:w.period.town,town:{},
     events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops}});
   const n=await native({eventWire:wire(w.period.eventState),startSeconds:w.nowSeconds,shops:w.shops,csv:w.market.originalWholesaleCsv,itemTypes:metadata.items.map(x=>x.type),
-    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata,...(arena?{arena:arena.map(r=>r.join('\t')+'\n').join('')}:{}),...(guild?{guild:{...guild.files,rebuild:guild.input?.rebuild??false,common:Object.fromEntries(guild.common.map(r=>[r[0],guildDefinition(r)]))}}:{})},
+    translations,...(slices[0].dateupdate?{}:{postSettlement:1}),settlement:{town:w.period.town,dtPeople:w.period.dtPeople,commandNowSeconds:result.nowSeconds,closure:true,subdata,...(lord?{lord:{taxRate:lord.taxRate,armyBytes:lord.armyBytes??EMPTY_ARMY_FILE}}:{}),...(arena?{arena:arena.map(r=>r.join('\t')+'\n').join('')}:{}),...(guild?{guild:{...guild.files,rebuild:guild.input?.rebuild??false,common:Object.fromEntries(guild.common.map(r=>[r[0],guildDefinition(r)]))}}:{})},
     slices:slices.map(s=>({spanSeconds:s.spanSeconds,dateupdate:s.dateupdate})),samples,disk:{initialPlay,nextid:200}},result.evidence.seed);
   for(const [i,s] of slices.entries()){
     const p=n.slices[i];
@@ -118,12 +122,18 @@ async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null}={}){
       assert.deepEqual(p.preEvent.town,s.settlement.town);assert.equal(p.preEvent.dtPeople,s.settlement.dtPeople);
       assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3||l[3]===1?l[2]:l[3]]),s.settlement.logs.map(([a,b,m])=>[a,b,bare(m)]),'settlement logs '+i);
     }
-    assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs,'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
+    assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs.map(([a,b,m])=>[a,b,bare(m)]),'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
     sameShops(s.shops,p.shops,'end '+i);
+    if(lord)for(const [k,v] of Object.entries(s.town))assert.equal(Number(p.town[k]??0),v,'town '+k+' '+i);
   }
   assert.equal(n.nowSeconds,result.nowSeconds);assert.equal(JSON.stringify(w),before,'input unchanged');
   assert.deepEqual(projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),result);
   assert.equal(n.disk.shops,result.shops.length);
+  if(lord){
+    const ids=result.shops.map(s=>s.id);assert.equal(n.disk.lord.taxRate,result.lord.taxRate,'tax rate');
+    assert.deepEqual(armyOf(result.lord.armyBytes??lord.armyBytes??EMPTY_ARMY_FILE,ids),armyOf(n.disk.lord.army,ids),'army.cgi');
+    if(slices.at(-1).town)for(const k of Object.keys(result.period.town))assert.equal(result.period.town[k],slices.at(-1).town[k],k);
+  }
   if(guild){
     const rows=text=>text.split(/(?<=\],)/).map(r=>r.replace(/^.*%GUILD=\(|\);1;$/gs,'')).filter(Boolean).sort();
     const ledger=Object.fromEntries(n.disk.live['guildbal.cgi'].split('\n').filter(Boolean).map(l=>{const [c,...p]=l.split('\t'),o={};for(let i=0;i<p.length-1;i+=2)o[p[i]]=Number(p[i+1]);return [c,o];}));
@@ -216,6 +226,47 @@ test('guild fees, decay, dissolution and founding follow native Perl',async()=>{
   assert.equal(ended.result.shops.find(s=>s.id===101).guild,'');assert.deepEqual(closed.result.closures.map(c=>c.shopId),[100]);
   for(const extra of [{},{...guildReview},{...guildReview,guildFiles:both,guild:null}])
     assert.throws(()=>projectR4StreetTurnCandidate({world:world(rows()),exactSeconds:26000,...common,...extra}),/guild|stable street/);
+});
+const ruled=(shops,fields,events={},extra={})=>{const w=world(shops,events);return {...w,...extra,period:{...w.period,town:{...w.period.town,...fields}}}};
+test('a lord taxes sales, keeps the army and faces unrest like native Perl',async()=>{
+  const calm={leader:101,money:90000000,develop:9000,safety:9000,devem:5000000,safem:4000000,army:12000,robina:300};
+  const taxed=()=>lively().map((s,i)=>({...s,lastlogin:start+200000,taxmode:[0,1,2,0,2][i]}));
+  const seen=new Set(),note=r=>{for(const s of r.slices)for(const [,,m] of s.settlement?.logs??[])for(const k of ['不穩定','叛亂發生了','合適的攻擊時機','給料'])if(m.includes(k))seen.add(k);return r};
+  const [short,settled,poor,gone]=(await Promise.all([
+    compare(ruled(taxed(),calm),3600,{lord:{taxRate:40,armyBytes:null}}),
+    compare(ruled(taxed(),calm),200000,{lord:{taxRate:13,armyBytes:'100,700\n\n'}}),
+    compare(ruled(taxed(),{...calm,money:1000,army:60000}),26000,{lord:{taxRate:5,armyBytes:null}}),
+    compare(ruled(taxed().map(s=>s.id===101?{...s,lastlogin:start-604800,foundation:1}:s),calm),26000,{lord:{taxRate:20,armyBytes:null}}),
+    ...['a','b','c','d','e','f','g','h'].map((n,i)=>compare(ruled(taxed(),{...calm,money:i<3?46500000:0,develop:i<3?7000:1000,safety:i<3?7000:1000,devem:0,safem:0},{},{worldId:'lord-'+n}),26000,{lord:{taxRate:20,armyBytes:null}})),
+  ])).map(note);
+  assert.ok(short.result.shops.find(s=>s.id===104).taxtoday>=0);assert.ok(settled.slices.some(s=>s.settlement&&s.settlement.town.robina===0&&s.settlement.town.army===12300));
+  assert.ok(settled.slices.some(s=>s.settlement?.town.in>0));assert.ok(poor.result.period.town.army<=20100);assert.equal(gone.result.period.town.army,0);assert.equal(gone.result.period.town.leader,101);
+  for(const k of ['不穩定','叛亂發生了','合適的攻擊時機','給料'])assert.ok(seen.has(k),k+' of '+[...seen]);
+});
+test('a rebellion fights, ends and crowns a lord like native Perl',async()=>{
+  const base={leader:104,money:7654321,develop:6000,safety:6000,army:9000,robina:500},until={rebel:start+259200};
+  const rows=()=>lively().map((s,i)=>({...s,lastlogin:start+400000,taxmode:i%3}));
+  const run=(fields,army,seconds,events=until,shops=rows(),name='r')=>compare(ruled(shops,{...base,...fields},events,{worldId:'rebel-'+name}),seconds,{lord:{taxRate:30,armyBytes:army}});
+  const [fight,happy,crushed,won,tie,own,npc,alone,extended,expired,missing]=await Promise.all([
+    run({},'100,4000,102,3000,103,900,199,55\n100,102,199\n',3600),
+    run({army:20000,robinb:8000},'100,4000\n100\n',3600,{...until,happy:start+300000,'ken-sale':start+200000}),
+    run({},'100,900,103,5000\n100\n',3600),
+    run({army:100,robina:200},'100,9000,102,3000\n102,100\n',3600),
+    run({army:300,robina:0},'100,3000,102,3000\n102,100\n',3600),
+    run({army:300,robina:0},'100,3000,104,9000\n104,100\n',3600),
+    run({army:300,robina:0,robinb:10000},'100,3000\n100\n',3600),
+    run({leader:100,army:300,robina:0},'100,9000\n100\n',3600,until,[rows()[0]]),
+    run({army:500000,money:900000000},'100,90000,102,80000\n100,102\n',200000),
+    run({army:500000},'100,90000\n100\n',1200,{rebel:start+600}),
+    run({robinb:9000},'103,20\n100,103\n',3600),
+  ]);
+  const lead=r=>r.result.period.town.leader,on=r=>Boolean(r.result.period.eventState.rebel);
+  assert.deepEqual([fight,happy,crushed,won,tie,own,npc,alone].map(on),[true,true,false,false,false,false,false,false]);
+  assert.deepEqual([crushed,won,tie,own,npc,alone].map(lead),[104,100,lead(tie),100,0,0]);assert.ok([100,102].includes(lead(tie)));
+  assert.equal(npc.result.lord.taxRate,0);assert.equal(won.result.lord.taxRate,30);
+  assert.ok(extended.result.period.eventState.rebel>start+259200);assert.equal(on(expired),false);assert.equal(expired.result.lord.armyBytes,null);assert.ok(on(missing));
+  for(const args of [{lord:{taxRate:0,armyBytes:null}},{...lordReview,lord:{taxRate:41,armyBytes:null}},{}])
+    assert.throws(()=>projectR4StreetTurnCandidate({world:ruled(rows(),base,until),exactSeconds:3600,...common,...args}),/R4/);
 });
 test('one shop gives the same street result as the reviewed single-shop projector',()=>{
   const w=world([lively()[1]]),{reviewedPrizes,...single}=common;

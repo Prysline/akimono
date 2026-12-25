@@ -123,6 +123,17 @@ sub prepare {
   }
   for my $code(keys %$generated){put("$root/events/$code.cgi","use utf8;\n".$generated->{$code}."\n1;\n")}
   put("$root/events/happy.cgi","1;\n");
+  if(my $lord=$in->{settlement}{lord}){
+    # A street with a lord: its tax rate, army.cgi and the real file helpers.
+    put("$root/events/rebel.cgi","1;\n");put("$root/army.cgi",$lord->{armyBytes});
+    $main::DTTaxrate=$lord->{taxRate};
+    my $config=OriginalGiftMapUseHarness::source('../../../_config.cgi');
+    ($main::BAL_NAME)=$config=~/^\$BAL_NAME\s*='([^']+)';/m or die 'rebel name';
+    ($main::BAL_JOB)=$config=~/^\$BAL_JOB\s*='([^']+)';/m or die 'rebel job';
+    no warnings 'redefine';
+    my $army=source('pinned-army.cgi');compileFn($army,'ReadArmy','R4DiskReadArmy');compileFn($army,'WriteArmy');
+    *main::ReadArmy=sub {local $/="\n";main::R4DiskReadArmy()};
+  }
 }
 sub finish {
   my($now,$in)=@_;
@@ -149,7 +160,8 @@ sub finish {
     return {live=>$live,generations=>\@generations,backup=>$backup,sessions=>\@sessions,rows=>\@rows,subdata=>\@sub,
       archive=>{map{$_=>get("$root/log/$_")}grep{-e "$root/log/$_"}qw(delete.cgi delete-old.cgi)},shops=>scalar(@main::DT),
       ($in->{settlement}{guild}?(common=>[sort map{/^(\w+)\.pl$/?$1:()}do{opendir my $c,"$root/common" or die $!;readdir $c}],
-        members=>{map{$_->{id}=>[$_->{guild},$_->{user}{_so_e}]}@main::DT}):())};
+        members=>{map{$_->{id}=>[$_->{guild},$_->{user}{_so_e}]}@main::DT}):()),
+      ($in->{settlement}{lord}?(lord=>{taxRate=>0+$main::DTTaxrate,army=>get("$root/army.cgi")}):())};
   }
   my $shop=$main::DT[0];my %scalars=map{$_=>"$shop->{$_}"}@main::DTindexnamelist;
   no warnings 'uninitialized';

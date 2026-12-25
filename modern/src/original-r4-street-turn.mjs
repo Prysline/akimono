@@ -34,6 +34,7 @@ import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-durati
 import {isStableSoloPeriodReview} from './original-period-solo-chain.mjs';
 import {isStableSortedPreEventReview} from './original-r4-sorted-pre-event.mjs';
 import {beginStreetGuildTurn,guildFeeReview,isGuildCode,isStreetGuildReview} from './original-r4-street-guild.mjs';
+import {isStreetLordReview,streetSaleTaxRate,projectStreetUnrest,projectStreetRebellion,EMPTY_ARMY_FILE} from './original-r4-street-lord.mjs';
 
 export const R4_STREET_TURN_SOURCE='r4-reviewed-street-turn-candidate.v1';
 const fail=s=>{throw new RangeError('R4 street turn: '+s)};
@@ -78,7 +79,7 @@ export function sortStreet(shops,sort){
     .sort((a,b)=>Number(!a.rankingyesterday)-Number(!b.rankingyesterday)||b.point-a.point);
 }
 
-function preEvent({shops,market,period,origin,spanSeconds,overlay,street,sort,demandBase,draw}){
+function preEvent({taxRate,shops,market,period,origin,spanSeconds,overlay,street,sort,demandBase,draw}){
   const sale=street.reviewedB41,population=period.dtPeople;let base=demandBase,sold=0,affected=0;
   if(shops.length){
     const demand=projectStreetDemand({shops,saleRules:overlay.saleRules,population,sourceDemandBaseBefore:base});
@@ -87,7 +88,8 @@ function preEvent({shops,market,period,origin,spanSeconds,overlay,street,sort,de
       const single=shop.showcase.length===1;
       const result=withDraws(121,draw,randomDraws=>projectSharedNaturalSale({shop,
         rule:single&&shop.showcase[0]?overlay.saleRules[shop.showcase[0]]:null,saleRules:single?null:overlay.saleRules,
-        upkeepCosts:turnUpkeepCosts(sale,shop),spanSeconds,randomDraws,population,reviewedSignedCash:true,streetDemand:demand}));
+        upkeepCosts:turnUpkeepCosts(sale,shop),spanSeconds,randomDraws,population,reviewedSignedCash:true,streetDemand:demand,
+        plusTaxRate:streetSaleTaxRate({shop,taxRate,rebel:Boolean(period.eventState.rebel)})}));
       sold+=result.sold;return result.shop;
     });
   }
@@ -107,14 +109,14 @@ function withDraws(max,draw,run){
     let result;
     try{result=run(samples);}
     catch(error){
-      if(!/missing.*(draw|sample)|requires.*random/.test(error.message)||samples.length>=max)throw error;
+      if(!/missing.*(draw|sample)|requires.*random|RNG exhausted/.test(error.message)||samples.length>=max)throw error;
       samples.push(draw(1000000));continue;
     }
     return result;
   }
 }
 
-function settle({arena,arenaReview,guild,guildFee,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
+function settle({lord,eventState,arena,arenaReview,guild,guildFee,shops,town,dtPeople,shopCount,nowSeconds,reviewedPeriod,prizes,sort,draw,sessionFileNames,archiveOrders}){
   guild?.openPeriod();
   const logs=[],closures=[],top=shops[0],points=shops.map(s=>s.point);
   const count=(top.rankingcount??0)+1;
@@ -170,24 +172,30 @@ function settle({arena,arenaReview,guild,guildFee,shops,town,dtPeople,shopCount,
     return next;
   });
   shops=sortStreet(shops,sort);
+  // RebelRobin speaks after the warning about too few guards.
+  const leaderShopExists=lord!==null&&shops.some(s=>s.id===town.leader);let unrest=null;
+  if(lord===null&&(town.leader!==0||eventState.rebel))fail('street lord sources required');
   const city=projectOriginalPeriodTerritory({reviewed:reviewedPeriod.territory,town,dtPeople,shopCount,taxIn,
-    drawMillionths:[draw(1000000),draw(1000000)],leaderShopExists:false,activeEventKeys:[],reviewedStreet:true});
+    drawMillionths:[draw(1000000),draw(1000000)],leaderShopExists,activeEventKeys:[],reviewedStreet:true,
+    ...(lord===null?{}:{unrest:state=>{unrest=withDraws(3,draw,randomDraws=>projectStreetUnrest({reviewed:lord,town:state,nowSeconds,leaderShopExists,
+      activeUntilSeconds:eventState.rebel??null,randomDraws}));return unrest.robinb;}})});
   if(town.army+town.robina<10000)logs.push([2,0,'街の護衛軍が少ないため，治安が悪化しています。']);
+  if(unrest)logs.push(...unrest.logs);
   if(city.insolvent)logs.push([2,0,'街資金が底をつき，街の護衛軍に給料を支払えないようです。']);
   // UpdateResetAfter needs over 4000 EXP; the reviewed holding cap is 3600.
   if(shops.some(s=>Object.values(s.exp??{}).reduce((a,b)=>a+b,0)>4000))fail('unreviewed high EXP');
   if(guild){const made=guild.closePeriod(shops);shops=made.shops;logs.push(...made.logs);}
-  return {shops,town:city.town,dtPeople:city.dtPeople,logs,closures,receipts,taxIn};
+  return {shops,town:city.town,dtPeople:city.dtPeople,rebelUntil:unrest?.activeUntilSeconds??null,logs,closures,receipts,taxIn};
 }
 
-function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,eventOrder,inventory,draw,resolveNowOrder}){
+function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,eventOrder,inventory,draw,resolveNowOrder,rebellion}){
   const next={...eventState},logs=[],started=[],expired=[],groups=new Set(),end=startSeconds+spanSeconds;
   shops=[...shops];
   const meta=code=>R4_DECLARATIVE_EVENT_CODES.includes(code)?reviewed.seven.events[code]:
-    code==='happy'?reviewed.happy:code==='plusup-tetu'?reviewed.iron:code==='ken-sale'?reviewed.sword:null;
+    code==='rebel'&&rebellion?{endMessage:null}:code==='happy'?reviewed.happy:code==='plusup-tetu'?reviewed.iron:code==='ken-sale'?reviewed.sword:null;
   for(const code of activeOrder){
     if(!meta(code))fail('unreviewed active EVENT '+code);
-    if(next[code]<end){delete next[code];expired.push(code);logs.push([2,0,meta(code).endMessage]);}
+    if(next[code]<end){delete next[code];expired.push(code);if(meta(code).endMessage!==null)logs.push([2,0,meta(code).endMessage]);}
     else groups.add(reviewed.catalog.find(e=>e.code===code).group);
   }
   const unit=range=>draw(1000000)/1000000*range;
@@ -205,7 +213,8 @@ function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,
     if(groups.has(e.group))continue;
     if(!(unit(100000)<spanSeconds*e.startProba/864||e.startProba===0))continue;
     const m=meta(code);
-    if(m){
+    // rebel has no duration of its own, so START only reserves its group.
+    if(m&&code!=='rebel'){
       next[code]=startSeconds+Math.trunc(unit(spanSeconds))+m.baseTimeSeconds+Math.trunc(unit(m.plusTimeSeconds));
       started.push(code);logs.push([2,0,m.startMessage]);groups.add(e.group);
     }else if(code==='getmoney'||code==='getpop'){
@@ -230,17 +239,24 @@ function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,
   }
   const nowOrder=resolveNowOrder({expired,started,activeUntilSeconds:next});
   if([...nowOrder].sort().join(',')!==Object.keys(next).sort().join(','))fail('native active EVENT order');
-  if(nowOrder.includes('happy'))shops=shops.map(shop=>projectOriginalHappyNow({reviewed:reviewed.happy,shop,timespanSeconds:spanSeconds,
-    randomDraws:[draw(1000000)],reviewedSubminute:true}).shop);
-  return {shops,logs,nowOrder,eventState:Object.fromEntries(nowOrder.map(code=>[code,next[code]]))};
+  let rebel=null;
+  for(const code of nowOrder){
+    if(code==='happy')shops=shops.map(shop=>projectOriginalHappyNow({reviewed:reviewed.happy,shop,timespanSeconds:spanSeconds,
+      randomDraws:[draw(1000000)],reviewedSubminute:true}).shop);
+    if(code==='rebel'){
+      rebel=rebellion({shops,activeUntilSeconds:next.rebel});shops=rebel.shops;logs.push(...rebel.logs);
+      if(rebel.activeUntilSeconds===null)delete next.rebel;
+    }
+  }
+  return {shops,logs,nowOrder,rebel,eventState:Object.fromEntries(nowOrder.filter(code=>Object.hasOwn(next,code)).map(code=>[code,next[code]]))};
 }
 
 export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewedR4,reviewedDataRead,reviewedHash,reviewedEvents,reviewedPeriod,
-  reviewedPrizes,reviewedArena=null,arena=null,reviewedGuild=null,guildFiles=null,guild:guildInput=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
+  reviewedPrizes,reviewedArena=null,arena=null,reviewedGuild=null,guildFiles=null,guild:guildInput=null,reviewedLord=null,lord:lordInput=null,reviewedCloseHash=null,sessionFileNames=[],expectedInterpreter=null}){
   if(world?.schema!=='akimono.memory-world.v2'||world.events!==null||world.streetId!=='standard-street'||
      !Array.isArray(world.shops)||world.shops.length<1||world.shops.length>50||
      world.shops.some(s=>!Number.isSafeInteger(s.id)||s.id<100||s.status!==1||(s.guild??'')!==''&&!(isStreetGuildReview(reviewedGuild)&&isGuildCode(s.guild))||(s.dragon??0)!==0||(s.drmoney??0)!==0&&!arenaReviews.has(reviewedArena)||
-       ![undefined,0].includes(s.taxmode))||new Set(world.shops.map(s=>s.id)).size!==world.shops.length||
+       ![undefined,0].includes(s.taxmode)&&!(lordInput!==null&&[1,2].includes(s.taxmode)))||new Set(world.shops.map(s=>s.id)).size!==world.shops.length||
      !isStableSortedPreEventReview(reviewedR4)||!isStableMultiEventReview(reviewedEvents)||!isStableSoloPeriodReview(reviewedPeriod)||
      reviewedEvents.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||!isStableSoloSortReview(reviewedR4.sort)||!reviews.has(reviewedPrizes)||
      reviewedPeriod.guild!==null||reviewedPeriod.dragon!==null||reviewedPeriod.dignity===null||reviewedPeriod.shopExpiry===null||
@@ -257,12 +273,17 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
   // the same command, so a command with payments holds exactly one.
   if(arena!==null&&(!arenaReviews.has(reviewedArena)||!isArenaPayments(arena)||plan.effectiveSlices.filter(s=>s.dateupdate===1).length!==1))fail('arena payments need one settlement');
   if((guildFiles===null)!==(reviewedGuild===null)||guildFiles===null&&guildInput!==null)fail('guild files and their review');
+  // lord: the committed tax rate and army file. Without them the street has
+  // no lord, no tax and no rebellion.
+  if(lordInput!==null&&(!isStreetLordReview(reviewedLord)||Object.keys(lordInput).sort().join(',')!=='armyBytes,taxRate'||
+     lordInput.armyBytes!==null&&typeof lordInput.armyBytes!=='string'))fail('street lord sources and files');
+  const lordReview=lordInput===null?null:reviewedLord;let taxRate=lordInput?.taxRate??0,armyBytes=null;
   const guild=guildFiles===null?null:beginStreetGuildTurn({reviewed:reviewedGuild,files:guildFiles,input:guildInput});
   const initialHash=resolveR4CommandHashOrders({reviewed:reviewedHash,world,exactSeconds,expectedInterpreter});
   const candidateSettled=world.period.state===CANDIDATE;
   // ITEM metadata is global: DataRead applies the EVENT files once per command.
   const overlay=projectR4PreEventItemOverlay({reviewed:reviewedDataRead,world,activeOrder:initialHash.initialOrder,
-    saleReview:street.reviewedB41,plusReview:street.reviewedAllPlus,candidateSettled});
+    saleReview:street.reviewedB41,plusReview:street.reviewedAllPlus,candidateSettled,rebellion:lordReview!==null});
   const tape=createR4StreetDraws({world,exactSeconds});let used=0;
   const shopCount=world.shops.length,ironEventActive=Object.hasOwn(world.period.eventState,'plusup-tetu');
   let shops=world.shops,market=world.market,period=world.period,now=world.nowSeconds,hash=initialHash,demandBase={};
@@ -270,11 +291,11 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
   for(const part of plan.effectiveSlices){
     const spanSeconds=part.timespanSeconds,samples=[],ranges=[];
     const draw=range=>{const n=range===LOTO_RANGE?tape.lottery(used++).result:tape.unit(used++);samples.push(n);ranges.push(range);return n;};
-    const pre=preEvent({shops,market,period,origin:world,spanSeconds,overlay,street,sort,demandBase,draw});
+    const pre=preEvent({taxRate,shops,market,period,origin:world,spanSeconds,overlay,street,sort,demandBase,draw});
     shops=pre.shops;demandBase=pre.demandBase;
-    let settlement=null;
+    let settlement=null;const before=[];
     if(part.dateupdate===1&&shops.length){
-      settlement=settle({arena,arenaReview:arenaReviews.get(reviewedArena)??null,guild,guildFee:guildFeeReview(reviewedGuild),shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
+      settlement=settle({lord:lordReview,eventState:period.eventState,arena,arenaReview:arenaReviews.get(reviewedArena)??null,guild,guildFee:guildFeeReview(reviewedGuild),shops,town:period.town,dtPeople:period.dtPeople,shopCount,nowSeconds:commandNow,reviewedPeriod,prizes:reviewedPrizes,sort,draw,
         sessionFileNames:sessionFileNames.filter(n=>!closures.some(c=>c.effect.deletedSessions.includes(n))),
         // Absent owners are always found at the command's first settlement.
         archiveOrders:shop=>{
@@ -284,31 +305,42 @@ export function projectR4StreetTurnCandidate({world,exactSeconds,street,reviewed
       shops=settlement.shops;closures.push(...settlement.closures);
       period={...period,town:settlement.town,dtPeople:settlement.dtPeople,settledCount:period.settledCount+1,
         lastSettledBoundarySeconds:now+spanSeconds,state:CANDIDATE};
+      if(settlement.rebelUntil!==null){
+        before.push(['rebel',settlement.rebelUntil]);period={...period,eventState:{...period.eventState,rebel:settlement.rebelUntil}};
+        const entered=resolveR4CommandHashOrders({reviewed:reviewedHash,world,exactSeconds,steps:[...steps,{before,expired:[],started:[]}],expectedInterpreter:hash.interpreter});
+        hash={...hash,nowOrder:entered.steps.at(-1).prior};
+      }
     }
     const plus=withDraws(118,draw,randomDraws=>projectOriginalSparseAllPlus({
-      world:{...world,shops,market,period:{...period,eventState:world.period.eventState}},reviewed:street.reviewedAllPlus,compiled:inventory.compiled,
+      world:{...world,shops,market,period:{...period,town:{...period.town,leader:0},eventState:world.period.eventState}},reviewed:street.reviewedAllPlus,compiled:inventory.compiled,
       timespanSeconds:spanSeconds,randomDraws,r4PeriodPopulation:true,reviewedB59Iron:street.reviewedB59Iron,ironEventActive,
       reviewedEventTimeSlice:true,r4DataReadOverlay:overlay}));
     market=plus.market;const preEventDraws=samples.length,preEventShops=shops;
     const event=events({shops,reviewed:reviewedEvents,startSeconds:now,spanSeconds,eventState:period.eventState,
       activeOrder:hash.nowOrder,eventOrder:hash.eventOrder,inventory,draw,
       resolveNowOrder:({expired,started,activeUntilSeconds})=>{
-        steps.push({expired:[...expired],started:started.map(code=>[code,activeUntilSeconds[code]])});
+        steps.push({...(before.length?{before}:{}),expired:[...expired],started:started.map(code=>[code,activeUntilSeconds[code]])});
         const final=resolveR4CommandHashOrders({reviewed:reviewedHash,world,exactSeconds,steps,expectedInterpreter:hash.interpreter});
         if(final.steps.at(-1).prior.join(',')!==hash.nowOrder.join(',')||final.eventOrder.join(',')!==hash.eventOrder.join(','))fail('native command hash lineage');
         hash={...final,activeOrder:hash.nowOrder};return final.nowOrder;
-      }});
+      },
+      ...(lordReview===null?{}:{rebellion:({shops,activeUntilSeconds})=>withDraws(2,draw,randomDraws=>projectStreetRebellion({reviewed:lordReview,
+        town:period.town,shops,armyBytes:lordInput.armyBytes??EMPTY_ARMY_FILE,taxRate,startSeconds:now,spanSeconds,activeUntilSeconds,randomDraws}))})});
+    if(event.rebel){
+      period={...period,town:event.rebel.town};taxRate=event.rebel.taxRate;armyBytes=event.rebel.armyBytes;
+      if(event.rebel.activeUntilSeconds===null){steps.at(-1).after=['rebel'];hash={...hash,endedNowOrder:hash.nowOrder,nowOrder:hash.nowOrder.filter(code=>code!=='rebel')};}
+    }
     shops=event.shops;shops.forEach(check);
     period={...period,eventState:event.eventState};now+=spanSeconds;
     slices.push({dateupdate:part.dateupdate,spanSeconds,startSeconds:now-spanSeconds,nowSeconds:now,naturalSaleCount:pre.sold,itemTurnAffectedShops:pre.affected,
-      settlement,preEventShops,market,preEventDraws,draws:samples,ranges,activeOrder:[...hash.activeOrder],eventOrder:[...hash.eventOrder],nowOrder:[...event.nowOrder],
+      settlement,preEventShops,market,preEventDraws,draws:samples,ranges,activeOrder:[...hash.activeOrder],eventOrder:[...hash.eventOrder],nowOrder:[...event.nowOrder],...(lordReview===null?{}:{town:period.town,taxRate,armyBytes}),
       eventLogs:event.logs,eventState:event.eventState,shops});
   }
   if(now!==commandNow)fail('complete source command required');
   const made=guild?.finish(shops)??null;if(made)shops=made.shops;
   // DataWrite sorts once more before the rows are written.
   return Object.freeze({source:R4_STREET_TURN_SOURCE,committable:false,worldStateWritten:false,
-    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,...(made?{guild:{files:made.files,dissolved:made.dissolved,logs:made.logs}}:{}),
+    shops:sortStreet(shops,sort),market,period,nowSeconds:now,closures,...(lordReview===null?{}:{lord:{taxRate,armyBytes}}),...(made?{guild:{files:made.files,dissolved:made.dissolved,logs:made.logs}}:{}),
     evidence:{drawPolicy:tape.policy,hashPolicy:hash.policy,seed:hash.seed,interpreter:hash.interpreter,
       dataReadOrder:initialHash.initialOrder,plusSeconds:overlay.plusSeconds,drawsUsed:used,slices}});
 }

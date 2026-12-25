@@ -113,7 +113,7 @@ if(exists $input->{eventWire}) {
 }
 my @order=keys %main::DTevent;
 for my $code(@order){
-  next if $code eq 'happy';
+  next if $code eq 'happy'||$code eq 'rebel'&&$input->{settlement}{lord};
   die 'unknown source overlay' unless exists $generated{$code};
   eval "package main;no strict;no warnings;".$generated{$code}."\n1;" or die $@;
 }

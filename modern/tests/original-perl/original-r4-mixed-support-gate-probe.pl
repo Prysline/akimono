@@ -618,7 +618,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   {no warnings 'redefine';*CORE::GLOBAL::rand=$rand;}
   my $order=OriginalR4PreEventHarness::prepare($in,1);
   $ITEM_DIR=$callbackRoot;
-  die 'special EVENT not in candidate scope' if exists($DTevent{rebel})||exists($DTevent{guildbattle});
+  die 'special EVENT not in candidate scope' if exists($DTevent{rebel})&&!$in->{settlement}{lord}||exists($DTevent{guildbattle});
   die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=11;
   @R4_MULTI_DRAWS=@{$in->{samples}};
   my @results;
@@ -646,7 +646,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
     push @results,$json->decode($json->encode({
       preEvent=>$pre,activeOrder=>[@prior],eventOrder=>[@runtimeHashKeys],nowOrder=>[@R4_NOW_KEYS],
       shop=>$DT[0],($in->{shops}?(shops=>[@DT]):()),eventState=>{%DTevent},eventWire=>join(',',%DTevent),
-      logs=>[@LOG],ranges=>[@R4_MULTI_RANGES],
+      logs=>[@LOG],ranges=>[@R4_MULTI_RANGES],town=>{%$STATE},
     }));
     $cursor+=$span;
   }
