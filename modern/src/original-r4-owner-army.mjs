@@ -2,6 +2,7 @@
  * the page quote are the already reviewed ones; this file binds them to one
  * owner command. Rebellions (rebelon, rside, lside) are not offered: they need
  * the rebel EVENT, which no Turn runs yet. */
+import {readOriginalDignityConfig,sourceDignityLevel} from './original-r4-balance-view.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {reviewR4ArmyPersonnel,parseAccountArmyPersonnelCommand,materializeAccountArmyPersonnelAtSourceClock} from './original-r4-army-personnel.mjs';
@@ -15,7 +16,7 @@ const safe=n=>Number.isSafeInteger(n)&&n>=0;
 const fail=m=>{throw new RangeError('R4 owner army: '+m)};
 export function reviewOriginalOwnerArmy({command,...view}){
  const token=Object.freeze({committable:false});
- reviews.set(token,{personnel:reviewR4ArmyPersonnel({armyCommand:command,army:view.army,calc:view.calc,config:view.config}),view:reviewAccountArmy(view)});
+ reviews.set(token,{dignity:readOriginalDignityConfig(view.config),personnel:reviewR4ArmyPersonnel({armyCommand:command,army:view.army,calc:view.calc,config:view.config}),view:reviewAccountArmy(view)});
  return token;
 }
 export function isOwnerArmyCommand(c){
@@ -30,7 +31,8 @@ const armyFile=world=>world.period.disk.streetLocalFiles[ARMY_FILE]??{status:'ab
 /** army.cgi for the authenticated owner. */
 export function readOwnerArmy({reviewed,world,actor,observedAtSeconds}){
  const r=reviews.get(reviewed);if(!r)fail('source review required');
- return projectAccountArmy({review:r.view,world,actor,observedAtSeconds,armyFile:armyFile(world)});
+ const v=projectAccountArmy({review:r.view,world,actor,observedAtSeconds,armyFile:armyFile(world)});
+ return v.ok===true?{...v,dignityName:r.dignity.names[sourceDignityLevel(v.dignity,r.dignity.points)]}:v;
 }
 /** null when accepted, otherwise the reason the original page shows. */
 export function refuseOwnerArmy({personnel,...input}){

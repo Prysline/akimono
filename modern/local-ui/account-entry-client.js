@@ -42,8 +42,7 @@ function requestBoardView(v,view){
  const b=v.requestBoard;if(!b||b.view!==view||b.reason!==null||!Array.isArray(b.rows)||!Array.isArray(b.forms))return null;
  const side=x=>x&&label(x.name)&&label(x.amountLabel)&&integer(x.count)&&x.count>0&&(x.kind==='money'?x.id===-1:x.kind==='item'&&itemId(x.id));
  if(view==='new'){
-  // The source prints its yen sign before the price; this game says G.
-  const priced=o=>({value:o.value,label:o.label.replace(/@\\([\d,]+)\)$/,'@$1 G)')});
+  const priced=o=>({value:o.value,label:o.label.replace(/@\\([\d,]+)\)$/,'@￥$1)')});
   const c=b.conditions,[swap]=b.forms,pick=name=>swap?.fields?.find(f=>f.type==='select'&&f.name===name)?.options;
   const wanted=pick('prn'),offered=pick('it');
   if(b.forms.length!==3||!c||!integer(c.taxRate)||c.limitSeconds!==172800||![wanted,offered].every(list=>Array.isArray(list)&&list.every(o=>itemId(o.value)&&label(o.label))))return null;
@@ -87,7 +86,7 @@ function marketView(rows){
     !(o.price===null||integer(o.price))||!integer(o.marketStock)||!integer(o.owned)||
     !(o.shelf===null||integer(o.shelf)&&o.shelf<=79)||typeof o.canBuy!=='boolean'))return null;
  return rows.map(o=>({itemId:o.itemId,name:o.name,price:o.price,marketStock:o.marketStock,owned:o.owned,
-   shelf:o.shelf,canBuy:o.canBuy,reason:label(o.reason)?o.reason:null,
+   ...(integer(o.timeSeconds)?{timeSeconds:o.timeSeconds}:{}),shelf:o.shelf,canBuy:o.canBuy,reason:label(o.reason)?o.reason:null,
    form:marketFormView(o),...(Object.hasOwn(o,'form')&&marketFormView(o)===null?{formInvalid:true}:{})}));
 }
 function materialView(o){
@@ -579,9 +578,10 @@ function palaceView(v){
 // that keeps an army file; the older absent-army wire stays read only.
 function armyView(input){
  // The barracks of a street with a lord also say whether to rise or take sides.
- const street=input?.scope==='stable-street-army';let conflict,v=input;
+ const street=input?.scope==='stable-street-army';let conflict,dignityName='',v=input;
+ if(street&&Object.hasOwn(v,'dignityName')){({dignityName,...v}=v);if(!label(dignityName))return null;}
  if(street&&Object.hasOwn(input,'conflict')){
-  ({conflict,...v}=input);
+  ({conflict,...v}=v);
   if(!exact(conflict,'side,start')||![null,'soldiers','time','ready'].includes(conflict.start)||![null,'time','ready'].includes(conflict.side)||conflict.start!==null&&conflict.side!==null)return null;
  }
  if(!exact(v,'armyFilePresent,canFire,canHire,code,committable,count,dignity,fireMaximum,fireOptions,fireReason,fireTimeSeconds,hireMaximum,hireOptions,hireReason,hireTimeSeconds,maximum,militaryMutationAvailable,ok,rebellion,revision,riot,scope,shopId,shopName,source,stockTimeSeconds,submissionAvailable,unitPrice')||
@@ -599,7 +599,7 @@ function armyView(input){
   list.every((n,i)=>integer(n)&&n>0&&n<=most&&(i===0||n>list[i-1])&&[1000,5000,10000,20000,most].includes(n));
  if(v.hireReason!==reason||v.canHire!==(reason===null)||v.fireReason!==fireReason||v.canFire!==(fireReason===null)||
     !choices(v.hireOptions,v.canHire,v.hireMaximum)||!choices(v.fireOptions,v.canFire,v.fireMaximum))return null;
- return {kind:'ok',...v,...(conflict?{conflict:{...conflict}}:{}),hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
+ return {kind:'ok',...v,...(dignityName?{dignityName}:{}),...(conflict?{conflict:{...conflict}}:{}),hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
 }
 // town.cgi: a picture of ten fixed places. Only the pictures the town state
 // selects vary; every speech bubble is one of the original sentences.

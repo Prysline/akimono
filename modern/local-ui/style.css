@@ -993,7 +993,13 @@ body[data-account-native="1"] .account-owner-technical{display:none}
 body[data-account-native="1"] .account-owner-toolbar{justify-content:flex-end}
 body[data-account-native="1"] .section-title{background:none;border:0;text-align:center;padding:0;margin:14px 0}
 body[data-account-native="1"] .section-title::before{content:none}
-body[data-account-native="1"] [data-account-page]:has(>section:not([hidden])>h3:first-child)>.section-title{display:none}
+body[data-account-native="1"] [data-account-page]:has(>section:not([hidden])>:is(h3,.account-tabs):first-child)>.section-title{display:none}
+.account-tabs{width:fit-content;max-width:100%;min-width:min(500px,100%);margin:0 auto 14px;padding:4px 0;border-bottom:1px solid #a59b8d;gap:4px}
+.account-tabs strong .text-link{color:#606060}
+body[data-account-native="1"] .account-news-rows{width:fit-content;max-width:100%;margin:12px auto;padding:3px 6px;background:#F0E9DB;border:2px solid #b8ad9d;text-align:left}
+body[data-account-native="1"] #account-owner-topic-open{display:block;margin:10px auto}
+.account-palace-hall{max-width:570px;margin:14px auto;padding:62px 14px 12px;background:#F0E9DB url("/assets/image/palace.png") repeat-x;border:2px solid #b8ad9d}
+.account-palace-hall .account-speaker{margin:0;padding:0;border:0;background:none}
 body[data-account-native="1"] [data-account-page]>section>h3,
 body[data-account-native="1"] [data-account-page]>section>h4,
 body[data-account-native="1"] #account-guest section>h3{font-size:15px;font-weight:400;text-align:center;margin:14px 0}
@@ -1016,3 +1022,18 @@ body[data-account-native="1"] [data-account-page]>section :is(td,th,article){tex
  body[data-account-native="1"] #account-owner-header .status-table tr{display:flex;flex-wrap:wrap;gap:2px}
  body[data-account-native="1"] #account-owner-header .status-table :is(th,td):not([hidden]){display:block;width:auto;padding:2px 4px}
 }
+
+/* The status table under the menu already shows the owner's rank and money. */
+body[data-account-native="1"] :is(.account-ranking-owner-info,.account-ranking-owner-rule){display:none}
+.account-form-table table{margin:0 auto 10px}.account-form-table th{white-space:nowrap}.account-form-table td{text-align:left}
+.account-form-table :is(input:not([type=checkbox]),select){max-width:100%;box-sizing:border-box}
+body[data-account-native="1"] :is(.account-form-table,.account-request-form,.arena-form) label{display:inline-flex;flex-direction:row;align-items:center;gap:3px;margin:0;font-size:inherit}
+body[data-account-native="1"] :is(.account-form-table,.account-request-form) input[type=checkbox]{min-height:0;margin:0}
+.account-form-table th{white-space:nowrap;background:#4D5B42;color:#f2eadd;font-weight:400;text-align:left}
+.account-request-form{max-width:560px;margin:0 auto;padding:10px 0;border-bottom:1px solid #a59b8d;gap:5px}
+.account-request-form h4,.arena-form h4{margin:0}
+.account-note{width:fit-content;margin:8px auto 0;padding:4px 8px;border:1px solid #b8ad9d;background:#F0E9DB;text-align:left}.account-note p{margin:0}
+.arena-form .account-note{flex-basis:auto}.arena-form{gap:5px}.arena-form::after{content:"";order:1;flex-basis:100%}.arena-form .account-note{order:2}
+@media(min-width:641px){.account-item-use-links button{min-height:0;padding:0}}
+@media(max-width:640px){.account-form-table table,.account-form-table tbody,.account-form-table tr,.account-form-table th,.account-form-table td{display:block;width:auto}.account-form-table table{width:100%;box-sizing:border-box}}
+body[data-account-native="1"] :is(#account-owner-lord-panel,#account-owner-street-lists-panel,#account-street-lists-panel) .inline-form label{display:inline-flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:inherit}

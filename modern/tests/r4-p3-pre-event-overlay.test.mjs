@@ -502,7 +502,7 @@ import os from 'node:os';
 import {reviewPeriodPlay,serializePeriodPlay,parsePeriodPlay,readPeriodPlay} from '../src/original-r4-period-play-file.mjs';
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {reviewBackupDisk} from '../src/original-r4-backup-disk.mjs';
-import {reviewPeriodLog} from '../src/original-r4-period-log-disk.mjs';
+import {reviewPeriodLog,localizeSettlementMessage} from '../src/original-r4-period-log-disk.mjs';
 import {reviewGuildFiles} from '../src/original-r4-guild-files.mjs';
 import {reviewExternalFiles} from '../src/original-r4-external-files-sandbox.mjs';
 import {stageR4CrossPeriodDisk} from '../src/original-r4-cross-period-disk.mjs';
@@ -545,6 +545,9 @@ test('R4 actual crossing and residual EVENT feed four-file source commit, backup
       samples:e.flatMap(s=>[...s.preEventDraws,...s.eventSamples]),disk:{initialPlay,nextid:100}})
   })).disk;
   assert.ok(sourceDisk);
+  // The native harness keeps message ids; the published files have their wording.
+  const worded=bytes=>bytes.split('\n').map(l=>{const at=l.lastIndexOf('\t')+1;return l.slice(0,at)+localizeSettlementMessage(l.slice(at))}).join('\n');
+  for(const files of [sourceDisk.live,sourceDisk.stage,sourceDisk.backup])for(const n of Object.keys(files))if(n.startsWith('log'))files[n]=worded(files[n]);
   const directory=await mkdtemp(path.join(os.tmpdir(),'akimono-r4-period-disk-'));
   const put=(n,v)=>writeFile(path.join(directory,n),v);
   const get=n=>readFile(path.join(directory,n),'utf8');

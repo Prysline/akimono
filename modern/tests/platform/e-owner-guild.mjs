@@ -32,7 +32,7 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   await submit(one,{kind:'found',emblem:3,code:'aka',fields:{...fields,dealrate:'9'}},'GUILD_RATE');await submit(one,{kind:'found',emblem:3,code:'aka',fields:{...fields,shortname:"a'b"}},'GUILD_CHARACTERS');
   await submit(one,{kind:'leave'},'GUILD_NONE');await submit(one,{kind:'found',emblem:3,code:'aka',fields});await submit(two,{kind:'found',emblem:3,code:'aka',fields},'GUILD_TAKEN');await submit(one,{kind:'found',emblem:3,code:'ki',fields},'GUILD_MEMBER');
   assert.equal((await shop(one)).guild,'aka');assert.deepEqual(Object.keys(await files()).filter(n=>/guild|gdgone/.test(n)),['guilds']);assert.match((await view(one,'list')).messages[0],/正在組建/);await submit(one,{kind:'fund',amount:1000},'GUILD_FORMING');
-  await advance(301);assert.match((await view(one,'list')).title,/紅會 本部/);assert.deepEqual((await view(two,'list')).tables[0].rows[0].cells.slice(0,3),['No.1','紅會','0 G']);
+  await advance(301);assert.match((await view(one,'list')).title,/紅會 本部/);assert.deepEqual((await view(two,'list')).tables[0].rows[0].cells.slice(0,3),['No.1','紅會','￥0']);
   const facts=(await view(two,'detail','aka')).facts;assert.deepEqual(facts.map(f=>f.value).slice(0,4),['紅之商會','第一小店（street-a）','沒有','互相<幫助>&合作']);
   // The chosen emblem is public; one outside the built-in set is refused.
   const emblems=async p=>{const v=await p.pages.guildEmblems();assert.equal(v.kind,'ok');return v.emblems};

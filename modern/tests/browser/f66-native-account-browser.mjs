@@ -194,7 +194,7 @@ try{
   stage='F109 empty street original dignity badges';
   const dignity=await(await fetch(origin+'/api/account/news-dignity/public')).json();
   assert.equal(dignity.revision,1);assert.equal(dignity.ownerInfo,null);
-  await emptyRank.getByRole('button',{name:'爵位列表',exact:true}).click();
+  await emptyRank.getByRole('button',{name:'[爵位]',exact:true}).click();
   await emptyRank.getByRole('heading',{name:dignity.ranking.title,exact:true}).waitFor();
   assert.equal(await emptyRank.locator('tr').count(),7);
   assert.equal(await page.locator('#account-guest-home').isVisible(),false);
@@ -699,7 +699,7 @@ try{
   assert.equal(result.details.totalPaid,offer.price);assert.equal(result.details.purchasedCount,1);
   const receipt=page.locator('.account-market-receipt');assert.equal(await receipt.isVisible(),true);
   assert.ok((await receipt.innerText()).includes('合計 '+result.details.totalPaid+' G'));
-  assert.ok((await receipt.innerText()).includes('消費時間 '+result.details.timeConsumedSeconds+' 秒'));
+  assert.ok((await receipt.innerText()).includes('消費時間 '+Math.floor(result.details.timeConsumedSeconds/60)+' 分'));
   assert.ok((await receipt.innerText()).includes('本次已提交版本：'+result.revision));
   assert.equal(await page.locator('.account-market-detail:visible').count(),0);
   await marketVisual('buy-result');
@@ -900,7 +900,7 @@ try{
    assert.ok(!(await np.innerText()).includes('陳列在展示架'));
    stage='F98 native guest awards';
    const awardResponse=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-awards/public'&&r.request().method()==='GET');
-   await np.getByRole('button',{name:'入賞列表',exact:true}).click();
+   await np.getByRole('button',{name:'[得獎]',exact:true}).click();
    const ar=await awardResponse;assert.equal(ar.status(),200);const awards=await ar.json();
    assert.equal(awards.revision,state.revision);assert.equal(awards.awards.rows.length,8);
    await np.getByRole('heading',{name:awards.awards.title,exact:true}).waitFor();
@@ -908,9 +908,9 @@ try{
    for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
    assert.equal(await status(origin),state.revision);
    stage='F103 native guest ranking dignity top';
-    await np.getByRole('button',{name:'新聞',exact:true}).click();
-    await np.getByRole('button',{name:'順位列表',exact:true}).waitFor();
-    for(const [kind,label] of [['ranking','順位列表'],['dignity','爵位列表'],['top','首頁榜單']]){
+    await np.getByRole('button',{name:'[速報]',exact:true}).click();
+    await np.getByRole('button',{name:'[排名]',exact:true}).waitFor();
+    for(const [kind,label] of [['ranking','[排名]'],['dignity','[爵位]']]){
       const result=visitor.waitForResponse(r=>r.url()===origin+'/api/account/news-'+kind+'/public'&&r.request().method()==='GET');
       await np.getByRole('button',{name:label,exact:true}).click();
       const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);
@@ -991,7 +991,7 @@ try{
   assert.equal(await tp.locator('form').count(),0);assert.equal(await status(origin),state.revision);
   stage='F98 native owner awards';
   const awardResponse=page.waitForResponse(r=>r.url()===origin+'/api/account/news-awards'&&r.request().method()==='GET');
-  await np.getByRole('button',{name:'入賞列表',exact:true}).click();
+  await np.getByRole('button',{name:'[得獎]',exact:true}).click();
   const ar=await awardResponse;assert.equal(ar.status(),200);const awards=await ar.json();
   assert.equal(awards.revision,state.revision);assert.equal(awards.awards.rows.length,8);
   await np.getByRole('heading',{name:awards.awards.title,exact:true}).waitFor();
@@ -1000,9 +1000,9 @@ try{
   for(const img of await np.locator('img').all())await img.evaluate(x=>x.decode());
   assert.equal(await status(origin),state.revision);
   stage='F103 native owner ranking dignity top';
-    await np.getByRole('button',{name:'新聞',exact:true}).click();
-    await np.getByRole('button',{name:'順位列表',exact:true}).waitFor();
-    for(const [kind,label] of [['ranking','順位列表'],['dignity','爵位列表'],['top','首頁榜單']]){
+    await np.getByRole('button',{name:'[速報]',exact:true}).click();
+    await np.getByRole('button',{name:'[排名]',exact:true}).waitFor();
+    for(const [kind,label] of [['ranking','[排名]'],['dignity','[爵位]']]){
       const result=page.waitForResponse(r=>r.url()===origin+'/api/account/news-'+kind&&r.request().method()==='GET');
       await np.getByRole('button',{name:label,exact:true}).click();
       const response=await result;assert.equal(response.status(),200);const v=await response.json();assert.equal(v.revision,state.revision);

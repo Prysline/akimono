@@ -80,7 +80,7 @@ test('B24 source-backed mercenary facility on real account HTTP, ACL, no write a
  const quote=projectAccountArmy({review,world,actor,armyFile,observedAtSeconds:world.nowSeconds});
  assert.equal(quote.submissionAvailable,false);
  // Only the live server opens the orders and tells which side the owner is on.
- assert.deepEqual({...quote,conflict:{side:null,start:null},submissionAvailable:true},dto);
+ assert.deepEqual({...quote,conflict:{side:null,start:null},submissionAvailable:true,dignityName:'平民'},dto);
  assert.throws(()=>projectAccountArmy({review,world,actor:{...actor,shopId:101}}),/trusted committed/);
  const unsupported=structuredClone(world);unsupported.period.disk.live['army.cgi']={bytes:'\n\n',mtime:world.nowSeconds};
  assert.deepEqual(projectAccountArmy({review,world:unsupported,actor}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});

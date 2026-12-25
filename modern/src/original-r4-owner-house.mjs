@@ -99,7 +99,7 @@ export function projectOwnerHouseFiles({files,receipt,nowSeconds}){
 export function validateHouseFileBytes(bytes){
  return typeof bytes==='string'&&Buffer.byteLength(bytes)<=16384&&parseSharedHouses(bytes).every(r=>r.ida>=100&&r.idb>=100);
 }
-const money=label=>label.replace(/\\(-?[\d,]+)/g,'$1 G');
+const money=label=>label.replace(/\\(-?[\d,]+)/g,'￥$1');
 /** The street of houses, the couples and what the owner may do next. */
 export function readOwnerHouse({reviewed,world,actor,nowSeconds}){
  const r=reviews.get(reviewed);if(!r)fail('source review required');
