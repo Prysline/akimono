@@ -6,7 +6,7 @@
  * data: never rename or reuse a released one.
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
- sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),jobs:Object.freeze([...o.jobs]),
+ sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
@@ -18,6 +18,9 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  // Events the original compiler keeps, those without a chance of their own,
  // those that change goods, and goods the market refills or uses up.
  turnCounts:{events:17,chancelessEvents:2,goodsEvents:9,refilledGoods:59},
+ // CostShowcase1 to 8: upkeep of one to eight shelves at each settlement.
+ shelfCosts:[0,2000,4000,8000,16000,32000,64000,128000],
+ currencyPrefix:'\\',
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
  // #65 can be displayed but the original natural sale gives it no buyers.
  zeroPopularityGoods:[65],

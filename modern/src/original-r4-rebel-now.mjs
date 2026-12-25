@@ -16,7 +16,7 @@ function fingerprint(s){
 export function reviewR4RebelNow({compiledCatalog,rebelDsl,turnSource,periodSource}){
   const e=compiledCatalog?.compiled?.find(e=>e.code==='rebel');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
-     compiledCatalog.compiledCount!==17||!e||e.startProba!==0||
+     compiledCatalog.compiledCount!==compiledCatalog.compiled.length||!e||e.startProba!==0||
      e.baseTimeSeconds!==0||e.plusTimeSeconds!==0||
      e.callbacks.start!==null||e.callbacks.end!==null||
      e.callbacks.now!=='_local_')

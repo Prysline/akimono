@@ -11,6 +11,7 @@ import {reviewR4EventItemParams,projectR4EventItemParams} from '../src/original-
 import {refillMarket} from '../src/original-sparse-all-plus.mjs';
 import {loadStandardStreetModel} from '../src/standard-street-model.mjs';
 import {compileStreetItemLimits} from '../src/street-item-limits.mjs';
+import {reviewOriginalPeriodShopLedger,projectOriginalPeriodShopLedger} from '../src/original-period-shop-ledger.mjs';
 import {parseDsl} from '../src/parse-dsl.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 const at=p=>new URL(p,import.meta.url),read=p=>normalizeLocalSourceText(readFileSync(at(p),'utf8'));
@@ -55,5 +56,17 @@ test('its market refills and is capped like the original',()=>{
   let used=0;
   const r=refillMarket({wholesale:q.wholesale,writtenSlots:[],shops:q.stocks.map(item=>({item})),limits,timespanSeconds:q.span,population:q.people,maxUsers:50,plusSeconds:q.plus,rand:()=>q.draws[used++]/1000000});
   assert.deepEqual({wholesale:r.next,drawn:used},perl.runs[i],'run '+i);
+ });
+});
+test('settlement charges its own shelf upkeep and knows all 83 goods',()=>{
+ const options={periodSource:read('original-perl/period.cgi'),configSource:read('../../_config.cgi'),itemDsl,model,compilerSource,includeReviewedMultiShelf:true};
+ assert.throws(()=>reviewOriginalPeriodShopLedger(options),/maintenance/);
+ const reviewed=reviewOriginalPeriodShopLedger(options,profile),caps=limits.map(l=>l.limit);
+ [0,1000,2000,4000,8000,16000,32000,64000].forEach((cost,i)=>{
+  const shop={id:100,status:1,showcasecount:i+1,showcase:Array(i+1).fill(0),price:Array(i+1).fill(0),item:Array(83).fill(0),money:5,profitstock:0,
+   saletoday:0,paytoday:0,taxtoday:0,costtoday:7.9,itemtoday:{83:2},exp:{83:100}};
+  const r=projectOriginalPeriodShopLedger({shop,reviewed,limits:caps});
+  assert.equal(r.shop.money,5-7-cost);assert.deepEqual(r.shop.itemyesterday,{83:2});assert.deepEqual(r.shop.exp,{83:89});
+  assert.throws(()=>projectOriginalPeriodShopLedger({shop:{...shop,itemtoday:{84:1}},reviewed,limits:caps}),/item id/);
  });
 });
