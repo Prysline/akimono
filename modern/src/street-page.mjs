@@ -31,12 +31,21 @@ function readStreet({profile,itemFile}){
 }
 /** html is the approved owner page. Returns one page per street rule and the
  * extra picture routes; a rule without its own page uses html unchanged. */
+// custom/inc-menu.cgi lists a hall after the news; custom/staff.cgi credits
+// the makers of the udon street's rules and characters.
+const replaceOnce=(page,from,to)=>{if(page.split(from).length!==2)throw Error('owner page changed: '+from.slice(0,60));return page.replace(from,()=>to)};
+const noodlePage=page=>[
+ ['［新聞］</button><button type="button" data-account-owner-target="account-library-open"','［新聞］</button><button type="button" data-account-owner-target="account-hall-open">［殿堂］</button><button type="button" data-account-owner-target="account-library-open"'],
+ ['<div data-account-page="homes">','<div data-account-page="hall"><h3 class="section-title">● 殿堂</h3><button id="account-hall-open" type="button" disabled>殿堂</button>\n<section id="account-hall-panel" hidden aria-live="polite"></section></div>\n<div data-account-page="homes">'],
+ ['MUTOYS</a>，商品アイコン：NAYUTA 様</dd>','MUTOYS</a></dd>\n<dt>烏龍麵蕎麥麵版本原作</dt><dd>ルミコ 様 ... <a href="http://rumiko.cside.tv/index.htm" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">SOLD OUT 番外地</a></dd>'],
+ ['REFMAP 様 ... <a href="http://www.mogunet.net/~fsm/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">FIRST SEED MATERIAL</a>','みゎこ 様 ... <a href="http://sweetpunch.or.tv/akimono1/index.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ｓｗｅｅｔ Ｐｕｎｃｈ</a>'],
+].reduce((p,[from,to])=>replaceOnce(p,from,to),page);
 export function createStreetPages(html){
  const pages=new Map(),pictures=new Map(),source=html.toString('utf8');
  if(!source.includes('<html lang="zh-Hant">'))throw Error('owner page head changed');
  for(const street of streets){
   const {data,pictures:made}=readStreet(street);
-  pages.set(data.rule,Buffer.from(source.replace('<html lang="zh-Hant">',()=>'<html lang="zh-Hant" data-street="'+escape(JSON.stringify(data))+'">').replaceAll('標準街',()=>data.name)));
+  pages.set(data.rule,Buffer.from(noodlePage(source).replace('<html lang="zh-Hant">',()=>'<html lang="zh-Hant" data-street="'+escape(JSON.stringify(data))+'">').replaceAll('標準街',()=>data.name)));
   for(const [route,file] of made)pictures.set(route,file);
  }
  return {pageOf:rule=>pages.get(rule)??html,pictures};

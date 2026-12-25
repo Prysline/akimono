@@ -53,6 +53,8 @@ test('owners use the goods of the udon street, alone and beside another shop',{t
    ok(await two.pages.use({expectedRevision:c.revision,itemId,useId,requestedCount:1,message:'新名:稱'}));known.add(k);
    assert.equal((await last()).shops.find(s=>s.id===c.shop.id).user[itemId===60?'udon':'soba'],'新名:稱');
   }
+  // The hall and the ranking show the names, to owners only.
+  for(const kind of ['udon','soba']){const hall=ok(await two.pages.newsRanking({kind})).ranking;assert.ok(hall.rows.some(r=>r.noodle),kind);assert.equal((await two.pages.newsRanking({kind,guest:true})).kind,'unknown')}
   const unused=[...seen].filter(([k])=>!known.has(k));
   assert.equal(seen.size,154);assert.ok(known.size>=146,'unused: '+unused.map(([k,v])=>k+' '+v).join(' | '));
   await restart();assert.equal(await one.enter(),200);ok(await one.pages.commerce());await advance(3600);

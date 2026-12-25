@@ -23,7 +23,7 @@ import {createStableOwnerSessions} from '../src/r4-stable-owner-sessions.mjs';
 import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from '../src/r4-committed-account-schedule.mjs';
 import {createAccountWorldPublisher} from '../src/r4-account-world-publisher.mjs';
 import {createAccountEntryStaticHandler} from '../src/r4-account-entry-static.mjs';
-import {reviewOriginalLibrary,describeOriginalLibrary} from '../src/original-library-view.mjs';
+import {reviewOriginalLibrary,describeOriginalLibrary,libraryFileOf} from '../src/original-library-view.mjs';
 import {createAccountUseResultPresenter} from '../src/r4-account-use-result.mjs';
 import {createAccountHttpHandler} from '../src/r4-account-http.mjs';
 import {reviewAccountStreetLists} from '../src/b-account-street-lists.mjs';
@@ -338,11 +338,11 @@ if(env.AKIMONO_E2E_DETERMINISTIC_RNG==='1'||env.AKIMONO_R2_TARGET_AD_MEMORY_ONLY
 if(!Number.isSafeInteger(port)||port<0||port>65535||port===80)throw Error('invalid account port');
 let server,opened;
 try{
- const libraryReview=reviewOriginalLibrary(normalizeLocalSourceText(await readFile(new URL('custom/library.cgi',root),'utf8')));
  const staticEntry=await createAccountEntryStaticHandler({uiRoot:new URL('modern/local-ui/',root)});
  opened=await openAccountWorld({directory,worldId,runtimePin,initialize,enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(opened===null)throw new AccountRecoveryRequiredError();
  const {sources,streetModule,historyPolicy,checkpointStore,saveStore}=opened;
+ const libraryReview=reviewOriginalLibrary(normalizeLocalSourceText(await readFile(new URL(libraryFileOf(streetModule.id),root),'utf8')));
  const ownerClockSources={menuSource:normalizeLocalSourceText(await readFile(new URL('custom/inc-menu.cgi',root),'utf8')),configSource:sources.originalConfigSource,readSource:sources.originalDataReadSource,timeSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/pinned-time.cgi',root),'utf8')),incMainSource:normalizeLocalSourceText(await readFile(new URL('modern/tests/original-perl/core-inc-main.cgi',root),'utf8')),infoSource:sources.originalInfoViewSource};
  let publisher;
  const reader=createCommittedOwnerCredentialReader({readCommittedSnapshot:()=>publisher.readCommittedSnapshot()});

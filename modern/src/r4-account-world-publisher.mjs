@@ -63,7 +63,7 @@ import {reviewAccountArmy,projectAccountArmy} from './b-account-army-read.mjs';
 import {reviewAccountSharedHouseRead,projectAccountSharedHouseRead} from './b-account-shared-house-read.mjs';
 import {reviewOriginalStreetNews,describeOriginalStreetNews} from './original-r4-news-view.mjs';
 import {reviewOriginalNewsAwards,describeOriginalNewsAwards} from './original-r4-news-awards.mjs';
-import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
+import {reviewOriginalNewsInformation,describeOriginalNewsRanking,describeNoodleHall,isNoodleHallKind,describeOriginalNewsDignity,describeOriginalNewsOwnerInfo} from './original-r4-news-ranking.mjs';
 const fail=()=>{throw new RangeError('Account publisher: trusted account authority required');};
 export function createAccountWorldPublisher({saveStore,streetModule,historyPolicy,checkpointStore,passwordChange=null,ownerLogin=null,registration=null,registrationClock=null,enableReviewedMultiOwnerLifecycle=false,loginRenewsActivity=false,ownerClockSources=null,sourceTurn=null,sourceSchedule=null,platformRegistration=null,platformTime=null,wholesaleMarketSources=null,streetListSources=null,palaceSources=null,newsSources=null,lordSources=null,scenerySources=null,armySources=null,newsAwardSources=null,newsRankingSources=null,houseReadSources=null,common=null}={}){
   if(!isAccountLocalWorldSaveStore(saveStore)||!isReviewedHistoryCheckpointStore(checkpointStore)||
@@ -121,7 +121,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   if(newsSources!==null&&!streetLists)fail();
   const newsReview=newsSources===null?null:reviewOriginalStreetNews(newsSources,streetModule.profile);
   if(newsAwardSources!==null&&!streetLists)fail();
-  const awardReview=newsAwardSources===null?null:reviewOriginalNewsAwards(newsAwardSources);
+  const awardReview=newsAwardSources===null?null:reviewOriginalNewsAwards(newsAwardSources,streetModule.profile);
   if(newsRankingSources!==null&&!streetLists)fail();
   const rankingReview=newsRankingSources===null?null:reviewOriginalNewsInformation(newsRankingSources);
   // This opt-in is server construction only. Review tokens never become
@@ -1066,7 +1066,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   function readNewsRanking({request,guest=false,kind='ranking',page=0}={}){
     assertAvailable();
     if(!rankingReview||typeof guest!=='boolean')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
-    if(!['ranking','dignity','top'].includes(kind)||!Number.isSafeInteger(page)||page<0||(kind!=='ranking'&&page!==0))return deny('BAD_REQUEST');
+    const hall=isNoodleHallKind(kind);
+    if(!hall&&!['ranking','dignity','top'].includes(kind)||!Number.isSafeInteger(page)||page<0||(!hall&&kind!=='ranking'&&page!==0)||hall&&(guest||!Object.values(rankingReview.ranking.noodles).includes(kind)))return deny('BAD_REQUEST');
     const world=read();let ownerId=null;
     if(world.shops.some(s=>s.status!==1||!hasPlainGuildField(s)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}
@@ -1087,7 +1088,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       catch{return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');}
     }
     const ownerInfo=guest?null:describeOriginalNewsOwnerInfo({reviewed:rankingReview,shops:world.shops,ownerId,nowSeconds:observedAtSeconds,guest:false,mobile:false});
-    const ranking=kind==='dignity'?describeOriginalNewsDignity({reviewed:rankingReview,shops:world.shops}):describeOriginalNewsRanking({reviewed:rankingReview.ranking,shops:world.shops,guildNames:streetGuildNames(world),nowSeconds:observedAtSeconds,guest,mobile:false,page,homepage:kind==='top'});
+    const ranking=hall?describeNoodleHall({reviewed:rankingReview.ranking,shops:world.shops,kind,page}):kind==='dignity'?describeOriginalNewsDignity({reviewed:rankingReview,shops:world.shops}):describeOriginalNewsRanking({reviewed:rankingReview.ranking,shops:world.shops,guildNames:streetGuildNames(world),nowSeconds:observedAtSeconds,guest,mobile:false,page,homepage:kind==='top'});
     return {ok:true,code:'NEWS_RANKING',revision:world.revision,guest,kind,ranking,ownerInfo};
   }
   function readStreetNews({request,guest=false,topic=false,filters}={}){

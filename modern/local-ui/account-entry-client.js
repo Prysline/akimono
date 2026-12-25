@@ -361,7 +361,7 @@ const success=(path,v,payload)=>{
    {kind:'ok',revision:v.revision}:uncertain();
 };
 function libraryView(v,id){
- if(v?.source!=='frozen-standard-library.v1')return null;
+ if(!['frozen-standard-library.v1','frozen-uron-library.v1'].includes(v?.source))return null;
  if(id===null)return exact(v,'chapters,source')&&Array.isArray(v.chapters)&&v.chapters.length===8&&
   v.chapters.every((c,i)=>exact(c,'id,title')&&c.id===i&&label(c.title)&&c.title.length>0)?{chapters:v.chapters.map(c=>({id:c.id,title:c.title}))}:null;
  const c=v.chapter;
@@ -487,11 +487,15 @@ function awardView(v,guest){
  return {kind:'ok',revision:v.revision,guest,title:a.title,rows:a.rows.map(r=>({...r,display:{...r.display,...(r.display.bar?{bar:{...r.display.bar}}:{})}}))};
 }
 // F103: desktop rank projections, public privacy and explicit bounded asset keys.
+const noodleHalls=['udon','soba'];
 function rankingView(v,guest,kind,page=0){
  if(!exact(v,'code,guest,kind,ok,ownerInfo,ranking,revision')||v.ok!==true||v.code!=='NEWS_RANKING'||v.kind!==kind||v.guest!==guest||!integer(v.revision))return null;
  const o=v.ownerInfo,a=v.ranking;
  if(guest?o!==null:!exact(o,'clock,labels,money,moneyText,point,rankPosition,shopId,shopName,source')||o.source!=='r4-frozen-news-owner-info.v1'||!integer(o.shopId)||o.shopId<100||!integer(o.rankPosition)||o.rankPosition<1||o.rankPosition>50||!Number.isSafeInteger(o.money)||!Number.isSafeInteger(o.point)||!label(o.shopName)||!label(o.moneyText)||!exact(o.labels,'money,point,rank,shopName,time')||!Object.values(o.labels).every(label)||!exact(o.clock,'displaySeconds,label,remainingSeconds,source')||o.clock.source!=='r4-frozen-owner-clock.v1'||!Number.isSafeInteger(o.clock.remainingSeconds)||o.clock.displaySeconds!==(o.clock.remainingSeconds<0?-o.clock.remainingSeconds:Math.min(o.clock.remainingSeconds,259200))||!label(o.clock.label))return null;
- if(kind==='dignity'){
+ if(noodleHalls.includes(kind)){
+  if(guest||!exact(a,'end,kind,page,pageMax,pageNext,pageNumbers,pagePrev,pageRows,rows,source,start,title,total')||a.source!=='r4-frozen-noodle-hall.v1'||a.kind!==kind||!label(a.title)||a.pageRows!==10||!integer(a.total)||a.total>50||a.pageMax!==Math.max(0,Math.trunc((a.total-1)/10))||a.page!==Math.min(page,a.pageMax)||!Array.isArray(a.pageNumbers)||JSON.stringify(a.pageNumbers)!==JSON.stringify(a.pageMax?Array.from({length:a.pageMax+1},(_,i)=>i):[])||!Array.isArray(a.rows)||a.rows.length!==Math.min(a.total-a.page*10,10))return null;
+  if(!a.rows.every(r=>exact(r,'comment,icon,noodle,ownerName,shopId,shopName,specialtyTypeId,specialtyTypeName')&&integer(r.shopId)&&r.shopId>=100&&['comment','noodle','ownerName','shopName'].every(k=>label(r[k]))&&/^(?:[1-9]|1\d|2[0-5])$/.test(r.icon)&&(r.specialtyTypeId===null?r.specialtyTypeName===null:integer(r.specialtyTypeId)&&r.specialtyTypeId>=1&&r.specialtyTypeId<=10&&label(r.specialtyTypeName))))return null;
+ }else if(kind==='dignity'){
   if(!exact(a,'headings,rows,source,title')||a.source!=='r4-frozen-news-dignity.v1'||!label(a.title)||!Array.isArray(a.headings)||a.headings.length!==2||!a.headings.every(label)||!Array.isArray(a.rows)||a.rows.length!==6)return null;
   if(!a.rows.every((row,i)=>exact(row,'level,minimum,name,shopNamesText,shops')&&row.level===6-i&&integer(row.minimum)&&label(row.name)&&Array.isArray(row.shops)&&row.shops.length<=50&&row.shops.every(label)&&row.shopNamesText===row.shops.join('， ')))return null;
  }else{
@@ -507,7 +511,7 @@ function rankingView(v,guest,kind,page=0){
    if(!Array.isArray(row.showcase)||row.showcase.length>8||!row.showcase.every((i,k)=>exact(i,'code,itemId,name,slot,typeId,typeName')&&itemId(i.itemId)&&integer(i.slot)&&i.slot<8&&(k===0||i.slot>row.showcase[k-1].slot)&&integer(i.typeId)&&i.typeId<=10&&label(i.code)&&label(i.name)&&label(i.typeName)))return null;
    if(row.specialtyTypeId===null?row.specialtyTypeName!==null:!integer(row.specialtyTypeId)||row.specialtyTypeId<1||row.specialtyTypeId>10||!label(row.specialtyTypeName))return null;
    const rep=row.representative,first=row.showcase[0];
-   if(first?.slot===0?(!exact(rep,'itemId,name,price,priceText')||rep.itemId!==first.itemId||rep.name!==first.name||!integer(rep.price)||!label(rep.priceText)):rep!==null)return null;
+   if(first?.slot===0?(!exact(rep,'itemId,name,price,priceText')||rep.itemId!==first.itemId||!label(rep.name)||rep.name!==first.name&&![44,56].includes(rep.itemId)||!integer(rep.price)||!label(rep.priceText)):rep!==null)return null;
    if(row.wins!==null&&(!exact(row.wins,'count,level,text')||!integer(row.wins.count)||row.wins.count<1||row.wins.level!==1+[3,5,7,9,11].filter(x=>row.wins.count>=x).length||!label(row.wins.text)))return null;
    const link=row.shopLink;
    if(guest?link!==null:top?(!exact(link,'handler,kind,shopId')||link.kind!=='unavailable-original-handler'||link.handler!=='shop.cgi'||link.shopId!==row.shopId):(!exact(link,'kind,shopId')||link.kind!=='shop-b'||link.shopId!==row.shopId))return null;
@@ -523,7 +527,7 @@ const lordPurposes={'人民解放':'無為而治','軍事重視':'軍事重視',
 function streetLordView(v,guest){
  const face=l=>exact(l,'comment,dignity,icon,id,kind,name,shopname')&&(l.kind==='npc'?l.id===null&&l.icon==='bal'&&l.name==='バルバロス'&&l.shopname==='山賊'&&l.dignity===''&&Object.hasOwn(lordComments,l.comment):
   l.kind==='player'&&integer(l.id)&&l.id>=100&&integer(l.icon)&&l.icon>=1&&l.icon<=25&&[l.name,l.shopname,l.comment,l.dignity].every(label));
- const money=x=>label(x)&&/^\\-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
+ const money=x=>label(x)&&/^[\\￥]-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
  const bar=(b,filled)=>exact(b,'empty,filled,label,mobile')&&/^-?\d+%$/.test(b.label)&&b.mobile===false&&integer(b.filled)&&b.filled<=100&&b.empty===100-b.filled&&b.filled===(filled??Math.max(0,parseInt(b.label,10)));
  const force=(b,color)=>exact(b,'color,count,empty,filled,label,mobile')&&b.color===color&&b.mobile===false&&integer(b.count)&&b.label===b.count+'人'&&b.filled===Math.min(100,Math.trunc(b.count/500))&&b.empty===100-b.filled;
  const f=v.fiscal,m=v.military,calm=m?.status==='平穏';
@@ -561,11 +565,11 @@ function lordView(v,guest){
  if(!exact(v,'code,committable,fiscal,forms,guest,leader,military,militaryMutationAvailable,officeAvailable,ok,revision,scope')||v.ok!==true||v.code!=='LORD_PUBLIC_VIEW'||v.scope!=='stable-independent-unled-desktop'||v.guest!==guest||!integer(v.revision)||v.committable!==false||v.officeAvailable!==false||v.militaryMutationAvailable!==false||!Array.isArray(v.forms)||v.forms.length)return null;
  const l=v.leader,f=v.fiscal,m=v.military;
  if(!exact(l,'comment,dignity,icon,id,kind,name,shopname')||l.kind!=='npc'||l.id!==null||l.icon!=='bal'||l.name!=='バルバロス'||l.shopname!=='山賊'||l.dignity!==''||l.comment!=='この街はオレの物だ。ぐわっはっは！')return null;
- const money=x=>label(x)&&/^\\-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
+ const money=x=>label(x)&&/^[\\￥]-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
  const bar=(b,filled)=>exact(b,'empty,filled,label,mobile')&&label(b.label)&&b.mobile===false&&integer(b.filled)&&b.filled<=100&&b.empty===100-b.filled&&(filled===undefined||b.filled===filled);
  if(!exact(f,'develop,developmentBudget,doubleShops,expense,freeShops,income,money,people,purpose,safety,safetyBudget,taxBar,taxRate,trend')||!integer(f.people)||!['(↓衰退)','(→停滞)','(↑発展)'].includes(f.trend)||f.purpose!=='人民解放'||f.taxRate!==0||!bar(f.taxBar,0)||f.taxBar.label!=='0%'||!bar(f.develop)||f.develop.label!==f.develop.filled+'%'||!bar(f.safety)||f.safety.label!==f.safety.filled+'%'||!['money','income','expense','developmentBudget','safetyBudget'].every(k=>money(f[k]))||!['freeShops','doubleShops'].every(k=>Array.isArray(f[k])&&f[k].length<=50&&f[k].every(label)))return null;
  const g=m?.guard;
- if(!exact(m,'guard,rebel,rebelLeader,status,unitUpkeep,upkeep')||m.status!=='平穏'||m.rebel!==null||m.rebelLeader!==null||m.upkeep!=='\\0'||!Number.isSafeInteger(m.unitUpkeep)||m.unitUpkeep<100||m.unitUpkeep>200||!exact(g,'color,count,empty,filled,label,mobile')||g.color!=='b'||g.mobile!==false||!integer(g.count)||g.label!==g.count+'人'||g.filled!==Math.min(100,Math.trunc(g.count/500))||g.empty!==100-g.filled)return null;
+ if(!exact(m,'guard,rebel,rebelLeader,status,unitUpkeep,upkeep')||m.status!=='平穏'||m.rebel!==null||m.rebelLeader!==null||!['\\0','￥0'].includes(m.upkeep)||!Number.isSafeInteger(m.unitUpkeep)||m.unitUpkeep<100||m.unitUpkeep>200||!exact(g,'color,count,empty,filled,label,mobile')||g.color!=='b'||g.mobile!==false||!integer(g.count)||g.label!==g.count+'人'||g.filled!==Math.min(100,Math.trunc(g.count/500))||g.empty!==100-g.filled)return null;
  return {kind:'ok',revision:v.revision,guest,leader:{...l},fiscal:{...f,taxBar:{...f.taxBar},develop:{...f.develop},safety:{...f.safety},freeShops:[...f.freeShops],doubleShops:[...f.doubleShops]},military:{...m,guard:{...g}}};
 }
 function palaceView(v){
@@ -818,7 +822,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     }catch{return uncertain();}
    },
    newsRanking:async({guest=false,kind='ranking',page=0}={})=>{
-     if(typeof guest!=='boolean'||!['ranking','dignity','top'].includes(kind)||!integer(page)||(kind!=='ranking'&&page!==0))return uncertain();
+     if(typeof guest!=='boolean'||!['ranking','dignity','top',...noodleHalls].includes(kind)||!integer(page)||(['dignity','top'].includes(kind)&&page!==0)||(guest&&noodleHalls.includes(kind)))return uncertain();
      try{const response=await fetcher('/api/account/news-'+kind+(guest?'/public':'')+(page?'?page='+page:''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
       const v=await response.json();return response.status===200?rankingView(v,guest,kind,page)??uncertain():uncertain();
      }catch{return uncertain();}

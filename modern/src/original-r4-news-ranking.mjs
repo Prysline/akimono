@@ -27,9 +27,8 @@ export function reviewOriginalNewsRanking(sources){
   const s=sources?.[key];
   if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
  }
- const awards=reviewOriginalNewsAwards(sources);
  const commerce=reviewNormalCommerceItems(sources);
- const {typeCount}=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources),parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
+ const profile=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources),{typeCount,noodles={}}=profile,awards=reviewOriginalNewsAwards(sources,profile),parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
  const define=parsed.blocks.find(b=>b.kind==='DEFINE');
  const jobs=Object.fromEntries(define.fields.job.map(r=>r.value.trim().split(/\s+/)));
  const types=Array.from({length:typeCount+1},(_,i)=>define.fields['type'+i][0].value);
@@ -45,7 +44,7 @@ export function reviewOriginalNewsRanking(sources){
   labels[key]=JSON.parse(sources.localeSource.slice(start+marker.length).split('\n')[0]);
   if(!labels[key])fail('empty source locale '+key);
  }
- const review=Object.freeze({awards,labels:Object.freeze(labels),items:Object.freeze(items),types:Object.freeze(types),jobs:Object.freeze(jobs),
+ const review=Object.freeze({awards,labels:Object.freeze(labels),items:Object.freeze(items),types:Object.freeze(types),jobs:Object.freeze(jobs),noodles,
   pageRows:10,topPageRows:5});
  reviews.add(review);return review;
 }
@@ -102,6 +101,12 @@ function founding(reviewed,seconds){
  const h=Math.trunc(seconds/3600);
  return h<24?h+reviewed.labels['時間']:Math.trunc(h/24)+reviewed.labels['日'];
 }
+// Udon street: locale/zh_TW.po of custom/inc-html-ranking.cgi and orilist.cgi.
+const othersNoodles={udon:'（其它店鋪的原創烏龍麵）',soba:'（其它店鋪的原創蕎麥麵）'};
+const hallTitles={udon:'原創烏龍麵店',soba:'原創蕎麥麵店'};
+export const isNoodleHallKind=kind=>Object.hasOwn(hallTitles,kind);
+// Perl reads the name "0" as no name.
+const noodleName=(shop,kind)=>{const name=txt(shop.user?.[kind],kind,true);return name==='0'?'':name};
 function shelves(reviewed,shop){
  const count=integer(shop.showcasecount,'showcasecount');
  if(count<1||count>8||!Array.isArray(shop.showcase)||!Array.isArray(shop.price)||
@@ -117,9 +122,11 @@ function shelves(reviewed,shop){
   if(item)rows.push({slot,...item,typeName:reviewed.types[t]});
  }
  const first=rows[0]?.slot===0?rows[0]:null;
+ // Udon street: a shop's own noodles go by the name the shop gave them.
+ const noodle=first&&reviewed.noodles[first.itemId],name=noodle?noodleName(shop,noodle)||othersNoodles[noodle]:first?.name;
  const firstPrice=first?integer(shop.price[0],'representative price',{empty:true}):null;
  return {showcase:rows,specialtyTypeId:type||null,specialtyTypeName:type?reviewed.types[type]:null,
-  representative:first?{itemId:first.itemId,name:first.name,price:firstPrice,priceText:formatOriginalNewsMoney(reviewed.awards,firstPrice)}:null};
+  representative:first?{itemId:first.itemId,name,price:firstPrice,priceText:formatOriginalNewsMoney(reviewed.awards,firstPrice)}:null};
 }
 function row(reviewed,entry,index,nowSeconds,guest,mobile,homepage,guildNames){
  const {shop,id,shopName,ownerName,icon}=entry;
@@ -161,6 +168,20 @@ export function describeOriginalNewsRanking({reviewed,shops,nowSeconds,guest=tru
   headings:homepage||!mobile?desktopKeys.map(k=>reviewed.labels[k]):[],
   mobileLabels:!homepage&&mobile?Object.fromEntries(mobileKeys.map(k=>[k,reviewed.labels[k]+':'])):{},
   detailLink:homepage?{kind:'news-ranking',t:4}:null,rows};
+}
+
+/** Udon street custom/orilist.cgi: the shops that named noodles of their own,
+ * in the order of the street. A street without such noodles has no hall. */
+export function describeNoodleHall({reviewed,shops,kind,page=0}){
+ const entries=ordered(reviewed,shops);
+ if(!isNoodleHallKind(kind)||!Object.values(reviewed.noodles).includes(kind))fail('noodle hall unavailable');
+ const named=entries.filter(({shop})=>noodleName(shop,kind)),paging=sourcePage(named.length,reviewed.pageRows,page);
+ return {source:'r4-frozen-noodle-hall.v1',kind,title:hallTitles[kind],pageRows:reviewed.pageRows,total:named.length,...paging,
+  pageNumbers:paging.pageMax?sourcePageNumbers(paging.page,paging.pageMax):[],
+  rows:named.slice(paging.start,paging.end+1).map(({shop,id,shopName,ownerName,icon})=>{
+   const {specialtyTypeId,specialtyTypeName}=shelves(reviewed,shop);
+   return {shopId:id,ownerName,shopName,icon,noodle:noodleName(shop,kind),specialtyTypeId,specialtyTypeName,comment:txt(shop.comment,'comment',true)};
+  })};
 }
 
 const informationReviews=new WeakSet();

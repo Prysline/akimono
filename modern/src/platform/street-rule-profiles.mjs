@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),openingGoods:Object.freeze(o.openingGoods.map(x=>Object.freeze([...x]))),
  sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
- rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
+ rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
@@ -63,6 +63,8 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  timedEvents:['udon-boom','soba-boom','plusup-katuo','plusup-tyouzame','happy'],
  // Names of the shop's own noodles, how often they were made, and time tricks.
  ownerTexts:['_so_e','udon','soba'],ownerCounters:['black','udoncnt','sobacnt'],
+ // The noodles a shop can name, and the entry that holds the name.
+ noodles:{44:'udon',56:'soba'},
  jobs:['agri','fish','temp','udon','soba','man','black'],
  // These can be displayed, but the original gives them no buyers.
  zeroPopularityGoods:[63,66],
