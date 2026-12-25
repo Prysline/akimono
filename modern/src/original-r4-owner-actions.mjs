@@ -13,6 +13,7 @@ import {OWNER_PEER_BUY_KIND,OWNER_PEER_BUY_SOURCE,isOwnerPeerBuyCommand,projectO
 import {OWNER_REBELLION_KIND,OWNER_REBELLION_SOURCE,isOwnerRebellionCommand,projectOwnerRebellionLogRows,projectOwnerRebellionFiles,keepsOwnerRebellionPeriod,
  OWNER_LORD_KIND,OWNER_LORD_SOURCE,isOwnerLordCommand,projectOwnerLordLogRows,keepsOwnerLordPeriod,keepsOwnerLordPeer} from './original-r4-owner-lord.mjs';
 import {OWNER_USE_KIND,OWNER_USE_SOURCE,isOwnerUseCommand,projectOwnerUseLogRows,keepsOwnerUsePeer,keepsOwnerUsePeriod} from './original-r4-owner-use.mjs';
+import {OWNER_DOCK_KIND,OWNER_DOCK_SOURCE,isOwnerDockCommand} from './original-r4-owner-dock.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
@@ -25,6 +26,8 @@ const actions=new Map([
  [OWNER_GUILD_KIND,{source:OWNER_GUILD_SOURCE,accepts:isOwnerGuildCommand,logRows:projectOwnerGuildLogRows,keepsPeer:keepsOwnerGuildPeer}],
  [OWNER_PEER_BUY_KIND,{source:OWNER_PEER_BUY_SOURCE,accepts:isOwnerPeerBuyCommand,logRows:projectOwnerPeerBuyLogRows,keepsPeer:keepsOwnerPeerSeller}],
  [OWNER_USE_KIND,{source:OWNER_USE_SOURCE,accepts:isOwnerUseCommand,logRows:projectOwnerUseLogRows,changesMarket:true,keepsPeer:keepsOwnerUsePeer,keepsPeriod:keepsOwnerUsePeriod}],
+ // inc-dock.cgi writes no announcement; its fleet file is in the receipt.
+ [OWNER_DOCK_KIND,{source:OWNER_DOCK_SOURCE,accepts:isOwnerDockCommand,logRows:()=>[],renewsLog:false}],
  [OWNER_REBELLION_KIND,{source:OWNER_REBELLION_SOURCE,accepts:isOwnerRebellionCommand,logRows:projectOwnerRebellionLogRows,files:projectOwnerRebellionFiles,keepsPeriod:keepsOwnerRebellionPeriod}],
  [OWNER_LORD_KIND,{source:OWNER_LORD_SOURCE,accepts:isOwnerLordCommand,logRows:projectOwnerLordLogRows,keepsPeer:keepsOwnerLordPeer,keepsPeriod:keepsOwnerLordPeriod,setsTax:true}],
 ]);
@@ -49,12 +52,12 @@ export const ownerActionCloses=command=>closesOwnerShop(command);
 /** The rows before the command that must still be there after it, in order. */
 export const ownerActionRemaining=({command,shops})=>ownerActionCloses(command)?shops.filter(s=>s.id!==command.shopId):shops;
 /** The street's period, except where a rebellion or the lord changes the town. */
-export const ownerActionKeepsPeriod=({command,before,after})=>after===undefined||JSON.stringify(before)===JSON.stringify(after)||
- actions.get(command?.kind)?.keepsPeriod?.({command,before,after})===true;
+export const ownerActionKeepsPeriod=({command,before,after,profile=null})=>after===undefined||JSON.stringify(before)===JSON.stringify(after)||
+ actions.get(command?.kind)?.keepsPeriod?.({command,before,after,profile})===true;
 /** What does not fit into the warehouse of the owner falls to the market. */
 export const ownerActionChangesMarket=kind=>actions.get(kind)?.changesMarket===true;
 /** The committed tax rate after the command; only the lord sets it. */
 export const ownerActionTaxRate=({command,taxRate,receipt})=>actions.get(command.kind).setsTax?receipt.taxRate:taxRate;
 /** Another shop stays as it was, except where the original changes it too. */
-export const ownerActionKeepsPeer=({command,before,after})=>JSON.stringify(before)===JSON.stringify(after)||
- actions.get(command?.kind)?.keepsPeer?.({command,before,after})===true;
+export const ownerActionKeepsPeer=({command,before,after,profile=null})=>JSON.stringify(before)===JSON.stringify(after)||
+ actions.get(command?.kind)?.keepsPeer?.({command,before,after,profile})===true;

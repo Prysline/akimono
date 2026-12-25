@@ -10,9 +10,9 @@ import {connect} from 'node:net';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-/** Two standard streets and one udon street. */
-export const LOCAL_STREETS=Object.freeze(['street-a','street-b','street-udon']);
-const ruleOf=id=>id==='street-udon'?'uron-street':'standard-street',day=86400000;
+/** Two standard streets, one udon street and one sea street. */
+export const LOCAL_STREETS=Object.freeze(['street-a','street-b','street-udon','street-sea']);
+const ruleOf=id=>({'street-udon':'uron-street','street-sea':'watlas-street'})[id]??'standard-street',day=86400000;
 const problem=message=>Object.assign(Error(message),{playMessage:true});
 
 /** Self-signed P-256 certificate for exactly https://127.0.0.1. */

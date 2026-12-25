@@ -259,7 +259,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     if(streetCallback.wholeStreet)streetShops=world.shops.map((row,i)=>i===shopIndex?nextShop:i===streetTargetIndex?streetTarget:{...row,item:[...original.shops[i]]});
     street=useItem.runStreetCallback({rule,shop:nextShop,target:streetTarget,count:original.count,
       message:command.message??null,random,limits:rule.limits,
-      ...(streetCallback.wholeStreet?{world,shops:streetShops,select:command.select??null}:{})});
+      ...(streetCallback.wholeStreet?{world,now,shops:streetShops,select:command.select??null}:{})});
     for(const row of streetShops??[nextShop,...(streetTarget?[streetTarget]:[])])
       if(!Number.isSafeInteger(row.rank)||row.rank<0||row.rank>10000||!Number.isSafeInteger(row.money)||
          !Number.isSafeInteger(row.time)||row.item.length!==rule.limits.length||row.item.some(n=>!Number.isSafeInteger(n)||n<0)||

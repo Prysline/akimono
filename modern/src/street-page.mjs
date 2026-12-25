@@ -4,8 +4,9 @@
 import {readFileSync} from 'node:fs';
 import {parseDsl} from './parse-dsl.mjs';
 import {normalizeLocalSourceText} from './local-source-text.mjs';
-import {URON_STREET_PROFILE} from './uron-street-profile.mjs';
-const streets=[{profile:URON_STREET_PROFILE,itemFile:'../streets/uron/custom/inc-item-data.cgi'}];
+import {URON_STREET_PROFILE,WATLAS_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
+const streets=[{profile:URON_STREET_PROFILE,itemFile:'../streets/uron/custom/inc-item-data.cgi',page:page=>noodlePage(page)},
+ {profile:WATLAS_STREET_PROFILE,itemFile:'../streets/watlas/custom/inc-item-data.cgi',page:page=>seaPage(page)}];
 const escape=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const colours=['#8a5a44','#5b7f3a','#3a6f96','#a8762a','#6d5a86','#5f6670'];
 const picture=(width,height,colour,text)=>{
@@ -40,12 +41,20 @@ const noodlePage=page=>[
  ['MUTOYS</a>，商品アイコン：NAYUTA 様</dd>','MUTOYS</a></dd>\n<dt>烏龍麵蕎麥麵版本原作</dt><dd>ルミコ 様 ... <a href="http://rumiko.cside.tv/index.htm" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">SOLD OUT 番外地</a></dd>'],
  ['REFMAP 様 ... <a href="http://www.mogunet.net/~fsm/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">FIRST SEED MATERIAL</a>','みゎこ 様 ... <a href="http://sweetpunch.or.tv/akimono1/index.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ｓｗｅｅｔ Ｐｕｎｃｈ</a>'],
 ].reduce((p,[from,to])=>replaceOnce(p,from,to),page);
+// custom/inc-menu.cgi of the sea street adds a trade house and a dock.
+const pane=(page,name)=>'<div data-account-page="'+page+'"><h3 class="section-title">● '+name+'</h3><button id="account-'+page+'-open" type="button" disabled>'+name+'</button>\n<section id="account-'+page+'-panel" hidden aria-live="polite"></section></div>\n';
+const seaPage=page=>[
+ ['data-account-owner-target="account-palace-open">［皇宮］</button>','data-account-owner-target="account-palace-open">［皇宮］</button><button type="button" data-account-owner-target="account-tradehouse-open">［商館］</button>'],
+ ['data-account-owner-target="account-army-open">［傭兵所］</button>','data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" data-account-owner-target="account-dock-open">［碼頭］</button>'],
+ ['<div data-account-page="homes">',pane('tradehouse','商館')+pane('dock','碼頭')+'<div data-account-page="homes">'],
+ ['MUTOYS</a>，商品アイコン：NAYUTA 様</dd>','MUTOYS</a></dd>\n<dt>圖示（商品）</dt><dd>みゎこ 様 ... <a href="http://www.momo.dyndns.org/~sweetpunch/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Ｓｗｅｅｔ Ｐｕｎｃｈ</a></dd>\n<dt>圖示（種類、專門店）</dt><dd>YOU 様 ... <a href="http://foryou.cside.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Net-you\'s Homepage</a></dd>'],
+].reduce((p,[from,to])=>replaceOnce(p,from,to),page);
 export function createStreetPages(html){
  const pages=new Map(),pictures=new Map(),source=html.toString('utf8');
  if(!source.includes('<html lang="zh-Hant">'))throw Error('owner page head changed');
  for(const street of streets){
   const {data,pictures:made}=readStreet(street);
-  pages.set(data.rule,Buffer.from(noodlePage(source).replace('<html lang="zh-Hant">',()=>'<html lang="zh-Hant" data-street="'+escape(JSON.stringify(data))+'">').replaceAll('標準街',()=>data.name)));
+  pages.set(data.rule,Buffer.from(street.page(source).replace('<html lang="zh-Hant">',()=>'<html lang="zh-Hant" data-street="'+escape(JSON.stringify(data))+'">').replaceAll('標準街',()=>data.name)));
   for(const [route,file] of made)pictures.set(route,file);
  }
  return {pageOf:rule=>pages.get(rule)??html,pictures};

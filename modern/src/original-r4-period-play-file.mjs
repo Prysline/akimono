@@ -2,7 +2,7 @@
  * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
-import {MAX_GOODS_ID,STANDARD_STREET_PROFILE,URON_STREET_PROFILE,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE,URON_STREET_PROFILE,WATLAS_STREET_PROFILE,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
@@ -58,8 +58,8 @@ function wireArray(a,k,n){
 const stateMin=k=>k==='develop'||k==='safety'?-Number.MAX_SAFE_INTEGER:0;
 const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel','kill-ken','kill-yoroi','kill-tate','kill-tue']);
 // Each street knows only its own EVENTs; the goods count tells the street here.
-const udonEvents=new Set([...URON_STREET_PROFILE.timedEvents,'rebel']);
-const eventsOf=goods=>goods===URON_STREET_PROFILE.itemCount?udonEvents:normalEvents;
+const streetEvents=new Map([URON_STREET_PROFILE,WATLAS_STREET_PROFILE].map(p=>[p.itemCount,new Set([...p.timedEvents,'rebel'])]));
+const eventsOf=goods=>streetEvents.get(goods)??normalEvents;
 function eventWire(events,goods){
   const normalEvents=eventsOf(goods);
   if(!plain(events)||Object.keys(events).length>normalEvents.size)fail('known EVENT map required');

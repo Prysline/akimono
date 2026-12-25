@@ -3,7 +3,7 @@ import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isOwnerActionKind,isOwnerActionCommand} from './original-r4-owner-actions.mjs';
-import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
+import {isReviewedMultiMarketBuyCommand,isPurchaseDraw} from './market-buy-core.mjs';
 /** Exact single-shop ordinary history schema. Actual effects are authorized
  * solely by the owning source registry and exact GameCore CAS replay. */
 import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand} from './r4-reviewed-request-publication.mjs';
@@ -17,7 +17,8 @@ const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 function reviewedBuy(c,street){
   const rule=int(c.itemId,1,MAX_GOODS_ID)?street.marketBuyRegistry?.getRule(c.itemId):null;
-  return (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c):exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice'))&&
+  return (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c):exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice'+(Object.hasOwn(c,'draw')?',draw':'')))&&
+    isPurchaseDraw(c)&&(street.marketBuy?.reviewedVoucher?.drawn===true)===Object.hasOwn(c,'draw')&&
     Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,MAX_GOODS_ID)&&
     (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
 }

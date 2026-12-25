@@ -11,6 +11,7 @@ import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
  */
 import {createHash} from 'node:crypto';
 import {validateStreetLocalFileState,isReviewedRequestPublicationCommand,latestStreetLocalFileTime} from './r4-reviewed-request-publication.mjs';
+import {isShopFileName,isStreetFileName,keepsStreetFiles,openingStreetFiles,writeStreetFiles} from './street-local-files.mjs';
 import {validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {registrationCommandClock} from './original-r4-account-registration-command.mjs';
@@ -222,6 +223,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(localFiles&&latestStreetLocalFileTime(validateLocalFiles(d.streetLocalFiles))>fileClock)fail('request file clock');
     validateFiles(d.live,liveFileNames(d.live),fileClock);
     if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
+    if(!keepsStreetFiles(world.streetId)&&(Object.keys(d.streetLocalFiles??{}).some(isStreetFileName)||Object.keys(d.subdata??{}).some(isShopFileName)))fail('files of another street');
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!=='')fail('live source bytes differ from world');
     if(stableAccount){
       validateStreetGuildFiles({definitions:d.live['guild.cgi'].bytes,ledger:d.live['guildbal.cgi'].bytes});
@@ -233,7 +235,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     return true;
   }
   function validate(world){return validateDisk(world);}
-  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false,guildFiles=null,lord=null}){
+  function finalize({before,command,applied,logRows=[],closures=[],streetTurn=false,guildFiles=null,lord=null,streetFiles=null}){
     const multiDiscard=before.shops.length>1&&stableAccount&&street.reviewedDiscard===true&&isReviewedMultiDiscardCommand(command);
     const multiBuy=before.shops.length>1&&stableAccount&&street.marketBuy?.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(command);
     const multiSweep=before.shops.length>1&&stableAccount&&street.reviewedSweep===true&&isReviewedMultiSweepCommand(command);
@@ -286,13 +288,13 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       closures=[street.projectOwnerClosure({world:before,command})];
     }
     if(multiTrade&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
-       applied.shops.length!==kept.length||!(multiOwnerAction?ownerActionKeepsPeriod({command,before:before.period,after:applied.period}):same(applied.period??before.period,before.period))||logRows.length||
+       applied.shops.length!==kept.length||!(multiOwnerAction?ownerActionKeepsPeriod({command,before:before.period,after:applied.period,profile}):same(applied.period??before.period,before.period))||logRows.length||
        kept.some((row,i)=>row.id!==applied.shops[i]?.id||
-         row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i]}):same(row,applied.shops[i])))||
+         row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i],profile}):same(row,applied.shops[i])))||
        !(multiOwnerAction?ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:applied.shops.find(row=>row.id===command.shopId),nowSeconds:observedAtSeconds}):
          applied.shops.find(row=>row.id===command.shopId)?.lastlogin===observedAtSeconds)))
       fail('multi-shop ordinary command must preserve other source state');
-    if(isOwnerActionKind(command.kind)&&(!ownerAction||!ownerActionChangesMarket(command.kind)&&!same(applied.market??before.market,before.market)||!ownerActionKeepsPeriod({command,before:before.period,after:applied.period})||
+    if(isOwnerActionKind(command.kind)&&(!ownerAction||!ownerActionChangesMarket(command.kind)&&!same(applied.market??before.market,before.market)||!ownerActionKeepsPeriod({command,before:before.period,after:applied.period,profile})||
        applied.receipt?.source!==ownerActionSource(command.kind)||applied.receipt.shopId!==command.shopId))fail('source owner action');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
@@ -390,7 +392,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(command.kind!=='initialize-source-market'||before.revision!==0)fail('only fresh source initialization');
       const live=Object.fromEntries(backups.map(n=>[n,entry(n==='play.cgi'?play:'',now)]));
       live['guild.cgi']=entry(guild,now);live['lasttime.cgi']=entry('',now);
-      d={source:R4_INDEPENDENT_DISK,live,backup:capture(live),generations:[null,null,null],...(localFiles?{streetLocalFiles:freshStreetFileAbsence()}:{})};
+      d={source:R4_INDEPENDENT_DISK,live,backup:capture(live),generations:[null,null,null],...(localFiles?{streetLocalFiles:{...freshStreetFileAbsence(),...openingStreetFiles(before.streetId,now)}}:{})};
     }else{
       const crossings=period.settledCount-before.period.settledCount;
       if(!safe(crossings))fail('source settlement count');
@@ -398,6 +400,9 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }
     const actionFiles=ownerAction?projectOwnerActionFiles({command,files:d.streetLocalFiles,receipt:applied.receipt,nowSeconds:observedAtSeconds}):null;
     if(actionFiles)d.streetLocalFiles=actionFiles;
+    // Seas, fleets and voyages: part of the save this command makes.
+    const written=ownerAction?applied.receipt.streetFiles??null:streetFiles;
+    if(written)d=writeStreetFiles({disk:d,streetId:before.streetId,written,nowSeconds:observedAtSeconds});
     // WriteArmy of the rebel EVENT, in the same commit as play.cgi.
     if(lord&&lord.armyBytes!==null)d.streetLocalFiles={...d.streetLocalFiles,'army.cgi':{status:'present',bytes:lord.armyBytes,mtime:now}};
     if(ownerAction&&command.kind===OWNER_PROFILE_KIND&&command.mode==='restart'&&Object.hasOwn(d,'subdata')){

@@ -46,7 +46,7 @@ my $dir=File::Temp->newdir('uron-turn-XXXXXX',TMPDIR=>1);
 mkdir "$dir/$_" or die $! for qw(custom data common data/lock data/session data/subdata);
 for my $name(qw(inc-item-data.cgi inc-rebel-data.cgi)){
   my $t=text("$street/$name");
-  if($name eq 'inc-item-data.cgi'&&$street=~/uron/){
+  if($name eq 'inc-item-data.cgi'&&($ENV{AKIMONO_STREET}//'') ne 'watlas'){
     # The two approved lottery corrections, as in original-uron-events.pl.
     $t=~s/\{moneystock\}\+=/{money}+=/ or die 'moneystock';
     my $row=sub {my ($head,$below,$n)=@_;return "$head (\$rnd<$below) {\$hit=$n;\$hit$n++;}\n"};

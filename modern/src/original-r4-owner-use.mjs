@@ -47,7 +47,7 @@ export const UNKNOWN_USE='？？？？？？？？';
 export function describeOwnerUse({reviewed,rule,item}){
  const facts=reviews.get(reviewed)?.get(rule.itemId+':'+rule.useId);if(!facts)fail('source review required');
  const needs=[...rule.uses,...(rule.requiresOwnedItem?[{itemId:rule.itemId,countPerUse:1}]:[])];
- return {known:needs.every(x=>item[x.itemId-1]>=x.countPerUse),info:facts.info,scale:facts.scale,action:facts.action};
+ return {known:needs.every(x=>item[x.itemId-1]>=x.countPerUse),info:rule.streetBefore?rule.info:facts.info,scale:facts.scale,action:facts.action};
 }
 /** The uses of the shared registry; those of reviewTargetUses replace #62/1. */
 export const isOwnUseRule=rule=>rule?.supported===true&&rule.inlineCallback?.kind!=='advertise-other';
@@ -55,6 +55,8 @@ const TARGETS=new Set(['62:1','65:0','65:1','65:2']),OTHERS=new Set([...TARGETS,
 const key=c=>c.itemId+':'+c.useId;
 export const needsTargetShop=(c,profile=null)=>profile?.targetUses?profile.targetUses.includes(key(c)):TARGETS.has(key(c));
 /** The most characters of the text a use asks for, or 0. */
+/** A trading fleet also needs the town it goes to. */
+export const needsUseChoice=(c,profile=null)=>profile?.choiceUses?.includes(key(c))===true;
 export const useMessageLimit=(c,profile=null)=>profile?.messageUses?.[key(c)]??0;
 const streetOf=c=>URON_STREET_PROFILE.targetUses.includes(key(c))&&Object.hasOwn(c,'targetShopId')||Object.hasOwn(c,'message')?URON_STREET_PROFILE:null;
 /** The price of these uses for the core, from their reviewed declarations. */
@@ -107,9 +109,10 @@ function applyTargetUse({targets,world,command,applied,now,sample}){
  return {shops,returned,logs,...(town===world.period.town&&eventState===world.period.eventState?{}:{period:{...world.period,town,eventState}})};
 }
 /** Another shop of the street changes only as these four uses change it. */
-export function keepsOwnerUsePeer({command,before,after}){
+export function keepsOwnerUsePeer({command,before,after,profile=null}){
  const k=key(command),target=before.id===command.targetShopId,rest=(s,fields)=>JSON.stringify(Object.fromEntries(Object.entries(s).filter(([f])=>!fields.includes(f)).sort(([a],[b])=>a<b?-1:1)));
  const same=(...fields)=>rest(before,['point',...fields])===rest(after,['point',...fields]);
+ if(profile?.choiceUses)return keepsSeaStreetPeer({k,target,before,after,same,choice:needsUseChoice(command,profile)});
  // The gangster of the udon street: swaps goods, steals or spreads a rumour.
  if(streetOf(command)){
   if(!target)return false;
@@ -125,9 +128,19 @@ export function keepsOwnerUsePeer({command,before,after}){
  return k==='65:1'&&same('item','money','saletoday')&&after.item.every((n,i)=>n>=0&&n<=before.item[i])&&
   [0,500000].includes(after.money-before.money)&&after.saletoday-(before.saletoday??0)===after.money-before.money;
 }
+/** Sea street: the finder of a town earns half of what a fleet buys there. */
+function keepsSeaStreetPeer({k,target,before,after,same,choice}){
+ const earned=after.money-before.money,paid=after.saletoday-(before.saletoday??0)===earned;
+ if(choice)return same('money','saletoday')&&earned>0&&paid;
+ if(k==='3:2')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
+ if(!target)return false;
+ if(k==='3:1')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
+ if(k==='88:0')return same('rank','exp')&&after.rank<=before.rank;
+ return k==='88:1'&&same('item','money','saletoday')&&after.item.every((n,i)=>n>=0&&n<=before.item[i])&&[0,500000].includes(earned)&&paid;
+}
 /** A theft that succeeds touches the safety of the town, a rumour about a
  * trade adds its one EVENT. Nothing else of the period moves. */
-export const keepsOwnerUsePeriod=({command,before,after})=>key(command)==='65:2'?keepsRumourPeriod(before,after):key(command)==='65:1'&&
+export const keepsOwnerUsePeriod=({command,before,after,profile=null})=>!profile?.choiceUses&&key(command)==='65:2'?keepsRumourPeriod(before,after):key(command)===(profile?.choiceUses?'88:1':'65:1')&&
  JSON.stringify({...before,town:{...before.town,safety:0}})===JSON.stringify({...after,town:{...after.town,safety:0}})&&after.town.safety===Math.trunc(before.town.safety*18/19);
 function keepsRumourPeriod(before,after){
  const added=Object.keys(after.eventState).filter(k=>!Object.hasOwn(before.eventState,k)),old=Object.entries(before.eventState);
@@ -138,11 +151,12 @@ function keepsRumourPeriod(before,after){
 /** Without a profile (a log row of a committed command) the shape tells the street. */
 export function isOwnerUseCommand(c,street=null){
  if(!c||typeof c!=='object'||Object.getPrototypeOf(c)!==Object.prototype)return false;
- const {observedAtSeconds,targetShopId,message,...rest}=c,profile=street??streetOf(c),limit=useMessageLimit(c,profile);
+ const {observedAtSeconds,targetShopId,message,select,...rest}=c,profile=street??streetOf(c),limit=useMessageLimit(c,profile);
  return Object.keys(rest).sort().join()==='draw,expectedRevision,itemId,kind,requestedCount,shopId,useId'&&c.kind===OWNER_USE_KIND&&
   (!Object.hasOwn(c,'observedAtSeconds')||int(observedAtSeconds,0))&&int(c.expectedRevision,0)&&int(c.shopId,100)&&int(c.itemId,1,MAX_CALCULATED_GOODS)&&int(c.useId,0,99)&&
   int(c.itemId,1,profile?.itemCount??79)&&needsTargetShop(c,profile)===Object.hasOwn(c,'targetShopId')&&(!needsTargetShop(c,profile)||int(targetShopId,100))&&
-  (limit>0)===Object.hasOwn(c,'message')&&(!limit||typeof message==='string'&&message.length<=400)&&int(c.requestedCount,1)&&int(c.draw,0,DRAW_SPACE-1);
+  (limit>0)===Object.hasOwn(c,'message')&&(!limit||typeof message==='string'&&message.length<=400)&&
+  needsUseChoice(c,profile)===Object.hasOwn(c,'select')&&(!Object.hasOwn(c,'select')||typeof select==='string'&&/^([1-9]|10)$/.test(select))&&int(c.requestedCount,1)&&int(c.draw,0,DRAW_SPACE-1);
 }
 /** rand(), from the one number the server drew for this command: a replay of
  * the history meets the same luck, and no player can know it beforehand. */
@@ -167,17 +181,18 @@ export function projectOwnerUse({reviewed,useItem,targets=null,world,command,pro
  // Debts are carried as they are: a use without a price never reads them.
  const registry={...useItem,...(other?{getRule:()=>other}:{}),validateWorld:({world,rule})=>useItem.validateWorld({world:{...world,shops:[shop]},rule}),
   validateEventState:()=>true,reviewRequestClock:()=>true,resolveExperienceOrder:tieOrder(command.draw)};
- const sample=sampler(command.draw),applied=projectSharedUseItem({world,useItem:registry,sample,
+ const {select}=command,sample=sampler(command.draw),applied=projectSharedUseItem({world,useItem:registry,sample,
   command:{kind:USE_ITEM_COMMAND,expectedRevision,shopId,itemId,useId,requestedCount,observedAtSeconds:now,...(rule.streetCallback?.needsTarget?{targetShopId:command.targetShopId}:{}),
-   ...(rule.streetCallback?.messageLimit?{message:readUseMessage(command.message,rule.streetCallback.messageLimit)}:{})}});
+   ...(rule.streetCallback?.messageLimit?{message:readUseMessage(command.message,rule.streetCallback.messageLimit)}:{}),...(select===undefined?{}:{select})}});
  const effect=other?applyTargetUse({targets,world,command,applied,now,sample}):null;
- return {shops:effect?.shops??applied.shops,market:applied.market,...(effect?.period?{period:effect.period}:{}),receipt:{action:OWNER_USE_KIND,source:OWNER_USE_SOURCE,shopId,use:{...applied.receipt,...(effect?{originalFunctionReturn:effect.returned,originalInlineLogCalls:effect.logs}:{}),originalResultNg:reviews.get(reviewed).get(itemId+':'+useId).ngmsg}}};
+ return {shops:effect?.shops??applied.shops,market:applied.market,...(effect?.period?{period:effect.period}:applied.town?{period:{...world.period,town:applied.town}}:{}),receipt:{action:OWNER_USE_KIND,source:OWNER_USE_SOURCE,shopId,...(applied.files?{streetFiles:applied.files}:{}),use:{...applied.receipt,...(effect?{originalFunctionReturn:effect.returned,originalInlineLogCalls:effect.logs}:{}),originalResultNg:reviews.get(reviewed).get(itemId+':'+useId).ngmsg}}};
 }
-/** Only the callbacks write to the log; making goods is nobody else's news. */
+/** Only the callbacks write to the log; making goods is nobody else's news.
+ * A fleet of the sea street leaves with a private row (type 0) of shop 0. */
 export function projectOwnerUseLogRows({command,receipt,nowSeconds,profile=null}){
  if(!isOwnerUseCommand(command,profile)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
  return (receipt.use.originalInlineLogCalls??[]).map(row=>{
-  if(!Array.isArray(row)||row.length!==3||!int(row[0],0,3)||row[1]!==(row[0]===0?command.shopId:0)||typeof row[2]!=='string'||/[\r\n\t]/.test(row[2]))fail('callback log');
+  if(!Array.isArray(row)||row.length!==3||!int(row[0],0,3)||row[1]!==0&&(row[0]!==0||row[1]!==command.shopId)||typeof row[2]!=='string'||/[\r\n\t]/.test(row[2]))fail('callback log');
   return [nowSeconds,...row].join('\t')+'\n';
  }).reverse();
 }

@@ -1,5 +1,6 @@
 /** WIS is part of the authenticated source disk, not an independent store. */
 import {materializeAccountWisSend,materializeAccountWisMenuRead} from './b-account-wis.mjs';
+import {isShopFile,isShopFileName} from './street-local-files.mjs';
 const fail=()=>{throw new RangeError('Reviewed WIS subdata: invalid scoped command or disk');};
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
@@ -20,10 +21,11 @@ export function validateWisSubdata(disk,shops){
  if(!Object.hasOwn(disk,'subdata'))return {};
  const files=disk.subdata;
  if(!plain(files))fail();
- const names=Object.keys(files),sorted=[...names].sort(),allowed=new Set(shops.filter(s=>s.status===1&&id(s.id)).map(s=>s.id+'-wis.cgi'));
- if(!names.length||names.length>50||names.some((n,i)=>n!==sorted[i]||!allowed.has(n)))fail();
- for(const f of Object.values(files))
-   if(!exact(f,['bytes','mtime'])||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>2048||!nat(f.mtime))fail();
+ const names=Object.keys(files),sorted=[...names].sort(),owners=shops.filter(s=>s.status===1&&id(s.id)).map(s=>String(s.id)),allowed=new Set(owners.map(n=>n+'-wis.cgi'));
+ const ofShop=n=>isShopFileName(n)&&owners.includes(n.split('-')[0]);
+ if(!names.length||names.filter(n=>allowed.has(n)).length>50||names.length>50+8*owners.length||names.some((n,i)=>n!==sorted[i]||!allowed.has(n)&&!ofShop(n)))fail();
+ for(const [n,f] of Object.entries(files))
+   if(ofShop(n)&&(!plain(f)||!isShopFile(n,f))||!exact(f,['bytes','mtime'])||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>2048||!nat(f.mtime))fail();
  return files;
 }
 export function projectReviewedWisCommand({review,world,command}){

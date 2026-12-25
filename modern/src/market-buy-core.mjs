@@ -20,16 +20,20 @@ function safe(value,label,min=0){
   if(!Number.isSafeInteger(value)||value<min)fail(label);
   return value;
 }
+/** One rand() the server drew for a street whose purchases may win a voucher. */
+export const isPurchaseDraw=c=>!Object.hasOwn(c,'draw')||Number.isSafeInteger(c.draw)&&c.draw>=0&&c.draw<1000000;
 export function isReviewedMultiMarketBuyCommand(c){
   return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
-    Object.keys(c).sort().join(',')==='expectedPrice,expectedRevision,itemId,kind,marketShelf,observedAtSeconds,requestedCount,shopId'&&
+    Object.keys(c).filter(k=>k!=='draw').sort().join(',')==='expectedPrice,expectedRevision,itemId,kind,marketShelf,observedAtSeconds,requestedCount,shopId'&&
     c.kind===MARKET_BUY_COMMAND&&['expectedPrice','expectedRevision','itemId','marketShelf','observedAtSeconds','requestedCount','shopId'].every(k=>Number.isSafeInteger(c[k])&&c[k]>=0)&&
-    c.itemId>=1&&c.itemId<=MAX_GOODS_ID&&c.marketShelf<=MAX_GOODS_ID&&c.requestedCount>=1&&c.shopId>=100;
+    isPurchaseDraw(c)&&c.itemId>=1&&c.itemId<=MAX_GOODS_ID&&c.marketShelf<=MAX_GOODS_ID&&c.requestedCount>=1&&c.shopId>=100;
 }
-function exactFields(command,multi){
+function exactFields(command,multi,drawn){
   const required=['kind','expectedRevision','shopId','itemId',
     'requestedCount','marketShelf','expectedPrice'];
   if(multi)required.push('observedAtSeconds');
+  if(drawn)required.push('draw');
+  if(!isPurchaseDraw(command))fail('purchase draw');
   if(multi&&!isReviewedMultiMarketBuyCommand(command))fail('reviewed multi-owner buy command');
   if(Object.keys(command).length!==required.length ||
      required.some(key=>!Object.hasOwn(command,key)))
@@ -51,7 +55,7 @@ function checkedProduct(a,b,label){return safe(a*b,label);}
  */
 export function projectSharedMarketBuy({world,command,marketBuy}){
   const multi=world.shops?.length>1;
-  exactFields(command,multi);
+  exactFields(command,multi,marketBuy?.reviewedVoucher?.drawn===true);
   if(multi&&marketBuy?.reviewedMultiMarketBuy!==true)fail('single-shop original purchase boundary');
   if(!marketBuy||typeof marketBuy.getRule!=='function'||
      typeof marketBuy.validateWorld!=='function'||
@@ -189,7 +193,7 @@ export function projectSharedMarketBuy({world,command,marketBuy}){
        typeof global.source!=='string'||!global.source||
        typeof global.key!=='string'||!global.key)
       fail('unreviewed global FUNCBUY metadata');
-    const threshold=safe(global.minTotal,'global FUNCBUY threshold',1);
+    const threshold=safe(global.minTotal,'global FUNCBUY threshold',marketBuy.reviewedVoucher?.drawn===true?0:1);
     if(total>=threshold){
       if(typeof marketBuy.runBuyCallback!=='function')
         fail('unreviewed global FUNCBUY callback');
