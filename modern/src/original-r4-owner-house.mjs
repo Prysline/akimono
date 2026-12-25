@@ -17,14 +17,14 @@ export function reviewOriginalOwnerHouse(sources){
  const token=Object.freeze({committable:false});
  reviews.set(token,{rule:reviewSharedHouse(sources),view:reviewAccountSharedHouseRead(sources)});return token;
 }
-export function isHouseCommand(command){
- try{parseAccountSharedHouseCommand({expectedRevision:0,command});return command.kind!=='new'||command.targetId>=100}catch{return false}
+export function isHouseCommand(command,profile){
+ try{parseAccountSharedHouseCommand({expectedRevision:0,command},profile?.itemCount);return command.kind!=='new'||command.targetId>=100}catch{return false}
 }
-export function isOwnerHouseCommand(c){
+export function isOwnerHouseCommand(c,profile){
  const clocked=c&&Object.hasOwn(c,'observedAtSeconds');
  return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
   Object.keys(c).sort().join(',')===(clocked?'expectedRevision,house,kind,observedAtSeconds,shopId':'expectedRevision,house,kind,shopId')&&
-  c.kind===OWNER_HOUSE_KIND&&safe(c.expectedRevision)&&safe(c.shopId)&&c.shopId>=100&&(!clocked||safe(c.observedAtSeconds))&&isHouseCommand(c.house);
+  c.kind===OWNER_HOUSE_KIND&&safe(c.expectedRevision)&&safe(c.shopId)&&c.shopId>=100&&(!clocked||safe(c.observedAtSeconds))&&isHouseCommand(c.house,profile);
 }
 /** inc-html-bride-edit.cgi calls DataWrite only where money or goods move. The
  * other commands change the marriage file alone and leave the shop's row,

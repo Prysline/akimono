@@ -26,7 +26,7 @@ test('F45 source USE material count, holding, shortfall and proficiency are pres
 });
 function node(tag){return {tag,textContent:'',children:[],events:{},dataset:{},focused:false,get childElementCount(){return this.children.length},append(...n){this.children.push(...n)},prepend(...n){this.children.unshift(...n)},replaceChildren(...n){this.children=n},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.events[k]=f},focus(){this.focused=true},querySelector(selector){const match=/^\[data-stock-type="(\d+)"\]$/.exec(selector);assert.ok(match,'supported stock selector');return flat(this).find(n=>n.dataset.stockType===match[1])??null}};}
 const flat=n=>[n,...n.children.flatMap(flat)];
-const sourceItemDetails=JSON.parse(ui.match(/^const sourceItemDetails=Object.freeze\((.*)\);$/m)[1]);
+const sourceItemDetails=JSON.parse(ui.match(/^const sourceItemDetails=.*?Object.freeze\((.*)\);$/m)[1]);
 test('F114 all 79 static ITEM descriptions and units match pinned source without executing HTML',()=>{
  const raw=readFileSync(new URL('../../custom/inc-item-data.cgi',import.meta.url));
  assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),'7a18185e98b32aee82ca1ce30d6f3c395157dbcb');
@@ -73,9 +73,9 @@ test('F132 native full detail passes exact owner row and preserves category and 
 test('F172 original native stock renderer keeps real storage, category focus and empty state separate',()=>{
  const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
  const table=(host,headers,rows)=>{const t=node('table');t.headers=headers;for(const cells of rows){const tr=node('tr');for(const cell of cells)tr.append(typeof cell==='string'?Object.assign(node('td'),{textContent:cell}):cell);t.append(tr);}host.append(t);};
- const render=new Function('$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint','openAccountItemPage',
+ const render=new Function('streetArt','$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint','openAccountItemPage',
  'let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
- id=>id==='account-warehouse-layout'?node('h3'):null,String,sourceItemDetails,table,String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{},()=>{});
+ String,id=>id==='account-warehouse-layout'?node('h3'):null,String,sourceItemDetails,table,String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{},()=>{});
  const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10};
  const commerce={warehouse:{blocked:false,types,rows:[row,storage],marketItems:[marketItems[8],{...marketItems[62],storage:true}]}};
  const headings=()=>flat(root).filter(n=>n.tag==='h4').map(n=>n.textContent);

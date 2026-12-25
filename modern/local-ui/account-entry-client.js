@@ -193,7 +193,7 @@ function discardView(rows){
 }
 function ownerArtworkView(v,shop){
  if(!exact(v,'icon,job,shopId')||v.shopId!==shop.id||!integer(v.icon)||v.icon<1||v.icon>25||
-    typeof v.job!=='string'||!/^[a-z]{0,10}$/.test(v.job))return null;
+    typeof v.job!=='string'||!/^(?!guest$)[a-z]{0,10}$/.test(v.job))return null;
  return {icon:v.icon,job:v.job};
 }
 function balanceView(v,shop,now,clock){

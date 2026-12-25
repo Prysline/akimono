@@ -9,14 +9,14 @@ const b = Object.freeze({...a,operatingStreetId:'street-b',worldId:'22222222-222
 const binding = Object.freeze({accountId:'account-a',operatingStreetId:a.operatingStreetId,worldId:a.worldId,shopId:100});
 const denied = (fn,code) => assert.throws(fn,{code});
 
-test('E1 platform unit: fixed source descriptor is immutable and only fixed version is present',()=>{
+test('E1 platform unit: fixed source descriptor is immutable and only the fixed versions are present',()=>{
  const r=setup(),v=r.getSettingsVersion(a.settingsVersionId);
  assert.equal(v.ruleModuleId,'standard-street');
  assert.equal(v.contentPins['custom/inc-item-data.cgi'],'7a18185e98b32aee82ca1ce30d6f3c395157dbcb');
  assert.equal(v.initialResources,'delegated-to-source-game-core');
  assert.equal(v.settlement,'delegated-to-source-game-core');
  assert.equal(r.getSettingsVersion('unknown'),null);
- assert.deepEqual(r.listSettingsVersions(),[v]);
+ assert.deepEqual(r.listSettingsVersions(),[v,r.getSettingsVersion('uron-street-source-v1')]);
  assert.throws(()=>{v.contentPins['custom/inc-item-data.cgi']='wrong'},TypeError);
  assert.throws(()=>{r.listSettingsVersions().push(v)},TypeError);
 });

@@ -202,6 +202,7 @@ export async function getAccountWorldRuntimePin(ruleModuleId=STANDARD_RULE){
 }
 
 async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}){
+ if(runtimePin&&findStreetRuleProfile(runtimePin.ruleModuleId)===null)throw Error('ACCOUNT_WORLD_SOURCE_PIN_MISMATCH');
  const {sources,streetModule,profile,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({ruleModuleId:runtimePin?.ruleModuleId??STANDARD_RULE,enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
     !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||

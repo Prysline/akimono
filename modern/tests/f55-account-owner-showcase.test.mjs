@@ -6,8 +6,9 @@ const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'u
 const {createAccountEntryClient,allowsCommerceMutation}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 const currentCommerceSource=ui.split('\n').find(line=>line.startsWith('const currentCommerce='));
 assert.ok(currentCommerceSource,'actual current commerce guard');
-const sourceItemDetailsLine=ui.split('\n').find(line=>line.startsWith('const sourceItemDetails='));
-assert.ok(sourceItemDetailsLine,'actual frozen ITEM scale table');
+const itemDetailsLine=ui.split('\n').find(line=>line.startsWith('const sourceItemDetails='));
+assert.ok(itemDetailsLine,'actual frozen ITEM scale table');
+const sourceItemDetailsLine='const ownStreet=null;'+itemDetailsLine;
 const scales=new Function(sourceItemDetailsLine+';return sourceItemDetails;')();
 const dsl=readFileSync(new URL('../../custom/inc-item-data.cgi',import.meta.url),'utf8');
 const blocks=dsl.split(/^@@/m),defaultScale=blocks.find(b=>b.startsWith('DEFINE')).match(/^\tscale\s+([^\s#]+)/m)[1];

@@ -323,7 +323,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const sourceTown=header.town;
     let taxRate=old&&stableAccount?header.taxRate:0;
     if(ownerAction){taxRate=ownerActionTaxRate({command,taxRate,receipt:applied.receipt});if(!safe(taxRate)||taxRate>40)fail('source tax rate');}
-    if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt})};
+    if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt,taskCount:street.profile.palaceTaskCount})};
     // cls remembers the address of the owner who left, as new.cgi does.
     if(ownerClose)header={...projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'close-shop',actorId:command.shopId}).canonicalReloadHeader,town:header.town};
     const registeredShop=registration?shops.at(-1):null;

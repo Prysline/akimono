@@ -60,7 +60,7 @@ export function projectOwnerPalaceLogRows({before,command,receipt,nowSeconds}){
  return [[nowSeconds,0,0,before.shopname+'達成了國王的使命'].join('\t')+'\n'];
 }
 /** SetTownData('evt',...) of the committed receipt, for the play writer. */
-export function projectOwnerPalaceTown({townReview,town,receipt}){
- if(!safe(receipt?.nextMissionIndex)||receipt.nextMissionIndex>6)fail('committed mission required');
+export function projectOwnerPalaceTown({townReview,town,receipt,taskCount=6}){
+ if(!safe(receipt?.nextMissionIndex)||receipt.nextMissionIndex>=taskCount)fail('committed mission required');
  return setTownData({reviewed:townReview,town,key:'evt',value:String(receipt.nextMissionIndex)}).town;
 }

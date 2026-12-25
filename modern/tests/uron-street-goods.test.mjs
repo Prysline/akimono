@@ -23,9 +23,9 @@ test('udon street source files are the recorded originals',()=>{
   assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex'),pin,file);
  }
 });
-test('udon street is not runnable yet',()=>{
- assert.equal(isStreetRule(profile.ruleModuleId),false);
- assert.equal(isStreetSettingsVersion(profile.settingsVersionId),false);
+test('the udon street is a listed rule',()=>{
+ assert.equal(isStreetRule(profile.ruleModuleId),true);
+ assert.equal(isStreetSettingsVersion(profile.settingsVersionId),true);
 });
 test('udon street model has 83 goods and its own opening stock',()=>{
  const model=loadStandardStreetModel(itemDsl,rebelDsl,profile);
@@ -39,7 +39,7 @@ test('udon street goods match the original Perl compiler',()=>{
  const review=reviewNormalCommerceItems(sources,profile);
  assert.deepEqual(review.items,compile(dir+'inc-item-data.cgi',83));
  assert.deepEqual(review.items.filter(i=>i.point<0).map(i=>[i.id,i.point]),[[45,-100],[57,-100]]);
- assert.throws(()=>reviewNormalCommerceItems(sources),/source drift/);
+ assert.throws(()=>reviewNormalCommerceItems(sources,STANDARD_STREET_PROFILE),/source drift/);
 });
 test('the per-file Perl compiler agrees with the standard street probe',()=>{
  const review=reviewNormalCommerceItems({...sources,itemDsl:read('custom/inc-item-data.cgi')},STANDARD_STREET_PROFILE);

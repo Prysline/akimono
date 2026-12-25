@@ -2,6 +2,7 @@
  * through in platform/e-owner-house.mjs; here the command, the file, the
  * announcements and the owner's row. */
 import test from 'node:test';
+import {STANDARD_STREET_PROFILE} from '../src/platform/street-rule-profiles.mjs';
 import assert from 'node:assert/strict';
 import {OWNER_HOUSE_KIND as kind,OWNER_HOUSE_SOURCE as source,isOwnerHouseCommand,projectOwnerHouse,projectOwnerHouseFiles,projectOwnerHouseLogRows} from '../src/original-r4-owner-house.mjs';
 import {isReviewedMultiOwnerActionCommand,ownerActionKeepsPeer,ownerActionStampsActor} from '../src/original-r4-owner-actions.mjs';
@@ -9,7 +10,7 @@ import {validateStreetLocalFileState,latestStreetLocalFileTime} from '../src/r4-
 const command={kind,expectedRevision:7,shopId:100,house:{kind:'new',targetId:101}},clocked={...command,observedAtSeconds:150},of=house=>({...clocked,house});
 test('a marriage command has one exact shape for every step',()=>{
  for(const c of [command,clocked,of({kind:'agree',no:1}),of({kind:'con',no:1,place:110}),of({kind:'plus',no:1,item:-1,count:0}),of({kind:'minus',no:1,item:0,count:3})])assert.equal(isOwnerHouseCommand(c),true);
- for(const bad of [null,{...command,shopId:1},{...clocked,observedAtSeconds:-1},of({kind:'new',targetId:99}),of({kind:'con',no:1,place:100}),of({kind:'agree',no:1,shopId:101}),of({kind:'plus',no:1,item:80,count:1}),of({kind:'other',no:1})])assert.equal(isOwnerHouseCommand(bad),false);
+ for(const bad of [null,{...command,shopId:1},{...clocked,observedAtSeconds:-1},of({kind:'new',targetId:99}),of({kind:'con',no:1,place:100}),of({kind:'agree',no:1,shopId:101}),of({kind:'plus',no:1,item:80,count:1}),of({kind:'other',no:1})])assert.equal(isOwnerHouseCommand(bad,STANDARD_STREET_PROFILE),false);
  assert.equal(isReviewedMultiOwnerActionCommand(clocked,{reviewedOwnerActions:[kind]}),true);assert.equal(isReviewedMultiOwnerActionCommand(clocked,{reviewedOwnerActions:[]}),false);
  assert.throws(()=>projectOwnerHouse({reviewed:{},world:{},command}),RangeError);
 });
