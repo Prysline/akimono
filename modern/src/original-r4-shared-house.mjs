@@ -1,6 +1,6 @@
 /** Frozen normal marriage and shared house storage. Pure source effects only. */
 import {createHash} from 'node:crypto';
-import {isGoodsCount,streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
+import {isGoodsCount,streetSourcePins,streetProfileOf,MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
 const pins={wrapper:'18aa0de78bd75eb3c34c2b83139db457af045624',town:'cb1fa718d210d7fae5ef8ee01f9bdc29d276f251',edit:'faed450880743d798c878377fc99ba8755b93fde',form:'ceafe188e2a833f7285582b5562f3df801fb8217',view:'6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5',map:'0c05ed554306830c78262e7f7ce71ee49fd6e671',calc:'586354a9a300e26d0e12a4efa512fa25760e3197',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a'};
@@ -18,7 +18,7 @@ export function reviewSharedHouse(sources){
  const items=new Map(model.items.map(x=>[x.id,{...x,limit:compileLiteralItemLimit(x.limitRaw).limit,flags:x.flagRaw.split('|')}]));
  const token=Object.freeze({source:'r4-original-shared-house.v1',committable:false,places});reviews.set(token,items);return token;
 }
-function valid(r){return record(r)&&Object.keys(r).length===10&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&[0,1,3,5,7,9].includes(r.mode)&&pos(r.ida)&&pos(r.idb)&&r.ida!==r.idb&&nat(r.money)&&nat(r.place)&&['0','a'].includes(r.reform)&&Array.isArray(r.stock)&&Array.isArray(r.cnt)&&r.stock.length===r.cnt.length&&r.stock.length>=1&&r.stock.length<=Math.max(1,r.mode)&&r.stock.every((id,i)=>nat(id)&&id<=79&&nat(r.cnt[i])&&(id===0)===(r.cnt[i]===0));}
+function valid(r){return record(r)&&Object.keys(r).length===10&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&[0,1,3,5,7,9].includes(r.mode)&&pos(r.ida)&&pos(r.idb)&&r.ida!==r.idb&&nat(r.money)&&nat(r.place)&&['0','a'].includes(r.reform)&&Array.isArray(r.stock)&&Array.isArray(r.cnt)&&r.stock.length===r.cnt.length&&r.stock.length>=1&&r.stock.length<=Math.max(1,r.mode)&&r.stock.every((id,i)=>nat(id)&&id<=MAX_GOODS_ID&&nat(r.cnt[i])&&(id===0)===(r.cnt[i]===0));}
 export function parseSharedHouses(bytes){
  if(typeof bytes!=='string'||bytes!==''&&!bytes.endsWith('\n'))fail('canonical bride bytes');
  const rows=bytes===''?[]:bytes.slice(0,-1).split('\n').map(line=>{

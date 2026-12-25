@@ -1,5 +1,6 @@
 /** F69: read-only presentation of the exact committed USE successor.
  * Never called with a later read() snapshot or on a failed transaction. */
+import {STANDARD_STREET_PROFILE,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {reviewOriginalUseResult,describeOriginalUseResult} from './original-r4-use-result.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 
@@ -9,16 +10,17 @@ export function createAccountUseResultPresenter(sources){
  // ngmsg does not carry. The reviewed D stable 13/63/79 and candidate 78 rules have none.
  // Do not invent a missing message for an unrelated future USE.
  const blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks;
- const absent=new Set();
+ const absent=new Set(),standard=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources)===STANDARD_STREET_PROFILE;
  for(const item of blocks.filter(b=>b.kind==='ITEM')){
   const id=Number(item.fields.no?.at(-1)?.value);
-  if(![13,63,78,79].includes(id))continue;
+  if(!standard||![13,63,78,79].includes(id))continue;
   for(const [useId,use] of blocks.filter(b=>b.kind==='USE'&&b.ownerItemLine===item.startLine).entries()){
    if(use.fields.ngmsg?.length)throw new RangeError('stable USE message boundary changed');
    absent.add(id+':'+useId);
   }
  }
- if(absent.size!==29)throw new RangeError('stable USE source scope changed');
+ // Another street has no such uses: its receipts always carry the message.
+ if(standard&&absent.size!==29)throw new RangeError('stable USE source scope changed');
  return result=>{
   const receipt=result.details,world=result.world;
   if(result.ok!==true||result.code!=='COMMITTED'||!Number.isSafeInteger(world?.revision)||receipt?.action!=='use-item')

@@ -409,7 +409,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalSparseWorldBootstrap({
       adminSource:originalAdminInitSource,
       readSource:originalDataReadSource,
-      writeSource:originalDataWriteSource,
+      writeSource:originalDataWriteSource,maxItem:profile.itemCount,
     });
   const {reviewedSparsePlus,reviewedMultiPlus,reviewedAllPlus,reviewedNaturalPlus,reviewedNayuta,reviewedMarketBuy10,reviewedEventCatalog,reviewedInstantEventCallbacks,reviewedMarketBuy11,reviewedB59Iron,reviewedB60Happy,reviewedB61Sword,reviewedB62Map,reviewedB63Map}=streetKit?Object.fromEntries('reviewedSparsePlus reviewedMultiPlus reviewedAllPlus reviewedNaturalPlus reviewedNayuta reviewedMarketBuy10 reviewedEventCatalog reviewedInstantEventCallbacks reviewedMarketBuy11 reviewedB59Iron reviewedB60Happy reviewedB61Sword reviewedB62Map reviewedB63Map'.split(' ').map(n=>[n,null])):reviewStandardStreetCore({itemDsl,rebelDsl,model,giftMap,reviewedBootstrap,originalBuyCalcSource,originalBuyItemSource,originalBuySource,originalCompilerSource,originalConfigSource,originalDataReadSource,originalDetailSource,originalItemHelperSource,originalItemSource,originalMarketSource,originalTurnSource,originalUseSource,originalWholeSource});
   // R2-A: The real Standard Street @@FUNCBUY is NOT empty. Its source

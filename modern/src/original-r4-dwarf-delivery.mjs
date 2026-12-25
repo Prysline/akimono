@@ -1,7 +1,7 @@
 /** Original local-street dwarf parcel delivery, without optional host trade.
  * Source-only effects. D resolves stable actors, recipients and locale. */
 import {createHash} from 'node:crypto';
-import {isGoodsCount,streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
+import {isGoodsCount,streetSourcePins,streetProfileOf,MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
 import {reviewLetterBox,projectDwarfNotice} from './original-r4-letter-box.mjs';
@@ -23,7 +23,7 @@ export function reviewDwarfDelivery(sources){
  const token=Object.freeze({source:'r4-original-local-dwarf-delivery.v1',committable:false});
  reviews.set(token,{items,letter});return token;
 }
-function valid(r){return record(r)&&Object.keys(r).length===9&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&pos(r.from)&&r.from!==99&&pos(r.to)&&r.to!==99&&r.to!==r.from&&pos(r.item)&&r.item<=79&&pos(r.num)&&pos(r.price)&&[1,2,3].includes(r.mode)&&r.trade==='';}
+function valid(r){return record(r)&&Object.keys(r).length===9&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&pos(r.from)&&r.from!==99&&pos(r.to)&&r.to!==99&&r.to!==r.from&&pos(r.item)&&r.item<=MAX_GOODS_ID&&pos(r.num)&&pos(r.price)&&[1,2,3].includes(r.mode)&&r.trade==='';}
 export function parseDwarfDelivery(bytes){
  if(typeof bytes!=='string'||bytes!==''&&!bytes.endsWith('\n'))fail('canonical parcel bytes');
  const rows=bytes===''?[]:bytes.slice(0,-1).split('\n').map(l=>{

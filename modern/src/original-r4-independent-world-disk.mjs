@@ -164,13 +164,13 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   if(enableReviewedRequestPublication&&!localFiles)fail('request publication requires fresh local file coverage');
   if(enableReviewedRequestCompletion&&!enableReviewedRequestPublication)fail('request completion requires publication');
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
-  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
+  const profile=street.profile??STANDARD_STREET_PROFILE;
+  const codec={itemCount:profile.itemCount,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
   const multiCodec=stableAccount?{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})}:null;
   const worldCodec=world=>world.shops.length>1&&multiCodec?multiCodec:codec;
   const closeArchive=stableAccount&&sources.errorSource!==undefined?reviewR4CloseShopArchiveSource(sources):null;
-  const profile=street.profile??STANDARD_STREET_PROFILE;
   const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount,profile});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.

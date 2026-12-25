@@ -177,7 +177,7 @@ export function localizeSettlementMessage(text){
 export function projectStreetTurnLogRows({reviewed,candidate}){
   check(reviewed);
   if(candidate?.source!=='r4-reviewed-street-turn-candidate.v1'||candidate.committable!==false)fail('street turn candidate required');
-  return [...candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]).map(([mode,id,text,...rest])=>[mode,id,localizeSettlementMessage(text),...rest]),...s.eventLogs]),...(candidate.guild?.logs??[])]
+  return [...candidate.evidence.slices.flatMap(s=>[...(s.itemTurnLogs??[]),...(s.settlement?.logs??[]).map(([mode,id,text,...rest])=>[mode,id,localizeSettlementMessage(text),...rest]),...s.eventLogs]),...(candidate.guild?.logs??[])]
     .map(c=>row(candidate.nowSeconds,...c)).reverse();
 }
 export function projectCrossPeriodLogRows({reviewed,candidate}){

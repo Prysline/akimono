@@ -112,6 +112,9 @@ export const isStreetRulePair=(ruleModuleId,settingsVersionId)=>
  * They accept the count of any listed rule; the world validator in
  * game-core-contract.mjs pins each world to the count of its own street. */
 const goodsCounts=new Set(profiles.map(p=>p.itemCount));
+const eventCounts=new Set(profiles.map(p=>p.turnCounts.events));
+/** How many kinds of EVENT the order of a turn lists: all of its street. */
+export const isEventCount=n=>eventCounts.has(n);
 export const isGoodsCount=n=>goodsCounts.has(n);
 export const MAX_GOODS_ID=Math.max(...goodsCounts);
 /** Bound for pure calculations only, which also run for a street that is still

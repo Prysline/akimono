@@ -445,7 +445,7 @@ export async function startReservedAccountServer({directory,worldId,runtimePin,p
 // D111 versioned, server-private managed factory. Presence of this exact
 // export is the capability contract, not a substitute for the independently
 // reviewed runtime pin. No unmanaged fallback and no extra authority.
-function requireManagedRegistration(platformRegistration){
+function requireManagedRegistration(platformRegistration,runtimePin){
  const keys=['operatingStreetId','settingsVersionId','authorizeIntent'];
  const denied=()=>Object.assign(Error('Explicit managed registration configuration required'),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
  if(!platformRegistration||Object.getPrototypeOf(platformRegistration)!==Object.prototype||
@@ -456,11 +456,11 @@ function requireManagedRegistration(platformRegistration){
  }
  const platform=Object.freeze({...platformRegistration});
  if(typeof platform.operatingStreetId!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(platform.operatingStreetId)||
-    platform.settingsVersionId!==opened.profile.settingsVersionId||typeof platform.authorizeIntent!=='function')throw denied();
+    platform.settingsVersionId!==(findStreetRuleProfile(runtimePin?.ruleModuleId)??STANDARD_STREET_PROFILE).settingsVersionId||typeof platform.authorizeIntent!=='function')throw denied();
  return platform;
 }
 export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
- const platform=requireManagedRegistration(platformRegistration);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin);
  return startReservedAccountServer({directory,worldId,runtimePin,port,platformRegistration:platform});
 }
 // Versioned opt-in, server-private only. E still owns actual operating lease
@@ -473,7 +473,7 @@ function requireManagedTime(platformTime){
  return Object.freeze({authorizeLease:d.value});
 }
 export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
- const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time});
 }
@@ -481,7 +481,7 @@ export async function startManagedReservedAccountServerV2({directory,worldId,run
 // retain the original default gate. Multi-owner Turn and commerce remain
 // independently guarded; a valid managed registration is not a time grant.
 export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime,platformCommon=null}={}){
- const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,platformCommon,
   enableReviewedMultiOwnerLifecycle:true,enableReviewedOwnerInformation:true,enableReviewedUseResult:true});

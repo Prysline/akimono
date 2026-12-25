@@ -18,7 +18,10 @@ export function createR4CrossPeriodDraws(args){
 // Up to 50 shops: 121 sale draws and one decay each, prizes, city, market and
 // EVENT draws, where a lottery alone may take 50 tickets per shop.
 export const R4_STREET_DRAW_POLICY='akimono.r4.street-draws.v1';
+/** The most any listed street asks for: 175, and 100 lots of the udon street. */
+export const MAX_STREET_DRAWS_PER_SHOP=275;
 export function createR4StreetDraws(args,drawsPerShop=175){
+  if(!int(drawsPerShop)||drawsPerShop>MAX_STREET_DRAWS_PER_SHOP)fail('draws per shop');
   return createDraws(args,R4_STREET_DRAW_POLICY,(50*drawsPerShop+400)*MAX_SOURCE_TURN_SLICES);
 }
 function createDraws({world,minutes,exactSeconds},policy,budget){

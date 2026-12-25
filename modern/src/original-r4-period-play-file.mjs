@@ -2,7 +2,7 @@
  * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
-import {MAX_GOODS_ID,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
@@ -131,14 +131,18 @@ function readMap(s,k,crossPeriod=false){
   for(let i=0;i<a.length;i+=2){const id=a[i];if(!id||Object.hasOwn(out,id)||['__proto__','constructor','prototype'].includes(id))fail('invalid map '+k);out[id]=k==='user'?a[i+1]:integer(a[i+1],k);}
   wireMap(out,k,crossPeriod);return out;
 }
-export function parsePeriodPlay({reviewed,townReview,bytes}){
+/** The wholesale line may be shorter than the goods list. Its street is known
+ * by itemCount, or by the goods of its shops, else it is the standard one. */
+export function parsePeriodPlay({reviewed,townReview,bytes,itemCount=null}){
   check(reviewed);
   if(typeof bytes!=='string'||!bytes.endsWith('\n'))fail('invalid play bytes');
   const rows=bytes.slice(0,-1).split('\n');
   if(!(reviewed.stableMultiSource?rows.length>=6&&rows.length<=106&&rows.length%2===0:(reviewed.twoShopSource?[6,8,10]:[6,8]).includes(rows.length))||(!reviewed.crossPeriod&&rows[3]!=='')||rows[5]!=='//')fail('unreviewed play layout or EVENT');
   const h=rows[1].split(',');if(h.length!==5)fail('world header');
   const values=h[4].split(':');if(values.length!==11)fail('state fields');
-  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k,stateMin(k))])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],79).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
+  const goods=itemCount??(rows.length>7?rows[7].split(':')[2]?.split(',').length:STANDARD_STREET_PROFILE.itemCount);
+  if(!isGoodsCount(goods))fail('goods count');
+  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k,stateMin(k))])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],goods).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
   for(let row=6;row<rows.length;row+=2){
     const cols=rows[row].split(',');if(cols.length!==32)fail('shop fields');
     const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,fieldMin(k,reviewed.signedCash))]));

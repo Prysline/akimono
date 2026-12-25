@@ -27,7 +27,7 @@ export function reviewOriginalRegistrationCommand(sources,profile=STANDARD_STREE
  const state=reviewRegistrationState({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource,compiler:sources.compilerSource,detail:sources.detailSource,dsl:sources.itemDsl,rebel:sources.rebelDsl},profile);
  const lookup=reviewOriginalRegistrationLookup({newShop:sources.newSource,name:sources.nameSource});
  const directory=reviewLifecycleDirectorySources({newShop:sources.newSource,login:sources.loginSource,ip:sources.ipSource,membership:sources.membershipSource});
- const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
+ const codec={itemCount:profile.itemCount,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
  const review=Object.freeze({});reviews.set(review,{state,lookup,directory,codec,multiCodec:{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})},forbidden});return review;
 }
 function names(r,ownerName,shopName){

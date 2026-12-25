@@ -70,12 +70,12 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
      ['createInitialWorld','isOrdinaryCommand','verifyOrdinaryDraws'].some(k=>typeof historyPolicy?.[k]!=='function'))fail();
   if(passwordChange!==null){
     if(streetModule.reviewedAccountPasswordChange!==true||!isStableOwnerSessionAuthority(passwordChange.sessions))fail();
-    reviewOriginalAccountPasswordChange(passwordChange);
+    reviewOriginalAccountPasswordChange(passwordChange,streetModule.profile);
   }
   if(ownerLogin!==null&&(streetModule.reviewedOwnerLogin!==true||typeof ownerLogin.readClientContext!=='function'))fail();
-  const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin);
+  const loginReview=ownerLogin===null?null:reviewOriginalOwnerLogin(ownerLogin,streetModule.profile);
   if(registration!==null&&(streetModule.reviewedAccountRegistration!==true||ownerLogin===null||passwordChange===null))fail();
-  const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration);
+  const registrationReview=registration===null?null:reviewOriginalRegistrationCommand(registration,streetModule.profile);
   // Trusted construction only; never accept an observed clock in HTTP body.
   if(registrationClock!==null&&(!registrationReview||streetModule.reviewedRegistrationRequestClock!==true||typeof registrationClock!=='function'))fail();
   // Trusted server construction only. The default startup contract remains

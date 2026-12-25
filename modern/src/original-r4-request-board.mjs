@@ -1,7 +1,7 @@
 /** Frozen Standard Street request board. Pure normal player commands;
  * current actor and town rows must be supplied by D's authoritative adapter. */
 import {createHash} from 'node:crypto';
-import {isGoodsCount,streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
+import {isGoodsCount,streetSourcePins,streetProfileOf,MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
 const pins={handler:'e2fb94dd67755b274d1706de6e2f28087dc121cb',reader:'29de51b7b519fcfcfbd0810a3c180e7357374d34',detail:'b4f509eb0066f03b1b3132f802c4a72cd53ec051',list:'dc0f5308e49bfab09e2dc70efed26070ded7d390',form:'a89dddc8cde614bfc08092327f6f251f287b6d8b',calc:'586354a9a300e26d0e12a4efa512fa25760e3197',config:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a',action:'4b75cd5dc0eabcd629b186e82c59e9c5e187614d'};
@@ -23,7 +23,7 @@ export function reviewRequestBoard(sources){
   const token=Object.freeze({source:'r4-original-request-board.v1',committable:false});
   reviews.set(token,items);return token;
 }
-function itemKey(n){return n===-1||positive(n)&&n<=79;}
+function itemKey(n){return n===-1||positive(n)&&n<=MAX_GOODS_ID;}
 function rowValid(row){return record(row)&&Object.keys(row).length===8&&fields.every(k=>Object.hasOwn(row,k))&&positive(row.no)&&nat(row.tm)&&positive(row.id)&&itemKey(row.itemno)&&itemKey(row.prn)&&row.itemno!==row.prn&&positive(row.num)&&positive(row.pr)&&nat(row.mode);}
 export function parseRequestBoard(bytes){
   if(typeof bytes!=='string'||bytes!==''&&!bytes.endsWith('\n'))fail('canonical request rows required');
