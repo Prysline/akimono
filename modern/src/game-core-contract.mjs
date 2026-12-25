@@ -1,3 +1,4 @@
+import {findStreetRuleProfile} from './platform/street-rule-profiles.mjs';
 import {MARKET_BUY_COMMAND,projectSharedMarketBuy} from './market-buy-core.mjs';
 import {USE_ITEM_COMMAND,projectSharedUseItem} from './shared-use-item-core.mjs';
 
@@ -87,12 +88,16 @@ function snapshot(world){
   integer(w.revision,'revision');
   integer(w.nowSeconds,'nowSeconds');
   if(!Array.isArray(w.shops)||w.shops.length>100)reject('shops');
+  const goods=findStreetRuleProfile(w.streetId)?.itemCount;
   const ids=new Set();
   for(const shop of w.shops){
     if(!plain(shop))reject('shop record');
     const id=integer(shop.id,'shop id',1);
     if(ids.has(id))reject('duplicate shop id');
     ids.add(id);
+    // A listed street keeps its own goods count; never mix two rules.
+    if(goods!==undefined&&Array.isArray(shop.item)&&shop.item.length!==goods)
+      reject('shop goods count');
   }
   if(w.market!==null&&!plain(w.market))reject('market');
   if(w.events!==null&&!plain(w.events))reject('events');

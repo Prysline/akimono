@@ -111,7 +111,7 @@ test('B-34 fixed source gate rejects DataWrite wholesale behavior drift',()=>{
 test('B-34 safe bootstrap contract only accepts actual 79 Standard Street slots',()=>{
   assert.throws(()=>reviewOriginalSparseWorldBootstrap({
     ...bootstrapInputs,maxItem:3,
-  }),/79 ITEM slots/);
+  }),/listed street goods count/);
 });
 test('B-34 optional source bootstrap requires complete original admin/read/write texts',()=>{
   assert.throws(()=>createStandardStreetModule({

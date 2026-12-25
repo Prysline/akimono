@@ -1,4 +1,5 @@
 /** Original dwarf local parcel list and make/check forms. No trade or mutations. */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewDwarfDelivery,parseDwarfDelivery} from './original-r4-dwarf-delivery.mjs';
 const reviews=new WeakSet(),fail=m=>{throw new RangeError('R4 parcel views: '+m);};
@@ -21,10 +22,10 @@ function hms(tm){
   return Math.trunc(h/24)+'日';
 }
 export function projectDwarfView({review,view='list',shops,actorId,dwarfBytes='',nowSeconds,items,terms=['','','',''],townTaxRate,to=-1,item=0,num='',price='',unit=false,notice=false}){
-  if(!reviews.has(review)||!Array.isArray(shops)||!id(actorId)||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||!Array.isArray(items)||items.length!==79||!Array.isArray(terms)||terms.length!==4||!terms.every(text)||!int(to)||!nat(item)||!(num===''||int(num))||!(price===''||int(price))||typeof unit!=='boolean'||typeof notice!=='boolean')fail('trusted current street and compiled item context');
+  if(!reviews.has(review)||!Array.isArray(shops)||!id(actorId)||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||!Array.isArray(items)||!isGoodsCount(items.length)||!Array.isArray(terms)||terms.length!==4||!terms.every(text)||!int(to)||!nat(item)||!(num===''||int(num))||!(price===''||int(price))||typeof unit!=='boolean'||typeof notice!=='boolean')fail('trusted current street and compiled item context');
   const local=new Map(),catalog=new Map();
-  for(const s of shops){if(!s||!id(s.id)||s.id===99||local.has(s.id)||s.status!==1||!text(s.shopname)||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))fail('canonical shop rows');local.set(s.id,s);}
-  for(const i of items){if(!i||!id(i.id)||i.id>79||catalog.has(i.id)||!text(i.name)||!text(i.flag)||!text(i.scale)||!nat(i.price)||!int(i.sort))fail('compiled item catalog');catalog.set(i.id,i);}
+  for(const s of shops){if(!s||!id(s.id)||s.id===99||local.has(s.id)||s.status!==1||!text(s.shopname)||!Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(nat))fail('canonical shop rows');local.set(s.id,s);}
+  for(const i of items){if(!i||!id(i.id)||i.id>MAX_GOODS_ID||catalog.has(i.id)||!text(i.name)||!text(i.flag)||!text(i.scale)||!nat(i.price)||!int(i.sort))fail('compiled item catalog');catalog.set(i.id,i);}
   const actor=local.get(actorId);if(!actor)fail('actor not active');
   const rows=parseDwarfDelivery(dwarfBytes).filter(r=>r.tm+172800>=nowSeconds),incoming=rows.filter(r=>r.to===actorId),outgoing=rows.filter(r=>r.from===actorId);
   const remaining=Math.max(0,5-outgoing.length);

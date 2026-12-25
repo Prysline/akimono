@@ -3,6 +3,7 @@
  * Frozen plug/calc.cgi::GetItemUseTime and plug/use.cgi::UseItem EXP tail.
  * The Standard Street frozen _config.cgi sets LIMIT_EXP=3600.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 const fail=label=>{throw new RangeError('R2 proficiency: '+label);};
 const safe=(value,label,min=0)=>{
   if(!Number.isSafeInteger(value)||value<min)fail(label);
@@ -29,7 +30,7 @@ export function originalUseExperience({records={},itemId,points,count,limit=3600
     fail('EXP record');
   const exp={};
   for(const [id,value] of Object.entries(records)){
-    if(!/^[1-9]\d*$/.test(id)||Number(id)>79)
+    if(!/^[1-9]\d*$/.test(id)||Number(id)>MAX_GOODS_ID)
       fail('EXP item key');
     safe(value,'EXP value');
     if(value>1000)fail('EXP exceeds item cap');

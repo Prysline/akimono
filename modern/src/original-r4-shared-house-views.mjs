@@ -1,4 +1,5 @@
 /** Original hometown and church/house display only. No transaction authority. */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewSharedHouse,parseSharedHouses} from './original-r4-shared-house.mjs';
 const reviews=new WeakSet(),fail=m=>{throw new RangeError('R4 house views: '+m);};
@@ -25,10 +26,10 @@ function moneyBand(amount,unit){
   return '';
 }
 export function projectSharedHouseView({review,view='church',shops,actorId=null,guest=false,brideBytes=null,nowSeconds,items,terms=['','','',''],city=null,no=null,place=null,divorce=false}){
-  if(!reviews.has(review)||!Array.isArray(shops)||!nat(nowSeconds)||typeof guest!=='boolean'||typeof divorce!=='boolean'||!Array.isArray(items)||items.length!==79||!Array.isArray(terms)||terms.length!==4||!terms.every(text))fail('trusted current street and compiled item context');
+  if(!reviews.has(review)||!Array.isArray(shops)||!nat(nowSeconds)||typeof guest!=='boolean'||typeof divorce!=='boolean'||!Array.isArray(items)||!isGoodsCount(items.length)||!Array.isArray(terms)||terms.length!==4||!terms.every(text))fail('trusted current street and compiled item context');
   const local=new Map(),catalog=new Map();
-  for(const s of shops){if(!s||!id(s.id)||local.has(s.id)||s.status!==1||!text(s.name)||!text(s.shopname)||!int(s.point)||!int(s.money)||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))fail('canonical shop rows');local.set(s.id,s);}
-  for(const i of items){if(!i||!id(i.id)||i.id>79||catalog.has(i.id)||!text(i.name)||!text(i.flag)||!text(i.scale)||!int(i.sort)||!nat(i.limit))fail('compiled ITEM metadata');catalog.set(i.id,i);}
+  for(const s of shops){if(!s||!id(s.id)||local.has(s.id)||s.status!==1||!text(s.name)||!text(s.shopname)||!int(s.point)||!int(s.money)||!Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(nat))fail('canonical shop rows');local.set(s.id,s);}
+  for(const i of items){if(!i||!id(i.id)||i.id>MAX_GOODS_ID||catalog.has(i.id)||!text(i.name)||!text(i.flag)||!text(i.scale)||!int(i.sort)||!nat(i.limit))fail('compiled ITEM metadata');catalog.set(i.id,i);}
   const actor=guest?null:local.get(actorId);if(!guest&&!actor)fail('actor not active');
   const raw=parseSharedHouses(brideBytes??''),active=raw.filter(r=>local.has(r.ida)&&local.has(r.idb));
   const married=active.some(r=>owns(r,actor)),isLive=r=>local.has(r.ida)&&local.has(r.idb);

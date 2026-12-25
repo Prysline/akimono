@@ -1,3 +1,4 @@
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {isStreetRulePair} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
@@ -566,7 +567,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
        !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
        !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||
-       !Number.isSafeInteger(body.itemId)||body.itemId<1||body.itemId>79||!Number.isSafeInteger(body.count)||body.count<1)return deny('BAD_REQUEST');
+       !Number.isSafeInteger(body.itemId)||body.itemId<1||body.itemId>MAX_GOODS_ID||!Number.isSafeInteger(body.count)||body.count<1)return deny('BAD_REQUEST');
     const world=read();
     if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
     let actor;
@@ -877,8 +878,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const fields=['expectedRevision','itemId','requestedCount','marketShelf','expectedPrice'];
     if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
        !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
-       fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.itemId<1||body.itemId>79||
-       body.requestedCount<1||body.marketShelf<0||body.marketShelf>79||body.expectedPrice<0)return deny('BAD_REQUEST');
+       fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.itemId<1||body.itemId>MAX_GOODS_ID||
+       body.requestedCount<1||body.marketShelf<0||body.marketShelf>MAX_GOODS_ID||body.expectedPrice<0)return deny('BAD_REQUEST');
     const world=read();
     if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
     let actor;
@@ -901,7 +902,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(!body||Object.getPrototypeOf(body)!==Object.prototype||Reflect.ownKeys(body).length!==fields.length||
        !fields.every(k=>{const d=Object.getOwnPropertyDescriptor(body,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;})||
        fields.some(k=>!Number.isSafeInteger(body[k]))||body.expectedRevision<0||body.shelf<0||body.shelf>7||
-       body.itemId<0||body.itemId>79||body.per<1||body.per>200||body.priceOverride<0||body.priceOverride>999999999)return deny('BAD_REQUEST');
+       body.itemId<0||body.itemId>MAX_GOODS_ID||body.per<1||body.per>200||body.priceOverride<0||body.priceOverride>999999999)return deny('BAD_REQUEST');
     const world=read();
     if(world.revision!==body.expectedRevision)return deny('REVISION_CONFLICT');
     let actor;
@@ -1026,7 +1027,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   function readMarketSurvey({request,guest=false,filters}={}){
     assertAvailable();
     if(!streetLists||typeof streetModule.describeMarketSurvey!=='function')return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
-    if(!filters||Object.keys(filters).sort().join(',')!=='itn,page,senditem,tp'||Object.values(filters).some(n=>!Number.isSafeInteger(n)||n<0)||filters.tp>10||filters.itn>79)return deny('BAD_REQUEST');
+    if(!filters||Object.keys(filters).sort().join(',')!=='itn,page,senditem,tp'||Object.values(filters).some(n=>!Number.isSafeInteger(n)||n<0)||filters.tp>10||filters.itn>MAX_GOODS_ID)return deny('BAD_REQUEST');
     const world=read();let viewerId=null;
     if(world.shops.some(s=>s.status!==1||!hasPlainGuildField(s)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     if(guest){if(!request||request.token!==null)return deny('OWNER_SESSION_DENIED');}

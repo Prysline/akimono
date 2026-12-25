@@ -4,6 +4,7 @@
  * Reconstruct DataRead's canonical numeric maps, then apply the actual
  * natural-sale shelf mutations in order. Never accept an archive permutation.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {r4HashSeed,runPerl} from './original-r4-perl-hash-replay.mjs';
 
@@ -20,7 +21,7 @@ const maps=['itemyesterday','itemtoday','exp','user'];
 const numeric=maps.slice(0,3);
 const plain=v=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-const id=k=>/^[1-9]\d*$/.test(k)&&Number(k)<=79;
+const id=k=>/^[1-9]\d*$/.test(k)&&Number(k)<=MAX_GOODS_ID;
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 export function reviewR4CloseArchiveHash(sources){
   for(const [key,sha] of Object.entries(pins)){
@@ -30,7 +31,7 @@ export function reviewR4CloseArchiveHash(sources){
   reviews.add(review);return review;
 }
 function wire(m,k,titled=false){
-  if(!plain(m)||Object.keys(m).length>79)fail('invalid map '+k);
+  if(!plain(m)||Object.keys(m).length>MAX_GOODS_ID)fail('invalid map '+k);
   if(k==='user'){
     // On an account street a guild title is the one reviewed AutoVar user entry.
     if(titled&&Object.entries(m).every(([key,v])=>key==='_so_e'&&typeof v==='string'&&v!==''&&!/[\r\n\t,:]/.test(v)))return Object.entries(m).flat().join(',');
@@ -51,9 +52,9 @@ const perlProgram=[
 ].join('\n');
 function shelfShape(s){
   return plain(s)&&Number.isSafeInteger(s.showcasecount)&&s.showcasecount>=1&&s.showcasecount<=8&&
-    Array.isArray(s.showcase)&&s.showcase.length===s.showcasecount&&s.showcase.every(n=>safe(n)&&n<=79)&&
+    Array.isArray(s.showcase)&&s.showcase.length===s.showcasecount&&s.showcase.every(n=>safe(n)&&n<=MAX_GOODS_ID)&&
     Array.isArray(s.price)&&s.price.length===s.showcasecount&&s.price.every(safe)&&
-    Array.isArray(s.item)&&s.item.length===79&&s.item.every(safe);
+    Array.isArray(s.item)&&isGoodsCount(s.item.length)&&s.item.every(safe);
 }
 export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfterSale,shelfSales,expectedInterpreter=null}){
   if(!reviews.has(reviewed))fail('pinned source review required');
@@ -72,7 +73,7 @@ export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfte
   for(const row of shelfSales){
     const {shelf,itemId,count,unitPrice,stockBefore,stockAfter}=row??{};
     if(!Number.isSafeInteger(shelf)||shelf<=prior||shelf>=before.showcasecount||
-       !safe(itemId)||itemId<1||itemId>79||before.showcase[shelf]!==itemId||
+       !safe(itemId)||itemId<1||itemId>MAX_GOODS_ID||before.showcase[shelf]!==itemId||
        unitPrice!==before.price[shelf]||!safe(unitPrice)||unitPrice<1||
        !safe(count)||count<1||stockBefore!==stock[itemId-1]||
        count>stockBefore||stockAfter!==stockBefore-count)

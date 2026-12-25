@@ -8,6 +8,7 @@
  * Source global FUNCBUY executes before any item FUNCBUY, both AFTER
  * accounting and BEFORE SetWholeStore; unreviewed effects fail closed.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 export const MARKET_BUY_COMMAND='market-buy';
 // CheckWholeStore caps street stock by the shops present at a Turn. An owner
 // may close a shop after it, and the original trades on with the surplus until
@@ -23,7 +24,7 @@ export function isReviewedMultiMarketBuyCommand(c){
   return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
     Object.keys(c).sort().join(',')==='expectedPrice,expectedRevision,itemId,kind,marketShelf,observedAtSeconds,requestedCount,shopId'&&
     c.kind===MARKET_BUY_COMMAND&&['expectedPrice','expectedRevision','itemId','marketShelf','observedAtSeconds','requestedCount','shopId'].every(k=>Number.isSafeInteger(c[k])&&c[k]>=0)&&
-    c.itemId>=1&&c.itemId<=79&&c.marketShelf<=79&&c.requestedCount>=1&&c.shopId>=100;
+    c.itemId>=1&&c.itemId<=MAX_GOODS_ID&&c.marketShelf<=MAX_GOODS_ID&&c.requestedCount>=1&&c.shopId>=100;
 }
 function exactFields(command,multi){
   const required=['kind','expectedRevision','shopId','itemId',

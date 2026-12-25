@@ -3,6 +3,7 @@
  * The rule is the already reviewed peer purchase; this file binds it to one
  * owner command. A purchase changes the buyer, the seller and, between guild
  * members, the money of a guild. The seller learns of it only from the books. */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {readStreetGuildFiles,writeGuildLedger,GUILD_FIELDS} from './original-r4-street-guild.mjs';
@@ -27,7 +28,7 @@ export function reviewOwnerPeerBuy({buyForm,buy,calc,item,detail,guild,itemDsl,r
   play:reviewPeriodPlay({writeSource,incFuncSource:readSource,detailSource:detail,configSource},{crossPeriod:true,ordinaryMultiShelf:true,signedCash:true,stableMultiSource:true})});
  return token;
 }
-export const isPeerOffer=o=>exact(o,'itemId,sellerId,shelf')&&safe(o.sellerId)&&o.sellerId>=100&&safe(o.shelf)&&o.shelf<=7&&safe(o.itemId)&&o.itemId>=1&&o.itemId<=79;
+export const isPeerOffer=o=>exact(o,'itemId,sellerId,shelf')&&safe(o.sellerId)&&o.sellerId>=100&&safe(o.shelf)&&o.shelf<=7&&safe(o.itemId)&&o.itemId>=1&&o.itemId<=MAX_GOODS_ID;
 export function isPeerPurchase(p){
  if(!exact(p,'count,itemId,price,sellerId,shelf'))return false;
  const {count,price,...offer}=p;

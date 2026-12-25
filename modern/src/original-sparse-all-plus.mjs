@@ -4,6 +4,7 @@
  * after assumed preceding natural sales. Does NOT execute a whole CGI/turn.
  * Perl source-executed probe validates every compiled PLUS and sparse wire.
  */
+import {isGoodsCount,wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {ORIGINAL_SPARSE_MARKET_SOURCE,validateSourceSparseMarket}
   from './original-admin-world-bootstrap.mjs';
@@ -32,12 +33,12 @@ export function reviewOriginalSparseAllPlus({
   marker(turnSource,'$DTwholestore[$cnt-1]+=$ITEM->{plus}>0 ? $add : -$add;');
   marker(wholeSource,'sub CheckWholeStore');
   const rows=[...model.items].sort((a,b)=>a.id-b.id);
-  if(rows.length!==79||model.maxItem!==79||
+  if(!isGoodsCount(rows.length)||model.maxItem!==rows.length||
     rows.some((r,i)=>r.id!==i+1||!r.code||r.source!=='custom/inc-item-data.cgi'))
     bad('79 original items unavailable');
   if(rows.map(r=>r.plusRaw??'-').join('|')!==ORIGINAL_PLUS_PIN)
     bad('fixed 79-item PLUS inventory changed');
-  if(!Array.isArray(compiled?.limits)||compiled.limits.length!==79||
+  if(!Array.isArray(compiled?.limits)||!isGoodsCount(compiled.limits.length)||
     compiled.limits.some(v=>!v.code||!Number.isFinite(v.wslimit)))
     bad('original 79 item source wholesale caps missing');
   const factor={m:60,h:3600,d:86400,k:1000};
@@ -68,7 +69,7 @@ export function projectOriginalSparseAllPlus({
   if(reviewed?.source!==ALL_PLUS_SOURCE||
     reviewed.population!==500000||reviewed.maxUsers!==50||
     reviewed.activeCount!==59||reviewed.absentCount!==20||
-    reviewed.plusSeconds?.length!==79)
+    !isGoodsCount(reviewed.plusSeconds?.length))
     bad('reviewed source metadata');
   safe(timespanSeconds,'positive timespan',1);
   // B-37's public command stays <=3600. A reviewed EVENT time slice may span
@@ -84,7 +85,7 @@ export function projectOriginalSparseAllPlus({
     world.events!==null||!Array.isArray(world.shops)||
     (world.shops.length!==1&&!(world.shops.length<=50&&r4PeriodPopulation===true&&reviewedEventTimeSlice===true)))
     bad('requires original sparse market and exactly one shop');
-  if(!Array.isArray(compiled?.limits)||compiled.limits.length!==79)
+  if(!Array.isArray(compiled?.limits)||!isGoodsCount(compiled.limits.length))
     bad('79 source caps required');
   // An isolated PLUS command must not silently bypass an already-known
   // persistent source EVENT: only B-56/B-59 can authorize its market effect.
@@ -129,7 +130,7 @@ export function projectOriginalSparseAllPlus({
     world.period.dtPeople:reviewed.population;
   const derivedPlus=r4DataReadOverlay===null?null:reviewedR4OverlayPlus(r4DataReadOverlay,world,reviewed);
   // An empty street holds no stock against CheckWholeStore; $#DT is -1.
-  if(world.shops.some(shop=>!Array.isArray(shop?.item)||shop.item.length!==79||
+  if(world.shops.some(shop=>!Array.isArray(shop?.item)||!isGoodsCount(shop.item.length)||
     shop.item.some(v=>!Number.isSafeInteger(v)||v<0)))
     bad('79 safe shop inventories required');
   const next=[...world.market.wholesale];
@@ -140,7 +141,7 @@ export function projectOriginalSparseAllPlus({
     return randomDraws[used++]/1000000;
   }
   const coeff=(reviewed.maxUsers+world.shops.length-2)*0.2+1;
-  for(let i=0;i<79;i++){
+  for(let i=0;i<next.length;i++){
     // Original DataRead loads the active plusup-tetu EVENT file before
     // inc-turn. Its generated ITEM #5 plus=720 overrides the compiled
     // -20m for this entire timespan, even if the EVENT expires later.
@@ -163,7 +164,7 @@ export function projectOriginalSparseAllPlus({
     changes.push({itemId:i+1,plusSeconds:plus,drawsUsed:used-start,
       units:amount,signedDelta:signed});
   }
-  for(let i=0;i<79;i++){
+  for(let i=0;i<next.length;i++){
     const limit=compiled.limits[i];if(!limit.code)continue;
     const cap=limit.wslimit<0?-limit.wslimit:
       Math.trunc(limit.wslimit*(world.shops.length||1)+0.99);
@@ -180,8 +181,8 @@ export function projectOriginalSparseAllPlus({
   const defined=[...slots].sort((a,b)=>a-b),present=new Set(defined);
   // Once original SetWholeStore has expanded the Perl wholesale array to
   // MAX_ITEM, later PLUS steps retain its 79-cell wire length.
-  const wireLength=world.market.sourceWriteShape==='whole-store-79'?
-    79:(defined.at(-1)??-1)+1;
+  const wireLength=world.market.sourceWriteShape===wholeStoreShape(next)?
+    next.length:(defined.at(-1)??-1)+1;
   const csv=Array.from({length:wireLength},
     (_,i)=>present.has(i)?String(next[i]):'').join(',');
   const market={...world.market,wholesale:next,

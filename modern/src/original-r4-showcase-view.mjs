@@ -1,3 +1,4 @@
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {selectOriginalOwnerReadShop} from './original-r4-owner-read-scope.mjs';
 /** Frozen inc-sc.cgi shelf tax projection, independent shop only. */
 import {createHash} from 'node:crypto';
@@ -34,10 +35,10 @@ export function describeOriginalOwnerShowcase({reviewed,shop,normalCommerce,effe
     !nat(effectiveTaxRate)||effectiveTaxRate>80||typeof mobile!=='boolean'||!['main','sc'].includes(back)||
     ![0,1,2].includes(shop.taxmode??0)||(shop.taxmode===1&&effectiveTaxRate!==0)||
     !nat(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
-    !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item)||shop.item.length!==79||
+    !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
     shop.showcase.length!==shop.showcasecount||shop.price.length!==shop.showcasecount)fail('authenticated source shelf input');
  const rows=shop.showcase.map((itemId,shelf)=>{
-  if(!nat(itemId)||itemId>79||!nat(shop.price[shelf]))fail('source shelf row');
+  if(!nat(itemId)||itemId>MAX_GOODS_ID||!nat(shop.price[shelf]))fail('source shelf row');
   if(!itemId)return {shelf,itemId,stock:0,itemLink:null,removeLink:null};
   const item=normalCommerce.items[itemId-1],price=shop.price[shelf],stock=shop.item[itemId-1],soldToday=shop.itemtoday?.[itemId]??0,soldYesterday=shop.itemyesterday?.[itemId]??0;
   if(![stock,soldToday,soldYesterday].every(nat)||!item||item.flag.includes('s')||price<1)fail('source displayed ITEM');

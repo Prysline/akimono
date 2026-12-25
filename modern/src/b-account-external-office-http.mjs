@@ -1,6 +1,7 @@
 /** HTTP DTO boundary after D's existing origin, cookie and body guards.
  * Existing /army, /palace and /lord public/read routes remain unchanged.
  * No local world read, authentication, random draw, retry or publication. */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {parseAccountArmyConflictCommand} from './original-r4-army-conflict.mjs';
 import {parseAccountPalaceMissionCommand} from './original-r4-palace-mission.mjs';
@@ -62,7 +63,7 @@ export function projectAccountExternalCommit(r,body){
   detail=fields(d,['action','shopId','timeSeconds','armyBefore','armyAfter']);
  }else if(k==='complete-palace-mission'){
   if(!nat(d.point)||d.point<20000||![d.missionIndex,d.nextMissionIndex].every(n=>nat(n)&&n<=5)||
-     !pos(d.itemId)||d.itemId>79||!pos(d.consumedCount)||!nat(d.dignityBefore)||d.dignityAfter!==d.dignityBefore+1)fail();
+     !pos(d.itemId)||d.itemId>MAX_GOODS_ID||!pos(d.consumedCount)||!nat(d.dignityBefore)||d.dignityAfter!==d.dignityBefore+1)fail();
   detail=fields(d,['action','shopId','point','missionIndex','nextMissionIndex','itemId','consumedCount','dignityBefore','dignityAfter']);
  }else if(lord.includes(k)){
   if(![d.taxRateBefore,d.taxRateAfter].every(n=>nat(n)&&n<=40)||(k!=='lord-inside'&&d.taxRateBefore!==d.taxRateAfter))fail();

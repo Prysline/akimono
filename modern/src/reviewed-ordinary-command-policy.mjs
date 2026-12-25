@@ -1,3 +1,4 @@
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
@@ -15,12 +16,12 @@ import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(o,keys)=>Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 function reviewedBuy(c,street){
-  const rule=int(c.itemId,1,79)?street.marketBuyRegistry?.getRule(c.itemId):null;
+  const rule=int(c.itemId,1,MAX_GOODS_ID)?street.marketBuyRegistry?.getRule(c.itemId):null;
   return (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiMarketBuy===true&&isReviewedMultiMarketBuyCommand(c):exact(c,'kind,expectedRevision,shopId,itemId,requestedCount,marketShelf,expectedPrice'))&&
-    Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,79)&&
+    Boolean(rule)&&int(c.requestedCount,1)&&int(c.marketShelf,0,MAX_GOODS_ID)&&
     (rule.zeroPriceReviewed===true?c.expectedPrice===0:int(c.expectedPrice,1));
 }
-function reviewedShowcase(c){return exact(c,'kind,expectedRevision,shopId,shelf,itemId,per,priceOverride')&&int(c.shelf,0,7)&&int(c.itemId,0,79)&&int(c.per,1,200)&&int(c.priceOverride,0,999999999);}
+function reviewedShowcase(c){return exact(c,'kind,expectedRevision,shopId,shelf,itemId,per,priceOverride')&&int(c.shelf,0,7)&&int(c.itemId,0,MAX_GOODS_ID)&&int(c.per,1,200)&&int(c.priceOverride,0,999999999);}
 export function isReviewedOrdinaryCommand(c,street){
   if(!c||typeof c!=='object'||Array.isArray(c)||!int(c.expectedRevision))return false;
   if(street.reviewedAccountRegistration===true){
@@ -37,7 +38,7 @@ export function isReviewedOrdinaryCommand(c,street){
     if(isOwnerActionKind(c.kind))return isOwnerActionCommand(c,street)&&(!Object.hasOwn(c,'observedAtSeconds')||street.reviewedMultiOwnerActions===true);
     if(c.kind==='discard-item')return street.reviewedDiscard===true&&int(c.shopId,100)&&
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c):
-       exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1));
+       exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,MAX_GOODS_ID)&&int(c.count,1));
     if(c.kind==='change-owner-password')return street.reviewedAccountPasswordChange===true&&int(c.shopId,100)&&isPasswordChangeCommand(c);
     return c.kind==='owner-login'&&int(c.shopId,100)&&(isRenewingLogin(c)||exact(c,'kind,expectedRevision,shopId'))&&street.reviewedOwnerLogin===true;
   }
@@ -50,10 +51,10 @@ export function isReviewedOrdinaryCommand(c,street){
     case 'owner-login':return street.reviewedOwnerLogin===true&&exact(c,'kind,expectedRevision,shopId');
     case 'change-owner-password':return street.reviewedAccountPasswordChange===true&&exact(c,'kind,expectedRevision,shopId');
     case 'sweep-shop':return street.reviewedSweep===true&&exact(c,common+'requestedHours')&&int(c.requestedHours,1);
-    case 'discard-item':return exact(c,common+'itemId,count')&&int(c.itemId,1,79)&&int(c.count,1);
+    case 'discard-item':return exact(c,common+'itemId,count')&&int(c.itemId,1,MAX_GOODS_ID)&&int(c.count,1);
     case 'use-item':{
       const draws=Object.hasOwn(c,'randomDraws');
-      return exact(c,common+'itemId,useId,requestedCount'+(draws?',randomDraws':''))&&int(c.itemId,1,79)&&int(c.useId)&&
+      return exact(c,common+'itemId,useId,requestedCount'+(draws?',randomDraws':''))&&int(c.itemId,1,MAX_GOODS_ID)&&int(c.useId)&&
         Boolean(street.useItem?.getRule(c.itemId,c.useId))&&int(c.requestedCount,1)&&
         (!draws||(Array.isArray(c.randomDraws)&&c.randomDraws.length>=1&&c.randomDraws.length<=128&&c.randomDraws.every(n=>int(n,0,999999))));
     }

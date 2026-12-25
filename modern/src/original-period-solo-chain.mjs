@@ -8,6 +8,7 @@
  * AddItem, the original ledger and territory source regions on this SAME
  * state, not separate cherry-picked fixture answers.
  */
+import {isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewOriginalSoloSort,projectOriginalSoloSort}
   from './original-period-solo-sort.mjs';
 import {reviewOriginalTopPrize,projectOriginalTopPrize}
@@ -56,7 +57,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   includeReviewedPeriodBackup=false,includeReviewedSaleTax=false,
 },{stableSingleSource=false}={}){
   if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
-  if(!Array.isArray(compiledLimits)||compiledLimits.length!==79||
+  if(!Array.isArray(compiledLimits)||!isGoodsCount(compiledLimits.length)||
      compiledLimits.some(x=>!Number.isSafeInteger(x)||x<0))
     bad('exact original compiled 79 item limits required');
   const soloSort=reviewOriginalSoloSort({detailSource,readSource},{stableSingleSource});
@@ -173,7 +174,7 @@ export function projectOriginalSoloPeriodPhaseChain({
      reviewed.nonCommittable!==true)
     bad('reviewed non-committable sources required');
   if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
-     !Array.isArray(shop.item)||shop.item.length!==79||
+     !Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
      !Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||
      shop.showcasecount>(stableReviews.has(reviewed)?8:1)||
      !Array.isArray(shop.showcase)||shop.showcase.length!==shop.showcasecount||

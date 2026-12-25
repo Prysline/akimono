@@ -2,6 +2,7 @@
  * explicit anonymous admission, reloaded generation and observed source file.
  * This adapter owns no IO, session, clock, publication or mutation capability.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
@@ -28,15 +29,15 @@ export function reviewAccountSharedHouseRead(sources){
  const field=(b,k)=>{const a=b?.fields[k]??[];if(a.length>1)fail('ambiguous ITEM field '+k);return a[0]?.value;};
  const scale=field(main.blocks.find(b=>b.kind==='DEFINE'),'scale');
  const blocks=[...main.blocks,...rebel.blocks].filter(b=>b.kind==='ITEM');
- if(main.issues.length||rebel.issues.length||!nonempty(scale)||blocks.length!==79)fail('source catalog');
+ if(main.issues.length||rebel.issues.length||!nonempty(scale)||!isGoodsCount(blocks.length))fail('source catalog');
  const flagMap=[['noshowcase','s'],['norequest','r'],['onlysend','o'],['notrash','t'],['human','h']];
  const items=blocks.map((b,sort)=>{
    const no=Number(field(b,'no')),name=field(b,'name'),unit=field(b,'scale')??scale,flags=(field(b,'flag')??'').split('|').filter(Boolean);
-   if(!pos(no)||no>79||!nonempty(name)||!nonempty(unit)||flags.some(f=>!flagMap.some(([k])=>k===f)))fail('source ITEM metadata');
+   if(!pos(no)||no>MAX_GOODS_ID||!nonempty(name)||!nonempty(unit)||flags.some(f=>!flagMap.some(([k])=>k===f)))fail('source ITEM metadata');
    return Object.freeze({id:no,name,scale:unit,sort,limit:compileLiteralItemLimit(field(b,'limit')).limit,
      flag:flagMap.filter(([k])=>flags.includes(k)).map(([,v])=>v).join('')});
  });
- if(new Set(items.map(i=>i.id)).size!==79)fail('source item identity');
+ if(new Set(items.map(i=>i.id)).size!==blocks.length)fail('source item identity');
  // Exact pinned _config.cgi @term, including the original backslash prefix.
  const terms=Object.freeze(['\\','','円','サラ金生活']);
  const token=Object.freeze({committable:false});reviews.set(token,{viewReview,items:Object.freeze(items),terms});return token;

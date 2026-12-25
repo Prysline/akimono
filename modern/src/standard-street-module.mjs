@@ -1,3 +1,4 @@
+import {wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {ownerActionKeepsPeriod} from './original-r4-owner-actions.mjs';
 import {isAbsentGuild,isGuildCode,readStreetGuildFiles} from './original-r4-street-guild.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
@@ -482,7 +483,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const originalWholesaleCsv=Array.from({length:wholesale.length},(_,i)=>
         present.has(i)?String(wholesale[i]):'').join(',');
       const next={...market,wholesale,sparseWrittenSlots:positions,
-        originalWholesaleCsv,sourceWriteShape:'whole-store-79'};
+        originalWholesaleCsv,sourceWriteShape:wholeStoreShape(wholesale)};
       if(!validateSourceSparseMarket(next))
         bad('original SetWholeStore write inconsistency');
       return next;
@@ -647,7 +648,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           bad('unreviewed career source callback');
         return projectOriginalCareerChange({
           rule,shop,
-          sourceItemNames:Array.from({length:79},(_,i)=>
+          sourceItemNames:Array.from({length:model.maxItem},(_,i)=>
             model.items.find(x=>x.id===i+1)?.name),
         });
       }
