@@ -68,7 +68,9 @@ function palaceReceipt(v,payload){
   {kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
 const profileView=p=>exact(p,'comment,commentLength,renameCost')&&typeof p.comment==='string'&&p.commentLength===36&&p.renameCost===50000?{...p}:null;
-const itemId=n=>integer(n)&&n>=1&&n<=79;
+// Goods and kinds of goods of the streets: the standard and the udon street.
+const goodsCounts=[79,83],kindCounts=[10,6],mostGoods=83;
+const itemId=n=>integer(n)&&n>=1&&n<=mostGoods;
 const label=v=>typeof v==='string';
 // A missing form denotes D94's bounded custom-quantity contract. A supplied
 // malformed or foreign form is NOT that contract and must not re-enable it.
@@ -84,7 +86,7 @@ function marketFormView(o){
 function marketView(rows){
  if(!Array.isArray(rows)||rows.some(o=>!plain(o)||!itemId(o.itemId)||!label(o.name)||
     !(o.price===null||integer(o.price))||!integer(o.marketStock)||!integer(o.owned)||
-    !(o.shelf===null||integer(o.shelf)&&o.shelf<=79)||typeof o.canBuy!=='boolean'))return null;
+    !(o.shelf===null||integer(o.shelf)&&o.shelf<=mostGoods)||typeof o.canBuy!=='boolean'))return null;
  return rows.map(o=>({itemId:o.itemId,name:o.name,price:o.price,marketStock:o.marketStock,owned:o.owned,
    ...(integer(o.timeSeconds)?{timeSeconds:o.timeSeconds}:{}),shelf:o.shelf,canBuy:o.canBuy,reason:label(o.reason)?o.reason:null,
    form:marketFormView(o),...(Object.hasOwn(o,'form')&&marketFormView(o)===null?{formInvalid:true}:{})}));
@@ -148,7 +150,7 @@ function commerceReceipt(path,v,payload){
 
 const integerFields=(o,keys)=>keys.every(k=>integer(o[k]));
 function warehouseDetail(rows,full=false){
- if(!Array.isArray(rows)||rows.length!==79||new Set(rows.map(r=>r?.itemId)).size!==79||
+ if(!Array.isArray(rows)||!goodsCounts.includes(rows.length)||new Set(rows.map(r=>r?.itemId)).size!==rows.length||
     rows.some(r=>!plain(r)||!itemId(r.itemId)||typeof r.storage!=='boolean'||(full&&!sourceMarketGraphValid(r))||
       !integerFields(r,['count','standardPrice','compiledCost','stockLimit','displayedStock'])||
       !['marketPrice','lowestPrice','highestPrice'].every(k=>r[k]===null||integer(r[k]))||
@@ -163,7 +165,7 @@ function warehouseDetail(rows,full=false){
 }
 function warehouseView(v,shop){
  if(!plain(v)||typeof v.blocked!=='boolean'||!Array.isArray(v.rows)||!Array.isArray(v.types)||
-    v.types.length!==10||!v.types.every((t,i)=>plain(t)&&t.id===i+1&&label(t.name))||
+    !kindCounts.includes(v.types.length)||!v.types.every((t,i)=>plain(t)&&t.id===i+1&&label(t.name))||
     (v.blocked&&v.rows.length)||new Set(v.rows.map(r=>r?.itemId)).size!==v.rows.length)return null;
  if(v.rows.some(r=>!plain(r)||!itemId(r.itemId)||typeof r.storage!=='boolean'||!integerFields(r,
     ['typeId','count','experience','soldToday','soldYesterday','compiledCost','stockLimit','standardPrice'])||
@@ -369,7 +371,7 @@ function libraryView(v,id){
 }
 function wholesaleMarketView(v){
  const m=v?.market;
- if(v?.ok!==true||v.code!=='WHOLESALE_MARKET'||!integer(v.revision)||!plain(m)||m.source!=='r4-frozen-wholesale-market.v1'||!label(m.title)||typeof m.guest!=='boolean'||m.mobile!==false||m.pageRows!==25||!integer(m.page)||!integer(m.pageMax)||m.page>m.pageMax||m.pageMax>3||!integer(m.total)||m.total>79||!Array.isArray(m.pageNumbers)||m.pageNumbers.some(n=>!integer(n)||n>m.pageMax)||!Array.isArray(m.rows)||m.rows.length>25)return null;
+ if(v?.ok!==true||v.code!=='WHOLESALE_MARKET'||!integer(v.revision)||!plain(m)||m.source!=='r4-frozen-wholesale-market.v1'||!label(m.title)||typeof m.guest!=='boolean'||m.mobile!==false||m.pageRows!==25||!integer(m.page)||!integer(m.pageMax)||m.page>m.pageMax||m.pageMax>3||!integer(m.total)||m.total>mostGoods||!Array.isArray(m.pageNumbers)||m.pageNumbers.some(n=>!integer(n)||n>m.pageMax)||!Array.isArray(m.rows)||m.rows.length>25)return null;
  const offers=marketView(v.offers);if(!offers||m.guest&&offers.length)return null;
  if(m.rows.some((r,i)=>!plain(r)||!itemId(r.itemId)||!label(r.name)||!integer(r.typeId)||r.typeId<1||r.typeId>10||!integer(r.shelf)||r.shelf!==m.page*25+i||!integer(r.price)||!integer(r.stock)||r.stock<1||!label(r.priceText)||!label(r.stockText)||(m.guest?(r.owned!==null||r.ownedText!==null||r.purchaseLink!==null):(!integer(r.owned)||!(r.ownedText===null||label(r.ownedText))||r.purchaseLink?.kind!=='buy'||r.purchaseLink.buy!=='0!'+r.shelf+'!'+r.itemId||r.purchaseLink.bk!=='m!'+m.page))))return null;
  if(offers.some(o=>!m.rows.some(r=>r.itemId===o.itemId&&r.shelf===o.shelf&&r.price===o.price&&r.stock===o.marketStock&&r.owned===o.owned)))return null;
@@ -380,13 +382,13 @@ const streetKeys=['productPage','shopPage','tp','itn','ds','senditem'];
 function streetFilters(input){
  if(!plain(input)||Object.keys(input).some(k=>!streetKeys.includes(k)))return null;
  const result=Object.fromEntries(streetKeys.map(k=>[k,Object.hasOwn(input,k)?input[k]:0]));
- return streetKeys.every(k=>integer(result[k])&&result[k]<=(k==='tp'?10:k==='itn'?79:Number.MAX_SAFE_INTEGER))?result:null;
+ return streetKeys.every(k=>integer(result[k])&&result[k]<=(k==='tp'?10:k==='itn'?mostGoods:Number.MAX_SAFE_INTEGER))?result:null;
 }
 function streetListsView(v,guest,filters){
  const guilds=plain(v)&&Object.hasOwn(v,'guildNames')?v.guildNames:{};
  if(!plain(guilds)||!Object.entries(guilds).every(([code,name])=>guildCode(code)&&label(name)&&name))return null;
  if(!exact(v,'code,filters,guest,'+(Object.hasOwn(v,'guildNames')?'guildNames,':'')+'ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||typeof v.peerPurchaseAvailable!=='boolean'||guest&&v.peerPurchaseAvailable||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
- if(!Array.isArray(v.typeChoices)||v.typeChoices.length!==11||!v.typeChoices.every((o,i)=>exact(o,'id,name')&&o.id===i&&label(o.name)))return null;
+ if(!Array.isArray(v.typeChoices)||!kindCounts.includes(v.typeChoices.length-1)||!v.typeChoices.every((o,i)=>exact(o,'id,name')&&o.id===i&&label(o.name)))return null;
  const p=v.products,s=v.shops;
  // Original order: rank is the shop's place on the street; the lists page by 25
  // products and 5 shops. A shop chosen by ds is one group outside paging.
@@ -417,7 +419,7 @@ const surveyKeys=['page','tp','itn','senditem'];
 function surveyFilters(input){
  if(!plain(input)||Object.keys(input).some(k=>!surveyKeys.includes(k)))return null;
  const f=Object.fromEntries(surveyKeys.map(k=>[k,Object.hasOwn(input,k)?input[k]:0]));
- return surveyKeys.every(k=>integer(f[k]))&&f.tp<=10&&f.itn<=79?f:null;
+ return surveyKeys.every(k=>integer(f[k]))&&f.tp<=10&&f.itn<=mostGoods?f:null;
 }
 function sourceMarketGraphValid(r){
   const b=r.balance,g=r.graph,d=r.graphDisplay,point=r.supplyPoint;
@@ -434,9 +436,9 @@ function sourceMarketGraphValid(r){
 function marketSurveyView(v,guest,f){
  if(!exact(v,'code,filters,guest,ok,revision,survey')||v.ok!==true||v.code!=='MARKET_SURVEY'||v.guest!==guest||!integer(v.revision)||!exact(v.filters,'itn,page,senditem,tp')||surveyKeys.some(k=>v.filters[k]!==f[k]))return null;
  const s=v.survey;
- if(!exact(s,'end,headings,mobile,page,pageLink,pageMax,pageNext,pageNumbers,pagePrev,pageRows,productSearch,rows,shopSearch,source,start,surveyAction,title,total,types')||s.source!=='r4-frozen-market-survey.v1'||s.mobile!==false||s.pageRows!==25||!label(s.title)||!integer(s.total)||s.total>79||s.pageMax!==Math.max(0,Math.trunc((s.total-1)/25))||s.page!==Math.min(f.page,s.pageMax)||s.start!==s.page*25||s.end!==Math.min(s.total-1,s.start+24)||s.pagePrev!==(s.page?s.page-1:-1)||s.pageNext!==(s.page<s.pageMax?s.page+1:0)||!Array.isArray(s.pageNumbers)||JSON.stringify(s.pageNumbers)!==JSON.stringify(s.pageMax?Array.from({length:s.pageMax+1},(_,i)=>i):[])||!exact(s.pageLink,'kind,t')||s.pageLink.kind!=='shop-c'||s.pageLink.t!==3||!Array.isArray(s.headings)||s.headings.length!==7||!s.headings.every(label)||!Array.isArray(s.types)||s.types.length!==10||!s.types.every((t,i)=>exact(t,'id,name')&&t.id===i+1&&label(t.name)))return null;
+ if(!exact(s,'end,headings,mobile,page,pageLink,pageMax,pageNext,pageNumbers,pagePrev,pageRows,productSearch,rows,shopSearch,source,start,surveyAction,title,total,types')||s.source!=='r4-frozen-market-survey.v1'||s.mobile!==false||s.pageRows!==25||!label(s.title)||!integer(s.total)||s.total>mostGoods||s.pageMax!==Math.max(0,Math.trunc((s.total-1)/25))||s.page!==Math.min(f.page,s.pageMax)||s.start!==s.page*25||s.end!==Math.min(s.total-1,s.start+24)||s.pagePrev!==(s.page?s.page-1:-1)||s.pageNext!==(s.page<s.pageMax?s.page+1:0)||!Array.isArray(s.pageNumbers)||JSON.stringify(s.pageNumbers)!==JSON.stringify(s.pageMax?Array.from({length:s.pageMax+1},(_,i)=>i):[])||!exact(s.pageLink,'kind,t')||s.pageLink.kind!=='shop-c'||s.pageLink.t!==3||!Array.isArray(s.headings)||s.headings.length!==7||!s.headings.every(label)||!Array.isArray(s.types)||!kindCounts.includes(s.types.length)||!s.types.every((t,i)=>exact(t,'id,name')&&t.id===i+1&&label(t.name)))return null;
  const p=s.productSearch,h=s.shopSearch;
- if(!exact(p,'kind,label,options,tp')||p.kind!=='shop-a'||!label(p.label)||p.tp!==f.tp||!Array.isArray(p.options)||p.options.length<1||p.options.length>80||p.options[0].itemId!==0||new Set(p.options.map(o=>o?.itemId)).size!==p.options.length||!p.options.every(o=>exact(o,'itemId,name,selected')&&(o.itemId===0||itemId(o.itemId))&&label(o.name)&&o.selected===(o.itemId===f.itn))||
+ if(!exact(p,'kind,label,options,tp')||p.kind!=='shop-a'||!label(p.label)||p.tp!==f.tp||!Array.isArray(p.options)||p.options.length<1||p.options.length>mostGoods+1||p.options[0].itemId!==0||new Set(p.options.map(o=>o?.itemId)).size!==p.options.length||!p.options.every(o=>exact(o,'itemId,name,selected')&&(o.itemId===0||itemId(o.itemId))&&label(o.name)&&o.selected===(o.itemId===f.itn))||
  !exact(h,'kind,label,options')||h.kind!=='shop-b'||!label(h.label)||!Array.isArray(h.options)||h.options.length<1||h.options.length>(guest?51:50)||h.options[0].shopId!==null||new Set(h.options.map(o=>o?.shopId)).size!==h.options.length||!h.options.every(o=>exact(o,'name,selected,shopId')&&label(o.name)&&(o.shopId===null?o.selected===false:integer(o.shopId)&&o.shopId>=100&&o.selected===(o.shopId===f.senditem)))||
  !exact(s.surveyAction,'kind,label')||s.surveyAction.kind!=='shop-c'||!label(s.surveyAction.label))return null;
 

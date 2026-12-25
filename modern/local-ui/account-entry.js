@@ -217,7 +217,7 @@ function mountAccountItemArt(){
  if(!approvedScene||mode!=='owner')return;
  for(const parent of $('account-owner').querySelectorAll('[data-account-item-id]')){
   const id=Number(parent.dataset.accountItemId);
-  if(!Number.isSafeInteger(id)||id<1||id>79||parent.querySelector('.account-item-art'))continue;
+  if(!Number.isSafeInteger(id)||id<1||id>83||parent.querySelector('.account-item-art'))continue;
   const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
   icon.src='/assets/image/item-no-'+id+'.png';(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
  }
@@ -299,7 +299,7 @@ function renderAccountScene(commerce){
  // Same stock-positive source condition as the earlier C scene; no simulated customer.
  let unknownStock=false;
  for(const row of commerce.showcase?.rows??[]){
-  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>79)continue;
+  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>83)continue;
   // The compact shelf DTO lacks stock. A filtered warehouse row can be absent
   // for a known zero-stock listing. Reuse the same-response owner projection,
   // never infer stock from absence or from a blocked warehouse.

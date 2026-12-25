@@ -26,6 +26,8 @@ test('two owners open, trade and settle on the udon street',{timeout:600000},()=
  for(const [name,read] of Object.entries({streets:()=>one.pages.streetLists({guest:false}),survey:()=>one.pages.marketSurvey({guest:false}),news:()=>one.pages.news({guest:false}),awards:()=>one.pages.newsAwards({guest:false}),ranking:()=>one.pages.newsRanking({guest:false,kind:'ranking'})}))
   assert.equal((await read()).kind,'ok',name);
  const kept=(await last()).shops;await restart();
- assert.equal(await one.enter(),200);assert.equal(ok(await one.pages.commerce()).shop.money,kept[0].money);
- await advance(400);
+ assert.equal(await one.enter(),200);assert.equal(ok(await one.pages.commerce()).shop.money,kept.find(s=>s.id===100).money);
+ // Long enough for busts, booms and lotteries, with owners who keep coming.
+ for(let i=0;i<14;i++){await advance(90000);for(const p of [one,two])assert.equal(await p.enter(),200)}
+ for(const p of [one,two])ok(await p.pages.commerce());
 },{rule:'uron-street'}));
