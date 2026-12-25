@@ -331,6 +331,8 @@ const success=(path,v,payload)=>{
  if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
  if(path==='army/personnel')return armyReceipt(v,payload);
+ if(path==='army/conflict')return conflictReceipt(v,payload);
+ if(path==='lord/command')return lordReceipt(v,payload);
  if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
@@ -498,8 +500,48 @@ function rankingView(v,guest,kind,page=0){
  }
  return {kind:'ok',revision:v.revision,guest,ranking:a,ownerInfo:o};
 }
+// lord.cgi on a street that keeps an army file: any lord, tax or rebellion.
+// The office is a separate page, so this view never carries its forms.
+const lordComments={'この街はオレの物だ。ぐわっはっは！':'這個城鎮是俺的啦。哇哈哈哈！','領主の弱兵など相手にならんぞ！ぐわっはっは！':'領主的弱軍才不是我的對手！哇哈哈哈！'};
+const lordPurposes={'人民解放':'無為而治','軍事重視':'軍事重視','内政重視':'內政重視'};
+function streetLordView(v,guest){
+ const face=l=>exact(l,'comment,dignity,icon,id,kind,name,shopname')&&(l.kind==='npc'?l.id===null&&l.icon==='bal'&&l.name==='バルバロス'&&l.shopname==='山賊'&&l.dignity===''&&Object.hasOwn(lordComments,l.comment):
+  l.kind==='player'&&integer(l.id)&&l.id>=100&&integer(l.icon)&&l.icon>=1&&l.icon<=25&&[l.name,l.shopname,l.comment,l.dignity].every(label));
+ const money=x=>label(x)&&/^\\-?(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(x);
+ const bar=(b,filled)=>exact(b,'empty,filled,label,mobile')&&/^-?\d+%$/.test(b.label)&&b.mobile===false&&integer(b.filled)&&b.filled<=100&&b.empty===100-b.filled&&b.filled===(filled??Math.max(0,parseInt(b.label,10)));
+ const force=(b,color)=>exact(b,'color,count,empty,filled,label,mobile')&&b.color===color&&b.mobile===false&&integer(b.count)&&b.label===b.count+'人'&&b.filled===Math.min(100,Math.trunc(b.count/500))&&b.empty===100-b.filled;
+ const f=v.fiscal,m=v.military,calm=m?.status==='平穏';
+ if(v.guest!==guest||!integer(v.revision)||v.committable!==false||typeof v.officeAvailable!=='boolean'||guest&&v.officeAvailable||v.militaryMutationAvailable!==false||!Array.isArray(v.forms)||v.forms.length||!face(v.leader)||
+  !exact(f,'develop,developmentBudget,doubleShops,expense,freeShops,income,money,people,purpose,safety,safetyBudget,taxBar,taxRate,trend')||!integer(f.people)||!['(↓衰退)','(→停滞)','(↑発展)'].includes(f.trend)||!Object.hasOwn(lordPurposes,f.purpose)||
+  !integer(f.taxRate)||f.taxRate>40||!bar(f.taxBar,f.taxRate*2)||f.taxBar.label!==f.taxRate+'%'||!bar(f.develop)||!bar(f.safety)||!['money','income','expense','developmentBudget','safetyBudget'].every(k=>money(f[k]))||
+  !['freeShops','doubleShops'].every(k=>Array.isArray(f[k])&&f[k].length<=50&&f[k].every(label))||
+  !exact(m,'guard,rebel,rebelLeader,status,unitUpkeep,upkeep')||!calm&&m.status!=='反乱'||!force(m.guard,'b')||!money(m.upkeep)||!Number.isSafeInteger(m.unitUpkeep)||m.unitUpkeep<100||
+  (calm?m.rebel!==null||m.rebelLeader!==null:!force(m.rebel,'r')||!face(m.rebelLeader)))return null;
+ const say=l=>l===null?null:{...l,comment:l.kind==='npc'?lordComments[l.comment]:l.comment};
+ return {kind:'ok',revision:v.revision,guest,officeAvailable:v.officeAvailable,leader:say(v.leader),fiscal:{...structuredClone(f),purpose:lordPurposes[f.purpose]},military:{...structuredClone(m),rebellion:!calm,rebelLeader:say(m.rebelLeader)}};
+}
+// lord-f.cgi: the elected owner's own forms.
+function lordOfficeView(v){
+ const options=list=>Array.isArray(list)&&list.every((o,i)=>exact(o,'count,label')&&integer(o.count)&&o.count>0&&(!i||o.count>list[i-1].count)&&label(o.label));
+ if(!exact(v,'army,canExpose,canFire,canHire,code,devem,exposeReason,fireOptions,hireOptions,money,ok,regularArmy,revision,safem,shopId,sourceArmyHeadline,submissionAvailable,targetShops,targets,taxForecast,taxRate,unitUpkeep,upkeep,volunteerArmy')||
+  v.ok!==true||v.code!=='LORD_OFFICE_VIEW'||![v.revision,v.shopId,v.taxForecast,v.taxRate,v.devem,v.safem,v.army,v.regularArmy,v.volunteerArmy].every(integer)||v.shopId<100||v.taxRate>40||v.army!==v.regularArmy+v.volunteerArmy||
+  ![v.money,v.unitUpkeep,v.upkeep].every(Number.isSafeInteger)||![v.canHire,v.canFire,v.canExpose,v.submissionAvailable].every(x=>typeof x==='boolean')||![null,'army','funds','rebellion'].includes(v.exposeReason)||v.canExpose!==(v.exposeReason===null)||
+  !options(v.hireOptions)||!options(v.fireOptions)||!Array.isArray(v.targetShops)||!v.targetShops.every(s=>exact(s,'canExpose,shopId,shopName,taxMode')&&integer(s.shopId)&&s.shopId>=100&&label(s.shopName)&&['',0,1,2].includes(s.taxMode)&&typeof s.canExpose==='boolean'))return null;
+ return {kind:'ok',...structuredClone(v)};
+}
+const committed=(v,payload)=>exact(v,'code,details,ok,revision')&&v.ok===true&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1;
+function conflictReceipt(v,payload){
+ const d=v.details,kind=payload.command.kind;
+ return committed(v,payload)&&exact(d,'conflict,shopId,soldiers,timeSeconds')&&integer(d.shopId)&&d.shopId>=100&&d.conflict===kind&&integer(d.soldiers)&&(kind!=='dispatch-guard'||d.soldiers===0)&&
+  d.timeSeconds===(kind==='start-rebellion'?1800:1200)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
+function lordReceipt(v,payload){
+ const d=v.details,c=payload.command;
+ return committed(v,payload)&&exact(d,'office,shopId,taxRate')&&integer(d.shopId)&&d.shopId>=100&&d.office===c.kind&&integer(d.taxRate)&&d.taxRate<=40&&(c.kind!=='lord-inside'||d.taxRate===Number(c.taxrate))?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 // F94: D116 reviewed unled independent scope only; no office forms.
 function lordView(v,guest){
+ if(v?.scope==='stable-street-desktop'&&v.ok===true&&v.code==='LORD_PUBLIC_VIEW'&&exact(v,'code,committable,fiscal,forms,guest,leader,military,militaryMutationAvailable,officeAvailable,ok,revision,scope'))return streetLordView(v,guest);
  if(!exact(v,'code,committable,fiscal,forms,guest,leader,military,militaryMutationAvailable,officeAvailable,ok,revision,scope')||v.ok!==true||v.code!=='LORD_PUBLIC_VIEW'||v.scope!=='stable-independent-unled-desktop'||v.guest!==guest||!integer(v.revision)||v.committable!==false||v.officeAvailable!==false||v.militaryMutationAvailable!==false||!Array.isArray(v.forms)||v.forms.length)return null;
  const l=v.leader,f=v.fiscal,m=v.military;
  if(!exact(l,'comment,dignity,icon,id,kind,name,shopname')||l.kind!=='npc'||l.id!==null||l.icon!=='bal'||l.name!=='バルバロス'||l.shopname!=='山賊'||l.dignity!==''||l.comment!=='この街はオレの物だ。ぐわっはっは！')return null;
@@ -520,12 +562,18 @@ function palaceView(v){
 }
 // F120: the owner's barracks. Soldiers can be hired and dismissed on a street
 // that keeps an army file; the older absent-army wire stays read only.
-function armyView(v){
+function armyView(input){
+ // The barracks of a street with a lord also say whether to rise or take sides.
+ const street=input?.scope==='stable-street-army';let conflict,v=input;
+ if(street&&Object.hasOwn(input,'conflict')){
+  ({conflict,...v}=input);
+  if(!exact(conflict,'side,start')||![null,'soldiers','time','ready'].includes(conflict.start)||![null,'time','ready'].includes(conflict.side)||conflict.start!==null&&conflict.side!==null)return null;
+ }
  if(!exact(v,'armyFilePresent,canFire,canHire,code,committable,count,dignity,fireMaximum,fireOptions,fireReason,fireTimeSeconds,hireMaximum,hireOptions,hireReason,hireTimeSeconds,maximum,militaryMutationAvailable,ok,rebellion,revision,riot,scope,shopId,shopName,source,stockTimeSeconds,submissionAvailable,unitPrice')||
     v.ok!==true||v.code!=='ARMY_FACILITY_VIEW'||!['stable-independent-absent-army','stable-multi-independent-absent-army','stable-street-army'].includes(v.scope)||v.source!=='r4-frozen-army-facility-view.v1'||
     !integer(v.revision)||!integer(v.shopId)||v.shopId<100||!label(v.shopName)||
     typeof v.armyFilePresent!=='boolean'||typeof v.submissionAvailable!=='boolean'||v.committable!==false||v.militaryMutationAvailable!==false||
-    !integer(v.count)||!v.armyFilePresent&&v.count!==0||v.riot!==false||v.rebellion!==false||v.unitPrice!==1000||
+    !integer(v.count)||!v.armyFilePresent&&v.count!==0||typeof v.riot!=='boolean'||typeof v.rebellion!=='boolean'||!street&&(v.riot||v.rebellion)||v.unitPrice!==(v.rebellion?1500:1000)||
     v.scope!=='stable-street-army'&&(v.armyFilePresent||v.submissionAvailable)||
     !integer(v.dignity)||!integer(v.maximum)||v.maximum!==v.dignity*1000||
     !Number.isSafeInteger(v.stockTimeSeconds)||v.stockTimeSeconds>259200||v.hireTimeSeconds!==2400||v.fireTimeSeconds!==600||
@@ -536,7 +584,7 @@ function armyView(v){
   list.every((n,i)=>integer(n)&&n>0&&n<=most&&(i===0||n>list[i-1])&&[1000,5000,10000,20000,most].includes(n));
  if(v.hireReason!==reason||v.canHire!==(reason===null)||v.fireReason!==fireReason||v.canFire!==(fireReason===null)||
     !choices(v.hireOptions,v.canHire,v.hireMaximum)||!choices(v.fireOptions,v.canFire,v.fireMaximum))return null;
- return {kind:'ok',...v,hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
+ return {kind:'ok',...v,...(conflict?{conflict:{...conflict}}:{}),hireOptions:[...v.hireOptions],fireOptions:[...v.fireOptions]};
 }
 // town.cgi: a picture of ten fixed places. Only the pictures the town state
 // selects vary; every speech bubble is one of the original sentences.
@@ -544,11 +592,12 @@ const sceneryPlaces=['競技場',null,'依頼所','市場',null,'ギルド',null
 const sceneryTalk=[[/^うちのスライムまた負けちゃった・・・$/,()=>'我的史萊姆輸了啊・・・'],[/^食事の材料買いに行かなくっちゃ。$/,()=>'我得去買做飯的材料了。'],
  [/^図書館の情報は重要だよっ$/,()=>'圖書館的情報很重要喔'],[/^掲示板のチェックも大切だね。ふむふむ・・・$/,()=>'嗯嗯~ 觀看留言板很重要呢。'],
  [/^ぽかぽかして気持ちええのぉ・・・$/,()=>'感覺很溫暖呢...'],[/^買い物はやっぱり([\s\S]*)よねっ$/,m=>'要買東西還是得去'+m[1]+'呢'],
- [/^([\s\S]*)の暴政に断固ハンターイ！$/,m=>'堅決反對'+m[1]+'的暴政！'],[/^もっと市民の安全を考えろーっ$/,()=>'應該多考慮市民的安全啊']];
+ [/^([\s\S]*)の暴政に断固ハンターイ！$/,m=>'堅決反對'+m[1]+'的暴政！'],[/^もっと市民の安全を考えろーっ$/,()=>'應該多考慮市民的安全啊'],
+ [/^大変だ・・・。援軍を呼ばないと！$/,()=>'糟了・・・。要趕快叫援軍來啊！'],[/^反乱だ！加勢に行くぞっ$/,()=>'是叛亂啊！ 我來幫忙'],[/^領主を倒せっ$/,()=>'將領主打倒'],[/^一気にケリをつけようっ$/,()=>'讓我們立即開戰吧']];
 function sceneryView(v,guest){
  if(!exact(v,'activeShops,activeText,boardMtime,bubbles,code,guest,ok,palace,revision,roadAssets,shoppingStreet,slots')||v.ok!==true||v.code!=='TOWN_SCENERY'||!integer(v.revision)||v.guest!==guest||
     v.boardMtime!==0||!Array.isArray(v.activeShops)||!v.activeShops.every(x=>typeof x==='string')||!Array.isArray(v.slots)||v.slots.length!==10||!Array.isArray(v.bubbles)||
-    !exact(v.palace,'asset,route')||v.palace.asset!=='consul.png'||!Array.isArray(v.roadAssets))return null;
+    !exact(v.palace,'asset,route')||!['consul.png','consul2.png'].includes(v.palace.asset)||!Array.isArray(v.roadAssets))return null;
  const road=[1,2,3].find(n=>v.roadAssets.join()===['a','b','c'].map(c=>'maproad'+n+c+'.png').join());
  const places=v.slots.map((s,i)=>{
   if(!exact(s,'assets,index,label,route')||s.index!==i||s.label!==sceneryPlaces[i]||!Array.isArray(s.assets))return null;
@@ -561,7 +610,7 @@ function sceneryView(v,guest){
   const said=exact(b,'character,message,slot')&&integer(b.slot)&&b.slot<8&&/^[a-e][12]$/.test(b.character)&&typeof b.message==='string'?sceneryTalk.map(([pattern,say])=>[pattern.exec(b.message),say]).find(([m])=>m):null;
   return said?{slot:b.slot,character:b.character,message:said[1](said[0])}:null;
  });
- return road&&places.every(Boolean)&&bubbles.every(Boolean)?{kind:'ok',revision:v.revision,road,places,bubbles,activeShops:[...v.activeShops]}:null;
+ return road&&places.every(Boolean)&&bubbles.every(Boolean)?{kind:'ok',revision:v.revision,road,places,palace:v.palace.asset,bubbles,activeShops:[...v.activeShops]}:null;
 }
 // Parcels between the shops of one street: the owner's own rows and choices.
 function dwarfView(v){
@@ -684,7 +733,7 @@ function armyReceipt(v,payload){
  const d=v.details,c=payload.command;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'cost,count,personnel,shopId,soldiers')&&
   integer(d.shopId)&&d.shopId>=100&&d.personnel===c.kind&&integer(d.count)&&d.count>0&&d.count<=c.requestedCount&&integer(d.soldiers)&&
-  d.cost===(c.kind==='hire-army'?d.count*1000:0)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+  (c.kind==='hire-army'?[1000,1500].includes(d.cost/d.count):d.cost===0)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
 export function createAccountEntryClient(fetcher=globalThis.fetch){
  async function request(path,payload){
@@ -806,6 +855,13 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    },
    submitDwarf:({expectedRevision,command})=>request('dwarf/command',{expectedRevision,command:structuredClone(command)}),
    changeArmy:({expectedRevision,command})=>request('army/personnel',{expectedRevision,command:{...command}}),
+   changeConflict:({expectedRevision,command})=>request('army/conflict',{expectedRevision,command:{...command}}),
+   govern:({expectedRevision,command})=>request('lord/command',{expectedRevision,command:{...command}}),
+   lordOffice:async()=>{
+    try{const response=await fetcher('/api/account/lord/office',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?lordOfficeView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
    army:async()=>{
     try{const response=await fetcher('/api/account/army',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?armyView(v)??uncertain():uncertain();

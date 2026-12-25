@@ -35,14 +35,14 @@ export function projectAccountArmy({review,world,actor,observedAtSeconds,armyFil
  const multi=world.shops.length>1;
  const s=multi?selectOriginalOwnerReadShop({world,ownerId:actor.shopId}):world.shops[0];
  if(!s||world.shops.some(row=>!hasPlainGuildField(row))||(armyFile===null&&!hasReviewedIndependentAbsentArmyScope(world))||
-    world.period.town?.leader!==0||world.period.town?.army!==0||
-    world.period.town?.robinb!==0||world.period.eventState?.rebel)return unsupported();
+    armyFile===null&&(world.period.town?.leader!==0||world.period.town?.army!==0||
+    world.period.town?.robinb!==0||world.period.eventState?.rebel))return unsupported();
  const decoded=parsePeriodPlay({reviewed:multi?r.multiPlay:r.play,townReview:r.townReview,bytes:entry.bytes});
  if(decoded.lasttime!==world.nowSeconds||decoded.people!==world.period.dtPeople||
     decoded.shops.length!==world.shops.length||Object.keys(decoded.state).some(k=>decoded.state[k]!==world.period.town[k])||
     !sameCommittedShops(decoded.shops,world.shops,['id','name','shopname','status','guild','dignity','money','time','foundation']))fail();
- if(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
-    decoded.events.rebel||decoded.taxRate!==0)return unsupported();
+ if(armyFile===null&&(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
+    decoded.events.rebel||decoded.taxRate!==0))return unsupported();
  if(armyFile!==null){
    let now;
    try{now=multi?originalOwnerReadNow({world,shop:s,observedAtSeconds}):world.nowSeconds;}catch{return unsupported();}

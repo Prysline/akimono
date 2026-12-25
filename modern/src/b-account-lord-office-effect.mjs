@@ -56,7 +56,7 @@ function context({review,world,actor,taxRate}){
  // taxRate is the D-decoded committed play header, not request data.
  // If a fiscal disk rate is also represented, it must agree.
  const disk=world.period?.disk;
- if(!plain(t)||townKeys.some(k=>!Object.hasOwn(t,k)||!Number.isSafeInteger(t[k])||(!['money','out'].includes(k)&&t[k]<0))||
+ if(!plain(t)||townKeys.some(k=>!Object.hasOwn(t,k)||!Number.isSafeInteger(t[k])||(!['money','out','develop','safety'].includes(k)&&t[k]<0))||
     !plain(events)||Object.values(events).some(n=>!nat(n))||!nat(taxRate)||taxRate>40||
     (disk&&Object.hasOwn(disk,'lordTaxRate')&&disk.lordTaxRate!==taxRate))fail('committed town, event and tax context required');
  if(!shop||t.leader!==shop.id)fail('current lord required');

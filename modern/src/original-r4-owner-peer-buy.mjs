@@ -57,7 +57,7 @@ function effect(r,{world,shopId,purchase,draw,nowSeconds}){
  if(purchase.sellerId===shopId)return {refusal:'self'};
  if(purchase.shelf>=s.before.seller.showcasecount||s.before.seller.showcase[purchase.shelf]!==purchase.itemId)return {refusal:'stale'};
  const taxRate=parsePeriodPlay({reviewed:r.play,townReview:r.town,bytes:world.period.disk.live['play.cgi'].bytes}).taxRate;
- const run=rankDraws=>projectGuildPeerPurchase({reviewed:r.rule,before:s.before,definitions:s.definitions,nowSeconds,townTaxRate:taxRate,sendItemTime:SEND_ITEM_TIME,rankDraws,
+ const run=rankDraws=>projectGuildPeerPurchase({reviewed:r.rule,before:s.before,definitions:s.definitions,nowSeconds,townTaxRate:taxRate,rebelActive:Boolean(world.period.eventState?.rebel),sendItemTime:SEND_ITEM_TIME,rankDraws,
   command:{itemId:purchase.itemId,shelf:purchase.shelf,offeredPrice:purchase.price,requestedCount:purchase.count}});
  let e;
  // Only an unpopular seller who sells out needs the drawn number.

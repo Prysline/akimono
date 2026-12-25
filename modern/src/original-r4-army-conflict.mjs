@@ -9,6 +9,9 @@ export const R4_ARMY_CONFLICT_SOURCE='r4-frozen-army-conflict-command-candidate.
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 army conflict: '+m)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
+// A rebellion may leave these below zero until the next settlement.
+const signedTown=['money','out','develop','safety'];
+const townNumbers=t=>Object.entries(t).every(([k,n])=>signedTown.includes(k)?Number.isSafeInteger(n):safe(n));
 const plain=o=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype;
 const exact=(o,keys)=>plain(o)&&Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 const kinds=['start-rebellion','join-rebellion','dispatch-guard'];
@@ -94,7 +97,7 @@ function applyConflict({reviewed,world,command,ctx,requireFacility}){
     if(key==='robina')logs.push([3,0,shop.shopname+'は領主に味方し，義勇兵を派遣しました。']);
     delete armyById[shop.id];
   }
-  if(Object.values(nextTown).some(n=>!safe(n)))fail('source town overflow');
+  if(!townNumbers(nextTown))fail('source town overflow');
   const bytes=serializeArmyFile({armyById,riotIds:[...riots].sort((a,b)=>a-b)},ids);
   const receipt=Object.freeze({source:reviewed.source,committable:false,action:command.kind,
     timeSeconds,armyBefore:count,armyAfter:start||join?count:0,logs});
@@ -127,7 +130,7 @@ function accountContext({reviewed,world,actor,armyFile,observedAtSeconds}){
   const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
   if(!shop||!safe(shop.time)||typeof shop.shopname!=='string'||!shop.shopname||/[\r\n\t]/.test(shop.shopname))fail('active owner row required');
   const {town,eventState:events}=world.period??{};
-  if(!exact(town,townKeys)||Object.values(town).some(n=>!safe(n)))fail('explicit source town required');
+  if(!exact(town,townKeys)||!townNumbers(town))fail('explicit source town required');
   if(!plain(events)||Object.values(events).some(n=>!safe(n)))fail('explicit current events required');
   const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&
     typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime)&&armyFile.mtime<=observedAtSeconds;

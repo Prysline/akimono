@@ -1,6 +1,6 @@
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
-import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining} from './original-r4-owner-actions.mjs';
+import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining,ownerActionKeepsPeriod,ownerActionTaxRate} from './original-r4-owner-actions.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {OWNER_PROFILE_KIND} from './original-r4-owner-profile.mjs';
 import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
@@ -280,13 +280,13 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       closures=[street.projectOwnerClosure({world:before,command})];
     }
     if(multiTrade&&(command.expectedRevision!==before.revision||observedAtSeconds<now||
-       applied.shops.length!==kept.length||!same(applied.period??before.period,before.period)||logRows.length||
+       applied.shops.length!==kept.length||!(multiOwnerAction?ownerActionKeepsPeriod({command,before:before.period,after:applied.period}):same(applied.period??before.period,before.period))||logRows.length||
        kept.some((row,i)=>row.id!==applied.shops[i]?.id||
          row.id!==command.shopId&&!(multiOwnerAction?ownerActionKeepsPeer({command,before:row,after:applied.shops[i]}):same(row,applied.shops[i])))||
        !(multiOwnerAction?ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:applied.shops.find(row=>row.id===command.shopId),nowSeconds:observedAtSeconds}):
          applied.shops.find(row=>row.id===command.shopId)?.lastlogin===observedAtSeconds)))
       fail('multi-shop ordinary command must preserve other source state');
-    if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!same(applied.period??before.period,before.period)||
+    if(isOwnerActionKind(command.kind)&&(!ownerAction||!same(applied.market??before.market,before.market)||!ownerActionKeepsPeriod({command,before:before.period,after:applied.period})||
        applied.receipt?.source!==ownerActionSource(command.kind)||applied.receipt.shopId!==command.shopId))fail('source owner action');
     if(multiSweep&&(!same(applied.market??before.market,before.market)||applied.receipt?.action!=='sweep-shop'||
        applied.receipt.source!=='r4-frozen-sweep-s.v1'||applied.receipt.shopId!==command.shopId))fail('source sweep market or receipt');
@@ -315,6 +315,8 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const old=before.period.disk;
     let header=stableAccount&&old?sourceHeader(before):initialHeader;
     const sourceTown=header.town;
+    let taxRate=old&&stableAccount?header.taxRate:0;
+    if(ownerAction){taxRate=ownerActionTaxRate({command,taxRate,receipt:applied.receipt});if(!safe(taxRate)||taxRate>40)fail('source tax rate');}
     if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt})};
     // cls remembers the address of the owner who left, as new.cgi does.
     if(ownerClose)header={...projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'close-shop',actorId:command.shopId}).canonicalReloadHeader,town:header.town};
@@ -334,7 +336,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     }
     // Registration and closing rebuild the header from their own fields.
     if(lord!==null&&(!streetTurn||!localFiles||!safe(lord.taxRate)||lord.taxRate>40))fail('lord data without its source Turn');
-    header={...header,taxRate:lord?.taxRate??(old&&stableAccount?sourceHeader(before).taxRate:0)};
+    header={...header,taxRate:lord?.taxRate??taxRate};
     const play=wire(after,header);
     const newRows=[...logRows];
     // Local ordinary operation messages are explicit adapter logs, not a

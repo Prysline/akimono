@@ -728,6 +728,12 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
  }
  paint();
 }
+const lordSay={'この街はオレの物だ。ぐわっはっは！':'這個城鎮是俺的啦。哇哈哈哈！'};
+function lordFace(parent,l,title){
+ const portrait=element('img');portrait.src='/assets/image/kao/kao'+(l.kind==='npc'?'bal':l.icon)+'.png';portrait.width=48;portrait.height=48;portrait.alt=l.name;
+ const comment=lordSay[l.comment]??l.comment;
+ parent.append(portrait,element('p',title+'：'+l.name+l.dignity+'（'+l.shopname+'）'),element('p','>> '+comment));
+}
 async function showLord(){
  if(pending||mode==='unknown')return;
  if(approvedScene&&mode==='guest'&&guestPage!=='lord')selectGuestPage('lord');
@@ -736,15 +742,65 @@ async function showLord(){
  const v=await api.lord({guest});if(request!==lordRequest||mode!==(guest?'guest':'owner'))return;
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','領主情報未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3','●領主情報'));
- const l=v.leader,f=v.fiscal,m=v.military;
- const portrait=element('img');portrait.src='/assets/image/kao/kaobal.png';portrait.width=48;portrait.height=48;portrait.alt=l.name;
- panel.append(portrait,element('p','領主：'+l.name+'（'+l.shopname+'）'),element('p','>> 這個城鎮是俺的啦。哇哈哈哈！'));
- // Frozen locale zh_TW and the reviewed source bar widths. No office/military mutation.
+ const f=v.fiscal,m=v.military;
+ lordFace(panel,v.leader,'領主');
+ // Frozen locale zh_TW and the reviewed source bar widths.
  const bar=(b,color,label=b.label)=>{const span=element('span');for(const [asset,width] of [[color,b.filled],['t',b.empty]]){if(width){const img=element('img');img.src='/assets/image/'+asset+'.gif';img.width=width;img.height=12;img.alt='';span.append(img);}}span.append(element('span',' '+label));return span;};
  panel.append(element('h3','●內政狀態'));
- tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針','無為而治'],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget],['免稅店',f.freeShops.join('， '),'倍稅店',f.doubleShops.join('， ')]]);
+ tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針',f.purpose==='人民解放'?'無為而治':f.purpose],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget],['免稅店',f.freeShops.join('， '),'倍稅店',f.doubleShops.join('， ')]]);
  panel.append(element('h3','●軍事狀態'));
- tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],['反叛軍','不明','狀態','平均']]);paint();
+ tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],m.rebellion?['反叛軍',bar(m.rebel,'r'),'狀態',element('strong','叛亂')]:['反叛軍','不明','狀態','平均']]);
+ if(m.rebellion)lordFace(panel,m.rebelLeader,'叛軍首領');
+ if(v.officeAvailable)panel.append(actionButton('執行政務',()=>void showLordOffice()));
+ paint();
+}
+// lord-f.cgi: the lord's own room. Every form is one command of lord-s.cgi.
+async function showLordOffice(){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-owner-lord-panel'),request=++lordRequest;
+ panel.replaceChildren(element('p','讀取政務室…'));
+ const v=await api.lordOffice();if(request!==lordRequest||mode!=='owner')return;
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.replaceChildren(element('p','政務室未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ const guide=element('p'),portrait=element('img');
+ portrait.src='/assets/image/kao/kaominister.png';portrait.width=48;portrait.height=48;portrait.alt='大臣';
+ guide.append(portrait,element('strong','大臣：'),element('span','這不是領主大人嘛。您有什麼事情嗎？'),element('br'),element('span','太努力了吧，可以的話請把政務什麼的事情都交給大臣我來處理就好了。唔。'));
+ panel.replaceChildren(element('h3','●政務室'),guide,element('hr'));
+ const send=command=>{if(!pending&&mode==='owner'&&v.revision===revision)void exclusive(()=>mutate(()=>api.govern({expectedRevision:revision,command}),'施政'));};
+ const form=(parts,button,read)=>{
+  const f=element('form'),b=element('button',button);f.className='inline-form';b.type='submit';b.disabled=!v.submissionAvailable;f.append(...parts,b);
+  f.addEventListener('submit',event=>{event.preventDefault();const command=read();if(command)send(command);});panel.append(f);return f;
+ };
+ const number=(value,size)=>{const x=element('input');x.type='text';x.inputMode='numeric';x.size=size;x.value=value;return x;};
+ const named=(text,control,after='')=>{const l=element('label',text+' ');l.append(control,element('span',after));return l;};
+ const pick=rows=>{const x=element('select');for(const [value,text] of rows){const o=element('option',text);o.value=String(value);x.append(o);}return x;};
+ panel.append(element('h3','●內政設定'));
+ tableRows(panel,[],[['街道資金',moneyText(v.money),'預期稅收',moneyText(v.taxForecast)]]);
+ const rate=number(String(v.taxRate),5),devem=number(String(v.devem),10),safem=number(String(v.safem),10);
+ form([named('稅率',rate,' %（標準 20%）'),named('開墾經費',devem,' G（標準 5,000,000 G）'),named('治安經費',safem,' G（標準 5,000,000 G）')],'根據上述內容進行',()=>{
+  const [taxrate,d,s]=[rate,devem,safem].map(x=>x.value.trim());
+  if(![taxrate,d,s].every(x=>/^[0-9]{1,15}$/.test(x))){notice('只能使用半形數字。');return null;}
+  return {kind:'lord-inside',taxrate:String(Number(taxrate)),devem:String(Number(d)),safem:String(Number(s))};
+ });
+ const shops=v.targetShops.map(s=>[s.shopId,s.shopName+(s.taxMode===1?'（免稅）':s.taxMode===2?'（倍稅）':'')]);
+ panel.append(element('hr'),element('h3','●獎懲'));
+ const taxed=pick(shops),mode2=pick([['normal','正常'],['free','免除'],['double','２倍']]);
+ form([named('個人稅率：',taxed),named('的稅率',mode2)],'設定',()=>({kind:'lord-tax-side',targetShopId:Number(taxed.value),mode:mode2.value}));
+ form([element('span','重置稅率：全部店鋪的稅率回到正常的水準 ')],'重置',()=>({kind:'lord-tax-reset'}));
+ if(v.canExpose){const target=pick(shops);form([named('鎮壓店鋪：以軍隊',target,'（費用 1,000,000 G）')],'進行鎮壓',()=>({kind:'lord-expose',targetShopId:Number(target.value)}));}
+ else panel.append(element('p','鎮壓店鋪：'+{rebellion:'叛亂期間無法執行',army:'沒有足夠的士兵進行鎮壓',funds:'費用不足'}[v.exposeReason]));
+ panel.append(element('hr'),element('h3','●軍事設定'));
+ tableRows(panel,[],[['目前兵力',v.army+'人（正規軍 '+v.regularArmy+'人，義勇軍 '+v.volunteerArmy+'人）'],['兵力維護費',moneyText(v.upkeep)+'（每個正規軍 '+moneyText(v.unitUpkeep)+'）']]);
+ const soldiers=(title,kind,button,open,options,cost)=>{
+  if(!open)return;
+  const most=options.at(-1)?.count,choice=pick([[0,''],...options.map((o,i)=>[o.count,o.count+(i===options.length-1&&o.count===most&&!/^\d+$/.test(o.label)?'（最多）':'')])]),count=number('',7);
+  form([named(title+'：將士兵',choice),named('人、或者是',count,' 人'),element('span','（@'+cost+' G）')],button,()=>{
+   const cnt2=count.value.trim()===''?0:positive(count.value);
+   if(cnt2===null||!cnt2&&!Number(choice.value)){notice('請用正整數填寫人數。');return null;}
+   return {kind,cnt1:Number(choice.value),cnt2};
+  });
+ };
+ soldiers('兵力増強','lord-outside','提高',v.canHire,v.hireOptions,'1,200');soldiers('兵力削減','lord-outdel','解雇',v.canFire,v.fireOptions,'0');
+ panel.append(actionButton('回到領主情報',()=>void showLord()));paint();
 }
 // town.cgi and inc-town.cgi: the places lead to the facilities that are open.
 const sceneryLabels=['競技場','','委託所','市場','','商會','','傭兵所','圖書館','留言板'];
@@ -783,7 +839,7 @@ async function showScenery(){
   cell(tr,span).append(tile);
  };
  const four=(first,slot)=>{const tr=row();for(let i=first;i<first+4;i++){place(tr,i,sceneryLabels[i],v.places[i],1,[2,3,8].includes(i)?16:0);if(i===first+1)road(tr,'b',slot);}};
- const top=row();place(top,0,sceneryLabels[0],v.places[0]);place(top,'lord','領主邸',['consul.png'],3);place(top,1,'',v.places[1]);
+ const top=row();place(top,0,sceneryLabels[0],v.places[0]);place(top,'lord','領主邸',[v.palace],3);place(top,1,'',v.places[1]);
  across(0,1);four(2,2);across(3,4);four(6,5);across(6,7);
  const last=row();place(last,'shops','商店街',['mapshop.png','mapshop.png'],2);const active=cell(last,3);active.append(element('strong','現在活動中的店舖'),element('div',v.activeShops.length?v.activeShops.join('， '):'無'));
  panel.replaceChildren(scroll);
@@ -806,7 +862,7 @@ async function showArmy(){
  guide.append(portrait,element('strong','嚮導：'),element('span','矮人士兵聚集在這裡尋找雇主。'),element('br'),element('span','由雇主召集他們發動叛亂或保護領主。'));
  panel.append(guide,element('hr'),element('h3',v.shopName+'的雇用狀態'));
  // The wire provides experience points, not a dignity title.
- tableRows(panel,[],[['爵位','經驗值 '+v.dignity+'pt'],['雇用最大值',v.maximum+'人'],['雇用費','@'+v.unitPrice+' G'],['雇用數',v.count+'人'],['狀態','待機']]);
+ tableRows(panel,[],[['爵位','經驗值 '+v.dignity+'pt'],['雇用最大值',v.maximum+'人'],['雇用費','@'+v.unitPrice+' G'],['雇用數',v.count+'人'],['狀態',v.riot?element('strong','叛亂'):'待機']]);
  const time='所需時間不足';
  const act=(title,verb,kind,reason,options,most,minutes)=>{
   panel.append(element('hr'),element('h3','●'+title));
@@ -827,7 +883,26 @@ async function showArmy(){
  };
  act('雇用士兵','雇用','hire-army',{'dignity-capacity':'你需要提高你的爵位才能僱傭士兵',funds:'資金不足',time}[v.hireReason],v.hireOptions,v.hireMaximum,40);
  if(v.count>0)act('解雇士兵','解雇','fire-army',{time}[v.fireReason],v.fireOptions,v.fireMaximum,10);
- panel.append(element('p','武裝叛亂與派兵給領主尚未開放。'));
+ if(!v.conflict)return;
+ // rebelon, rside and lside: the page shows a side only to an owner with soldiers.
+ const side=(title,state,kind,button,text,minutes,confirm)=>{
+  panel.append(element('hr'),element('h3','●'+title));
+  if(state!=='ready'){panel.append(element('p',state==='soldiers'?'沒有足夠的士兵進行叛亂。（需要 2,500 人）':time));return;}
+  const f=element('form'),b=element('button',button),word=element('input');f.className='inline-form';b.type='submit';b.disabled=!v.submissionAvailable;word.type='text';word.size=10;word.autocomplete='off';
+  if(confirm){const l=element('label','請輸入 rebel ');l.append(word);f.append(l);}
+  f.append(element('span',text),b,element('span','（消費時間：'+minutes+' 分）'));
+  f.addEventListener('submit',event=>{
+   event.preventDefault();if(pending||mode!=='owner'||v.revision!==revision)return;
+   if(confirm&&word.value!=='rebel'){notice(confirm);return;}
+   void exclusive(()=>mutate(()=>api.changeConflict({expectedRevision:revision,command:confirm?{kind,confirmation:'rebel'}:{kind}}),title));
+  });
+  panel.append(f);
+ };
+ if(v.conflict.start!==null)side('武裝起義',v.conflict.start,'start-rebellion','開始','叛亂 ',30,'請輸入 rebel 開始進行叛亂。');
+ if(v.conflict.side!==null){
+  side('幫助叛亂',v.conflict.side,'join-rebellion','響應號召','參與叛亂 ',20,'請輸入 rebel 以響應叛亂號召。');
+  side('護衛合作',v.conflict.side,'dispatch-guard','派遣','士兵作為領主的護衛軍 ',20,null);
+ }
 }
 // req.cgi, req-l.cgi and req-f.cgi: the list, one confirmation and the form.
 const remainingText=s=>s<3600?Math.floor(s/60)+' 分':Math.floor(s/3600)+' 小時 '+Math.floor(s%3600/60)+' 分';
@@ -1878,7 +1953,8 @@ const profileRefusals={PEER_GONE:'商店可能已經關門了。',PEER_STALE:'�
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 100,000 G。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
  PROFILE_FUNDS:'資金不足，改名需要 50,000 G。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
  REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',BOARD_MESSAGE:'沒有輸入訊息內容。',BOARD_SUBJECT:'請輸入標題。',BOARD_GONE:'要回覆的文章已經不在了，請重新開啟留言板。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
- DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。',PROFILE_CLOSE_CONFIRMATION:'要關閉店鋪，請輸入 closeshop。'};
+ DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',REBELLION_SOLDIERS:'士兵數量不足。',REBELLION_TIME:'所需時間不足。',REBELLION_UNAVAILABLE:'叛亂的狀況已經改變，請重新開啟傭兵所。',
+ LORD_LEADER:'政治活動只有領主才可以進行。',LORD_RATE:'不管是什麼都太貴了。（稅率最高 40%）',LORD_BUDGET:'一次消耗那麼多經費是沒有意義的。（最多 10,000,000 G）',LORD_REBELLION:'無法於叛亂期間進行。',LORD_FUNDS:'費用不足。',LORD_ARMY:'沒有足夠的士兵進行鎮壓。',LORD_QUANTITY:'請輸入人數。',LORD_TARGET:'請選擇目標店鋪。',LORD_RANK:'對那個店鋪進行鎮壓似乎沒有太大的意義。',PALACE_AUDIENCE:'點數不足，國王目前無法接見您。',PALACE_STOCK:'商品還沒有湊齊。',PROFILE_AGE:'創業後 3 小時內不能重新開店。',PROFILE_CLOSE_CONFIRMATION:'要關閉店鋪，請輸入 closeshop。'};
 async function mutate(call,label){
  const result=await call();clearSecrets();
  if(result.kind==='ok'&&result.details&&result.details.shopId!==ownerId)result.kind='unknown';

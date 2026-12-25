@@ -19,7 +19,7 @@ export function projectLordInside({reviewed,fixture,command}){
   if(!reviews.has(reviewed))fail('source review required');
   if(!exact(fixture,'revision,taxRate,town,actor,eventState')||!uint(fixture.revision)||
      !uint(fixture.taxRate)||fixture.taxRate>40||!exact(fixture.town,townKeys)||
-     Object.entries(fixture.town).some(([k,v])=>!Number.isSafeInteger(v)||(!['money','out'].includes(k)&&v<0))||
+     Object.entries(fixture.town).some(([k,v])=>!Number.isSafeInteger(v)||(!['money','out','develop','safety'].includes(k)&&v<0))||
      !exact(fixture.actor,'id,name,money,time')||!uint(fixture.actor.id)||fixture.actor.id===0||
      typeof fixture.actor.name!=='string'||!fixture.actor.name||/[\r\n\t]/.test(fixture.actor.name)||
      !Number.isSafeInteger(fixture.actor.money)||!uint(fixture.actor.time)||

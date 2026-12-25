@@ -12,7 +12,7 @@ export function reviewOriginalShowcaseView(sources){
  }
  const reviewed=Object.freeze({source:'r4-frozen-inc-sc.v1'});reviews.add(reviewed);return reviewed;
 }
-export function describeOriginalShowcase({reviewed,world,normalCommerce,ownerId=null}){
+export function describeOriginalShowcase({reviewed,world,normalCommerce,ownerId=null,effectiveTaxRate=0}){
  const shop=selectOriginalOwnerReadShop({world,ownerId});
  if(!reviews.has(reviewed)||!isReviewedNormalCommerceItems(normalCommerce)||!shop)fail('source shelf input');
  const mode=shop.taxmode??0;
@@ -20,7 +20,7 @@ export function describeOriginalShowcase({reviewed,world,normalCommerce,ownerId=
  const rows=shop.showcase.map((itemId,shelf)=>{
   if(!itemId)return {shelf,itemId,taxRate:null,tax:null};
   const basePrice=normalCommerce.items[itemId-1].price;
-  return {shelf,itemId,...calculateSourceSaleTax({basePrice,count:1,totalPrice:shop.price[shelf],plusTaxRate:0})};
+  return {shelf,itemId,...calculateSourceSaleTax({basePrice,count:1,totalPrice:shop.price[shelf],plusTaxRate:effectiveTaxRate})};
  });
  return {source:reviewed.source,taxModeLabel:['','（免稅）','（倍稅）'][mode],rows};
 }

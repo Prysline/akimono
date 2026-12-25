@@ -27,7 +27,7 @@ function context(reviewed,f){
      !plain(f.town)||!plain(f.eventState)||Object.values(f.eventState).some(v=>!integer(v))||
      !Array.isArray(f.shops)||!f.shops.length)fail('explicit source fixture required');
   const {town:t,shops}=f;
-  if(!integer(t.leader)||!signed(t.money)||!integer(t.army)||!integer(t.robina)||!integer(t.safety)||
+  if(!integer(t.leader)||!signed(t.money)||!integer(t.army)||!integer(t.robina)||!signed(t.safety)||
     !integer(t.devem)||!integer(t.safem))fail('town fields');
   if(shops.some(s=>!plain(s)||!integer(s.id,1)||typeof s.name!=='string'||typeof s.shopname!=='string'||!integer(s.rank)||!integer(s.taxtoday))||
      new Set(shops.map(s=>s.id)).size!==shops.length)fail('shop fields');

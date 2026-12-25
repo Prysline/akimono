@@ -26,11 +26,11 @@ export function isReviewedRequestPublicationCommand(c,completion=false){
 // Canonical local file coverage: bride absent; request may be absent
 // or a source-normal present file, including an actual zero-byte file.
 // 'board' is the complete owner board: goods may be offered as well as cash,
-// and the street may keep soldiers (never a rebellion), parcels and couples.
+// and the street may keep soldiers and rebels, parcels and couples.
 function validArmy(f){
  if(Buffer.byteLength(f.bytes)>8192)return false;
  const {armyById}=parseArmyFile(f.bytes,[]);
- return f.bytes.split('\n')[1]===''&&Object.entries(armyById).every(([id,n])=>Number(id)>=100&&n>0);
+ return f.bytes.split('\n')[1].split(',').every(id=>id===''||Number(id)>=100)&&Object.entries(armyById).every(([id,n])=>Number(id)>=100&&n>0);
 }
 const optionalFiles={'army.cgi':validArmy,'dwarf.cgi':f=>validateDwarfFileBytes(f.bytes)};
 /** The clock of the latest write, for the layers that compare it. */

@@ -31,13 +31,13 @@ export function formatOriginalBalanceDuration(seconds){
  if(h<72)return h+'小時'+(m?String(m).padStart(2,'0')+'分':'');
  return Math.trunc(h/24)+'日';
 }
-export function describeOriginalBalance({reviewed,world,ownerId=null,observedAtSeconds=null}){
+export function describeOriginalBalance({reviewed,world,ownerId=null,observedAtSeconds=null,effectiveTaxRate=0}){
  const s=selectOriginalOwnerReadShop({world,ownerId});
- if(!reviews.has(reviewed)||!s||!validateSourceSparseMarket(world.market))fail('independent original balance input');
+ if(!safe(effectiveTaxRate)||effectiveTaxRate>80||!reviews.has(reviewed)||!s||!validateSourceSparseMarket(world.market))fail('independent original balance input');
  const now=originalOwnerReadNow({world,shop:s,observedAtSeconds});
  const sourceTax=Number(world.market.originalBootstrapMeta.split(',')[3]);
  if(sourceTax!==0)fail('unreviewed independent base tax');
- return {source:'r4-frozen-inc-info-independent.v1',...balanceFields(reviewed,s,now,0)};
+ return {source:'r4-frozen-inc-info-independent.v1',...balanceFields(reviewed,s,now,effectiveTaxRate)};
 }
 function balanceFields(reviewed,s,nowSeconds,baseTaxRate){
  const dignity=s.dignity??0,rankingCount=s.rankingcount??0,taxMode=s.taxmode??0;

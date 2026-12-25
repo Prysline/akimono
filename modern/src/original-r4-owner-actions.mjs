@@ -10,6 +10,8 @@ import {OWNER_DWARF_KIND,OWNER_DWARF_SOURCE,isOwnerDwarfCommand,projectOwnerDwar
 import {OWNER_HOUSE_KIND,OWNER_HOUSE_SOURCE,isOwnerHouseCommand,projectOwnerHouseLogRows,projectOwnerHouseFiles,houseCommandSavesShop} from './original-r4-owner-house.mjs';
 import {OWNER_GUILD_KIND,OWNER_GUILD_SOURCE,isOwnerGuildCommand,projectOwnerGuildLogRows,keepsOwnerGuildPeer} from './original-r4-owner-guild.mjs';
 import {OWNER_PEER_BUY_KIND,OWNER_PEER_BUY_SOURCE,isOwnerPeerBuyCommand,projectOwnerPeerBuyLogRows,keepsOwnerPeerSeller} from './original-r4-owner-peer-buy.mjs';
+import {OWNER_REBELLION_KIND,OWNER_REBELLION_SOURCE,isOwnerRebellionCommand,projectOwnerRebellionLogRows,projectOwnerRebellionFiles,keepsOwnerRebellionPeriod,
+ OWNER_LORD_KIND,OWNER_LORD_SOURCE,isOwnerLordCommand,projectOwnerLordLogRows,keepsOwnerLordPeriod,keepsOwnerLordPeer} from './original-r4-owner-lord.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
@@ -21,6 +23,8 @@ const actions=new Map([
  [OWNER_HOUSE_KIND,{source:OWNER_HOUSE_SOURCE,accepts:isOwnerHouseCommand,logRows:projectOwnerHouseLogRows,files:projectOwnerHouseFiles,savesShop:houseCommandSavesShop}],
  [OWNER_GUILD_KIND,{source:OWNER_GUILD_SOURCE,accepts:isOwnerGuildCommand,logRows:projectOwnerGuildLogRows,keepsPeer:keepsOwnerGuildPeer}],
  [OWNER_PEER_BUY_KIND,{source:OWNER_PEER_BUY_SOURCE,accepts:isOwnerPeerBuyCommand,logRows:projectOwnerPeerBuyLogRows,keepsPeer:keepsOwnerPeerSeller}],
+ [OWNER_REBELLION_KIND,{source:OWNER_REBELLION_SOURCE,accepts:isOwnerRebellionCommand,logRows:projectOwnerRebellionLogRows,files:projectOwnerRebellionFiles,keepsPeriod:keepsOwnerRebellionPeriod}],
+ [OWNER_LORD_KIND,{source:OWNER_LORD_SOURCE,accepts:isOwnerLordCommand,logRows:projectOwnerLordLogRows,keepsPeer:keepsOwnerLordPeer,keepsPeriod:keepsOwnerLordPeriod,setsTax:true}],
 ]);
 export const isOwnerActionKind=kind=>actions.has(kind);
 export const ownerActionRenewsLog=kind=>actions.has(kind)&&actions.get(kind).renewsLog!==false;
@@ -42,6 +46,11 @@ export const ownerActionStampsActor=({command,before,after,nowSeconds})=>ownerAc
 export const ownerActionCloses=command=>closesOwnerShop(command);
 /** The rows before the command that must still be there after it, in order. */
 export const ownerActionRemaining=({command,shops})=>ownerActionCloses(command)?shops.filter(s=>s.id!==command.shopId):shops;
+/** The street's period, except where a rebellion or the lord changes the town. */
+export const ownerActionKeepsPeriod=({command,before,after})=>after===undefined||JSON.stringify(before)===JSON.stringify(after)||
+ actions.get(command?.kind)?.keepsPeriod?.({before,after})===true;
+/** The committed tax rate after the command; only the lord sets it. */
+export const ownerActionTaxRate=({command,taxRate,receipt})=>actions.get(command.kind).setsTax?receipt.taxRate:taxRate;
 /** Another shop stays as it was, except where the original changes it too. */
 export const ownerActionKeepsPeer=({command,before,after})=>JSON.stringify(before)===JSON.stringify(after)||
  actions.get(command?.kind)?.keepsPeer?.({command,before,after})===true;

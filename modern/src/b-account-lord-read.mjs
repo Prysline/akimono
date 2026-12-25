@@ -16,7 +16,9 @@ export function reviewAccountLord(sources){
    {crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true});
  const token=Object.freeze({committable:false});reviews.set(token,{lord,townReview,play,multiPlay});return token;
 }
-export function projectAccountLord({review,world,actor=null,guest=false}){
+// armyFile is the committed street file (present or known absent) when the
+// street keeps one: then any lord, tax or rebellion can be shown.
+export function projectAccountLord({review,world,actor=null,guest=false,armyFile=null}){
  const r=reviews.get(review),s=guest?null:selectOriginalOwnerReadShop({world,ownerId:actor?.shopId});
  if(!r||!Array.isArray(world?.shops)||typeof guest!=='boolean')fail();
  if(guest?actor!==null:(!s||actor?.revision!==world.revision||actor.worldId!==world.worldId||
@@ -35,11 +37,11 @@ export function projectAccountLord({review,world,actor=null,guest=false}){
  // blank two-line value below is only the source projector's representation
  // of that read result, never a manufactured persisted file or army authority.
  // Do not extrapolate this empty independent scope to a real military world.
- if(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
-    decoded.events.rebel||decoded.taxRate!==0)return unsupported();
+ if(armyFile===null&&(decoded.state.leader!==0||decoded.state.army!==0||decoded.state.robinb!==0||
+    decoded.events.rebel||decoded.taxRate!==0))return unsupported();
  const view=projectLordPublicView({review:r.lord,shops:world.shops,town:decoded.state,
    actorId:guest?null:actor.shopId,guest,taxRate:decoded.taxRate,people:decoded.people,
-   userCount:decoded.shops.length,armyBytes:'\n\n',rebellion:false,mobile:false});
- return {ok:true,code:'LORD_PUBLIC_VIEW',revision:world.revision,scope:'stable-independent-unled-desktop',
+   userCount:decoded.shops.length,armyBytes:armyFile?.status==='present'?armyFile.bytes:'\n\n',rebellion:Boolean(decoded.events.rebel),mobile:false});
+ return {ok:true,code:'LORD_PUBLIC_VIEW',revision:world.revision,scope:armyFile===null?'stable-independent-unled-desktop':'stable-street-desktop',
    guest,officeAvailable:false,militaryMutationAvailable:false,...view};
 }

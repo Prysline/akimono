@@ -20,8 +20,8 @@ const select=(name,options)=>({type:'select',name,options});
 const form=(route,fields,extra={})=>({action:'action.cgi',route,fields,...extra});
 export function projectLordPublicView({review,shops,town,actorId=null,guest=false,taxRate,people,userCount,armyBytes='\n\n',rebellion=false,mobile=false,terms=['\\','','円','サラ金生活']}){
  if(!reviews.has(review)||!Array.isArray(shops)||!town||!nat(taxRate)||taxRate>40||!nat(people)||!nat(userCount)||typeof guest!=='boolean'||typeof rebellion!=='boolean'||typeof mobile!=='boolean'||!Array.isArray(terms)||terms.length!==4||!terms.every(text))fail('trusted current town context');
- for(const k of ['leader','develop','safety','devem','safem','army','robina','robinb'])if(!nat(town[k]))fail('town '+k);
- for(const k of ['money','in','out'])if(!int(town[k]))fail('town '+k);
+ for(const k of ['leader','devem','safem','army','robina','robinb'])if(!nat(town[k]))fail('town '+k);
+ for(const k of ['money','in','out','develop','safety'])if(!int(town[k]))fail('town '+k);
  if(town.rebel!==undefined&&!nat(town.rebel))fail('town rebel');
  const local=new Map();
  for(const s of shops){if(!s||!id(s.id)||local.has(s.id)||!text(s.name)||!text(s.shopname)||!text(s.comment)||!nat(s.dignity)||!nat(s.icon)||!['',0,1,2,'0','1','2'].includes(s.taxmode)||!(s.army===undefined||nat(s.army)))fail('canonical ordered DT');local.set(s.id,s);}
@@ -33,11 +33,11 @@ export function projectLordPublicView({review,shops,town,actorId=null,guest=fals
  const trend=people>threshold+10000?'(↓衰退)':people>threshold-10000?'(→停滞)':'(↑発展)';
  const money=n=>{if(!int(n))fail('money overflow');return terms[0]+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',')+terms[1]};
  const armyBar=(n,color)=>({count:n,label:n+'人',filled:Math.min(100,Math.trunc(n/500)),empty:100-Math.min(100,Math.trunc(n/500)),color,mobile});
- const rankBar=n=>({label:Math.trunc(n/100)+'%',filled:Math.trunc(n/100),empty:100-Math.trunc(n/100),mobile});
+ const rankBar=n=>({label:Math.trunc(n/100)+'%',filled:Math.max(0,Math.trunc(n/100)),empty:100-Math.max(0,Math.trunc(n/100)),mobile});
  const result={committable:false,leader:leader?portrait(leader):npc(false),fiscal:{people:Math.trunc(people/10),trend,purpose,money:money(town.money),taxRate,taxBar:{label:taxRate+'%',filled:taxRate*2,empty:100-taxRate*2,mobile},income:money(town.in),expense:money(town.out),develop:rankBar(town.develop),safety:rankBar(town.safety),developmentBudget:money(town.devem),safetyBudget:money(town.safem),freeShops:shops.filter(s=>Number(s.taxmode)===1).map(s=>s.shopname),doubleShops:shops.filter(s=>Number(s.taxmode)===2).map(s=>s.shopname)},military:{guard:armyBar(guard,'b'),upkeep:money(upkeep),unitUpkeep,status:rebellion?'反乱':'平穏',rebel:null,rebelLeader:null},forms:[]};
  if(rebellion){
   const riots=new Set(army.riotIds),rows=shops.map(s=>({s,army:riots.has(s.id)?army.armyById[s.id]??0:s.army??0})).sort((a,b)=>b.army-a.army);
-  const strongest=rows[0]?.s.id===town.leader?rows[1]:rows[0];
+  const strongest=rows[0]?.s.id===town.leader?rows[1]??{s:shops[0],army:0}:rows[0]; // $DT[undef] is the first row
   const total=(town.rebel??0)+town.robinb+army.riotIds.reduce((n,i)=>n+(army.armyById[i]??0),0);
   if(!nat(total))fail('rebel total overflow');
   result.military.rebel=armyBar(total,'r');
