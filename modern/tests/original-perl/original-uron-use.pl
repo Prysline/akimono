@@ -24,7 +24,7 @@ for my $line(split /\n/,$define){
 my (@goods,@uses,%no,$mode,$local,%body);
 my $close=sub {
   if($mode eq 'item'){$goods[$main::g_item->{no}]={%$main::g_item};$no{$main::g_item->{name}}=$no{$main::g_item->{code}}=$main::g_item->{no};}
-  if($mode eq 'use'){push @uses,{%$main::g_use,local_before=>$body{funcb}};}
+  if($mode eq 'use'){push @uses,{%$main::g_use,local_before=>$body{funcb},local_func=>$body{func}};}
 };
 $mode='';
 for my $raw(split /\n/,$dsl){
@@ -36,6 +36,8 @@ for my $raw(split /\n/,$dsl){
   next unless $mode;
   # _local_7 names the function of an earlier use and has no body here.
   if($raw=~/^\s*(funcb?|funci)\s+_local_(?:\(|\s|$)/){$local=$1;$body{$1}='';next;}
+  # _local_7 is the block of the 7th use of the same goods.
+  if($raw=~/^\s*func\s+_local_(\d+)/){$main::g_use->{local_of}=$1-1;next;}
   if($raw=~/^\s*func\s+(\w+)/){$main::g_use->{func}=$1;next;}
   my $l=OriginalGiftMapUseHarness::line_for_compiler($raw);
   next unless defined $l;
@@ -53,6 +55,20 @@ for my $u(@uses){
   $byid{$u->{itemno}.':'.$u->{no}}=$u;$u->{useRows}=$rows->($u->{use});$u->{getRows}=$rows->($u->{get});
   for my $j(@{$u->{job}}){my($name,$rule)=split /\t/,$j;my($var)=$rule=~m{^times/(\w+)$} or die 'job rule';$u->{jobs}{$jobcode{$name}//die 'job'}=$main::g_define->{$var};}
 }
+my $func_sub=OriginalFullUseLostbookHarness::section(OriginalGiftMapUseHarness::source('inc-func.cgi'),'GetMoneyString');
+my $inc=OriginalGiftMapUseHarness::source('core-inc-item.cgi');
+my $item_subs=join "\n",map {OriginalFullUseLostbookHarness::section($inc,$_)} qw(WriteLog GetMoneyString);
+our @LOG;
+eval "package main; use utf8; no strict; no warnings; our \@term=('\x{ffe5}','');\nsub PushLog {push \@main::LOG,[0+\$_[0],0+\$_[1],\$_[2]];}\n$func_sub\npackage item;\n$item_subs\n1;" or die $@;
+{no warnings 'redefine';*main::OutError=sub {die "REFUSED:".join(' ',@_)."\n";};}
+for my $u(@uses){
+  my $body=$u->{local_func};
+  $body=$byid{"$u->{itemno}:$u->{local_of}"}{local_func} if defined $u->{local_of};
+  next unless defined $body;
+  $body=~s/\@\@ITEMNO\s*"([^"]+)"/$no{$1}\/\/die "goods $1"/ge;
+  my $name="own_$u->{itemno}_$u->{no}";$u->{func}=$name;
+  eval "package item; use utf8; no strict; no warnings;\nsub $name {\n$body\n}\n1;" or die "$name $@";
+}
 my $req=JSON::PP->new->utf8->decode(do {local $/;<STDIN>});
 $main::MAX_ITEM=83;$main::MAX_STOCK_TIME=259200;$main::LIMIT_EXP=3600;$main::USER='synthetic';%main::DTevent=();
 @main::ITEM=@goods;
@@ -62,7 +78,9 @@ for my $q(@{$req->{runs}}){
   @DRAWS=@{$q->{draws}};$DRAWN=0;
   $main::NOW_TIME=$q->{now};
   $main::DT={%{$q->{shop}},item=>[@{$q->{shop}{item}}],exp=>{%{$q->{shop}{exp}}}};
-  @main::DT=($main::DT);@main::DTwholestore=@{$q->{wholesale}};
+  my $other=$q->{other}?{%{$q->{other}},map {$_=>[@{$q->{other}{$_}}]} qw(item showcase price)}:undef;
+  $main::DT->{$_}=[@{$main::DT->{$_}||[]}] for qw(showcase price);$main::DT->{user}={%{$main::DT->{user}||{}}};
+  @main::DT=($main::DT,$other?$other:());@LOG=();@main::DTwholestore=@{$q->{wholesale}};
   # _job_use_<no>_<job>_, else _job_use_0_<job>_: int(time/rate), int(exptime/rate).
   my ($time,$exptime)=@$u{qw(time exptime)};
   my $rate=$u->{jobs}{$main::DT->{job}}//$byid{"$q->{itemId}:0"}{jobs}{$main::DT->{job}};
@@ -70,14 +88,18 @@ for my $q(@{$req->{runs}}){
   no warnings 'redefine';
   my $before='';
   if($u->{local_before}){$before='before_probe';eval "package item; use utf8; no strict; no warnings; sub before_probe {\n$u->{local_before}\n}\n1;" or die $@;}
-  my $U={no=>$u->{no},itemno=>$u->{itemno},param1=>$u->{param1},exp=>$u->{exp},needexp=>$u->{needexp},money=>$u->{money},time=>$time,exptime=>$exptime,
-    use=>$u->{useRows},functionbefore=>$before,arg=>{targetidx=>0},
+  my $U={no=>$u->{no},itemno=>$u->{itemno},param1=>$u->{param1},param2=>$u->{param2},exp=>$u->{exp},needexp=>$u->{needexp},money=>$u->{money},time=>$time,exptime=>$exptime,
+    use=>$u->{useRows},functionbefore=>$before,arg=>{targetidx=>$q->{targetIndex}//0,message=>$q->{message}},
     result=>{function=>$u->{func}//'',create=>[map {{%$_}} @{$u->{getRows}}],message=>{resultok=>$u->{okmsg}}}};
   my $ok=main::CheckUseItem($U);
-  main::UseItem($U,$q->{count}) if $ok==1;
+  my $refused='';
+  if($ok==1){eval {main::UseItem($U,$q->{count});1} or do {die $@ unless $@=~/^REFUSED:(.*)\n/;$refused=$1;};}
   my $r=$U->{result};
   my %exp=map {$_=>0+$main::DT->{exp}{$_}} keys %{$main::DT->{exp}};
-  push @done,{ok=>0+$ok,count=>0+($r->{count}//0),item=>[map {0+$_} @{$main::DT->{item}}],wholesale=>[map {0+$_} @main::DTwholestore],
+  my $view=sub {my $s=$_[0];return undef unless $s;return {rank=>0+($s->{rank}//0),item=>[map {0+$_} @{$s->{item}}],showcasecount=>0+($s->{showcasecount}//0),
+    showcase=>[map {0+$_} @{$s->{showcase}}],price=>[map {0+$_} @{$s->{price}}]};};
+  push @done,{refused=>$refused,log=>[@LOG],returned=>$r->{function_return},own=>$view->($main::DT),other=>$view->($other),job=>$main::DT->{job},
+    user=>{map {$_=>"$main::DT->{user}{$_}"} keys %{$main::DT->{user}}},ok=>0+$ok,count=>0+($r->{count}//0),item=>[map {0+$_} @{$main::DT->{item}}],wholesale=>[map {0+$_} @main::DTwholestore],
     money=>0+$main::DT->{money},paytoday=>0+$main::DT->{paytoday},time=>0+$main::DT->{time},exp=>\%exp,
     useitem=>[map {[0+$_->[0],0+$_->[1]]} @{$r->{useitem}||[]}],usemsg=>$r->{usemsg}||[],
     additem=>[map {[0+$_->[0],0+$_->[1]]} @{$r->{additem}||[]}],addmsg=>$r->{addmsg}||[],ok_message=>$r->{message}{resultok},drawn=>$DRAWN};

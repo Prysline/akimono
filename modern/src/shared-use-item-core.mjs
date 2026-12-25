@@ -41,7 +41,7 @@ const noGuild=shop=>isAbsentGuild(shop.guild)||shop.id>=100&&isGuildCode(shop.gu
 /** sample, when given, supplies each rand() in turn instead of a fixed list. */
 export function projectSharedUseItem({world,command,useItem,sample=null}){
   exact(command,['kind','expectedRevision','shopId','itemId','useId',
-    'requestedCount'],['randomDraws','targetShopId','observedAtSeconds']);
+    'requestedCount'],['randomDraws','targetShopId','observedAtSeconds','message']);
   if(command.kind!==USE_ITEM_COMMAND)fail('command kind');
   int(command.shopId,'shopId',1);
   int(command.itemId,'itemId',1);
@@ -60,7 +60,13 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
   // as caller-supplied shop objects or callback payloads.
   const isTargetAdvertisement=rule.itemId===62&&rule.useId===1&&
     rule.inlineCallback?.kind==='advertise-other';
-  if(!isTargetAdvertisement&&Object.hasOwn(command,'targetShopId'))
+  // Uses of other streets bring one reviewed callback of their own.
+  const streetCallback=rule.streetCallback??null;
+  if(streetCallback&&typeof useItem.runStreetCallback!=='function')fail('street callback');
+  const needsMessage=Boolean(streetCallback?.messageLimit);
+  if(needsMessage!==Object.hasOwn(command,'message')||needsMessage&&typeof command.message!=='string')fail('use message');
+  if(Boolean(streetCallback?.needsTarget)!==(Boolean(streetCallback)&&Object.hasOwn(command,'targetShopId')))fail('use target');
+  if(!isTargetAdvertisement&&!streetCallback?.needsTarget&&Object.hasOwn(command,'targetShopId'))
     fail('targetShopId is only reviewed for original #62/1');
   if(isTargetAdvertisement)int(command.targetShopId,'targetShopId',1);
   const effects=readCommonUseEffectPlan(rule);
@@ -79,6 +85,8 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
   const clocked=Object.hasOwn(command,'observedAtSeconds');
   if(clocked&&(typeof useItem.reviewRequestClock!=='function'||useItem.reviewRequestClock({world,command,rule,shop})!==true))fail('unreviewed USE request clock');
   const now=clocked?int(command.observedAtSeconds,'request clock',world.nowSeconds):world.nowSeconds;
+  const streetTargetIndex=streetCallback?.needsTarget?world.shops.findIndex(s=>s.id===command.targetShopId):-1;
+  if(streetCallback?.needsTarget&&(streetTargetIndex<0||world.shops[streetTargetIndex].status!==1))fail('use target shop');
   const targetIndex=isTargetAdvertisement?
     world.shops.findIndex(s=>s.id===command.targetShopId):-1;
   if(isTargetAdvertisement){
@@ -188,6 +196,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     nowSeconds:now,storedTimeSeconds:shop.time,
     baseUseTimeSeconds:effectiveClock.base,trainedUseTimeSeconds:effectiveClock.trained,
     maxStockTimeSeconds:259200,shopStatus:true,random,
+    ...(streetCallback?.instant?{instant:true}:{}),
   });
   if(!original.performed||original.count<=0)
     fail('original GetUseItem/CheckUseItem effective count zero');
@@ -230,6 +239,26 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     paytoday:original.paytoday,time:original.storedTimeSeconds,
     ...(clocked?{lastlogin:now}:{}),
   };
+  let street=null,streetTarget=null;
+  if(streetCallback){
+    if(rule.singleUseOnly&&original.count!==1)fail('street callback count');
+    // The owner may name their own shop: then both are one record.
+    streetTarget=streetTargetIndex<0?null:streetTargetIndex===shopIndex?nextShop:
+      {...world.shops[streetTargetIndex],item:[...original.shops[streetTargetIndex]],
+        showcase:[...world.shops[streetTargetIndex].showcase],price:[...world.shops[streetTargetIndex].price]};
+    nextShop.showcase=[...(shop.showcase??[])];nextShop.price=[...(shop.price??[])];
+    street=useItem.runStreetCallback({rule,shop:nextShop,target:streetTarget,count:original.count,
+      message:command.message??null,random,limits:rule.limits});
+    for(const row of [nextShop,...(streetTarget?[streetTarget]:[])])
+      if(!Number.isSafeInteger(row.rank)||row.rank<0||row.rank>10000||!Number.isSafeInteger(row.money)||
+         !Number.isSafeInteger(row.time)||row.item.length!==rule.limits.length||row.item.some(n=>!Number.isSafeInteger(n)||n<0)||
+         row.showcase.length!==row.showcasecount||row.price.length!==row.showcasecount)fail('street callback result');
+    for(const x of street.useItems)useItems.push([...x]);
+    useMsgs.push(...street.useMessages);
+    for(const x of street.addItems)added.push([...x]);
+    createMsgs?.push(...street.addMessages);
+    functionReturn=street.returned;
+  }
   let inlineShowcase=null,inlineDairy=null,inlineWork=null;
   let inlineCareer=null,inlineParty=null,inlineAdvertisement=null;
   let inlineTargetAdvertisement=null;
@@ -376,7 +405,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     i===targetIndex?{
       ...row,item:[...original.shops[i]],
       rank:inlineTargetAdvertisement.rank,
-    }:{...row,item:[...original.shops[i]]});
+    }:i===streetTargetIndex?streetTarget:{...row,item:[...original.shops[i]]});
   const market=useItem.writeMarket({world,rule,original});
   const acquired=original.multiItem.samples.filter(x=>x.phase==='create')
     .map(x=>({
@@ -410,6 +439,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
           inlineCareer?.logCalls??inlineDairy?.logCalls??
           inlineShowcase?.logCalls??inlineWork.logCalls),
       }:{}),
+      ...(street?{originalInlineLogCalls:street.logs}:{}),
       ...(inlineShowcase?{
         showcaseCountBefore:inlineShowcase.showcaseCountBefore,
         showcaseCountAfter:inlineShowcase.showcaseCountAfter,
@@ -419,6 +449,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
         ...(rule.beforeCallback?['before-use']:[]),
         'check-use','account','materials','make-amount','check-whole-store',
         ...(rule.afterCallback?['after-use']:[]),
+        ...(street?['street-callback']:[]),
         ...(inlineShowcase||inlineDairy||inlineWork||inlineCareer||
            inlineParty||inlineAdvertisement||inlineTargetAdvertisement?
            ['source-inline-callback']:[]),
@@ -430,7 +461,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
       gainedMaps:added,
       mapBefore:shop.item[rule.itemId-1],
       mapAfter:nextShop.item[rule.itemId-1],
-      ...(isTargetAdvertisement?{targetShopId:command.targetShopId}:{}),
+      ...(isTargetAdvertisement||streetTarget?{targetShopId:command.targetShopId}:{}),
       sourceScope:rule.scope,
     },
   };

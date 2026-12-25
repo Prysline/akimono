@@ -87,7 +87,9 @@ function fixedInputs(o){
   const timeDelta=o.baseUseTimeSeconds-o.trainedUseTimeSeconds;
   const adjustment=timeDelta*expForTime/1000;
   const useTime=o.baseUseTimeSeconds-Math.trunc(adjustment);
-  if(!Number.isSafeInteger(useTime)||useTime<=0)
+  // Perl only divides by the time when the shop's clock is ahead of now.
+  if(!Number.isSafeInteger(useTime)||useTime<0||
+     useTime===0&&(o.instant!==true||o.storedTimeSeconds>o.nowSeconds))
     invalid('Unrepresentable original GetItemUseTime denominator');
   return {shops:normalizedShops,wholesale,uses,creates,useTime};
 }

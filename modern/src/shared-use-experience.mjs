@@ -9,13 +9,14 @@ const safe=(value,label,min=0)=>{
   if(!Number.isSafeInteger(value)||value<min)fail(label);
   return value;
 };
-export function originalUseTimeSeconds({time,exptime,experience}){
-  safe(time,'source time',1);
+/** instant: a reviewed use whose source TIME is 0. */
+export function originalUseTimeSeconds({time,exptime,experience,instant=false}){
+  safe(time,'source time',instant?0:1);
   safe(exptime,'source exptime');
   safe(experience,'source EXP');
   if(experience>1000||exptime>time)fail('out of source range');
   const actual=time-Math.trunc((time-exptime)*experience/1000);
-  return safe(actual,'computed UseTime',1);
+  return safe(actual,'computed UseTime',instant?0:1);
 }
 /**
  * Apply the ACTUAL effective batch count, not the requested count. Keep
@@ -77,7 +78,8 @@ export function originalSourceUseClock({rule,job='',experience}){
   if(!rule||typeof rule!=='object')fail('source USE clock rule');
   if(job===null||job===undefined)job='';
   if(typeof job!=='string')fail('shop job');
-  let time=safe(rule.time,'source use time',1);
+  const instant=rule.streetCallback?.instant===true;
+  let time=safe(rule.time,'source use time',instant?0:1);
   let exptime=safe(rule.exptime,'source trained time');
   // Original CheckUseItem resolves the explicit function for this job first,
   // then USE #0's function for the SAME job if the first is absent.
@@ -94,5 +96,5 @@ export function originalSourceUseClock({rule,job='',experience}){
     exptime=Math.trunc(exptime*modifier.numerator/modifier.denominator);
   }
   return {base:time,trained:exptime,
-    seconds:originalUseTimeSeconds({time,exptime,experience})};
+    seconds:originalUseTimeSeconds({time,exptime,experience,instant})};
 }
