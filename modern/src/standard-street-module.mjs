@@ -1,3 +1,35 @@
+import {ownerActionKeepsPeriod} from './original-r4-owner-actions.mjs';
+import {isAbsentGuild,isGuildCode,readStreetGuildFiles} from './original-r4-street-guild.mjs';
+import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
+import {isReviewedMultiGiftCommand,reviewStableGiftUseSources} from './original-r4-stable-gift-use.mjs';
+import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resize-use.mjs';
+import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
+import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
+import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {streetStockShops} from './market-buy-core.mjs';
+import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
+import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
+import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
+import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
+import {OWNER_REBELLION_KIND,OWNER_LORD_KIND,reviewOriginalOwnerLord,readOwnerRebellion,refuseOwnerRebellion,projectOwnerRebellion,readOwnerLord,refuseOwnerLord,projectOwnerLord,committedTownTaxRate} from './original-r4-owner-lord.mjs';
+import {streetSaleTaxRate} from './original-r4-street-lord.mjs';
+import {OWNER_ARMY_KIND,reviewOriginalOwnerArmy,refuseOwnerArmy,projectOwnerArmy,readOwnerArmy} from './original-r4-owner-army.mjs';
+import {OWNER_REQUEST_KIND,reviewOriginalOwnerRequests,refuseOwnerRequest,projectOwnerRequest,readOwnerRequests} from './original-r4-owner-requests.mjs';
+import {OWNER_PALACE_KIND,reviewOriginalOwnerPalace,refuseOwnerPalace,projectOwnerPalace} from './original-r4-owner-palace.mjs';
+import {OWNER_PROFILE_KIND,reviewOriginalOwnerProfile,planOwnerProfile,projectOwnerClosure,projectOwnerProfile} from './original-r4-owner-profile.mjs';
+import {reviewOriginalDiscard,listOriginalDiscardOffers,projectOriginalDiscard} from './original-r4-discard.mjs';
+import {reviewOriginalAccountPasswordChange,projectOriginalAccountPasswordChange} from './original-r4-account-password-command.mjs';
+import {reviewOriginalOwnerLogin,projectOriginalOwnerLoginCommand} from './original-r4-owner-login.mjs';
+import {reviewOriginalRegistrationCommand,projectOriginalRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {reviewOriginalBuyDetail,describeOriginalBuyDetail} from './original-r4-buy-detail.mjs';
+import {reviewOriginalBuyForm,describeOriginalBuyForm} from './original-r4-buy-form.mjs';
+import {reviewNormalCommerceItems} from './reviewed-normal-commerce-items.mjs';
+import {reviewOriginalBalanceView,describeOriginalBalance,describeOriginalOwnerBalance} from './original-r4-balance-view.mjs';
+import {reviewOriginalSoloSort,projectOriginalSoloSort} from './original-period-solo-sort.mjs';
+import {reviewOriginalWarehouse,describeOriginalWarehouse,reviewOriginalMarketSurvey,describeOriginalOwnerWarehouse,describeOriginalMarketSurvey} from './original-r4-warehouse-view.mjs';
+import {reviewOriginalShowcaseView,describeOriginalShowcase,describeOriginalOwnerShowcase} from './original-r4-showcase-view.mjs';
+import {reviewOriginalWholesaleVoucher,runReviewedWholesaleVoucher} from './original-r4-wholesale-voucher.mjs';
 import {independentCandidateWorld} from './original-r4-independent-world-disk.mjs';
 /**
  * Standard Street source-reviewed module (B-31 baseline through R2-A).
@@ -58,7 +90,7 @@ import {reviewOriginalB60HappyEvent}
   from './original-b60-happy-event-nowfunc.mjs';
 import {reviewOriginalB61SwordDemand}
   from './original-b61-sword-demand-event.mjs';
-import {reviewR4PreEventItemOverlay,validateR4OrdinaryEventContext} from './original-r4-pre-event-item-overlay.mjs';
+import {reviewR4PreEventItemOverlay,validateR4OrdinaryEventContext,projectR4CommerceReadItems,isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {attachR4ReviewedTimeController} from './original-r4-reviewed-world-time.mjs';
 import {reviewR4WorldTransitionGate,allowR4UnsettledWorldTransition}
   from './original-r4-world-transition-gate.mjs';
@@ -71,6 +103,8 @@ import {PERIOD_WORLD_SCHEMA}
 import {SOURCE_STANDARD_STREET_MAX_MONEY}
   from './shared-showcase-price.mjs';
 import {originalSourceUseClock} from './shared-use-experience.mjs';
+import {reviewOriginalUseJobFallback} from './reviewed-use-job-fallback.mjs';
+import {reviewUseExpHash,resolveR4UseExpOrder} from './original-r4-use-exp-hash-replay.mjs';
 import {compileReviewedShowcaseResizeUses}
   from './reviewed-showcase-resize-use.mjs';
 import {compileReviewedSelfAdvertiseUse}
@@ -172,16 +206,66 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalTurnSource=null,originalWholeSource=null,originalConfigSource=null,
   originalCompilerSource=null,
   originalMarketSource=null,originalItemSource=null,originalDetailSource=null,
-  originalBuySource=null,originalBuyItemSource=null,originalBuyCalcSource=null,
-  originalUseSource=null,originalItemHelperSource=null,
-  originalPeriodSource=null,originalNewSource=null,originalCustomSource=null,originalLogSource=null,
-  enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,
+  originalBuySource=null,originalBuyItemSource=null,originalBuyCalcSource=null,originalBuyFormSource=null,originalMarketListSource=null,originalMarketPageSource=null,
+  originalUseSource=null,originalItemHelperSource=null,originalUseSubmitSource=null,
+  originalPeriodSource=null,originalNewSource=null,originalCustomSource=null,originalLogSource=null,originalShowcaseSource=null,
+  coreLocaleSource=null,localLocaleSource=null,localeLoaderSource=null,
+  originalSweepFormSource=null,originalSweepSubmitSource=null,originalStockViewSource=null,
+  originalMarketSurveySource=null,originalItemDetailViewSource=null,originalShowcaseViewSource=null,
+  originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
+  originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
+  originalDiscardFormSource=null,originalDiscardSubmitSource=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerLordSources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,peerBuyFormSource=null,
+  enableReviewedAccountPasswordChange=false,originalMembershipSource=null,originalUserSource=null,originalErrorSource=null,originalGuildSource=null,originalGuildsubSource=null,
+  enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
+  enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,enableReviewedStableCareerChange=false,
+  enableReviewedNormalTime=false,enableReviewedCrossPeriod=false,enableReviewedMarketCommerce=false,enableReviewedStableSourceTime=false,expectedNativeInterpreter=null,wisSources=null,localFileSources=null,requestSources=null,
 }){
   if(typeof itemDsl!=='string'||typeof rebelDsl!=='string')
     bad('original DSL source text');
+  if(typeof enableReviewedOwnerInformation!=='boolean'||enableReviewedOwnerInformation&&!enableReviewedAccountRegistration)bad('owner information requires reviewed account registration');
   if(typeof enableReviewedNormalTime!=='boolean')bad('explicit reviewed time mode');
+  if(wisSources!==null&&(!enableReviewedNormalTime||!enableReviewedCrossPeriod||!enableReviewedAccountRegistration))bad('WIS requires reviewed account disk');
+  if(localFileSources!==null&&(!enableReviewedNormalTime||!enableReviewedCrossPeriod||!enableReviewedAccountRegistration))bad('fresh local files require reviewed account disk');
+  if(requestSources!==null&&localFileSources===null)bad('request publication requires fresh local files');
   if(typeof enableReviewedCrossPeriod!=='boolean'||enableReviewedCrossPeriod&&!enableReviewedNormalTime)bad('cross period requires reviewed normal time');
-  const r4Sources={itemDsl,rebelDsl,compilerSource:originalCompilerSource,turnSource:originalTurnSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,detailSource:originalDetailSource,periodSource:originalPeriodSource,configSource:originalConfigSource,adminSource:originalAdminInitSource,originalAddItemSource:originalUseSource,newSource:originalNewSource,customSource:originalCustomSource,logSource:originalLogSource};
+  if(typeof enableReviewedStableSourceTime!=='boolean'||enableReviewedStableSourceTime&&(!enableReviewedAccountRegistration||!enableReviewedCrossPeriod))bad('controlled stable source time requires account and crossing review');
+  // D9 market-only staging capability. Live use needs the same crossing
+  // history/disk authority; isolated source differential tests may use base.
+  if(typeof enableReviewedMarketCommerce!=='boolean'||enableReviewedMarketCommerce&&enableReviewedNormalTime&&!enableReviewedCrossPeriod)bad('market commerce requires reviewed crossing');
+  if(typeof enableReviewedSweep!=='boolean'||enableReviewedSweep&&!enableReviewedNormalTime)bad('sweep requires reviewed normal time');
+  if(typeof enableReviewedAccountPasswordChange!=='boolean'||enableReviewedAccountPasswordChange&&!enableReviewedCrossPeriod)
+    bad('account password change requires reviewed crossing');
+  if(typeof enableReviewedOwnerLogin!=='boolean'||enableReviewedOwnerLogin&&!enableReviewedCrossPeriod)bad('account login requires reviewed crossing');
+  const loginReview=enableReviewedOwnerLogin?reviewOriginalOwnerLogin({mainSource:originalLoginMainSource,configSource:originalConfigSource,readSource:originalDataReadSource,itemDsl,newSource:originalNewSource,loginSource:originalLoginSource,ipSource:originalIpSource,membershipSource:originalMembershipSource}):null;
+  const passwordChangeReview=enableReviewedAccountPasswordChange?reviewOriginalAccountPasswordChange({membershipSource:originalMembershipSource,readSource:originalDataReadSource,itemDsl}):null;
+  const sweepReview=enableReviewedSweep?reviewOriginalSweep({formSource:originalSweepFormSource,submitSource:originalSweepSubmitSource,stockViewSource:originalStockViewSource,calcSource:originalBuyCalcSource,itemSource:originalBuyItemSource,itemDsl,compilerSource:originalCompilerSource,configSource:originalConfigSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,customSource:originalCustomSource},{stableSingleSource:enableReviewedAccountRegistration===true}):null;
+  const r4Sources={membershipSource:originalMembershipSource,...(originalErrorSource!==null?{userSource:originalUserSource,errorSource:originalErrorSource}:{}),...(originalGuildSource!==null?{guildSource:originalGuildSource,guildsubSource:originalGuildsubSource}:{}),itemDsl,rebelDsl,compilerSource:originalCompilerSource,turnSource:originalTurnSource,readSource:originalDataReadSource,writeSource:originalDataWriteSource,detailSource:originalDetailSource,periodSource:originalPeriodSource,configSource:originalConfigSource,adminSource:originalAdminInitSource,originalAddItemSource:originalUseSource,newSource:originalNewSource,customSource:originalCustomSource,logSource:originalLogSource,showcaseSource:originalShowcaseSource,buySubmitSource:originalBuySource,wholeSource:originalWholeSource,coreLocaleSource,localLocaleSource,localeLoaderSource};
+  if(typeof enableReviewedAccountRegistration!=='boolean'||enableReviewedAccountRegistration&&(!enableReviewedOwnerLogin||!enableReviewedAccountPasswordChange||!enableReviewedCrossPeriod))bad('registration requires stable account lifecycle review');
+  const registrationReview=enableReviewedAccountRegistration?reviewOriginalRegistrationCommand({...r4Sources,membershipSource:originalMembershipSource,loginSource:originalLoginSource,ipSource:originalIpSource,nameSource:originalNameSource}):null;
+  if(typeof enableReviewedOwnerProfile!=='boolean'||enableReviewedOwnerProfile&&!registrationReview)bad('owner settings require reviewed account registration');
+  if(ownerRequestSources!==null&&(!registrationReview||localFileSources===null))bad('request board requires registration and fresh local files');
+  const ownerRequestReview=ownerRequestSources===null?null:reviewOriginalOwnerRequests({board:ownerRequestSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
+    customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
+  if((ownerArmySources!==null||ownerDwarfSources!==null||ownerHouseSources!==null)&&ownerRequestReview===null)bad('barracks, parcels and houses require the complete street files');
+  const ownerArmyReview=ownerArmySources===null?null:reviewOriginalOwnerArmy(ownerArmySources);
+  // A rebellion or an elected lord needs the street-wide Turn afterwards.
+  if(ownerLordSources!==null&&(ownerArmyReview===null||enableReviewedCrossPeriod!==true))bad('a lord requires the barracks and street time');
+  const ownerLordReview=ownerLordSources===null?null:reviewOriginalOwnerLord(ownerLordSources);
+  const playTaxRate=world=>committedTownTaxRate({reviewed:ownerLordReview,world});
+  // GetUserTaxRate: what this shop pays on a sale right now.
+  const shopTaxRate=(world,ownerId)=>ownerLordReview===null||!world.period?.disk?0:streetSaleTaxRate({shop:selectOriginalOwnerReadShop({world,ownerId}),taxRate:playTaxRate(world),rebel:Boolean(world.period.eventState?.rebel)});
+  if(ownerGuildSources!==null&&!registrationReview)bad('guild commands require reviewed account registration');
+  const ownerGuildReview=ownerGuildSources===null?null:reviewOwnerGuild(ownerGuildSources);
+  const ownerHouseReview=ownerHouseSources===null?null:reviewOriginalOwnerHouse(ownerHouseSources);
+  const ownerDwarfReview=ownerDwarfSources===null?null:reviewOriginalOwnerDwarf({dwarf:ownerDwarfSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
+    customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
+  if(ownerPalaceSources!==null&&!registrationReview)bad('palace missions require reviewed account registration');
+  const ownerPalaceReview=ownerPalaceSources===null?null:reviewOriginalOwnerPalace({...ownerPalaceSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
+    customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
+  const profileReview=enableReviewedOwnerProfile?reviewOriginalOwnerProfile({...ownerProfileSources,submitSource:originalMembershipSource,nameSource:originalNameSource,configSource:originalConfigSource,
+    readSource:originalDataReadSource,writeSource:originalDataWriteSource,logSource:originalLogSource,loginSource:originalLoginSource,newSource:originalNewSource,
+    itemDsl,compilerSource:originalCompilerSource,userSource:originalUserSource,detailSource:originalDetailSource}):null;
   const ordinaryEventReview=enableReviewedNormalTime?reviewR4PreEventItemOverlay(r4Sources):null;
   const knownOrdinaryEvents=world=>ordinaryEventReview!==null&&validateR4OrdinaryEventContext({reviewed:ordinaryEventReview,world:enableReviewedCrossPeriod?independentCandidateWorld(world):world,candidateSettled:enableReviewedCrossPeriod});
   const model=loadStandardStreetModel(itemDsl,rebelDsl);
@@ -189,6 +273,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     bad('original MaxMoney declaration changed; review direct price cap');
   const catalog=structuralCatalog(itemDsl,rebelDsl,model);
   const giftMap=compileReviewedGiftMapUse({itemDsl,rebelDsl,model});
+  if(typeof enableReviewedDiscard!=='boolean'||enableReviewedDiscard&&!enableReviewedNormalTime)bad('discard requires reviewed normal time');
+  const reviewedDiscard=enableReviewedDiscard?reviewOriginalDiscard({...r4Sources,formSource:originalDiscardFormSource,submitSource:originalDiscardSubmitSource,calcSource:originalBuyCalcSource,catalog,limits:giftMap.limits},{stableSingleSource:registrationReview!==null}):null;
   const sources=[originalAdminInitSource,originalDataReadSource,originalDataWriteSource];
   if(sources.some(x=>x!==null)&&sources.some(x=>x===null))
     bad('incomplete frozen original bootstrap sources');
@@ -340,15 +426,29 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       compilerSource:originalCompilerSource,
       buySource:originalBuySource,wholeSource:originalWholeSource,
       itemSource:originalBuyItemSource,
-      globalBuyCallback:reviewedGlobalBuyCallback,
+      globalBuyCallback:reviewedGlobalBuyCallback,includeReviewedShowcaseTool:enableReviewedMarketCommerce,
     }):null;
+  if(enableReviewedMarketCommerce&&(!buyRegistry||originalItemHelperSource===null))bad('market commerce requires frozen voucher sources');
+  // Read-only form uses the same quote and never grants purchase authority.
+  const reviewedBuyForm=enableReviewedMarketCommerce&&originalBuyFormSource!==null?
+    reviewOriginalBuyForm({formSource:originalBuyFormSource,submitSource:originalBuySource,
+      calcSource:originalBuyCalcSource,itemSource:originalBuyItemSource,configSource:originalConfigSource,
+      marketListSource:originalMarketListSource,pageSource:originalMarketPageSource}):null;
+  if(peerBuyFormSource!==null&&(!registrationReview||originalBuySource===null||originalGuildSource===null))bad('purchases between shops require account registration, the buy command and the guild rule');
+  const ownerPeerReview=peerBuyFormSource===null?null:reviewOwnerPeerBuy({buyForm:peerBuyFormSource,buy:originalBuySource,calc:originalBuyCalcSource,item:originalBuyItemSource,detail:originalDetailSource,guild:originalGuildSource,itemDsl,rebelDsl,
+    readSource:originalDataReadSource,writeSource:originalDataWriteSource,customSource:originalCustomSource,configSource:originalConfigSource});
+  const reviewedVoucher=enableReviewedMarketCommerce?reviewOriginalWholesaleVoucher({itemDsl,buySource:originalBuySource,helperSource:originalItemHelperSource}):null;
+  if(reviewedVoucher&&(giftMap.limits[78]?.limit!==reviewedVoucher.limit||giftMap.limits[78]?.wslimit!==0))bad('reviewed #79 capacity');
   const marketBuy=Object.freeze({
+    ...(reviewedVoucher?{reviewedVoucher,runBuyCallback:args=>runReviewedWholesaleVoucher({...args,review:reviewedVoucher})}:{}),
+    reviewedSignedCash:enableReviewedMarketCommerce,
+    reviewedMultiMarketBuy:Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod),
     globalBuyCallback:reviewedGlobalBuyCallback,
     order:buyRegistry?.order??Object.freeze([]),
     getRule(itemId){return buyRegistry?.getRule(itemId)??null;},
     describe(itemId){return buyRegistry?.describe(itemId)??null;},
-    quote({rule,marketStock,shop=null}){
-      return buyRegistry?.quote({rule,marketStock,shop})??null;
+    quote({rule,marketStock,shop=null,shopCount=1}){
+      return buyRegistry?.quote({rule,marketStock,shop,shopCount})??null;
     },
     validateWorld(world){
       // Original DataRead may load EVENT overlays and guild effects before
@@ -362,7 +462,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
          Object.keys(eventState).length===0)||knownOrdinaryEvents(world);
       const guild=world?.shops?.[0]?.guild;
       const noGuild=guild===undefined||guild===null||guild===0||
-        guild===''||guild===false;
+        guild===''||guild===false||registrationReview!==null&&isGuildCode(guild);
+      const multi=world?.shops?.length>1;
+      if(multi)return Boolean(registrationReview&&reviewedVoucher&&enableReviewedCrossPeriod&&isOrdinaryEventState(eventState??null)&&world.events===null&&selectOriginalOwnerReadShop({world,ownerId:world.shops[0].id})&&validateSourceSparseMarket(world.market));
       return reviewedEvents&&noGuild&&
         world?.events===null&&world.shops?.length===1&&
         validateSourceSparseMarket(world.market);
@@ -392,11 +494,16 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const giftUseVariants=compileReviewedGiftUseVariants({
     itemDsl,model,giftMap,
   });
+  // Correct the original CheckUseItem clock on existing reviewed runtime
+  // rules; source-only legacy adapters retain their prior restricted contract.
+  // No new USE handler, acquisition permission or EXP redistribution is added.
+  const jobFallback=enableReviewedNormalTime&&originalUseSource!==null?
+    reviewOriginalUseJobFallback({itemDsl,useSource:originalUseSource,compilerSource:originalCompilerSource}):null;
   const declarativeUses=compileReviewedDeclarativeUses({
-    itemDsl,model,limits:giftMap.limits,
+    itemDsl,model,limits:giftMap.limits,jobFallback,
   });
   const gatheringUses=compileReviewedGatheringMapUses({
-    itemDsl,model,limits:giftMap.limits,
+    itemDsl,model,limits:giftMap.limits,jobFallback,
   });
   const showcaseResizeUses=compileReviewedShowcaseResizeUses({
     itemDsl,model,limits:giftMap.limits,
@@ -417,7 +524,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     itemDsl,model,limits:giftMap.limits,
   });
   const targetAdvertiseUse=compileReviewedTargetAdvertiseUse({
-    itemDsl,model,limits:giftMap.limits,
+    itemDsl,model,limits:giftMap.limits,jobFallback,
   });
   const declarativeUseIndex=new Map([
     ...declarativeUses,...gatheringUses,...dairyInlineUses,
@@ -435,6 +542,14 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     resultOk:giftMap.resultOk,marketCodec:'gift',
     scope:giftMap.limitations,
   });
+  if(typeof enableReviewedStableGiftVariants!=='boolean'||enableReviewedStableGiftVariants&&(!registrationReview||originalUseSubmitSource===null))bad('stable gift variants require exact account USE sources');
+  const stableGiftUse=registrationReview&&originalUseSubmitSource!==null?reviewStableGiftUseSources({submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,itemDsl,rule:giftUseRule,variants:enableReviewedStableGiftVariants?giftUseVariants:null}):false;
+  if(typeof enableReviewedStableShowcaseResize!=='boolean'||enableReviewedStableShowcaseResize&&!stableGiftUse)bad('stable showcase resize requires exact account USE sources');
+  const stableShowcaseResize=enableReviewedStableShowcaseResize&&reviewStableShowcaseResizeUses({rules:showcaseResizeUses,itemDsl,submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,helperSource:originalItemHelperSource,logSource:originalLogSource,configSource:originalConfigSource});
+  if(typeof enableReviewedStableBookWork!=='boolean'||enableReviewedStableBookWork&&!stableGiftUse)bad('stable book work requires exact account USE sources');
+  const stableBookWork=enableReviewedStableBookWork&&reviewStableBookWorkUses({rules:bookWorkUses,itemDsl,submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,helperSource:originalItemHelperSource,logSource:originalLogSource,configSource:originalConfigSource});
+  if(typeof enableReviewedStableCareerChange!=='boolean'||enableReviewedStableCareerChange&&(!stableGiftUse||!enableReviewedCrossPeriod))bad('stable career requires reviewed account USE and disk');
+  const stableCareer=enableReviewedStableCareerChange&&reviewStableCareerUses({rules:careerChangeUses,itemDsl,submitSource:originalUseSubmitSource,useSource:originalUseSource,wholeSource:originalWholeSource,helperSource:originalItemHelperSource,logSource:originalLogSource,configSource:originalConfigSource});
   const swordUseRule=reviewedB62Map?Object.freeze({
     supported:true,itemId:reviewedB62Map.mapItemId,useId:0,
     source:reviewedB63Map?.source??reviewedB62Map.source,
@@ -468,7 +583,23 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     }),
     scope:reviewedB63Map?.scope??reviewedB62Map.scope,
   }):null;
+  // Native equal-EXP redistribution belongs to the existing reviewed
+  // normal command and replay authority; never accept a player permutation.
+  const expHashReview=enableReviewedNormalTime&&originalUseSource!==null&&originalDataReadSource!==null?
+    reviewUseExpHash({useSource:originalUseSource,readSource:originalDataReadSource}):null;
   const useItem=Object.freeze({
+    ...(stableGiftUse&&enableReviewedCrossPeriod?{reviewRequestClock({world,command,rule,shop}){
+      return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse,reviewedStableGiftVariants:enableReviewedStableGiftVariants})&&
+        (rule===giftUseRule||(enableReviewedStableGiftVariants&&giftUseVariants.includes(rule)&&rule.useId===command.useId))&&
+        world.shops.length>1&&world.shops.length<=12&&command.expectedRevision===world.revision&&world.events===null&&
+        isOrdinaryEventState(world.period?.eventState??null)&&validateSourceSparseMarket(world.market)&&
+        selectOriginalOwnerReadShop({world,ownerId:command.shopId})===shop&&Number.isSafeInteger(shop.lastlogin)&&
+        command.observedAtSeconds>=shop.lastlogin&&originalOwnerReadNow({world,shop,observedAtSeconds:command.observedAtSeconds})===command.observedAtSeconds);
+    }}:{}),
+    ...(stableShowcaseResize?{reviewedSourceLogs:true}:{}),
+    ...(expHashReview?{resolveExperienceOrder:args=>resolveR4UseExpOrder({
+      ...args,review:expHashReview,expectedInterpreter:expectedNativeInterpreter,
+    })}:{}),
     getRule(itemId,useId){
       if(itemId===giftUseRule.itemId)
         return useId===0?giftUseRule:
@@ -527,7 +658,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         return projectOriginalBookWorkCallback({
           money:shop.money,param1:amount,count,
           shopId:shop.id,shopName:shop.shopname,
-          moneyPrefix:'¥',moneySuffix:'',
+          moneyPrefix:stableBookWork?.moneyPrefix??'¥',moneySuffix:'',
         });
       }
       if(dairyInlineUses.includes(rule)){
@@ -591,6 +722,46 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       bad('unreviewed USE market write/overflow branch');
     },
   });
+  // D9 live market time requires A's pinned ITEM compiler metadata.
+  if(enableReviewedMarketCommerce&&enableReviewedNormalTime&&originalShowcaseSource===null)
+    bad('reviewed market time requires frozen showcase source');
+  const reviewedMarketToolMetadata=enableReviewedMarketCommerce&&originalShowcaseSource!==null?
+    reviewNormalCommerceItems({itemDsl,compilerSource:originalCompilerSource,
+      showcaseSource:originalShowcaseSource,turnSource:originalTurnSource}):null;
+  if(reviewedMarketToolMetadata!==null&&
+     (marketBuy?.getRule(63)?.zeroPriceReviewed!==true||giftMap.limits[62]?.limit!==1||giftMap.limits[62]?.wslimit!==1))
+    bad('reviewed market tool holding and buy contract');
+  const reviewedBuyDetail=reviewedBuyForm&&reviewedMarketToolMetadata&&ordinaryEventReview?
+    reviewOriginalBuyDetail({buyFormSource:originalBuyFormSource,wholeSource:originalWholeSource,
+      compilerSource:originalCompilerSource,itemDsl}):null;
+  const warehouseReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalStockViewSource!==null?
+    reviewOriginalWarehouse({stockViewSource:originalStockViewSource,marketSource:originalMarketSource,itemDsl,configSource:originalConfigSource,marketSurveySource:originalMarketSurveySource,itemDetailViewSource:originalItemDetailViewSource}):null;
+  // F86: exact A52 source review for native account entry only. Existing
+  // local/controlled callers without the pinned locale and page retain their contract.
+  const ownerWarehouseReview=registrationReview&&warehouseReview?.itemDetailReviewed&&warehouseReview.surveyReviewed&&originalWholesalePageSource!==null&&originalWholesaleLocaleSource!==null?
+    reviewOriginalMarketSurvey({stockViewSource:originalStockViewSource,marketSource:originalMarketSource,itemDsl,configSource:originalConfigSource,marketSurveySource:originalMarketSurveySource,itemDetailViewSource:originalItemDetailViewSource,compilerSource:originalCompilerSource,localeSource:originalWholesaleLocaleSource,pageSource:originalWholesalePageSource}):null;
+  const showcaseViewReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalShowcaseViewSource!==null?
+    reviewOriginalShowcaseView({showcaseViewSource:originalShowcaseViewSource,saleTaxSource:originalBuyItemSource,detailSource:originalDetailSource,configSource:originalConfigSource}):null;
+  const balanceReview=reviewedMarketToolMetadata&&ordinaryEventReview&&originalBalanceViewSource!==null?
+    reviewOriginalBalanceView({...r4Sources,balanceViewSource:originalBalanceViewSource,infoViewSource:originalInfoViewSource}):null;
+  if(enableReviewedOwnerInformation&&(!balanceReview||!showcaseViewReview||!registrationReview))bad('owner information source reviews required');
+  const ownerInformationSort=enableReviewedOwnerInformation?reviewOriginalSoloSort({detailSource:originalDetailSource,readSource:originalDataReadSource},{stableSingleSource:true}):null;
+  function commerceReadItems(world,ownerId=null){
+    const shop=selectOriginalOwnerReadShop({world,ownerId}),multi=world?.shops?.length>1;
+    if(!reviewedMarketToolMetadata||!ordinaryEventReview||!world?.period?.eventState||!shop||
+       (registrationReview?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||shop.guild&&!(registrationReview&&isGuildCode(shop.guild))||
+       (multi?!registrationReview||ownerId===null:!knownOrdinaryEvents(world)))return null;
+    const input=enableReviewedCrossPeriod?independentCandidateWorld(world):world;
+    return projectR4CommerceReadItems({reviewed:ordinaryEventReview,world:input,normalCommerce:reviewedMarketToolMetadata,
+      plusReview:reviewedAllPlus,candidateSettled:enableReviewedCrossPeriod,ownerId});
+  }
+  function buyDetailItems(world,ownerId=null){return reviewedBuyDetail?commerceReadItems(world,ownerId):null;}
+  function addBuyDetail(offer,items){
+    if(!items)return offer;
+    const item=items[offer.itemId-1];
+    const detail=describeOriginalBuyDetail({reviewed:reviewedBuyDetail,offer,item,popular:item.popular});
+    return detail?Object.freeze({...offer,detail}):offer;
+  }
   const reviewedB41=reviewedMarketBuy10&&reviewedNaturalPlus?
     reviewB41Sale({reviewedNatural:reviewedNaturalPlus,
        itemDsl,rebelDsl,turnSource:originalTurnSource,
@@ -598,7 +769,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       configSource:originalConfigSource,
       reviewedMarket11:reviewedMarketBuy11,
       reviewedB59Iron,reviewedB60Happy,reviewedB61Sword,
-      reviewedB62Map,reviewedB63Map}):null;
+      reviewedB62Map,reviewedB63Map,reviewedMarketToolMetadata}):null;
   const reviewedSupportEventCallbacks=reviewedEventCatalog?
     reviewOriginalSupportEventCallbacks({
       itemDsl,turnSource:originalTurnSource,
@@ -636,6 +807,19 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const base=Object.freeze({
     id:STANDARD_STREET_ID,
     capabilities:Object.freeze([...actions,
+      ...(registrationReview?['register-owner']:[]),
+      ...(sweepReview?['sweep-shop']:[]),
+      ...(profileReview?[OWNER_PROFILE_KIND]:[]),
+      ...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),
+      ...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),
+      ...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),
+      ...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),
+      ...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),
+      ...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),
+      ...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),
+      ...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[]),
+      ...(passwordChangeReview?['change-owner-password']:[]),
+      ...(loginReview?['owner-login']:[]),
       ...(reviewedBootstrap?['initialize-source-market']:[]),
       ...(reviewedSparsePlus?['reviewed-sparse-plus']:[]),
       ...(reviewedMultiPlus?['reviewed-sparse-multi-plus']:[]),
@@ -675,30 +859,105 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewedB63Map,
     reviewedB56,
     reviewedR4Transition,
-    reviewPeriodTransition({before,after}){
+    reviewPeriodTransition({before,after,command=null}){
       if(!reviewedR4Transition)
         bad('unreviewed Standard Street v2 original period transition');
+      // The proposal itself was just computed from the frozen handlers; time
+      // stands still and only the town may differ.
+      if(ownerLordReview&&[OWNER_REBELLION_KIND,OWNER_LORD_KIND].includes(command?.kind))
+        return before.nowSeconds===after.nowSeconds&&ownerActionKeepsPeriod({command,before:before.period,after:after.period});
       return allowR4UnsettledWorldTransition({
         reviewed:reviewedR4Transition,before,after,
       });
     },
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
+    ...(ownerLordReview?{readOwnerRebellion:input=>readOwnerRebellion({...input,reviewed:ownerLordReview}),refuseOwnerRebellion:input=>refuseOwnerRebellion({...input,reviewed:ownerLordReview}),
+      readOwnerLord:input=>readOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)}),refuseOwnerLord:input=>refuseOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)})}:{}),
+    ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
+    ...(ownerGuildReview?{planOwnerGuild:input=>planOwnerGuild({...input,reviewed:ownerGuildReview})}:{}),
+    ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview})}:{}),
+    ...(ownerDwarfReview?{refuseOwnerDwarf:input=>refuseOwnerDwarf({...input,reviewed:ownerDwarfReview}),readOwnerDwarf:input=>readOwnerDwarf({...input,reviewed:ownerDwarfReview})}:{}),
+    ...(ownerArmyReview?{refuseOwnerArmy:input=>refuseOwnerArmy({...input,reviewed:ownerArmyReview}),readOwnerArmy:input=>readOwnerArmy({...input,reviewed:ownerArmyReview})}:{}),
+    ...(ownerRequestReview?{refuseOwnerRequest:input=>refuseOwnerRequest({...input,reviewed:ownerRequestReview}),readOwnerRequests:input=>readOwnerRequests({...input,reviewed:ownerRequestReview})}:{}),
+    ...(ownerPalaceReview?{refuseOwnerPalace:input=>refuseOwnerPalace({...input,reviewed:ownerPalaceReview})}:{}),
+    ...(profileReview?{reviewedOwnerProfile:true,ownerProfileRules:profileReview,planOwnerProfile:input=>planOwnerProfile({...input,reviewed:profileReview}),projectOwnerClosure:input=>projectOwnerClosure({...input,reviewed:profileReview})}:{}),
+    ...(sweepReview?{reviewedSweep:true,describeSweep:(world,{ownerId=null,observedAtSeconds=null}={})=>describeOriginalSweep({reviewed:sweepReview,world,ownerId,observedAtSeconds})}:{}),
+    ...(reviewedDiscard?{reviewedDiscard:true,listDiscardOffers:(world,{ownerId=null}={})=>listOriginalDiscardOffers({reviewed:reviewedDiscard,world,ownerId})}:{}),
+    ...(warehouseReview?{describeWarehouse(world,{ownerId=null}={}){
+      const items=commerceReadItems(world,ownerId);if(!items)return null;
+      // The read overlay is derived from the existing source ITEM review;
+      // never register these read-only values as a transaction overlay.
+      const overlay={saleRules:Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}]))};
+      if(ownerWarehouseReview)return describeOriginalOwnerWarehouse({reviewed:ownerWarehouseReview,shops:world.shops,ownerId:selectOriginalOwnerReadShop({world,ownerId}).id,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,limits:giftMap.limits});
+      return describeOriginalWarehouse({reviewed:warehouseReview,world,normalCommerce:reviewedMarketToolMetadata,overlay,order:buyRegistry.entries.map(e=>e.itemId),limits:giftMap.limits,ownerId});
+    }}:{}),
+    ...(ownerWarehouseReview?{describeMarketSurvey(world,{viewerId=null,page=0,tp=0,itn=0,senditem=0}={}){
+      if(!world?.period?.eventState||!Array.isArray(world.shops))return null;
+      const multi=world.shops.length>1;
+      // The effective ITEM overlay belongs to the street, not to the reader:
+      // a guest, whom the original also serves, reads it through any shop.
+      // Empty committed bootstrap and the single-shop validator are unchanged.
+      const readerId=viewerId??world.shops[0]?.id??null;
+      if(multi){
+        if(!registrationReview||!selectOriginalOwnerReadShop({world,ownerId:readerId}))return null;
+      }else if(!world.shops.length){
+        if(viewerId!==null||Object.keys(world.period.eventState).length!==0||world.period.settledCount!==0||world.events!==null)return null;
+      }else if(!knownOrdinaryEvents(world))return null;
+      const items=world.shops.length?commerceReadItems(world,multi?readerId:null):null;
+      if(world.shops.length&&!items)return null;
+      // Empty street has no displayed shelves; no EVENT-derived price can be emitted.
+      const overlay={saleRules:items?Object.fromEntries(items.map(item=>[item.id,{popularSeconds:item.popular}])):reviewedMarketToolMetadata.saleRules};
+      return describeOriginalMarketSurvey({reviewed:ownerWarehouseReview,shops:world.shops,viewerId,normalCommerce:reviewedMarketToolMetadata,overlay,population:world.period.dtPeople,page,tp,itn,senditem,mobile:false});
+    }}:{}),
+    ...(balanceReview?{describeBalance(world,{ownerId=null,observedAtSeconds=null}={}){
+      if(!commerceReadItems(world,ownerId))return null;
+      return describeOriginalBalance({reviewed:balanceReview,world,ownerId,observedAtSeconds,effectiveTaxRate:shopTaxRate(world,ownerId)});
+    }}:{}),
+    ...(showcaseViewReview?{describeShowcase(world,{ownerId=null}={}){
+      if(!commerceReadItems(world,ownerId))return null;
+      return describeOriginalShowcase({reviewed:showcaseViewReview,world,normalCommerce:reviewedMarketToolMetadata,ownerId,effectiveTaxRate:shopTaxRate(world,ownerId)});
+    }}:{}),
+    ...(ownerInformationSort?{describeOwnerInformation(world,shop){
+      // Server-private read-only hook: exact same committed owner object; no caller IDs, tax, time or mutation.
+      if(!commerceReadItems(world)||world.shops[0]!==shop)return null;
+      const {baseTaxRate}=describeOriginalBalance({reviewed:balanceReview,world,effectiveTaxRate:shopTaxRate(world,shop.id)});
+      const rank=projectOriginalSoloSort({reviewed:ownerInformationSort,shop});
+      const rankPosition=rank.idToIndex[shop.id]+1;
+      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds:world.nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:shop.guild?readStreetGuildFiles(world).guilds.get(shop.guild)?.feerate??null:null,mobile:false}),
+        showcase:describeOriginalOwnerShowcase({reviewed:showcaseViewReview,shop,normalCommerce:reviewedMarketToolMetadata,effectiveTaxRate:baseTaxRate,mobile:false})});
+    }}:{}),
+    ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),
+    ...(loginReview?{reviewedOwnerLogin:true}:{}),
+    ...(registrationReview?{reviewedAccountRegistration:true}:{}),
+    ...(registrationReview&&reviewedVoucher?{reviewedStableMarketBuy:true,reviewedStableShowcase:true}:{}),
+    ...(stableGiftUse?{reviewedStableGiftUse:true}:{}),
+    ...(enableReviewedStableGiftVariants?{reviewedStableGiftVariants:true}:{}),
+    ...(stableShowcaseResize?{reviewedStableShowcaseResize:true}:{}),
+    ...(stableBookWork?{reviewedStableBookWork:true}:{}),
+    ...(stableCareer?{reviewedStableCareerChange:true}:{}),
     marketBuy:buyRegistry?marketBuy:null,
     marketBuyRegistry:buyRegistry,
+    ...(reviewedBuyForm?.pageRows?{marketPageRows:reviewedBuyForm.pageRows}:{}),
     useItem,
     // R2-E: read-only view of the SAME source-reviewed USE registry that
     // GameCore executes. This is UI affordance, never a second USE preflight.
-    listUseOffers(world){
-      const shop=world?.shops?.length===1?world.shops[0]:null;
+    listUseOffers(world,{ownerId=null,observedAtSeconds=null}={}){
+      const multi=world?.shops?.length>1;
+      if((multi||ownerId!==null)&&(!registrationReview||ownerId===null))return Object.freeze([]);
+      const shop=selectOriginalOwnerReadShop({world,ownerId});
+      if(ownerId!==null&&!shop)return Object.freeze([]);
+      const now=multi?originalOwnerReadNow({world,shop,observedAtSeconds}):world?.nowSeconds;
       const eventState=world?.period?.eventState;
       const safeEvents=world?.events===null&&
         (world?.period===undefined||
           (eventState!==null&&eventState!==undefined&&
            typeof eventState==='object'&&!Array.isArray(eventState)&&
-           Object.keys(eventState).length===0)||knownOrdinaryEvents(world));
+           Object.keys(eventState).length===0)||(multi?isOrdinaryEventState(eventState??null):knownOrdinaryEvents(world)));
       return Object.freeze([giftUseRule,...giftUseVariants,swordUseRule,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
         ...careerChangeUses,partyUse,selfAdvertiseUse].filter(Boolean)
+        .filter(rule=>!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63)||(stableBookWork&&rule.itemId===13)||(stableCareer&&rule.itemId===78))
         .map(rule=>{
           const owned=shop?.item?.[rule.itemId-1]??0;
           const sourceName=model.items.find(x=>x.id===rule.itemId)?.name;
@@ -726,7 +985,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
                 provider?.creates?.some(output=>
                   output.itemId===row.itemId&&output.countPerUse>0)||
                 (row.itemId===26&&provider?.itemId===25&&
-                 provider.inlineCallback?.kind==='milk-cow'));
+                 provider.inlineCallback?.kind==='milk-cow'))
+              .filter(provider=>!registrationReview||(stableGiftUse&&provider.itemId===79&&(provider.useId===0||enableReviewedStableGiftVariants)));
             const availableProvider=providers.find(provider=>
               provider.uses.every(input=>
                 (shop?.item?.[input.itemId-1]??0)>=input.countPerUse)&&
@@ -767,7 +1027,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           // Display-only original CheckUseItem count ceiling. Actual server
           // request still runs the shared preflight and may be clipped.
           const timeMaximum=shop&&actualTime>0?
-            Math.max(0,Math.floor((world.nowSeconds-shop.time)/actualTime)):0;
+            Math.max(0,Math.floor((now-shop.time)/actualTime)):0;
           const moneyMaximum=shop&&rule.money>0?
             Math.floor(shop.money/rule.money):Number.MAX_SAFE_INTEGER;
           const materialsMaximum=shop?rule.uses.reduce((maximum,input)=>{
@@ -795,9 +1055,10 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           const maxUseCountReason=constraints.find(limit=>
             limit.maximum===maxUseCount)?.label??'可執行上限';
           const reason=!shop?'請先開店':
+            registrationReview&&(!Number.isSafeInteger(shop.id)||shop.id<100)?'尚未審閱的商店身分':
             !safeEvents?'尚未審閱的 EVENT 世界狀態':
             shop.status!==1?'尚未審閱的商店狀態':
-            ![undefined,null,0,'',false].includes(shop.guild)?
+            !isAbsentGuild(shop.guild)&&!(registrationReview&&isGuildCode(shop.guild))?
               '尚未審閱的公會效果':
             !validMarket?'來源市場尚未驗證':
             invalidExp?'熟練度紀錄不合法':
@@ -807,8 +1068,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
               (model.items.find(item=>item.id===missing.itemId)?.name??
                 '未知材料')+'需要 '+missing.count+' 件':
             shop.money<rule.money?'資金不足':
-            shop.time+actualTime>world.nowSeconds?'可用行動時間不足':
-            null;
+            shop.time+actualTime>now?'可用行動時間不足':
+            multi?'尚未審閱的多店交易':null;
           return Object.freeze({
             itemId:rule.itemId,useId:rule.useId,
             itemName:sourceName,useName:rule.name,
@@ -820,7 +1081,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
             singleUseOnly:Boolean(rule.singleUseOnly),
             randomSampleRequired:Boolean(rule.beforeCallback)||
                Boolean(rule.inlineCallback&&
-                 rule.inlineCallback.kind!=='showcase-resize')||
+                 !['showcase-resize','book-work'].includes(rule.inlineCallback.kind))||
                [...rule.uses,...rule.creates].some(x=>
                  x.probabilityPermille>0&&x.probabilityPermille<1000),
             supported:true,canUse:reason===null,reason,
@@ -830,7 +1091,12 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     },
     // R2-C read-only common wholesale offer projection: identical Registry,
     // source sorting and live pricing as the GameCore transaction.
-    quoteMarketOffer(world,itemId){
+    quoteMarketOffer(world,itemId,{ownerId=null,observedAtSeconds=null}={}){
+      const multi=world?.shops?.length>1;
+      if((multi||ownerId!==null)&&(!registrationReview||ownerId===null))bad('explicit stable owner market scope required');
+      const shop=selectOriginalOwnerReadShop({world,ownerId});
+      if(ownerId!==null&&!shop)bad('unknown stable owner market scope');
+      const now=multi?originalOwnerReadNow({world,shop,observedAtSeconds}):world?.nowSeconds;
       const entry=buyRegistry?.describe(itemId);
       if(!entry||!validateSourceSparseMarket(world?.market))
         bad('source-backed wholesale offer unavailable');
@@ -840,13 +1106,13 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       const rule=buyRegistry.getRule(itemId);
       const shelf=marketStock>0?buyRegistry.order.slice(0,entry.sort)
         .filter(row=>world.market.wholesale[row.wholesaleIndex]>0).length:null;
-      const shop=world.shops?.[0]??null;
       const quote=rule&&marketStock>0?
-        buyRegistry.quote({rule,marketStock,shop}):null;
-      const canBuy=Boolean(quote&&marketBuy.validateWorld(world)&&
-        shop?.id===1&&shop.status===1&&
+        buyRegistry.quote({rule,marketStock,shop,shopCount:streetStockShops(world)}):null;
+      const validZeroStock=rule?.zeroPriceReviewed!==true||world.shops.reduce((sum,s)=>sum+s.item[entry.shopIndex],0)+marketStock<=rule.wholesaleLimit*streetStockShops(world);
+      const canBuy=Boolean(quote&&validZeroStock&&marketBuy.validateWorld(world)&&
+        (registrationReview&&reviewedVoucher?Number.isSafeInteger(shop?.id)&&shop.id>=100:shop?.id===1)&&shop.status===1&&
         shop.item[entry.shopIndex]<entry.stockLimit);
-      return Object.freeze({
+      const offer={
         itemId,name:entry.itemName,itemCode:entry.itemCode,
         price:quote?.price??null,timeSeconds:quote?.timeSeconds??null,
         basePrice:entry.basePrice,marketStock,shelf,
@@ -854,9 +1120,14 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         classification:entry.classification,source:entry.source,
         reason:entry.reason??(rule?null:'unsupported original source semantics'),
         canBuy,
-      });
+      };
+      return Object.freeze(reviewedBuyForm?{...offer,form:describeOriginalBuyForm({
+        reviewed:reviewedBuyForm,offer,shop,nowSeconds:now,
+      })}:offer);
     },
-    listMarketOffers(world){
+    listMarketOffers(world,scope={}){
+      const {ownerId=null}=scope;
+      if((world?.shops?.length>1||ownerId!==null)&&(!registrationReview||ownerId===null||!selectOriginalOwnerReadShop({world,ownerId})))return Object.freeze([]);
       if(!buyRegistry||!validateSourceSparseMarket(world?.market))
         return Object.freeze([]);
       // Frozen whole.cgi::GetWholeStore first greps nonzero wholesale stock,
@@ -864,10 +1135,14 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       // is a product catalog, never the original market's visible shelves.
       return Object.freeze(buyRegistry.entries
         .filter(e=>world.market.wholesale[e.wholesaleIndex]>0)
-        .map(e=>this.quoteMarketOffer(world,e.itemId)));
+        .map(e=>this.quoteMarketOffer(world,e.itemId,scope)));
     },
     apply({world,command}){
       if(world.streetId!==STANDARD_STREET_ID)bad('street mismatch');
+      if(command.kind==='register-owner'&&registrationReview)return projectOriginalRegistrationCommand({reviewed:registrationReview,world,command});
+      if(command.kind==='owner-login'&&loginReview)return projectOriginalOwnerLoginCommand({reviewed:loginReview,world,command});
+      if(command.kind==='change-owner-password'&&passwordChangeReview)
+        return projectOriginalAccountPasswordChange({reviewed:passwordChangeReview,world,command});
       if(command.kind==='open-shop'){
         ownKeysExact(command,['shopId','ownerName','shopName'],['icon']);
         integer(command.shopId,'shopId',1);
@@ -987,11 +1262,26 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           },
         };
       }
+      if(command.kind===OWNER_PEER_BUY_KIND&&ownerPeerReview)return projectOwnerPeerBuy({reviewed:ownerPeerReview,world,command});
+      if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
+      if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});
+      if(command.kind===OWNER_DWARF_KIND&&ownerDwarfReview)return projectOwnerDwarf({reviewed:ownerDwarfReview,world,command});
+      if(command.kind===OWNER_REBELLION_KIND&&ownerLordReview)return projectOwnerRebellion({reviewed:ownerLordReview,world,command});
+      if(command.kind===OWNER_LORD_KIND&&ownerLordReview)return projectOwnerLord({reviewed:ownerLordReview,world,command,taxRate:playTaxRate(world)});
+      if(command.kind===OWNER_ARMY_KIND&&ownerArmyReview)return projectOwnerArmy({reviewed:ownerArmyReview,world,command});
+      if(command.kind===OWNER_REQUEST_KIND&&ownerRequestReview)return projectOwnerRequest({reviewed:ownerRequestReview,world,command});
+      if(command.kind===OWNER_PALACE_KIND&&ownerPalaceReview)return projectOwnerPalace({reviewed:ownerPalaceReview,world,command});
+      if(command.kind===OWNER_PROFILE_KIND&&profileReview)return projectOwnerProfile({reviewed:profileReview,world,command});
+      if(command.kind==='sweep-shop'&&sweepReview){
+        ownKeysExact(command,['shopId','requestedHours'],['observedAtSeconds']);
+        return projectOriginalSweep({reviewed:sweepReview,world,command});
+      }
       if(command.kind==='discard-item'){
-        ownKeysExact(command,['shopId','itemId','count']);
+        ownKeysExact(command,['shopId','itemId','count'],reviewedDiscard?['observedAtSeconds']:[]);
         integer(command.shopId,'shopId',1);
         integer(command.itemId,'itemId',1);
         integer(command.count,'count',1);
+        if(reviewedDiscard)return projectOriginalDiscard({reviewed:reviewedDiscard,world,command});
         const idx=world.shops.findIndex(s=>s.id===command.shopId);
         if(idx<0)bad('unknown shop');
         const shop=world.shops[idx];
@@ -1016,20 +1306,28 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       }
       if(command.kind==='edit-showcase'){
         ownKeysExact(command,['shopId','shelf','itemId'],
-          ['per','priceOverride']);
+          ['per','priceOverride','observedAtSeconds']);
         integer(command.shopId,'shopId',1);
         integer(command.shelf,'shelf');
         integer(command.itemId,'itemId');
         const idx=world.shops.findIndex(s=>s.id===command.shopId);
         if(idx<0)bad('unknown shop');
-        const before=world.shops[idx];
+        const before=world.shops[idx],multi=world.shops.length>1;
+        let now=world.nowSeconds;
+        if(multi){
+          if(!registrationReview||!reviewedVoucher||!enableReviewedCrossPeriod||!isReviewedMultiShowcaseCommand(command)||
+             command.expectedRevision!==world.revision||world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)||
+             selectOriginalOwnerReadShop({world,ownerId:command.shopId})!==before||
+             !Number.isSafeInteger(before.lastlogin)||command.observedAtSeconds<before.lastlogin)bad('independent multi-owner showcase scope');
+          now=originalOwnerReadNow({world,shop:before,observedAtSeconds:command.observedAtSeconds});
+        }else if(Object.hasOwn(command,'observedAtSeconds'))bad('single-owner showcase clock');
         const edited=editShowcase(model,before,{
-          now:world.nowSeconds,shelf:command.shelf,
+          now,shelf:command.shelf,
           itemId:command.itemId,per:command.per,
           priceOverride:command.priceOverride,
         });
         const shops=[...world.shops];
-        shops[idx]=edited;
+        shops[idx]=multi?{...edited,lastlogin:now}:edited;
         return {
           shops,
           receipt:{
@@ -1044,5 +1342,15 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       bad('unreviewed Standard Street action '+command.kind);
     },
   });
-  return enableReviewedNormalTime?attachR4ReviewedTimeController({street:base,sources:r4Sources,reviewedDataRead:ordinaryEventReview,enableReviewedCrossPeriod}):base;
+  // Read projections share the authoritative Registry; no change to command application.
+  const withDetails=reviewedBuyDetail?Object.freeze({...base,
+    quoteMarketOffer(world,itemId,scope={}){return addBuyDetail(base.quoteMarketOffer(world,itemId,scope),buyDetailItems(world,scope.ownerId??null));},
+    listMarketOffers(world,scope={}){
+      const offers=base.listMarketOffers(world,scope);
+      if(!offers.length)return offers;
+      const items=buyDetailItems(world,scope.ownerId??null);
+      return items?Object.freeze(offers.map(offer=>addBuyDetail(offer,items))):offers;
+    },
+  }):base;
+  return enableReviewedNormalTime?attachR4ReviewedTimeController({street:withDetails,sources:r4Sources,reviewedDataRead:ordinaryEventReview,enableReviewedCrossPeriod,enableReviewedStableSourceTime,wisSources,localFileSources,requestSources}):withDetails;
 }

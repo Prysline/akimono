@@ -1,0 +1,3 @@
+# A49 原版店主收支及展示架的多人來源投影
+
+原版 inc-info.cgi d365aa83da571ce3029589f4c547d0940310e6f3、inc-sc.cgi 2e328443f3f83bd862f56a540e1357b31917651d、plug/detail.cgi 9a83d26fb29edee4032958f1e6de837a250f3384、plug/item.cgi b39400d7dc0ab80062c392ae2bbc923e24ecacf8。現有 A/D 獨立單店 projection 僅接受零城市稅；A49 新增獨立來源函數 describeOriginalOwnerBalance、describeOriginalOwnerShowcase，舊 API 保留。共用原有 balance、點數、時間、爵位及 GetSaleTax 計算。D/B 提供已解析的有效 GetUserTaxRate、同街 actor、排名及實際公會費率；A 不產生新的稅權、成員資格、交易、扣款或保存。inc-info 公會費僅本期顯示估計，不是決算發放。展示架保留有庫存才有商品連結、無庫存仍可停止陳列、空架無下架連結。F 獨占正式 UI；DTO 不含憑證。測試執行原版 inc-info/inc-sc，隔離 locale/編譯 ITEM/渲染 globals，非正式玩家。D/F 接線待，不宣告完整 runtime。A49 新 CI 尚待證。

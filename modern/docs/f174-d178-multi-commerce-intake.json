@@ -1,0 +1,218 @@
+{
+  "fParent": "4c0ab008d2f5bac6a177324a3253863a27f16ff5",
+  "fParentTree": "2af02d6d78bef495e92b20d2695daefcf8cad357",
+  "sourceD176": "303c6812078c78d12abe44c109d92333a15a55c2",
+  "sourceD177_1": "3f422bbb8d4882d8eb13b6f54b646b69dc664cb7",
+  "sourceD178": "47c287186e70c8c6033bc24cae0cb9744e43fcdd",
+  "sourceTree": "1a3797be44af637ffaa6d22bc14b8a4ce403a797",
+  "sourceJobs": [
+    146202689458,
+    146525768230
+  ],
+  "scope": "D171 scoped owner commerce read prerequisite; D177.1 discard and WIS physical-file regression; D178 positive-price wholesale only. Preserve F single-owner A49, career, wholesale, use-result and owner artwork. V3-only publisher, no generic capability opening, no zero-price multi, no peer/USE/Turn. F UI capability wiring and actual E20 pair remain pending.",
+  "files": [
+    {
+      "path": "modern/src/market-buy-core.mjs",
+      "prior": "af21f7989f17dc1d52fb3462b8284ac9e8e661dc",
+      "source": "08becf447e38b0903a5365efa3570c312da5e702",
+      "result": "08becf447e38b0903a5365efa3570c312da5e702",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/src/original-r4-discard.mjs",
+      "prior": "d4daaa7993ef898c2b8b47904ac365b008c0ca1a",
+      "source": "2c7bbf70e65651b5a81c7eeda212628f8a302592",
+      "result": "2c7bbf70e65651b5a81c7eeda212628f8a302592",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "prior": "7d97111e9ca2c5e4e97fe43a16948e0ac8107dbf",
+      "source": "c3fe4aa6107b41b577dec8bad9b9ba1cf81f27a3",
+      "result": "fc69411565c6a9a4c2d5700529c78c2cf7fd2e90",
+      "method": "narrow donor hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "prior": "9ed74ff450a005cdac1b7ef396e9856ef14efd9a",
+      "source": "d2b1a17aa6e0cfa7e83e0bfdf738d7f53cd11344",
+      "result": "75db5a2db8c89ee96395252ef083af4466010a95",
+      "method": "narrow donor hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-sweep.mjs",
+      "prior": "c9ca7757e94f80e22839f424839fbacd66bd4e42",
+      "source": "69c02b9233864f82fd66583f10afd16cd904a349",
+      "result": "69c02b9233864f82fd66583f10afd16cd904a349",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "13f55d3f29e7c2c695fb9a66a71b934cc7830345",
+      "source": "b82d2265a426c9a0fa0e25115fed02fc1fe8292a",
+      "result": "1ba402dda5259b27ac2f41b9d544513e7b097acb",
+      "method": "narrow donor hunks preserving F"
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "prior": "647ae1d97f78c43565533993cc644453df793998",
+      "source": "4e9116dd17ba6fa09c65aded893a5ab54de73cd3",
+      "result": "4e9116dd17ba6fa09c65aded893a5ab54de73cd3",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "prior": "37edc8c11f6f1d8d6b39a73f74c5debcf5843e42",
+      "source": "6d13b746ef4585354b471404dce18de48d393054",
+      "result": "6d13b746ef4585354b471404dce18de48d393054",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "9bcd0716710630075ffddfffc0f8bf6413578769",
+      "source": "de2c993202130f1dc7062fe3d55f21c37c6d43ae",
+      "result": "a97363d7ed981a8efb5af9ebb373e79e7df725be",
+      "method": "narrow donor hunks preserving F"
+    },
+    {
+      "path": "modern/tests/r4-registration-file-order.test.mjs",
+      "prior": "9491e71f964c49ca6a5af50cc9e5542744062f87",
+      "source": "ddda5b97cf13d4af1f99926e834ea2ab5c4de2a9",
+      "result": "ddda5b97cf13d4af1f99926e834ea2ab5c4de2a9",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/tests/r4-normal-commerce-discard.test.mjs",
+      "prior": "870774d7fd58b3d8f814ef9e398a17758532e33f",
+      "source": "342c0a57f4334d7cd4836e388d475556827be730",
+      "result": "342c0a57f4334d7cd4836e388d475556827be730",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/tests/d176-native-wis-subdata.test.mjs",
+      "prior": "3fba2fcd0e9054cd5b00d75a665cbf66cd9dd627",
+      "source": "3d8f3505b86a88703efde880c63576e43d7a77fa",
+      "result": "3d8f3505b86a88703efde880c63576e43d7a77fa",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/tests/d171-managed-multi-owner.test.mjs",
+      "prior": null,
+      "source": "a5d1cb96d019712558260a877a3ffcd088246aba",
+      "result": "a5d1cb96d019712558260a877a3ffcd088246aba",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/tests/d177-native-multi-discard.test.mjs",
+      "prior": null,
+      "source": "e20f9a2be361220397d8be74e1a0aa55a7b04f44",
+      "result": "e20f9a2be361220397d8be74e1a0aa55a7b04f44",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/tests/d178-native-multi-buy.test.mjs",
+      "prior": null,
+      "source": "e29182149e16abe15b40131c142061ad2aa17752",
+      "result": "e29182149e16abe15b40131c142061ad2aa17752",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/docs/r4-d171-managed-multi-owner.md",
+      "prior": null,
+      "source": "7b34c6bb12ded5eb217d4edcdc9b472a8e938f91",
+      "result": "7b34c6bb12ded5eb217d4edcdc9b472a8e938f91",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/docs/r4-d177-multi-discard.md",
+      "prior": null,
+      "source": "301558e48354488904f37827e6fde3487e1d6eb5",
+      "result": "301558e48354488904f37827e6fde3487e1d6eb5",
+      "method": "exact mature donor blob"
+    },
+    {
+      "path": "modern/docs/r4-d178-multi-buy.md",
+      "prior": null,
+      "source": "da2ba0bc4e119ee2db41e9a2b104397cd4e2d509",
+      "result": "da2ba0bc4e119ee2db41e9a2b104397cd4e2d509",
+      "method": "exact mature donor blob"
+    }
+  ],
+  "exactDependencies": [
+    {
+      "path": "custom/inc-menu.cgi",
+      "sha": "53e8e64f1b3c1d0eeb67104cc3377b50996c4187",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-wis.cgi",
+      "sha": "9cf103e681229dd765c04465a41aa4975d9d7fac",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-item-t.cgi",
+      "sha": "ded6d1efc44003b000e4f76562c6eb4ddcda4b29",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-reviewed-wis-subdata.mjs",
+      "sha": "d164b2ddf71854d6e133f1fb8f44888613d4b829",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-wis.mjs",
+      "sha": "79b55a025e903be96a031e97577f194c6109da4a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-wis.mjs",
+      "sha": "18be457bc822187422962a2126a0f880732d423c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "sha": "3ee319fc3bff4ee61b7e1a51587f48024e539fe1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "sha": "ea859cd5dd65eb3a2fa916c90669f4f09f661e7b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-stable-owner-sessions.mjs",
+      "sha": "2e94fae6c8482f5e4a0805a8aa951a0bc47c323f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-owner-credential-record.mjs",
+      "sha": "1522f41196f3ce923e1abc1504b44963468f9352",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/reviewed-history-checkpoint-store.mjs",
+      "sha": "9ac8c4cadc840b62ba49bfdf41769cc72790d42e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/support/r4-source-inputs.mjs",
+      "sha": "58e5ddb21716bb6a88ad672b9a393fdc529ad946",
+      "mode": "100644"
+    }
+  ]
+}

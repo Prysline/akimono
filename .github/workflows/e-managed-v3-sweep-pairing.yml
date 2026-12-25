@@ -1,0 +1,72 @@
+name: E managed V3 source sweep controlled process pairing
+on:
+  push:
+    branches: [work/e-multi-street-platform]
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-v3-process.mjs'
+      - '.github/workflows/e-managed-v3-sweep-pairing.yml'
+permissions:
+  contents: read
+jobs:
+  d182-e-v3-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ed5ff51878352075b186bc9c4f020ca582647bfe
+          path: d-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact E and D182 pairing and overlay only E platform
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C d-core rev-parse HEAD)" = ed5ff51878352075b186bc9c4f020ca582647bfe
+          test "$(git -C d-core rev-parse HEAD^{tree})" = 2a8c576d57086e0a33ed7ad2ca2a1da51b2d62c1
+          test "$(git -C d-core hash-object modern/scripts/dev-local-account.mjs)" = 3a37fe8a5bbd0d5b4eb282a75279338c512473d8
+          test "$(git -C d-core hash-object modern/src/r4-account-world-publisher.mjs)" = 44ac3c153fc7e160f23540ad781eb0d6720bc8c2
+          test "$(git -C d-core hash-object modern/tests/d171-managed-multi-owner.test.mjs)" = a5d1cb96d019712558260a877a3ffcd088246aba
+          test "$(git -C d-core hash-object modern/src/r4-reviewed-wis-subdata.mjs)" = d164b2ddf71854d6e133f1fb8f44888613d4b829
+          test "$(git -C d-core hash-object modern/tests/d176-native-wis-subdata.test.mjs)" = 3d8f3505b86a88703efde880c63576e43d7a77fa
+          test "$(git -C d-core hash-object modern/tests/d177-native-multi-discard.test.mjs)" = e20f9a2be361220397d8be74e1a0aa55a7b04f44
+          test "$(git -C d-core hash-object modern/src/market-buy-core.mjs)" = c54874683532cf7eb2842c7fd810bc9246aeffeb
+          test "$(git -C d-core hash-object modern/tests/d178-native-multi-buy.test.mjs)" = e29182149e16abe15b40131c142061ad2aa17752
+          test "$(git -C d-core hash-object modern/src/standard-street-market-buy-registry.mjs)" = f843a25a97259cba14d6bb2aba2001a7b8a759ba
+          test "$(git -C d-core hash-object modern/src/standard-street-module.mjs)" = 6c19566482d87b74492591b1d41e42ddc3d35c4a
+          test "$(git -C d-core hash-object modern/tests/d179-native-zero-buy.test.mjs)" = a34fd67532636442d905c56d60ea63201457730d
+          test "$(git -C d-core hash-object modern/src/original-r4-independent-world-disk.mjs)" = 4eec689c55b2f46e6735fc128dbb7b7d9db556b3
+          test "$(git -C d-core hash-object modern/src/original-r4-reviewed-world-time.mjs)" = e55cf8f8198569f722d464cfb30dc1a1ff90481e
+          test "$(git -C d-core hash-object modern/src/original-r4-sweep.mjs)" = 9e01e0205f2fa5cff9e262ffa1c5b3b808ea90ac
+          test "$(git -C d-core hash-object modern/src/reviewed-ordinary-command-policy.mjs)" = 11be2a6a0adfacdaf102f72f1c7b748734fd810b
+          test "$(git -C d-core hash-object modern/src/reviewed-world-time-history.mjs)" = 403eda65bc66e17fc44ac2add28ba3a8d778931d
+          test "$(git -C d-core hash-object modern/tests/d182-native-multi-sweep.test.mjs)" = 6216dfcc5d31505fe7e1fe1b050b936e517614a0
+          test "$(git -C d-core hash-object modern/tests/r4-normal-commerce-sweep.test.mjs)" = 92cba4e9518ec914a324bb7aeacc41a66fdf6b27
+          test ! -e d-core/modern/src/platform
+          test ! -e d-core/modern/tests/platform
+          cp -a e-candidate/modern/src/platform d-core/modern/src/
+          mkdir d-core/modern/tests/platform
+          cp e-candidate/modern/tests/platform/e-managed-v3-process.mjs d-core/modern/tests/platform/
+          git -C d-core diff --exit-code HEAD --
+      - name: Native D V3, WIS, discard, wholesale, source sweep and E actual process integration
+        env:
+          E_TEST_V3_WIS: d182
+        working-directory: d-core
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/d171-managed-multi-owner.test.mjs modern/tests/d176-native-wis-subdata.test.mjs modern/tests/d177-native-multi-discard.test.mjs modern/tests/d178-native-multi-buy.test.mjs modern/tests/d179-native-zero-buy.test.mjs modern/tests/d182-native-multi-sweep.test.mjs modern/tests/r4-normal-commerce-sweep.test.mjs modern/tests/platform/e-managed-v3-process.mjs | tee "$RUNNER_TEMP/e-v3.tap"
+          for summary in '# tests 8' '# pass 8' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            test "$(grep -Fxc -- "$summary" "$RUNNER_TEMP/e-v3.tap")" = 1
+          done
+          test "$(grep -c '^# E_D182_SWEEP_PAIRING:' "$RUNNER_TEMP/e-v3.tap")" = 1
+          git diff --exit-code HEAD --

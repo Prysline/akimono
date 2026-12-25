@@ -1,0 +1,211 @@
+{
+  "sourceBase": "ca7d68bb003ae6dcb87fdc1f4fd325e35bc78531",
+  "sourceHead": "2dfbf690c2b90f0f661a9e21b3ef968b36d596e2",
+  "sourceTree": "029ac199503d6f410100cef5b4840830f529350d",
+  "sourceRun": 47412294401,
+  "sourceJob": 145318739177,
+  "fParent": "7efdc45d54e27c5505ec220dade2c8f85af930e4",
+  "fParentTree": "3845c789c02c3bd136bbe47a7ec379c99e1e6392",
+  "scope": "D155 controlled multi-owner lineage, replay, save, CAS, scoped read; product multi-owner guard remains closed",
+  "files": [
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "mode": "100644",
+      "fPredecessor": "e94a15363a7cee7ae547ab5fa0952fe2ac1c23b2",
+      "dSource": "f389494f5d656f92599380244271dcb43353a4de",
+      "sha": "f389494f5d656f92599380244271dcb43353a4de",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-account-password-command.mjs",
+      "mode": "100644",
+      "fPredecessor": "6c3511ce992a150651f1cedd764e59d91764569a",
+      "dSource": "fbf1ab4c28ee2b1d2fb4f0efd00c13f97104be78",
+      "sha": "fbf1ab4c28ee2b1d2fb4f0efd00c13f97104be78",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-account-registration-command.mjs",
+      "mode": "100644",
+      "fPredecessor": "0331d5d19ff70ab704e24fab2e754b0c586773f9",
+      "dSource": "795ba84f878b09926678021fa1a342e8a0122907",
+      "sha": "795ba84f878b09926678021fa1a342e8a0122907",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-balance-view.mjs",
+      "mode": "100644",
+      "fPredecessor": "1c742e34db24f3726e127823531133de7dcabdd0",
+      "dSource": "a1979b5a4a39a317a97378150b86fd629682ec04",
+      "sha": "cbabf39cebe860326788d09d75b2f3b8903b381c",
+      "adapted": true
+    },
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "mode": "100644",
+      "fPredecessor": "248a4b57468e7e1c61074668997c07d66da04fb4",
+      "dSource": "5a3c76ee08c58cea5335a80c18902d31113fc30c",
+      "sha": "06ef231613c62f4c801599e984ce8adb52d92ddc",
+      "adapted": true
+    },
+    {
+      "path": "modern/src/original-r4-owner-login.mjs",
+      "mode": "100644",
+      "fPredecessor": "2d02400b66e57f0d6ac2b1e5fbd692fcec844463",
+      "dSource": "481e1f4741505bf73fc5bb4cfcd3337d9c388c7a",
+      "sha": "481e1f4741505bf73fc5bb4cfcd3337d9c388c7a",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "mode": "100644",
+      "fPredecessor": null,
+      "dSource": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-pre-event-item-overlay.mjs",
+      "mode": "100644",
+      "fPredecessor": "2e1875bb059ec75a3158e95b079fa3a703bbda20",
+      "dSource": "63228cdf7d31d193a0d1a6346f51eb3402102385",
+      "sha": "63228cdf7d31d193a0d1a6346f51eb3402102385",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "mode": "100644",
+      "fPredecessor": "4d8a9cb50411c54f870c192428a4695361e5002d",
+      "dSource": "92cd625736a5dac774ae579cd4b7422e2efa49e7",
+      "sha": "7bc6a513ff1885b795378ee0971a85188ab7a76f",
+      "adapted": true
+    },
+    {
+      "path": "modern/src/original-r4-settlement-menu.mjs",
+      "mode": "100644",
+      "fPredecessor": "fa8e8cbd3f490a8c3fa201e7eb55c99f526d0058",
+      "dSource": "f61812b75ff6dca36d178f171a3a113932f77254",
+      "sha": "f61812b75ff6dca36d178f171a3a113932f77254",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/original-r4-showcase-view.mjs",
+      "mode": "100644",
+      "fPredecessor": "d00543e9e82ccb92cdf45fc6a4bba32b970a6280",
+      "dSource": "68ae356d8e5a921a506fe8a25c4ececaad670c53",
+      "sha": "82de0e6404f1fba4624e4612d3913899c3e1d44d",
+      "adapted": true
+    },
+    {
+      "path": "modern/src/original-r4-warehouse-view.mjs",
+      "mode": "100644",
+      "fPredecessor": "345d41af9a6ae0a9a79c8d7618515cc4b3558d76",
+      "dSource": "54f25bc2149f90c0b70fe05c57fa32e231b89491",
+      "sha": "54f25bc2149f90c0b70fe05c57fa32e231b89491",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "mode": "100644",
+      "fPredecessor": "0050e79d49c83363f0a826de7e71874549e60c51",
+      "dSource": "82955b9fb8ac8f8ca00959f6ba91414b1156ec0f",
+      "sha": "6f03100dcf4b457b5adb789f4b7196cd9928bab2",
+      "adapted": true
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "mode": "100644",
+      "fPredecessor": "eee2b72f3e07540bef405355e022701242875d21",
+      "dSource": "623ceb9b905c1cab2c496e8f9d029c082926248b",
+      "sha": "623ceb9b905c1cab2c496e8f9d029c082926248b",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "mode": "100644",
+      "fPredecessor": "665e35778f0012d2bb74c4e9bbe777a3b0d9c04d",
+      "dSource": "9134b6d64cbc72ad05cead3188fef3000ff417e2",
+      "sha": "9134b6d64cbc72ad05cead3188fef3000ff417e2",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "mode": "100644",
+      "fPredecessor": "2a96bea050a8f0f5d15a51845138d6822e321446",
+      "dSource": "a08616cc7d10604ca3638bc809cb52697ef346e8",
+      "sha": "a08616cc7d10604ca3638bc809cb52697ef346e8",
+      "adapted": false
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "mode": "100644",
+      "fPredecessor": "502936479b454aa82ff5360b40efa364c1953c7d",
+      "dSource": "232eff16b9c73f7ab458f5c0b825029bafd3e32c",
+      "sha": "208381675d1cca69a38daea5943d50dbbbf1e97e",
+      "adapted": true
+    },
+    {
+      "path": "modern/tests/r4-account-registration-publication.test.mjs",
+      "mode": "100644",
+      "fPredecessor": "1f9130ce0302a3592af08b11dc612bdb2ce9579a",
+      "dSource": "2e31f91447c44a5395bfb7c19df21360f97b1372",
+      "sha": "97e36121e9c3aee00b667467e3fced5a9bfd8671",
+      "adapted": true
+    },
+    {
+      "path": "modern/tests/r4-registration-state.test.mjs",
+      "mode": "100644",
+      "fPredecessor": "578955943a4b1a3f400aee1161ea7f15ad7f25d0",
+      "dSource": "14d89723a29d28aa3865e07920bde404fc475578",
+      "sha": "14d89723a29d28aa3865e07920bde404fc475578",
+      "adapted": false
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "mode": "100644",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304"
+    },
+    {
+      "path": "modern/src/reviewed-history-checkpoint-store.mjs",
+      "mode": "100644",
+      "sha": "9ac8c4cadc840b62ba49bfdf41769cc72790d42e"
+    },
+    {
+      "path": "modern/src/original-r4-period-play-file.mjs",
+      "mode": "100644",
+      "sha": "4397fdc24b488b18fbd87535fce256325e4a728c"
+    },
+    {
+      "path": "modern/src/r4-owner-credential-record.mjs",
+      "mode": "100644",
+      "sha": "1522f41196f3ce923e1abc1504b44963468f9352"
+    },
+    {
+      "path": "modern/src/original-r4-registration-state.mjs",
+      "mode": "100644",
+      "sha": "93c8fdc05828d0c7d860e7a460e1a5d74f91779a"
+    },
+    {
+      "path": "modern/src/original-r4-lifecycle-header.mjs",
+      "mode": "100644",
+      "sha": "86e7e5f370eb344c10c5265ff7b749f0b257b5f3"
+    },
+    {
+      "path": "modern/src/r4-stable-owner-sessions.mjs",
+      "mode": "100644",
+      "sha": "2e94fae6c8482f5e4a0805a8aa951a0bc47c323f"
+    },
+    {
+      "path": "modern/tests/support/r4-source-inputs.mjs",
+      "mode": "100644",
+      "sha": "58e5ddb21716bb6a88ad672b9a393fdc529ad946"
+    },
+    {
+      "path": "modern/src/original-period-solo-sort.mjs",
+      "mode": "100644",
+      "sha": "f492f0ca00b8acf63028afcfab02be61269259b5"
+    }
+  ]
+}

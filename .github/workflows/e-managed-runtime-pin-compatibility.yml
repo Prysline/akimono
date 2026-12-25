@@ -1,0 +1,245 @@
+name: E managed runtime pin compatibility
+on:
+  pull_request:
+    paths:
+      - 'modern/src/platform/**'
+      - 'modern/tests/platform/e-managed-runtime-pin-compatibility.mjs'
+      - '.github/workflows/e-managed-runtime-pin-compatibility.yml'
+  push:
+    branches:
+      - work/e-multi-street-platform
+jobs:
+  d108-d111-refuse-and-recover:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+          path: d108
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: d111
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify three exact trees and overlay only E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C d108 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d108 rev-parse HEAD)" = 4d2a216fbb3ed759388384e9afe0c0b2aea617c4
+          test "$(git -C d108 rev-parse HEAD^{tree})" = 86fa60fb1eaddaebf63f0b15a66997cf0639cbca
+          test "$(git -C d108 hash-object modern/scripts/dev-local-account.mjs)" = 15075739bc555c6670cd680eef817a46d5521394
+          git -C d111 rev-parse HEAD HEAD^{tree}
+          test "$(git -C d111 rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C d111 rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          test "$(git -C d111 hash-object modern/scripts/dev-local-account.mjs)" = 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          for d in d108 d111; do
+            test "$(git -C "$d" hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+            test ! -e "$d/modern/src/platform"
+            test ! -e "$d/modern/tests/platform"
+            cp -a e-candidate/modern/src/platform "$d/modern/src/"
+            mkdir "$d/modern/tests/platform"
+            cp e-candidate/modern/tests/platform/e-managed-runtime-pin-compatibility.mjs "$d/modern/tests/platform/"
+            git -C "$d" diff --exit-code HEAD --
+          done
+          node --version
+          perl -v
+      - name: Real D108 seed, D111 reject old signed save, D108 receipt recovery
+        run: |
+          set -euo pipefail
+          E_PIN_TEST_ROOT="$(mktemp -d)"
+          export E_PIN_TEST_ROOT
+          trap 'rm -rf "$E_PIN_TEST_ROOT"' EXIT
+          (cd d108 && E_PIN_TEST_PHASE=seed node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd d111 && E_PIN_TEST_PHASE=reject node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd d108 && E_PIN_TEST_PHASE=recover node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          git -C d108 diff --exit-code HEAD --
+          git -C d111 diff --exit-code HEAD --
+
+  d111-d1151-candidate-refuse-and-recover:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          path: old-core
+      - uses: actions/checkout@v4
+        with:
+          ref: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+          path: new-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify three exact trees and overlay only E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C old-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C old-core rev-parse HEAD)" = ce40ba83a0b2bab2d21a16677d59ed4ba99cab15
+          test "$(git -C old-core rev-parse HEAD^{tree})" = c8b41b8fbf38d72d1922adde67f6405d59c029cc
+          test "$(git -C old-core hash-object modern/scripts/dev-local-account.mjs)" = 30f11960f4280ff342f1bb9ae69d6cfb93ce6c94
+          git -C new-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C new-core rev-parse HEAD)" = 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+          test "$(git -C new-core rev-parse HEAD^{tree})" = 58480b65e83926e68fce987688fd334124d0ed40
+          test "$(git -C new-core hash-object modern/scripts/dev-local-account.mjs)" = cf42f84dec36413a989c258aa3709921fbd9478d
+          for d in old-core new-core; do
+            test "$(git -C "$d" hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+            test ! -e "$d/modern/src/platform"
+            test ! -e "$d/modern/tests/platform"
+            cp -a e-candidate/modern/src/platform "$d/modern/src/"
+            mkdir "$d/modern/tests/platform"
+            cp e-candidate/modern/tests/platform/e-managed-runtime-pin-compatibility.mjs "$d/modern/tests/platform/"
+            git -C "$d" diff --exit-code HEAD --
+          done
+          node --version
+          perl -v
+      - name: Real D111 seed, D115.1 candidate reject old signed save, D111 receipt recovery
+        run: |
+          set -euo pipefail
+          E_PIN_TEST_ROOT="$(mktemp -d)"
+          export E_PIN_TEST_ROOT
+          export E_PIN_TEST_SEED_FACTORY=versioned
+          trap 'rm -rf "$E_PIN_TEST_ROOT"' EXIT
+          (cd old-core && E_PIN_TEST_PHASE=seed node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd new-core && E_PIN_TEST_PHASE=reject node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd old-core && E_PIN_TEST_PHASE=recover node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          git -C old-core diff --exit-code HEAD --
+          git -C new-core diff --exit-code HEAD --
+
+  d1151-d117-candidate-refuse-and-recover:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+          path: old-core
+      - uses: actions/checkout@v4
+        with:
+          ref: d4929e632f4f2a28643ca12964026ad816582385
+          path: new-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify three exact trees and overlay only E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C old-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C old-core rev-parse HEAD)" = 06d14f2d0f3e83829c68c8de6fe6c86f2bd75855
+          test "$(git -C old-core rev-parse HEAD^{tree})" = 58480b65e83926e68fce987688fd334124d0ed40
+          test "$(git -C old-core hash-object modern/scripts/dev-local-account.mjs)" = cf42f84dec36413a989c258aa3709921fbd9478d
+          git -C new-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C new-core rev-parse HEAD)" = d4929e632f4f2a28643ca12964026ad816582385
+          test "$(git -C new-core rev-parse HEAD^{tree})" = 2b6ee44aabda9d3822da8620c909f724332c86bf
+          test "$(git -C new-core hash-object modern/scripts/dev-local-account.mjs)" = a68e13261fa81194a67bfc9cf8cea70ee18ac6eb
+          for d in old-core new-core; do
+            test "$(git -C "$d" hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+            test ! -e "$d/modern/src/platform"
+            test ! -e "$d/modern/tests/platform"
+            cp -a e-candidate/modern/src/platform "$d/modern/src/"
+            mkdir "$d/modern/tests/platform"
+            cp e-candidate/modern/tests/platform/e-managed-runtime-pin-compatibility.mjs "$d/modern/tests/platform/"
+            git -C "$d" diff --exit-code HEAD --
+          done
+          node --version
+          perl -v
+      - name: Real D115.1 seed, D117 candidate reject old signed save, D115.1 receipt recovery
+        run: |
+          set -euo pipefail
+          E_PIN_TEST_ROOT="$(mktemp -d)"
+          export E_PIN_TEST_ROOT
+          export E_PIN_TEST_SEED_FACTORY=versioned
+          trap 'rm -rf "$E_PIN_TEST_ROOT"' EXIT
+          (cd old-core && E_PIN_TEST_PHASE=seed node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd new-core && E_PIN_TEST_PHASE=reject node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd old-core && E_PIN_TEST_PHASE=recover node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          git -C old-core diff --exit-code HEAD --
+          git -C new-core diff --exit-code HEAD --
+
+  d117-d119-clock-candidate-refuse-and-recover:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: e-candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: d4929e632f4f2a28643ca12964026ad816582385
+          path: old-core
+      - uses: actions/checkout@v4
+        with:
+          ref: a1c919d3a70615a44b203b8d7084aa03d4cff466
+          path: new-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify three exact trees and overlay only E
+        env:
+          E_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git -C e-candidate rev-parse HEAD HEAD^{tree}
+          test "$(git -C e-candidate rev-parse HEAD)" = "$E_HEAD"
+          git -C old-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C old-core rev-parse HEAD)" = d4929e632f4f2a28643ca12964026ad816582385
+          test "$(git -C old-core rev-parse HEAD^{tree})" = 2b6ee44aabda9d3822da8620c909f724332c86bf
+          test "$(git -C old-core hash-object modern/scripts/dev-local-account.mjs)" = a68e13261fa81194a67bfc9cf8cea70ee18ac6eb
+          git -C new-core rev-parse HEAD HEAD^{tree}
+          test "$(git -C new-core rev-parse HEAD)" = a1c919d3a70615a44b203b8d7084aa03d4cff466
+          test "$(git -C new-core rev-parse HEAD^{tree})" = e4d8af24bbdcbc2a97f65198f0e5dc8d033a63ba
+          test "$(git -C new-core hash-object modern/scripts/dev-local-account.mjs)" = 291ec95aa95a76749d89a6c953565abac0ec8513
+          for d in old-core new-core; do
+            test "$(git -C "$d" hash-object modern/src/r4-committed-account-schedule.mjs)" = eb7b9668bd8e315e5b818531b2d3f8d5b98d5220
+            test ! -e "$d/modern/src/platform"
+            test ! -e "$d/modern/tests/platform"
+            cp -a e-candidate/modern/src/platform "$d/modern/src/"
+            mkdir "$d/modern/tests/platform"
+            cp e-candidate/modern/tests/platform/e-managed-runtime-pin-compatibility.mjs "$d/modern/tests/platform/"
+            git -C "$d" diff --exit-code HEAD --
+          done
+          node --version
+          perl -v
+      - name: Real D117 seed, D119 clock candidate reject old signed save, D117 receipt recovery
+        run: |
+          set -euo pipefail
+          E_PIN_TEST_ROOT="$(mktemp -d)"
+          export E_PIN_TEST_ROOT
+          export E_PIN_TEST_SEED_FACTORY=versioned
+          trap 'rm -rf "$E_PIN_TEST_ROOT"' EXIT
+          (cd old-core && E_PIN_TEST_PHASE=seed node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd new-core && E_PIN_TEST_PHASE=reject node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          (cd old-core && E_PIN_TEST_PHASE=recover node --test modern/tests/platform/e-managed-runtime-pin-compatibility.mjs)
+          git -C old-core diff --exit-code HEAD --
+          git -C new-core diff --exit-code HEAD --

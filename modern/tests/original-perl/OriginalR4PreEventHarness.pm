@@ -23,6 +23,8 @@ for my $id(1..79){
   $main::ITEM[$id]{type}=10;
 }
 $main::ITEM[63]{cost}=0;
+# Several displayed kinds need their real compiled types, not one shared type.
+if($input->{itemTypes}){$main::ITEM[$_]{type}=$input->{itemTypes}[$_-1] for 1..79;}
 $main::ITEM[70]{functurn}='_local_';$main::ITEM[70]{no}=70;
 my $turn=OriginalGiftMapUseHarness::source('inc-turn.cgi');
 my $read=OriginalGiftMapUseHarness::source('inc-func.cgi');
@@ -73,7 +75,16 @@ if(exists $input->{settlement}){
   {
     no warnings 'redefine';
     unless($input->{disk}){*main::DragonBalance=sub { die 'external dragon payout not in prefix oracle' if grep {($_->{dragon}//0)!=0} @main::DT; };}
-    *main::CloseShop=sub {die 'closure outside source prefix oracle'};
+    if($input->{settlement}{closure}){
+      # The unmodified write.cgi CloseShop; only its error-log path is a sandbox.
+      my $write=OriginalGiftMapUseHarness::source('write.cgi');
+      my $at=index($write,"sub CloseShop\n{");my $end=index($write,"\n}\n\n1;",$at);
+      my($log)=OriginalGiftMapUseHarness::source('pinned-error.cgi')=~/^sub WriteErrorLog\n\{\n\teval\(<<'__function__'\);\n([\s\S]*?)^__function__$/m;
+      die 'original CloseShop source moved' unless $at>=0&&$end>$at&&$log;
+      eval "package main;no strict;no warnings;use utf8;sub SetUserData{1}\nsub WriteErrorLog{\n$log}\n".substr($write,$at,$end+2-$at)."\n1;" or die $@;
+    }else{
+      *main::CloseShop=sub {die 'closure outside source prefix oracle'};
+    }
     *main::EditGuildMoney=sub {die 'guild outside source prefix oracle'};
     unless($preserveLogs){
       *main::WriteLog=sub {1};
@@ -82,12 +93,12 @@ if(exists $input->{settlement}){
     *main::l=sub {$_[0]};
   }
   my $s=$input->{settlement};
-  $main::STATE=$s->{town};$main::DTpeople=$s->{dtPeople};$main::DTusercount=1;
+  $main::STATE=$s->{town};$main::DTpeople=$s->{dtPeople};$main::DTusercount=$input->{shops}?scalar(@{$input->{shops}}):1;
   $main::NOW_TIME=$s->{commandNowSeconds};
   $main::EXPIRE_TIME=604800;$main::DEFINE_FUNCUPDATE=0;
   $main::PROFIT_DAY_COUNT=3;$main::EXP_DOWN_RATE=60;$main::EXP_DOWN_POINT=5;
   @main::SHOWCASE_COST=(0,2000,4000,8000);%main::GUILD=();%main::GUILD_DATA=();
-  $periodCall='ActualBoundaryPeriod() if $dateupdate;';
+  $periodCall='ActualBoundaryPeriod() if $dateupdate && scalar(@DT);';
 }
 my $ok=eval "package main;no strict;no warnings;use utf8;sub ActualPreEvent {my(\$timespan,\$dateupdate)=\@_; \$TIMESPAN=\$timespan;\$item::TIMESPAN=\$timespan;\n$natural\n$funct\n$functail\n$periodCall\nB35SourceStep(\$timespan);1;}\n1;";
 die "original pre-EVENT source compile failed $@" unless $ok;
@@ -102,12 +113,12 @@ if(exists $input->{eventWire}) {
 }
 my @order=keys %main::DTevent;
 for my $code(@order){
-  next if $code eq 'happy';
+  next if $code eq 'happy'||$code eq 'rebel'&&$input->{settlement}{lord};
   die 'unknown source overlay' unless exists $generated{$code};
   eval "package main;no strict;no warnings;".$generated{$code}."\n1;" or die $@;
 }
 $main::DTpeople=$input->{dtPeople} if exists $input->{dtPeople};
-@main::DT=($input->{shop});
+@main::DT=$input->{shops}?@{$input->{shops}}:($input->{shop});
 @main::DTwholestore=length($input->{csv})?map{length($_)?0+$_:undef}split(/,/,$input->{csv},-1):();
 
 if($input->{disk}){

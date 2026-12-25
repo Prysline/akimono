@@ -2,6 +2,7 @@
  * Unit-millionth source samples retain reviewed arithmetic; lottery integer
  * draws use the complete source range. No claim of native Perl PRNG identity.
  */
+import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
 import {createHash} from 'node:crypto';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const R4_TIME_DRAW_POLICY='akimono.r4.time-draws.v1';
@@ -12,11 +13,18 @@ export function createR4TimeDraws(args){
   return createDraws(args,R4_TIME_DRAW_POLICY,221);
 }
 export function createR4CrossPeriodDraws(args){
-  return createDraws(args,R4_CROSS_PERIOD_DRAW_POLICY,450);
+  return createDraws(args,R4_CROSS_PERIOD_DRAW_POLICY,225*MAX_SOURCE_TURN_SLICES);
 }
-function createDraws({world,minutes},policy,budget){
-  if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!int(world.revision)||!int(world.nowSeconds)||!int(minutes)||minutes<1||minutes>60)fail('bounded server world/command identity');
-  const prefix=JSON.stringify([policy,world.worldId,world.revision,world.nowSeconds,minutes]);
+// Up to 50 shops: 121 sale draws and one decay each, prizes, city, market and
+// EVENT draws, where a lottery alone may take 50 tickets per shop.
+export const R4_STREET_DRAW_POLICY='akimono.r4.street-draws.v1';
+export function createR4StreetDraws(args){
+  return createDraws(args,R4_STREET_DRAW_POLICY,(50*175+400)*MAX_SOURCE_TURN_SLICES);
+}
+function createDraws({world,minutes,exactSeconds},policy,budget){
+  const duration=sourceTimeDuration({minutes,exactSeconds});
+  if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||!int(world.revision)||!int(world.nowSeconds))fail('bounded server world/command identity');
+  const prefix=JSON.stringify([policy,world.worldId,world.revision,world.nowSeconds,duration.identity]);
   const sample=(index,range)=>{
     if(!int(index)||index>=budget||![1000000,LOTO_RANGE].includes(range))fail('source draw index or range');
     const limit=Math.floor(2**48/range)*range;

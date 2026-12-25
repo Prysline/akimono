@@ -618,8 +618,8 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   {no warnings 'redefine';*CORE::GLOBAL::rand=$rand;}
   my $order=OriginalR4PreEventHarness::prepare($in,1);
   $ITEM_DIR=$callbackRoot;
-  die 'special EVENT not in candidate scope' if exists($DTevent{rebel})||exists($DTevent{guildbattle});
-  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=2;
+  die 'special EVENT not in candidate scope' if exists($DTevent{rebel})&&!$in->{settlement}{lord}||exists($DTevent{guildbattle});
+  die 'bounded actual boundary slices' unless ref($in->{slices})eq 'ARRAY'&&@{$in->{slices}}>=1&&@{$in->{slices}}<=11;
   @R4_MULTI_DRAWS=@{$in->{samples}};
   my @results;
   my $cursor=$in->{startSeconds};
@@ -627,7 +627,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
   for my $i(0..$#{$in->{slices}}){
     my $slice=$in->{slices}[$i];
     my $span=$slice->{spanSeconds};
-    die 'positive source slice required' unless $span>0&&$span<=3600&&$slice->{dateupdate}==($i==0&&(!$in->{postSettlement})?1:0);
+    die 'positive source slice required' unless $span>0&&$span<=129600&&($i==$#{$in->{slices}}&&($i>0||$in->{postSettlement})?$slice->{dateupdate}==0||($i>0&&$slice->{dateupdate}==1):$slice->{dateupdate}==1);
     my @prior=keys(%DTevent);
     @R4_MULTI_RANGES=();@LOG=();
     my $before=scalar(@R4_MULTI_DRAWS);
@@ -635,7 +635,7 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
     my $preCount=$before-scalar(@R4_MULTI_DRAWS);
     no warnings 'uninitialized';
     my $pre=$json->decode($json->encode({
-      shop=>$DT[0],wholesale=>[map {0+($_//0)} @main::DTwholestore[0..78]],
+      shop=>$DT[0],($in->{shops}?(shops=>[@DT]):()),wholesale=>[map {0+($_//0)} @main::DTwholestore[0..78]],
       csv=>join(',',@main::DTwholestore),town=>$STATE,dtPeople=>0+$main::DTpeople,
       preEventDrawCount=>$preCount,preEventLogs=>[@LOG],
       plus=>[map {0+($ITEM[$_]{plus}//0)}1..79],
@@ -645,14 +645,14 @@ if(@ARGV&&$ARGV[0] eq '--cross-period-turn'){
     R4MultiOriginalEventSlice();
     push @results,$json->decode($json->encode({
       preEvent=>$pre,activeOrder=>[@prior],eventOrder=>[@runtimeHashKeys],nowOrder=>[@R4_NOW_KEYS],
-      shop=>$DT[0],eventState=>{%DTevent},eventWire=>join(',',%DTevent),
-      logs=>[@LOG],ranges=>[@R4_MULTI_RANGES],
+      shop=>$DT[0],($in->{shops}?(shops=>[@DT]):()),eventState=>{%DTevent},eventWire=>join(',',%DTevent),
+      logs=>[@LOG],ranges=>[@R4_MULTI_RANGES],town=>{%$STATE},
     }));
     $cursor+=$span;
   }
   die 'unused full-command source RNG' if @R4_MULTI_DRAWS;
   die 'wrong source command end' unless $cursor==$in->{settlement}{commandNowSeconds};
-  my $disk=$in->{disk}?OriginalR4CrossPeriodDiskHarness::finish($cursor):undef;
+  my $disk=$in->{disk}?OriginalR4CrossPeriodDiskHarness::finish($cursor,$in):undef;
   print $json->encode({slices=>\@results,dataReadOrder=>$order,nowSeconds=>$cursor,($disk?(disk=>$disk):())});
   exit 0;
 }
@@ -845,6 +845,9 @@ my @happyCases;
 my @festivalStock=@lotoStock;$festivalStock[10]=3;
 my $festivalShop={%$lotoShop,item=>\@festivalStock,money=>100000,
   rank=>5000};
+# D86 changes only controlled oracle input identity; all original source
+# callback bodies and hash/RNG execution remain untouched.
+$festivalShop->{id}=100 if @ARGV&&$ARGV[0] eq '--stable-ordinary';
 my $festivalStart=step(name=>'happy-start-now-with-seven-support-instant-loto',
   begin=>1000000,wantedStarts=>{map{($_=>1)}@targets},
   supportStarts=>{getmoney=>1,getpop=>1},

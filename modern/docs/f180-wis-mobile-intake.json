@@ -1,0 +1,69 @@
+{
+  "batch": "F180",
+  "parent": "088c529225d5ef87fcd914339f430b29db15f5e6",
+  "parentTree": "b824bd39092c4583baa51f52653ed51dafaa0977",
+  "scope": "WIS player form/send and mobile status summary, no mailbox consumption",
+  "sources": {
+    "zip": "7d990b52d10b923bbbe0f2b504eb084b575706d8f410ac18459f20d9fdaf52b0",
+    "menu": "53e8e64f1b3c1d0eeb67104cc3377b50996c4187",
+    "wis": "9cf103e681229dd765c04465a41aa4975d9d7fac",
+    "contract": "f84bbd140ecbef5adb5c8c8cd2e2b522b681ed38",
+    "C178": "https://github.com/Prysline/akimono/pull/28#issuecomment-7505108577"
+  },
+  "files": [
+    {
+      "path": "modern/local-ui/account-entry-client.js",
+      "prior": "b75e3077d1c6933ae2a041000c3a35627700f369",
+      "result": "2989ef9a6a7a607d02388c34a852aba95560835c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/local-ui/account-entry.js",
+      "prior": "8e232c2006e6cab8473ade6b670991e89439d450",
+      "result": "23d6f29c851cd13e9bd87e4f1fd1f9fb0606c3b0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/local-ui/account-entry.html",
+      "prior": "28f1b3418643d70ba1bf3efca12b2bf16f88071f",
+      "result": "3a49edd6d6e97e14f3a0e3331ef44a6a492167a6",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/local-ui/style.css",
+      "prior": "e1bdef8074c891695e6940b5eb84eedd454ece8a",
+      "result": "e7d9799dfc5d69f74452a4a2864ec4800a56d76d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/browser/f66-native-account-browser.mjs",
+      "prior": "fccb56c71e0c1b6304eb57339f16711ecf14ec55",
+      "result": "c06c0ff54efc70c69916c1b908eedbc6c67ec9ba",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/f180-wis-client.test.mjs",
+      "prior": null,
+      "result": "9376c43278f7f5d21f2f828d95532462c0ee100d",
+      "mode": "100644"
+    },
+    {
+      "path": ".github/workflows/f-frontend-exact.yml",
+      "prior": "d2aa27c0cc7dde8948f3617dceff71153dc37029",
+      "result": "afe934424403260cff0747341ceef5f6659bdef1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f116-unified-playable-delivery.md",
+      "prior": "f32863541ed1f7078acc7cf71274ee15c4a1a143",
+      "result": "f0e06e5a5593be0f83231fd6fb11eb78810fbbbd",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f122-ui-asset-delivery.md",
+      "prior": "cf229be5ea45ad88b153d10996b35f09c418e8fa",
+      "result": "b5c6f267219f3911395e6ac9e40abc7a07ca8943",
+      "mode": "100644"
+    }
+  ]
+}

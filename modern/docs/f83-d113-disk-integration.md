@@ -1,0 +1,3 @@
+# F83 — D112/D113 integration candidate
+
+D111 ce40ba83a0b2bab2d21a16677d59ed4ba99cab15 → D113 34493a36dcc53089de5551b2a67a8c1947086ac5 (tree 35014e629ff5818c1cbee594a1bc902eacc349c5), two commits. Four unchanged D blobs copied exactly, including original Perl probe, native source test and D workflow. Shared disk module: exact D112/D113 helper inserted, exact old D111 disk generation block replaced by D113 delegation; F career USE callback imports/log gate and other F changes retained. F focused CI includes D registration-file-order test in addition to existing tests. No new command or clock authority, no runtime fingerprint re-sign, no old save compatibility claim. Exact F CI pending; D owns migration review.

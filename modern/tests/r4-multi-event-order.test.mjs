@@ -94,7 +94,7 @@ test('R4 multi EVENT rejects unknown keys, malformed source ordering, callbacks,
     reviewed,...first,randomDraws:[...first.randomDraws,999999],
   }),/unused/);
   assert.throws(()=>projectOriginalR4MultiEventFixture({
-    reviewed,...first,spanSeconds:129600,
+    reviewed,...first,spanSeconds:129601,
   }),/span/);
   assert.throws(()=>reviewOriginalR4MultiEventFixture({
     compiledCatalog:catalog,reviewedSeven:seven,

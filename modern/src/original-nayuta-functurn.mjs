@@ -9,6 +9,7 @@
  * B-37 original public <=3600s cap stays unchanged; internal source-reviewed
  * fixed 8640-second span is separately checked by Perl.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {ORIGINAL_SPARSE_MARKET_SOURCE,validateSourceSparseMarket}
   from './original-admin-world-bootstrap.mjs';
@@ -94,7 +95,7 @@ export function projectNayutaCallbackOnly({
      reviewed.itemPrice!==50000)bad('callback original source prerequisites');
   if(!isSafe(rank)||rank>10000||
      ![0,70].includes(showcaseItemId)||
-     !isSafe(listedPrice)||!isSafe(timespanSeconds,1)||timespanSeconds>8640||
+     !isSafe(listedPrice)||!isSafe(timespanSeconds,1)||timespanSeconds>SOURCE_PERIOD_SECONDS||
      !Array.isArray(randomDraws)||randomDraws.length>1||
      randomDraws.some(v=>!isSafe(v)||v>=1000000)||
      typeof shopName!=='string'||shopName.length>200)

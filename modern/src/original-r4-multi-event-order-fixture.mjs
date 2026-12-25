@@ -3,17 +3,18 @@
  * a *same-process original-source oracle*, not derived from DSL or JS maps.
  * Pure and deliberately NOT a committable WorldState transition.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {R4_DECLARATIVE_EVENT_SOURCE,R4_DECLARATIVE_EVENT_CODES}
   from './original-r4-declarative-event-cycle.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {projectR4EventItemParams} from './original-r4-event-item-param.mjs';
-import {B57_SUPPORT_SOURCE,projectOriginalSupportEventCallback}
+import {B57_SUPPORT_SOURCE,projectOriginalSupportEventCallback,isStableSupportEventReview}
   from './original-b57-support-event-callbacks.mjs';
-import {B55_SOURCE,projectOriginalInstantEventCallback}
+import {B55_SOURCE,projectOriginalInstantEventCallback,isStableInstantEventReview}
   from './original-instant-event-callbacks.mjs';
-import {B58_LOTO_SOURCE,LOTO_RANGE,projectOriginalLotoStartfunc}
+import {B58_LOTO_SOURCE,LOTO_RANGE,projectOriginalLotoStartfunc,isStableLotoEventReview}
   from './original-b58-loto-startfunc.mjs';
-import {B60_HAPPY_SOURCE,projectOriginalHappyNow}
+import {B60_HAPPY_SOURCE,projectOriginalHappyNow,isStableHappyEventReview}
   from './original-b60-happy-event-nowfunc.mjs';
 import {B59_IRON_SOURCE,B59_IRON_CODE}
   from './original-b59-iron-event-lifecycle.mjs';
@@ -36,12 +37,16 @@ const sameKeys=(order,allowed)=>{
   order.every(x=>typeof x==='string'&&allowed.includes(x));
 };
 
+const stableReviews=new WeakSet();
+export const isStableMultiEventReview=reviewed=>stableReviews.has(reviewed);
 export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven,
   turnSource,readSource,reviewedSupportCallbacks=null,
   reviewedInstantCallbacks=null,reviewedLotoCallbacks=null,
   reviewedHappyEvent=null,reviewedIronEvent=null,
   reviewedSwordEvent=null,reviewedGuildbattleEvent=null,
-  reviewedRebelEvent=null}){
+  reviewedRebelEvent=null},{stableSingleSource=false}={}){
+  if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(!isStableSupportEventReview(reviewedSupportCallbacks)||!isStableInstantEventReview(reviewedInstantCallbacks)||!isStableLotoEventReview(reviewedLotoCallbacks)||!isStableHappyEventReview(reviewedHappyEvent)||reviewedGuildbattleEvent!==null||reviewedRebelEvent!==null)))
+    fail('stable ordinary EVENT requires exact stable callback reviews and no external context');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
      compiledCatalog.compiled?.length!==17||
      reviewedSeven?.source!==R4_DECLARATIVE_EVENT_SOURCE||
@@ -153,7 +158,7 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
        e.plusTimeSeconds!==0))
       fail('unreviewed forced zero-start callback');
   }
-  return Object.freeze({source:R4_MULTI_EVENT_FIXTURE_SOURCE,
+  const review=Object.freeze({source:R4_MULTI_EVENT_FIXTURE_SOURCE,
     eventCodes:Object.freeze(catalogCodes),
     catalog:Object.freeze(compiledCatalog.compiled),
     seven:reviewedSeven,support:reviewedSupportCallbacks,
@@ -163,6 +168,8 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
     rebel:reviewedRebelEvent,committable:false,
     orderMode:'explicit-same-Perl-process-hash-order-per-oracle-slice',
     scope:'17 compiled EVENT keys: seven declarative durable events plus optional happy START/END/NOWFUNC, plusup-tetu/ken-sale START/END/DataRead overlays, and getmoney/getpop, manbiki/goutou, loto STARTFUNC; one range-logged RNG; unreviewed rebellion/guild state and WorldState/period still unsupported'});
+  if(stableSingleSource)stableReviews.add(review);
+  return review;
 }
 
 /**
@@ -176,14 +183,14 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
   eventHashOrderFixture,randomDraws,shop=null,nowHashOrderFixture=null,
   guildContext=null,rebelContext=null,rebelNowDrawCount=null,
   reviewedInventory=null,exactTicketDraws=false,resolveNowOrder=null,
-  randomDrawProvider=null,reviewedSubminute=false}){
+  randomDrawProvider=null,reviewedSubminute=false,vacantStreet=false}){
   if(reviewed?.source!==R4_MULTI_EVENT_FIXTURE_SOURCE||
      reviewed.committable!==false||
      reviewed.orderMode!=='explicit-same-Perl-process-hash-order-per-oracle-slice')
     fail('source-reviewed fixture required');
   safe(startSeconds,'startSeconds');
   safe(spanSeconds,'spanSeconds');
-  if(spanSeconds<1||spanSeconds>3600||
+  if(spanSeconds<1||spanSeconds>SOURCE_PERIOD_SECONDS||
      !Number.isSafeInteger(startSeconds+spanSeconds))fail('unsupported source span');
   if(!activeUntilSeconds||typeof activeUntilSeconds!=='object'||
      Array.isArray(activeUntilSeconds)||
@@ -208,7 +215,8 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     fail('exact Perl active and 17 EVENT key permutations required');
   if((reviewed.support===null&&reviewed.instant===null&&reviewed.loto===null&&reviewed.happy===null&&reviewed.rebel===null&&shop!==null)||
      ((reviewed.support!==null||reviewed.instant!==null||reviewed.loto!==null||reviewed.happy!==null||reviewed.rebel!==null)&&
-       (!shop||shop.id!==1||shop.status!==1||
+       !(vacantStreet===true&&shop===null&&stableReviews.has(reviewed))&&
+       (!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
         !Array.isArray(shop.item)||shop.item.length!==79)))
     fail('supported callback requires one real source shop');
   if(((reviewed.guildbattle!==null&&
@@ -348,6 +356,11 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
       started.push(code);
       logs.push([2,0,meta.startMessage]);
       groups.add(e.group);
+    }else if(vacantStreet&&['getmoney','getpop','manbiki','goutou','loto'].includes(code)){
+      // Every one of these STARTFUNC bodies loops over @DT and then returns
+      // 0: with no shop there is no draw, group or persisted EVENT. Only
+      // loto logs its opening line before the loop.
+      if(code==='loto')logs.push([2,0,'抽獎卷的開獎開始了']);
     }else if((code==='getmoney'||code==='getpop')&&
        reviewed.support!==null){
       // The frozen source STARTFUNC returns 0: it consumes one rand(1000),
@@ -356,7 +369,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
       draw(1000);
       const callback=projectOriginalSupportEventCallback({
         reviewed:reviewed.support,eventCode:code,shop:nextShop,
-        randomDraws:[sample],
+        randomDraws:[sample],reviewedInventory,
       });
       if(callback.returnCode!==0||callback.eventPersisted!==false||
          callback.randomDrawsUsed!==1)
@@ -397,7 +410,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
       const ticketDraws=[];
       for(let i=0;i<count;i++)ticketDraws.push(Math.trunc(draw(LOTO_RANGE)));
       const callback=projectOriginalLotoStartfunc({
-        reviewed:reviewed.loto,shop:nextShop,randomDraws:ticketDraws,
+        reviewed:reviewed.loto,shop:nextShop,randomDraws:ticketDraws,reviewedInventory,
       });
       if(callback.returnCode!==0||callback.eventPersisted!==false||
          callback.randomDrawsUsed!==count||
@@ -425,6 +438,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     if(!sameKeys(nowOrder,Object.keys(next)))
       fail('exact Perl post-START active EVENT hash order (pre-NOW EVENT hash traversal) required');
     for(const code of nowOrder){
+      if(code==='happy'&&vacantStreet)continue; // foreach(@DT) without a shop
       if(code==='happy'){
         const range=Math.trunc(Math.min(spanSeconds,
           reviewed.happy.maxNowSpanSeconds)/36);
@@ -492,7 +506,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
     randomDrawRanges:Object.freeze(ranges),drawsUsed:used,
     ...(randomDrawProvider===null?{}:{consumedSamples:Object.freeze(consumed)}),
     ...(reviewed.support===null&&reviewed.instant===null&&reviewed.loto===null&&reviewed.happy===null&&reviewed.rebel===null?{}:{
-      shop:Object.freeze({...nextShop,item:Object.freeze([...nextShop.item])}),
+      shop:nextShop===null?null:Object.freeze({...nextShop,item:Object.freeze([...nextShop.item])}),
       supportCallbacks:Object.freeze(supportCallbacks),
       instantCallbacks:Object.freeze(instantCallbacks),
       lotoCallbacks:Object.freeze(lotoCallbacks),

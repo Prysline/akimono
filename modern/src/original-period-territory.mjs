@@ -75,12 +75,15 @@ export function reviewOriginalPeriodTerritory({
 }
 export function projectOriginalPeriodTerritory({
   reviewed,town,dtPeople,shopCount,taxIn,drawMillionths,leaderShopExists,
-  activeEventKeys,
+  activeEventKeys,reviewedStreet=false,unrest=null,
 }){
   if(reviewed?.source!==B46_TERRITORY_SOURCE)
     fail('source review required');
-  if(leaderShopExists!==false||!Array.isArray(activeEventKeys)||
-     activeEventKeys.length!==0||shopCount!==1||
+  // A street with a lord is reviewed for the street-wide Turn only, which
+  // also passes RebelRobin (or the running rebellion's extension) as unrest.
+  const led=reviewedStreet===true&&typeof unrest==='function';
+  if(typeof leaderShopExists!=='boolean'||leaderShopExists&&!led||unrest!==null&&!led||!Array.isArray(activeEventKeys)||
+     activeEventKeys.length!==0||!(shopCount===1||reviewedStreet===true&&Number.isSafeInteger(shopCount)&&shopCount>=1&&shopCount<=50)||
      !Number.isSafeInteger(taxIn)||taxIn<0||
      (taxIn!==0&&reviewed.reviewedSaleTax!==true))
     fail('unreviewed active event, leader, guild tax or shop count');
@@ -90,8 +93,8 @@ export function projectOriginalPeriodTerritory({
   if(Object.keys(town).some(k=>!validKeys.has(k))||
      names.some(k=>!Object.hasOwn(town,k)))fail('town field contract');
   const old=Object.fromEntries(names.map(k=>[k,
-    safe(town[k],'town '+k,k==='money'?-Number.MAX_SAFE_INTEGER:0)]));
-  if(old.leader!==0)fail('unled Standard Street scope expects leader 0');
+    safe(town[k],'town '+k,k==='money'||reviewedStreet&&(k==='develop'||k==='safety')?-Number.MAX_SAFE_INTEGER:0)]));
+  if(leaderShopExists?old.leader===0:old.leader!==0&&!led)fail('unled Standard Street scope expects leader 0');
   if(!Array.isArray(drawMillionths)||drawMillionths.length!==2)
     fail('exact two original rand(200) values required');
   const draws=drawMillionths.map((v,i)=>safe(v,'rand draw '+i));
@@ -115,6 +118,7 @@ export function projectOriginalPeriodTerritory({
     'town guard budget',-Number.MAX_SAFE_INTEGER);
   state.money=safe(state.money-state.out,'town treasury',
     -Number.MAX_SAFE_INTEGER);
+  if(led)state.robinb=safe(unrest(Object.freeze(Object.fromEntries(names.map(k=>[k,state[k]])))),'rebel army');
   state.army=safe(old.army+old.robina,'town militia transfer');
   const insolvent=state.money<0;
   if(insolvent){
@@ -122,9 +126,10 @@ export function projectOriginalPeriodTerritory({
     state.money=0;
   }
   // Original RebelRobin returns immediately with no recognized leader.
-  // Original unled-town branch transfers all troops to robina.
-  state.robina=state.army;
-  state.army=0;
+  // Original unled-town branch transfers all troops to robina; a lord
+  // keeps them as the regular army.
+  state.robina=leaderShopExists?0:state.army;
+  if(!leaderShopExists)state.army=0;
   return Object.freeze({
     town:Object.freeze(state),dtPeople:nextPeople,
     armyCost,guardsPenalty,insolvent,

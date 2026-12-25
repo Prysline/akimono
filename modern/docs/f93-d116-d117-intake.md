@@ -1,0 +1,2 @@
+# F93 — D116/D117 cumulative intake
+D115.1 to D117 d4929e632f4f2a28643ca12964026ad816582385/tree2b6ee44aabda9d3822da8620c909f724332c86bf. Select D source, native tests and diagnostics; retain F news, market, career and managed factory. D116 old no-query owner DTO restored, F client explicitly requests tp=0 when unfiltered; other canonical filters/public unchanged. D117 debt diagnosis reproduces guard in controlled source fixture, not repair; historical D113/F79 red retained. No migration target pin copied from D, no re-signing. Lord UI and new CI pending.

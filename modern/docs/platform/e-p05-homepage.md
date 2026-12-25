@@ -4,3 +4,12 @@
 - 真 POST master/login、GET master/streets、POST street/select/logout；credentials same-origin、no-store、POST JSON+CSRF、原 Secure HttpOnly cookie、無 password/token 儲存、無自動重送。現有街道目錄是登入限定，訪客顯示真實限制而非假卡；未設計頁 /platform/login、register、streets 沿用 F 現有，註冊走原頁。尚無正式遊戲介紹/公告資料服務，導覽介紹保留 disabled、告示區如實標明未接入；不杜撰公告、街名、玩家數、ready 或店主身分。
 - E 自有 `modern/src/platform/p05-home.mjs` readP05HomepageFiles() 回傳七個固定 URL/[MIME,Buffer]。F 唯一 HTTPS ingress 與正式合併，正式相容接線：在 F 現行 `modern/src/f-platform-https.mjs` 增加 import {readP05HomepageFiles} from './platform/p05-home.mjs'; 在既有 files Map 全部頁面/asset 建立後、server create 前加入 `for(const [route,file] of readP05HomepageFiles())files.set(route,file);`。只替換 '/'、新增固定六資源路徑；原 F login/register/streets/player.js/css/logo、raw API namespace、TLS/CSP/host/origin/GET/HEAD/no-body/404/no-store/權責不變。E 不寫 F branch，不建立第二 ingress、不部署。
 - 固定獨立三 checkout：E actual、D111 ce40ba83a0b2bab2d21a16677d59ed4ba99cab15、F 744d3b1f87cca2bd6be481a074e497cd8cea448e。F ingress 僅在 D111 untracked test overlay 加兩行，原 F/D tracked diff 必為空。Playwright 1.56.1 實際 HTTPS/API/真三活動街、註冊、登入錯誤/成功、選街、logout、無 JS、CSP、安全與桌面/手機 screenshot；CI 受控不是正式玩家或部署。截圖須實查才宣稱視覺還原。P05 新 CI 待核。E0–E6、真共同權威與其他原始範圍保留。
+
+## E3.7.57 — 可信管理端復營必要整合
+保留既有 P05 瀏覽器測試及固定 D111/F 隔離 HTTPS 配對。另以真正 TLS 請求、兩活動街、三主帳號及同一持久 namespace 核證：service close/open 後 active metadata 與 binding 仍存、舊 session 401、未掛載 runtime reconcile 503、普通主帳號不得 serve；可信 admin 重登入後按既有 serve 路由逐街掛回同一 D world，不重新 open/activate。核對原 receipt（含 revision/generation）、異帳號/異街 scope、peer preflight 的實際 revision 及三份 E ledger bytes 不變。這是 E 必要受控整合，不是 C211 的獨立重跑、正式自動復營、owner ingress、OS restart 或公開部署。新增測試待新 CI；原 C211 紅與 P5 資金紅分列、不降斷言。
+
+## E3.7.58 — P05 同瀏覽器主帳號觀察一致性
+原稿、固定資產與既有 API 不變。主帳號 identity 只暫存於該頁記憶體，登入結果／目錄載入前後、選街前後及登出送出前確認同一 accountId；若觀察到不同帳號，清空舊目錄及歸屬、提示重新整理，不對新帳號自動重送或登出。這是有界客戶端觀察，不是原子 session CAS、跨分頁推播或全域授權保證；API 仍唯一判定當次 cookie。真 HTTPS 多分頁受控回歸：第一帳號有店、第二帳號無店、真登入替換共享 cookie，兩舊頁分別選街及登出均未送出 POST，新帳號仍登入、重新整理後正常選街登出。保留原 browser 及 E57 兩測試，新增第三測試待 CI。
+
+## E3.7.60 — P05 persisted pageshow 同步清理
+恢復事件立即清除該文件的舊街卡/歸屬、表單及操作狀態，停用操作，既有 reload 仍重新由真 API 確認；舊文件尚在途的 wire 回應不得繼續正常操作。不變更伺服器 session、原稿或 API。沿用 E58 真 HTTPS 兩主帳號案例新增第三頁，在登入替換後受控 dispatch persisted pageshow，攔住 reload 至同步 DOM 核對完成，重新載入後須取得第二帳號真目錄、零舊操作 POST。此為 lifecycle handler 受控驗證，不宣稱原生 BFCache eligibility、跨分頁原子 session 或真人驗收。新增 E60_RESTORE 原始 marker；CI 待核。

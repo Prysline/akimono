@@ -52,15 +52,19 @@ export function reviewR4RebelNow({compiledCatalog,rebelDsl,turnSource,periodSour
 }
 export function projectR4RebelNow({
   reviewed,startSeconds,spanSeconds,activeUntilSeconds,town,shops,
-  riotIds,armyById,randomDraws,taxRate=0,balJob='外敵',balName='首領'
+  riotIds,armyById,randomDraws,taxRate=0,balJob='外敵',balName='首領',
+  reviewedStreet=false,formatMoney=String
 }){
+  // The street-wide Turn passes whole slices, signed cash, rioters whose
+  // soldiers are gone and soldiers of closed shops, as the original does.
+  const cash=n=>reviewedStreet===true?Number.isSafeInteger(n):safe(n);
   if(reviewed?.source!==R4_REBEL_NOW_SOURCE||reviewed.committable!==false||
      !safe(startSeconds)||!safe(spanSeconds)||spanSeconds<1||
-     spanSeconds>3600||!safe(activeUntilSeconds)||
+     spanSeconds>(reviewedStreet===true?129600:3600)||!safe(activeUntilSeconds)||
      activeUntilSeconds<startSeconds+spanSeconds||
      !town||typeof town!=='object'||Array.isArray(town)||
      Object.keys(town).sort().join(',')!==townKeys.slice().sort().join(',')||
-     townKeys.some(x=>!safe(town[x]))||
+     townKeys.some(x=>!(['money','out','develop','safety'].includes(x)?cash(town[x]):safe(town[x])))||
      !Array.isArray(shops)||!shops.length||shops.length>100||
      !Array.isArray(riotIds)||!armyById||typeof armyById!=='object'||
      Array.isArray(armyById)||!Array.isArray(randomDraws)||
@@ -72,17 +76,17 @@ export function projectR4RebelNow({
     if(!s||typeof s!=='object'||Array.isArray(s)||
        Object.keys(s).sort().join(',')!=='army,id,money,name,shopname'||
        !safe(s.id)||s.id===0||idMap.has(s.id)||
-       !safe(s.money)||!safe(s.army)||
+       !cash(s.money)||!safe(s.army)||
        typeof s.name!=='string'||typeof s.shopname!=='string')
       fail('unreviewed source shop snapshot');
     idMap.set(s.id,i);return {...s};
   });
   const army={...armyById},riot=new Set();
   if(Object.keys(army).some(x=>!/^[1-9]\d*$/.test(x)||
-     !idMap.has(Number(x))||!safe(army[x])))fail('invalid ARMY map');
+     !idMap.has(Number(x))&&reviewedStreet!==true||!safe(army[x])))fail('invalid ARMY map');
   for(const id of riotIds){
     if(!safe(id)||!idMap.has(id)||riot.has(id)||
-       !Object.hasOwn(army,String(id)))
+       !Object.hasOwn(army,String(id))&&reviewedStreet!==true)
       fail('invalid RIOT membership');
     riot.add(id);
   }
@@ -105,8 +109,8 @@ export function projectR4RebelNow({
     amount+=time*2;rebels+=city.robinb;
   }
   for(const id of riot){
-    shopsOut[idMap.get(id)].army=army[id];
-    army[id]=Math.max(0,army[id]-time);
+    shopsOut[idMap.get(id)].army=army[id]??0;
+    army[id]=Math.max(0,(army[id]??0)-time);
     amount+=time;rebels+=army[id];
   }
   if(rebels<200){
@@ -121,13 +125,14 @@ export function projectR4RebelNow({
       for(const id of riot)delete army[id];
       riot.clear();
       logs.push([2,0,'護衛軍被叛軍殲滅了。領主被趕出了城堡。']);
-      if(new Set(shopsOut.map(s=>s.army)).size!==shopsOut.length)
+      // Perl's merge sort and this one both keep equal armies in @DT order.
+      if(reviewedStreet!==true&&new Set(shopsOut.map(s=>s.army)).size!==shopsOut.length)
         fail('unreviewed equal-army sort');
       const ranked=[...shopsOut].sort((a,b)=>b.army-a.army);
       let winner=ranked[0].id;
       if(winner===city.leader){
-        if(!ranked[1])fail('missing second rebel successor');
-        winner=ranked[1].id;
+        if(!ranked[1]&&reviewedStreet!==true)fail('missing second rebel successor');
+        winner=ranked[1]?.id??0;
       }
       if(city.robinb>ranked[0].army)winner=0;
       city.robina=0;city.money=Math.max(0,city.money);
@@ -146,13 +151,15 @@ export function projectR4RebelNow({
         for(const shop of shopsOut)shop.money+=gift;
         // The same unbraced Perl variable interpolation swallows the
         // "將城鎮資金" segment; preserve observed original log bytes.
-        logs.push([2,0,balJob+gift+'分配給居民了。']);
+        logs.push([2,0,balJob+formatMoney(gift)+'分配給居民了。']);
       }
     }
   }
   if(used!==randomDraws.length)fail('source rebel RNG samples unused');
-  if(Object.values(city).some(v=>!safe(v))||
-     shopsOut.some(s=>!safe(s.money)||!safe(s.army)))
+  // A long slice may push develop and safety below zero; the next
+  // settlement raises both to at least 1000.
+  if(Object.entries(city).some(([k,v])=>!(['money','out','develop','safety'].includes(k)?cash(v):safe(v)))||
+     shopsOut.some(s=>!cash(s.money)||!safe(s.army)))
     fail('source projected result not persistable');
   return Object.freeze({
     source:reviewed.source,committable:false,

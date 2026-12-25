@@ -1,0 +1,133 @@
+import {createShopRegistrationForm} from './shop-registration.js';
+// Presentation only. E owns identity, selection, binding and reconciliation.
+const notice=document.querySelector('#notice');
+const say=message=>{notice.textContent=message};
+async function wire(path,body){
+ const response=await fetch('/api/platform/'+path,{
+  method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
+  ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})
+ });
+ const data=await response.json();
+ if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ return data;
+}
+function failure(error){
+ if(error.status===401&&location.pathname==='/platform/streets'){location.replace('/platform/login');return}
+ say('操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。'));
+}
+const form=document.querySelector('#credentials');
+if(form){
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=form.querySelector('button');if(button.disabled)return;
+  button.disabled=true;say('');
+  const fields=new FormData(form),credentials={loginName:fields.get('loginName'),password:fields.get('password')};
+  form.elements.password.value='';
+  try{
+   if(location.pathname==='/platform/register'){
+    await wire('master/register',credentials);location.assign('/platform/login');
+   }else{
+    await wire('master/login',credentials);location.assign('/platform/streets');
+   }
+  }catch(error){failure(error)}finally{button.disabled=false}
+ });
+ form.querySelector('button').disabled=false;
+}
+const streets=document.querySelector('#streets');
+if(streets){
+ const selection=document.querySelector('#selection'),binding=document.querySelector('#binding'),reconcile=document.querySelector('#reconcile'),enter=document.querySelector('#enter-shop'),logout=document.querySelector('#logout');
+ let selected=null,busy=false,activeAccountId=null,restoring=false;
+ const registration=createShopRegistrationForm({container:selection,submit:registerObserved});
+ const identityLabel=document.querySelector('#identity');
+ const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
+ function clear(){selected=null;selection.hidden=true;binding.textContent='';reconcile.hidden=true;enter.hidden=true;enter.removeAttribute('href');registration.clear()}
+ function invalidate(){activeAccountId=null;clear();streets.replaceChildren();identityLabel.textContent='';logout.disabled=true}
+ function lock(value){busy=restoring||value;for(const button of document.querySelectorAll('button'))button.disabled=busy;logout.disabled=busy||activeAccountId===null;registration.lock(busy)}
+ function changedSession(){invalidate();throw Object.assign(Error('MASTER_SESSION_CHANGED'),{status:409})}
+ async function verifyIdentity(expected){
+  let identity;
+  try{identity=await wire('master')}catch(error){invalidate();throw error}
+  if(restoring||!validAccount(identity?.accountId)||identity.accountId!==expected||activeAccountId!==expected)changedSession();
+ }
+ function verifyBinding(row,expected){
+  if(row?.binding&&row.binding.accountId!==expected)changedSession();
+ }
+ function show(row,retry=false){
+  if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed','closed'].includes(row.registrationState))throw Error('invalid selection');
+  selected=row.operatingStreetId;selection.hidden=false;
+  binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
+  reconcile.hidden=row.registrationState!=='pending';
+  // E rechecks the binding on entry; this link grants nothing by itself.
+  if(row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}
+  registration.show(row,retry);
+ }
+ async function selectObserved(id,expected,retry=false){
+  await verifyIdentity(expected);
+  const row=await wire('street/select',{operatingStreetId:id});
+  await verifyIdentity(expected);
+  if(row.operatingStreetId!==id)throw Error('scope mismatch');
+  verifyBinding(row,expected);show(row,retry);return row;
+ }
+ function actionFailure(error){clear();if(error.status===401)invalidate();failure(error)}
+ async function select(id){
+  if(busy||activeAccountId===null)return;const expected=activeAccountId;clear();lock(true);say('');
+  try{await selectObserved(id,expected)}catch(error){actionFailure(error)}finally{lock(false)}
+ }
+ reconcile.addEventListener('click',async()=>{
+  if(busy||!selected||activeAccountId===null)return;const id=selected,expected=activeAccountId;clear();lock(true);say('');
+  try{
+   await verifyIdentity(expected);
+   const result=await wire('shop/reconcile',{operatingStreetId:id});
+   // Recheck before the follow-up select; never replay under another account.
+   await selectObserved(id,expected,result?.state==='pending');
+  }catch(error){actionFailure(error)}finally{lock(false)}
+ });
+ async function registerObserved(scope,input){
+  if(busy||restoring||selected!==scope.operatingStreetId||activeAccountId===null)return;
+  const expected=activeAccountId,id=scope.operatingStreetId;
+  clear();lock(true);say('');
+  try{
+   await verifyIdentity(expected);
+   const preflight=await wire('shop/registration-revision',{operatingStreetId:id});
+   if(preflight?.operatingStreetId!==id||preflight.worldId!==scope.worldId||!Number.isSafeInteger(preflight.expectedRevision)||preflight.expectedRevision<1)throw Error('registration scope mismatch');
+   await verifyIdentity(expected);
+   const result=await wire('shop/register',{operatingStreetId:id,registration:{expectedRevision:preflight.expectedRevision,...input}});
+   if(result?.state==='denied'){
+    await selectObserved(id,expected);say(result.code==='REGISTRATION_IP_DENIED'?'開店未完成：這個網路位址在這條街已經有營業中的店鋪。':'開店未完成：'+result.code+'。請先查核待確認紀錄。');return;
+   }
+   if(result?.state!=='committed'||result.accountId!==expected||result.operatingStreetId!==id||result.worldId!==scope.worldId||result.receipt?.worldId!==scope.worldId||!Number.isSafeInteger(result.receipt?.shopId))throw Error('registration receipt unverified');
+   const row=await selectObserved(id,expected);
+   if(row.registrationState!=='committed'||row.worldId!==scope.worldId||row.binding?.shopId!==result.receipt.shopId||row.binding?.accountId!==expected){clear();throw Error('binding receipt mismatch')}
+   say('開店紀錄已確認，可以進入店鋪。');
+  }catch(error){actionFailure(error)}finally{lock(false)}
+ }
+ logout.addEventListener('click',async()=>{
+  if(busy||activeAccountId===null)return;const expected=activeAccountId;clear();streets.replaceChildren();identityLabel.textContent='';lock(true);
+  try{await verifyIdentity(expected);await wire('master/logout',{});invalidate();location.replace('/platform/login')}catch(error){invalidate();failure(error)}finally{lock(false)}
+ });
+ async function load(){
+  invalidate();lock(true);
+  try{
+   const identity=await wire('master');if(!validAccount(identity?.accountId))changedSession();
+   activeAccountId=identity.accountId;
+   const rows=await wire('streets');await verifyIdentity(identity.accountId);
+   if(!Array.isArray(rows)||!rows.every(row=>typeof row?.operatingStreetId==='string'))throw Error('invalid streets');
+   for(const row of rows)verifyBinding(row,identity.accountId);
+   identityLabel.textContent='主帳號已登入';
+   streets.replaceChildren();
+   if(!rows.length){streets.textContent='目前沒有可選擇的商店街。';return}
+   for(const row of rows){
+    const button=document.createElement('button');button.type='button';button.textContent=row.operatingStreetId;
+    button.addEventListener('click',()=>select(row.operatingStreetId));streets.append(button);
+   }
+  }catch(error){invalidate();failure(error)}finally{lock(false)}
+ }
+ // A restored authenticated page must never display the previous session's
+ // street/binding snapshot. Clear synchronously and re-authenticate via GET.
+ window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  restoring=true;invalidate();lock(true);say('正在重新確認登入狀態…');
+  location.reload();
+ });
+ void load();
+}

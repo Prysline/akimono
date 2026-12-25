@@ -1,0 +1,7 @@
+# D70: A42 command-local demand carry (controlled integration candidate)
+
+Parent D69 c3ef30dad698842f317b21bc5b12a8742211e6b7. A42 original frozen-source probe and shared natural-sale carry already exist in D; do not recopy. The remaining seam was D's crossing coordinator and B41 pre-event slice. Original inc-turn loads ITEM once per command and accumulates buypeoplebase across slices; GetMarketStatus and settlement do not reset it. See r4-normal-commerce-a42-same-command-demand.md and A42 commit 32fa13df5209168e58002425fcf8aaadf3088de4.
+
+Scope: existing opt-in reviewed market ITEM context only (WeakSet-reviewed B41 result); no new sale/holding/owner ID authority. Legacy paths remain unchanged. Pass ephemeral carry through each exact successful source slice, not failed draw-prefix probes; new command resets. No carry in world/period/market, receipt, history or wire. The existing reviewed-time public trace selects fields explicitly. Controlled coordinator test covers two slices, carry 1→2, restart 1, immutable input, deterministic replay, no carry in state/receipt, default legacy off. Existing A42 isolated Perl differential remains in suite.
+
+CI pending; no local checkout due GitHub DNS, no new test pass claimed. Existing old market-commerce saved histories crossing a period with displayed stock need compatibility/replay review before release; do not silently bypass exact replay. D70 does not implement full A43 normal commerce, stable-ID time, HTTP owner registration, rename, or lifecycle. No C formal player gate. No source/game balance modifications.

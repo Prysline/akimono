@@ -1,0 +1,2 @@
+# F95 — news search transport and browser oracle hardening
+HTTP(S) special-scheme URL serialization escapes apostrophe; canonical encoder now explicitly uses %27 in both client and HTTP parser. Literal apostrophe actual HTTP and client tests, no regex or raw HTML search. Browser survey row locator relative scope corrected; news search asserts actual GET, same revision, nonempty matching private rows and exact count, rather than vacuous every. Static inspection corrections; no prior CI failure claim; exact CI pending.

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../local-ui/index.html',import.meta.url),'utf8');
+const node=tag=>({tag,children:[],textContent:'',append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+const flat=n=>[n,...n.children.flatMap(flat)];
+const raster=(p,path)=>{const n=node('img');n.src=path;p.append(n);return n};
+const guildLogic=app.slice(app.indexOf('function sourceGuildDetailModel('),app.indexOf('function syncSourceGuild('));
+const {sourceGuildDetailModel,renderSourceGuildDetail}=new Function('document','mountSourceRaster',guildLogic+';return {sourceGuildDetailModel,renderSourceGuildDetail}')({createElement:node},raster);
+const arenaLogic=app.slice(app.indexOf('const arenaColumns='),app.indexOf('function syncSourceArena('));
+const {sourceArenaModel,renderSourceArena}=new Function('document','mountSourceRaster',arenaLogic+';return {sourceArenaModel,renderSourceArena}')({createElement:node},raster);
+const member=(rank,id,guest=false)=>({rank,rankDelta:rank===2?null:-2,rankLabel:rank===2?'(新)':'(↓2)',point:1000-rank,ownerName:'主'+id,icon:'3',job:2,title:'稱號',shopId:id,shopName:'店'+id,shopLink:guest?null:{route:'shop-b',shopId:id},guild:'g',rankingCount:2,dignity:3,itemType:rank===2?1:-1,shelves:rank===2?[1,1,0]:[],foundedLabel:'-1時間',comment:'<b>literal</b>'});
+const guild=()=>({detail:{committable:false,guild:'g',name:'公會',homepage:{route:'jump',guild:'g'},leader:{name:'Old',street:'other',townName:'外街'},representative:'不在',appeal:'介紹',needed:'條件',pageInfo:[0,0,1,0,-1,0],pageLinks:[],rows:[member(2,3),member(4,5,true)]}});
+test('F57 guild detail preserves street rank gaps, guest links, ordered duplicated shelves and literal comments',()=>{
+ const v=guild(),p=node('div'),m=sourceGuildDetailModel(v);assert.deepEqual(m.rows.map(r=>r.rank),[2,4]);
+ renderSourceGuildDetail(p,m,[{itemId:1,name:'原料'}]);const a=flat(p);
+ assert.ok(a.some(n=>n.textContent==='No.2(新)／998'));assert.ok(a.some(n=>n.textContent==='No.4(↓2)／996'));
+ assert.equal(a.filter(n=>n.textContent==='原料').length,2);assert.ok(a.some(n=>n.textContent==='【-1時間】<b>literal</b>'));
+ assert.ok(a.some(n=>n.textContent==='Old（外街）'));assert.ok(a.some(n=>n.textContent==='店3'&&n.tag==='button'&&n.disabled));
+ assert.ok(a.some(n=>n.textContent==='店5'&&n.tag==='span'));assert.ok(!a.some(n=>n.tag==='a'||n.tag==='form'));
+ v.detail.rows[1].shopLink={route:'shop-b',shopId:99};assert.equal(sourceGuildDetailModel(v),null);
+ const mixed={...guild(),hall:{}};assert.equal(sourceGuildDetailModel(mixed),null);
+});
+const row=(cells,imageKey=null)=>({cells,imageKey});
+const pg=[0,0,24,1,-1,1];
+const race=()=>({public:{committable:false,mode:'status',term:'短期',phase:'running',statusLabel:'原文',nextTimeLabel:'11/29 03:04',nextLabel:'次の実況 11/29 03:04',race:{name:'原賽事',rank:'G1',field:'草地',distance:1600,capacity:8,handicapLabel:'なし',prizeLabel:'300万 - 100万 - 50万'},weatherImageKey:'dragonw2',detail:{route:'slime-l',mode:'rd',rcode:0,target:'_blank',width:760,height:580},rows:[row(['2','龍乙','1日','雌','0','牧','房','騎','223万','逃','2','02.05'],'dragon25')],sourceCommentary:'実況 <b>龍</b><br><script>bad</script>'}});
+test('F58 race public status keeps snapshot cells and literal source commentary, approved sprites only',()=>{
+ const p=node('div'),v=race();renderSourceArena(p,sourceArenaModel(v));const a=flat(p);
+ assert.ok(a.some(n=>n.textContent==='02.05'));assert.ok(a.some(n=>n.textContent===v.public.sourceCommentary&&n.tag==='pre'));
+ assert.ok(a.some(n=>n.src==='image/dragon25.png'));assert.ok(a.some(n=>n.src==='image/dragonw2.png'));
+ assert.ok(a.some(n=>n.textContent==='出走龍詳細'&&n.disabled));assert.ok(!a.some(n=>n.tag==='script'||n.tag==='a'));
+ v.public.rows[0].imageKey='../foreign';assert.equal(sourceArenaModel(v),null);
+ assert.ok(html.includes('id="arena-tab" disabled'));assert.ok(app.includes("arenaAvailable&&t.route==='slime'?'arena'"));
+});
+test('F58 schedules retain two twelve-race groups; mode column lengths and source page control copies',()=>{
+ const p=node('div'),sche={public:{committable:false,mode:'sche',clockRows:[],raceGroups:['短期','長期'].map(term=>({term,rows:Array.from({length:12},(_,i)=>row([term+i,'G1',' ','草地',' ','1600','3万','2万','1万','8']))}))}};
+ renderSourceArena(p,sourceArenaModel(sche));assert.ok(flat(p).some(n=>n.textContent==='長期11'));
+ assert.equal(flat(p).filter(n=>n.tag==='tr').length,26);
+ const dra={public:{committable:false,mode:'dra',pageParam:'pg',pageInfo:pg,pageControlCopies:1,rows:[row(['龍','1日','雄','Ａ','Ｂ','Ｃ','Ｄ','○','70','1200～1600','0万','0 - 0 - 0 - 0'],'dragon11')]}};
+ renderSourceArena(p,sourceArenaModel(dra));assert.equal(flat(p).filter(n=>n.tag==='nav').length,1);
+ const rc={public:{committable:false,mode:'rc',pageParam:'pg',pageInfo:pg,pageControlCopies:2,rows:[row(['牧場','街','1日','2万','4万','0 - 0 - 0 - 0'])]}};
+ renderSourceArena(p,sourceArenaModel(rc));assert.equal(flat(p).filter(n=>n.tag==='nav').length,2);
+ rc.public.pageControlCopies=1;assert.equal(sourceArenaModel(rc),null);
+ dra.public.rows[0].cells.pop();assert.equal(sourceArenaModel(dra),null);
+});

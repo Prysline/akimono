@@ -1,0 +1,146 @@
+{
+  "sourceHead": "c5aacd331b4b311b0587483d0e39986654b7a2ff",
+  "sourceTree": "8dfbf12562e949d80253322ddbf9f41e5f31696e",
+  "files": [
+    {
+      "path": "_config.cgi",
+      "sha": "87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-hometown.cgi",
+      "sha": "0c05ed554306830c78262e7f7ce71ee49fd6e671",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-item-data.cgi",
+      "sha": "7a18185e98b32aee82ca1ce30d6f3c395157dbcb",
+      "mode": "100644"
+    },
+    {
+      "path": "custom/inc-rebel-data.cgi",
+      "sha": "923634e58a05beca9ab004515fc7669d53a1ba3a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/item-limit-model.mjs",
+      "sha": "01df503fd093c6bb63e1972675c6012b5aef491f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-shared-house-views.mjs",
+      "sha": "67dcd801ce5d754c0478d001aea320b8d84a48e3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-shared-house.mjs",
+      "sha": "d03bd470fdb392a20eaca5e25cef4632f12ca148",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/parse-dsl.mjs",
+      "sha": "1e81a659e8f24ef0e4aa1124adb37e2c47aec234",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/standard-street-model.mjs",
+      "sha": "c624fbb9f2c141bd539b7dfec86a48d3ba373efc",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/calc.cgi",
+      "sha": "586354a9a300e26d0e12a4efa512fa25760e3197",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/core-detail.cgi",
+      "sha": "9a83d26fb29edee4032958f1e6de837a250f3384",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-r4-shared-house-views-probe.pl",
+      "sha": "db626d98ab9b97c6228b63ddec5034f360318aa8",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-bride.cgi",
+      "sha": "18aa0de78bd75eb3c34c2b83139db457af045624",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-hometown.cgi",
+      "sha": "cb1fa718d210d7fae5ef8ee01f9bdc29d276f251",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-html-bride-edit.cgi",
+      "sha": "faed450880743d798c878377fc99ba8755b93fde",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-html-bride-list.cgi",
+      "sha": "6ad71d5e55f771841fb9d5a6bf0e48bd338f34a5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-inc-html-bride.cgi",
+      "sha": "ceafe188e2a833f7285582b5562f3df801fb8217",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-time.cgi",
+      "sha": "e164091d4dc6de084bb4770e0b9b4bf6005d9f3f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-shared-house-source.test.mjs",
+      "sha": "82205778e3bc41824ce5b078c6bdd8aaf8644f9e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r4-shared-house-views-source.test.mjs",
+      "sha": "b6c3c2cec6248e9dd87881a146496db7e82685c0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-shared-house-effect.mjs",
+      "sha": "edb6f569f51db0cb1dcc4649311fd7a492efe905",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-shared-house-http.mjs",
+      "sha": "1cfec1b26e24deca158aeae9b0646c8388e13fea",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b36-account-shared-house-effect.test.mjs",
+      "sha": "2feba6cd157f7b8614bab675f70439230cca9cf3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b38-account-shared-house-http.test.mjs",
+      "sha": "229bf907187bd40d1c5c29b7c9097f780cfd0abf",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/write.cgi",
+      "sha": "203f33b37511e838800a45b84183af98fcf46e4c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-shared-house-scope.mjs",
+      "sha": "06d4c7462b7b4ba1470a9bf7f0ab11f5f90b2d5a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b61-account-shared-house-scope.test.mjs",
+      "sha": "69b907cf3a5df1b985b5544d246585fa088a8387",
+      "mode": "100644"
+    }
+  ]
+}

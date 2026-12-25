@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>商人物語｜標準街</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
+</head>
+<body><main class="shell">
+<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><div id="account-guest-heading" hidden><img width="32" height="48" alt="" data-account-guest-job><div><strong>商人物語・標準街</strong> <button type="button" class="text-link" id="account-guest-top">［首頁］</button><nav aria-label="街道導覽"><button type="button" class="text-link" id="account-guest-directory-open">街道</button> &gt; <button type="button" class="text-link" data-guest-shortcut="account-guest-scenery-open">［風景］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-news-open">［新聞］</button><button type="button" class="text-link" data-guest-shortcut="account-library-open">［圖書館］</button><button type="button" class="text-link" id="account-register-open">【開設新店舖】</button></nav></div></div><h1 id="account-default-heading">商人物語 <span class="town-name">標準街</span></h1>
+<nav id="account-menu" class="menu-main" aria-label="原版主選單" hidden>
+<button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【設施】</button><button type="button" data-account-group="social">【交流】</button>
+</nav>
+<nav id="account-submenu" class="menu-sub" aria-label="原版次選單" hidden>
+<span id="account-submenu-caption" class="sub-caption" hidden></span>
+<span class="subgroup" data-account-subgroup="self">
+<button type="button" data-account-owner-target="account-shop-scene" data-account-guest-target="account-login">［店鋪］</button>
+<button type="button" data-account-owner-target="account-warehouse">［倉庫］</button><button type="button" data-account-owner-target="account-use">［物品使用］</button><button type="button" data-account-owner-target="account-shelves">［展示架］</button><button type="button" data-account-owner-target="account-sweep-section">［打掃］</button><button type="button" data-account-owner-target="account-balance">［收支］</button><button type="button" data-account-owner-target="account-password">［手續］</button>
+</span>
+<span class="subgroup" data-account-subgroup="trade" hidden>
+<button type="button" data-account-owner-target="account-market" data-account-guest-target="account-public-market-open">［市場］</button><button type="button" data-account-owner-target="account-street-lists-open" data-account-guest-target="account-guest-street-lists-open">［商店街］</button><button type="button" data-account-owner-target="account-survey-open" data-account-guest-target="account-guest-survey-open">［行情調查］</button><button type="button" data-account-owner-target="account-requests-open">［委託所］</button><button type="button" data-account-owner-target="account-palace-open">［皇宮］</button>
+</span>
+<span class="subgroup" data-account-subgroup="info" hidden>
+<button type="button" data-account-owner-target="account-owner-scenery-open" data-account-guest-target="account-guest-scenery-open">［風景］</button><button type="button" data-account-owner-target="account-owner-news-open" data-account-guest-target="account-guest-news-open">［新聞］</button><button type="button" data-account-owner-target="account-library-open" data-account-guest-target="account-library-open">［圖書館］</button>
+</span>
+<span class="subgroup" data-account-subgroup="facility" hidden>
+<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" data-account-owner-target="account-guild-open">［商會］</button><button type="button" data-account-owner-target="account-arena-open">［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" data-account-owner-target="account-homes-open">［住宅區］</button><button type="button" data-account-owner-target="account-church-open">［教會］</button>
+</span>
+<span class="subgroup" data-account-subgroup="social" hidden><button type="button" data-account-owner-target="account-mail-open">［郵局］</button><button type="button" data-account-owner-target="account-dwarf-open">［宅急便］</button><button type="button" data-account-owner-target="account-board-open">［留言板］</button><button type="button" data-account-owner-target="account-wis-open">［密語］</button></span>
+<button id="account-submenu-close" type="button" aria-label="收合次選單" hidden>【×】</button>
+</nav>
+<div id="account-wis-menu" class="account-wis-menu" hidden><button id="account-wis-menu-read" class="text-link" type="button" disabled>［讀取選單密語］</button><div id="account-wis-menu-output" class="account-wis-menu-output" aria-live="polite" hidden></div></div>
+<div id="account-owner-header" hidden>
+<div class="status-scroll"><table class="status-table" aria-label="店家簡要資訊"><tbody><tr><th id="account-status-rank-label" scope="row" hidden>RANK</th><td id="account-status-rank" hidden></td><th scope="row">店名</th><td id="account-status-shop"></td><th id="account-status-point-label" scope="row" hidden>點數</th><td id="account-status-point" hidden></td><th scope="row">資金</th><td id="account-status-money"></td><th scope="row">行動時間</th><td id="account-status-time"></td></tr></tbody></table></div>
+<div class="account-owner-toolbar"><span id="account-page-location" aria-live="polite">自店 &gt; 店內</span><button id="account-owner-home" type="button" class="text-link">［返回店內］</button><button id="account-logout" type="button" disabled>登出</button></div>
+</div>
+</header>
+<section class="section street-home">
+<div id="account-street-brand"><h2>商人物語・標準街</h2>
+<div class="street-home-brand"><img src="/assets/logo.gif" alt="標準街店面" width="543" height="181"></div></div>
+<h3 id="account-error-heading" class="section-title" hidden>●錯誤報告</h3>
+ <p id="account-notice" class="help-text" role="status" aria-live="polite">正在確認帳號服務。</p>
+<button id="account-refresh" type="button" disabled>重新讀取帳號狀態</button>
+<div data-account-shared-page="library"><button id="account-library-open" type="button">圖書館</button>
+<section id="account-library-panel" hidden aria-live="polite"></section></div>
+<div data-account-shared-page="market"><button id="account-public-market-open" type="button" disabled>市場</button>
+<section id="account-public-market-panel" hidden aria-live="polite"></section></div>
+<section id="account-staff-panel" data-account-shared-page="staff" aria-labelledby="account-staff-title" tabindex="-1" hidden>
+<h3 id="account-staff-title" class="section-title">●開發工作人員名單</h3>
+<div class="account-staff-intro"><img id="account-staff-guide" width="48" height="48" alt="嚮導"><p>遊戲各部分內容的著作權分別歸屬於下列創作者。<br>請不要直接從遊戲中獲取素材並使用。</p></div>
+<dl class="account-staff-credits"><dt>開發、著作權</dt><dd>由來 ... <a href="http://akimono.org/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">商人物語</a></dd>
+<dt>原作</dt><dd>MU 様 ... <a href="http://mutoys.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">MUTOYS</a>，商品アイコン：NAYUTA 様</dd>
+<dt>ロゴ・ジョブイラスト</dt><dd>しず 様 ... <a href="http://www2.holon.dyndns.org/~musou/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">壁紙の家 しずっち</a></dd>
+<dt>圖示（追加）</dt><dd>せんた 様 ・ アシュ 様</dd>
+<dt>地圖、角色設定</dt><dd>REFMAP 様 ... <a href="http://www.mogunet.net/~fsm/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">FIRST SEED MATERIAL</a></dd>
+<dt>音樂</dt><dd>多夢 様 ... <a href="http://www.tam-music.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">ＴＡＭ Ｍｕｓｉｃ Ｆａｃｔｏｒｙ</a></dd>
+<dt>背景素材</dt><dd>師匠田マリ子 様 ... <a href="http://moe.que.jp/mariko/free/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">師匠小屋</a></dd>
+<dt>タイトル画像</dt><dd>りゅうか 様 ... <a href="http://dragon.xrea.jp/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">竜棲星-ドラゴンズプラネット</a>（原稿歷史名錄）</dd></dl>
+<p class="muted account-staff-note">保留原版及核准原稿歷史著作權名錄；不代表歷史網站仍可使用。此移植版使用經確認的 GPT 生成替代圖片，不將原版第三方圖像直接重新散布。</p>
+<button id="account-staff-back" class="text-link" type="button">［返回街道／店內］</button>
+</section>
+<div id="account-guest" hidden>
+<div id="account-guest-home"><section class="account-guest-auth account-home-login" aria-labelledby="account-login-title"><h3 id="account-login-title" class="sub-title">● 進入店舖</h3>
+<form id="account-login" method="post" class="inline-form">
+<label>名稱 <input name="ownerName" autocomplete="username" required disabled></label>
+<label>密碼 <input name="password" type="password" autocomplete="current-password" required disabled></label>
+<button type="submit" disabled>進入店舖</button>
+</form>
+<p class="muted account-login-technical">不在網頁保存名稱或密碼；登入 Cookie 由伺服器管理。</p>
+</section>
+<hr class="account-source-rule">
+<section id="account-guest-home-top-panel" hidden aria-live="polite"></section>
+<button id="account-guest-news-open" type="button" disabled>新聞</button>
+</div>
+<div id="account-guest-directory" hidden><h3>● 街道</h3><div class="account-public-links" aria-label="街道公開資訊">
+<button id="account-guest-market-open" type="button" class="text-link" disabled>［市場］</button>
+<button id="account-guest-street-lists-open" type="button" disabled>商店街</button>
+<button id="account-guest-survey-open" type="button" disabled>行情調查</button>
+<button id="account-guest-lord-open" type="button" disabled>領主情報</button>
+<button id="account-guest-scenery-open" type="button" disabled>風景</button>
+</div></div>
+<div id="account-guest-street-page" hidden><section id="account-guest-street-lists-panel" hidden aria-live="polite"></section></div>
+<div id="account-guest-scenery-page" hidden><h3 class="section-title">● 風景</h3><section id="account-guest-scenery-panel" hidden aria-live="polite"></section></div>
+<div id="account-guest-lord-page" hidden><section id="account-guest-lord-panel" hidden aria-live="polite"></section></div>
+<div id="account-guest-news-page" hidden><section id="account-guest-news-panel" hidden aria-live="polite"></section></div>
+<div id="account-guest-register" hidden>
+<h3 class="account-shop-section-title">● 介紹</h3>
+<div class="account-new-guide"><img alt="嚮導" width="48" height="48" data-account-guide-raster><div>本遊戲為使用瀏覽器遊玩的經營模擬RPG。<br>註冊前請先閱讀圖書館裡面的規則以及遊玩方法。<button type="button" class="text-link" id="account-new-library">［圖書館］</button></div></div>
+<hr class="account-source-rule"><section class="account-guest-auth account-new-form" aria-labelledby="account-register-title"><h3 id="account-register-title" class="sub-title">● 開新店舖</h3>
+<p>參加前請閱讀遊戲規則。每人僅限一間店舖。</p>
+<form id="account-register" method="post" class="postal-field">
+<label>名稱 <input name="ownerName" required disabled></label>
+<label>店名 <input name="shopName" required disabled></label>
+<label>頭像 <select name="icon" required disabled><option value="">請選擇頭像</option></select></label>
+<button type="button" id="account-icons" aria-controls="account-icon-list" aria-expanded="false" disabled>頭像一覽</button>
+<section id="account-icon-list" role="region" aria-labelledby="account-icon-title" hidden>
+<h4 id="account-icon-title" tabindex="-1">●頭像一覽</h4>
+<div id="account-icon-grid" role="list" aria-label="原版25個頭像"></div>
+<button type="button" id="account-icon-close" class="text-link">［關閉頭像一覽］</button>
+</section>
+<label>密碼 <input name="password" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
+<label>再次輸入密碼 <input name="confirmation" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
+<button type="submit" disabled>登記</button>
+</form>
+<small>請避免容易被視為破壞遊戲秩序的名稱，並使用他人難以猜測的密碼。</small>
+</section>
+<button type="button" class="text-link" id="account-register-back">［返回首頁］</button>
+</div></div>
+<div id="account-owner" hidden>
+<div data-account-page="shop"><h3 id="account-shop-title" class="section-title">● 店內</h3>
+<div id="account-shop-help" class="account-shop-help" hidden><img width="48" height="48" alt="小幫手" data-account-help-raster><div>小幫手：很高興見到你，我是店裡的小幫手。<br>店長，那麼接下來，看過<button id="account-shop-guide" class="text-link" type="button">［遊戲遊玩］</button>了嗎？</div></div>
+<p id="account-shop-letters" class="help-text" hidden></p>
+<div id="account-shop-scene" class="shop-c-overview">
+<section id="account-shop-art" class="shop-c-view" aria-label="C 版店內場景" hidden>
+<div class="shop-c-view-header"><span>店內場景</span></div><div class="shop-c-scroll"><div class="shop-c-frame">
+<img class="shop-c-background" width="304" height="192" alt="" data-account-raster="preview-assets/shop-c/scene/shop-c-background.png">
+<div class="shop-c-clerk"><img alt="" data-account-raster="preview-assets/shop-c/characters/c-s0.png"></div>
+<img class="shop-c-counter" width="304" height="192" alt="" data-account-raster="preview-assets/shop-c/scene/shop-c-counter-front.png">
+<button type="button" class="shop-c-fixture shop-c-mail" disabled title="信箱尚未接線"><img alt="信箱" data-account-raster="preview-assets/shop-c/props/mailbox.png"></button>
+<button type="button" class="shop-c-fixture shop-c-news" id="account-scene-news" title="新聞"><img alt="新聞" data-account-raster="preview-assets/shop-c/props/newspaper.png"></button>
+<button type="button" class="shop-c-fixture shop-c-dwarf" id="account-scene-dwarf" disabled title="矮人宅急便尚未接線"><img alt="矮人宅急便" data-account-raster="preview-assets/shop-c/characters/c-s11.png"></button>
+<div class="shop-c-stock"><button type="button" id="account-scene-stock">［倉庫］</button></div>
+<div id="account-scene-items" class="shop-c-items" aria-label="場景展示商品"></div>
+<p id="account-scene-empty" class="shop-c-empty">目前沒有展示商品</p>
+<div id="account-scene-gold" class="shop-c-gold" aria-hidden="true"></div>
+<button id="account-scene-bags" class="shop-c-bags" type="button" aria-label="打掃" title="打掃" hidden disabled></button>
+</div></div></section>
+<div class="shop-c-overview-info account-shop-info">
+<table class="account-shop-facts" aria-label="店家資訊"><tbody>
+<tr><td class="account-shop-portrait"><div id="account-owner-art" class="account-identity-art" hidden></div></td><td><div id="account-shop-rank" hidden></div><strong id="account-shop-name"></strong><small id="account-owner-name"></small></td></tr>
+<tr><th scope="row">資金</th><td id="account-money"></td></tr>
+<tr><th scope="row">時間</th><td id="account-time"></td></tr>
+<tr id="account-shop-popularity-row" hidden><th scope="row">人氣</th><td id="account-shop-popularity"></td></tr>
+<tr id="account-shop-garbage-row" hidden><th scope="row">垃圾</th><td id="account-shop-garbage"></td></tr>
+<tr><th scope="row">評論</th><td id="account-shop-comment"></td></tr>
+</tbody></table></div>
+</div>
+<section id="account-shop-shelf-host" class="account-shop-shelf-host" role="region" aria-labelledby="account-shop-shelf-title" tabindex="0" hidden><h3 id="account-shop-shelf-title" class="account-shop-section-title">● 展示架</h3></section>
+<section id="account-shop-events" class="account-shop-events" hidden aria-live="polite"></section>
+</div>
+<div data-account-page="streets"><h3 class="section-title">● 商店街</h3><button id="account-street-lists-open" type="button" disabled>商店街</button>
+<section id="account-street-lists-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="survey"><h3 class="section-title">● 行情調查</h3><button id="account-survey-open" type="button" disabled>行情調查</button>
+<section id="account-survey-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="requests"><h3 class="section-title">● 委託所</h3><button id="account-requests-open" type="button" disabled>委託所</button>
+<section id="account-requests-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="palace"><h3 class="section-title">● 宮殿</h3><button id="account-palace-open" type="button" disabled>宮殿</button>
+<section id="account-palace-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="scenery"><h3 class="section-title">● 風景</h3><button id="account-owner-scenery-open" type="button" disabled>風景</button>
+<section id="account-owner-scenery-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="homes"><h3 class="section-title">● 住宅區</h3><button id="account-homes-open" type="button" disabled>住宅區</button>
+<section id="account-homes-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="church"><h3 class="section-title">● 教會</h3><button id="account-church-open" type="button" disabled>教會</button>
+<section id="account-church-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="guild"><h3 class="section-title">● 商會</h3><button id="account-guild-open" type="button" disabled>商會</button>
+<section id="account-guild-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="arena"><h3 class="section-title">● 競技場</h3><button id="account-arena-open" type="button" disabled>競技場</button>
+<section id="account-arena-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="board"><h3 class="section-title">● 留言板</h3><button id="account-board-open" type="button" disabled>留言板</button>
+<section id="account-board-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="mail"><h3 class="section-title">● 郵局</h3><button id="account-mail-open" type="button" disabled>郵局</button>
+<section id="account-mail-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="dwarf"><h3 class="section-title">● 宅急便</h3><button id="account-dwarf-open" type="button" disabled>宅急便</button>
+<section id="account-dwarf-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="army"><h3 class="section-title">● 傭兵所</h3><button id="account-army-open" type="button" disabled>傭兵所</button>
+<section id="account-army-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="news"><h3 class="section-title">● 新聞</h3><button id="account-owner-news-open" type="button" disabled>新聞</button>
+<section id="account-owner-news-panel" hidden aria-live="polite"></section>
+<button id="account-owner-topic-open" type="button" disabled>店舖近況</button>
+<section id="account-owner-topic-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="lord"><h3 class="section-title">● 領主邸</h3><button id="account-owner-lord-open" type="button" disabled>領主情報</button>
+<section id="account-owner-lord-panel" hidden aria-live="polite"></section></div>
+<div data-account-page="wis"><h3 class="section-title">● 密語</h3><button id="account-wis-open" type="button" disabled>密語</button>
+<div id="account-wis-content" hidden>
+<div class="account-wis-help"><img width="48" height="48" alt="小幫手" data-wis-help><p><strong>小幫手</strong>：可以在這裡與其他人交談。<br>訊息內容請注意禮貌。</p></div>
+<form id="account-wis-form" method="post">
+<table><tbody><tr><th scope="row"><label for="account-wis-recipient">對象</label></th><td><select id="account-wis-recipient" name="to" disabled></select></td></tr>
+<tr><th scope="row"><label for="account-wis-message">内容</label></th><td><input id="account-wis-message" name="msg" type="text" size="60" disabled></td></tr>
+<tr><th scope="row">使用方法</th><td>・如果在對方收到密語之前發送了另一則訊息，則前一個訊息會消失。<br>・如果對方沒有上線，會對方上線後收到。<br>・請避免使用此功能進行聊天。</td></tr></tbody></table>
+<button type="submit" disabled>送出</button></form></div>
+<div id="account-wis-result" hidden aria-live="polite"><p>密語已送出。</p><button id="account-wis-return" type="button">返回密語</button></div></div>
+<div data-account-page="procedures"><h3 class="section-title">● 各種手續</h3>
+<div id="account-profile" class="account-procedure-native" hidden>
+<form data-profile-mode="comment" method="post" class="inline-form"><label>評論 <input name="value" type="text" size="36" disabled></label><button type="submit" disabled>變更</button></form>
+<form data-profile-mode="icon" method="post" class="inline-form"><label>店長頭像 <select name="value" disabled></select></label><img id="account-profile-icon" width="48" height="48" alt="" hidden><button type="submit" disabled>變更</button></form>
+<form data-profile-mode="shopname" method="post" class="inline-form"><label>店鋪名稱（改名費 50,000 G） <input name="value" type="text" size="30" required disabled></label><button type="submit" disabled>改名</button></form>
+<form data-profile-mode="owname" method="post" class="inline-form"><label>店長名稱（改名費 50,000 G，變更後須重新登入） <input name="value" type="text" size="20" autocomplete="off" required disabled></label><button type="submit" disabled>改名</button></form>
+<form data-profile-mode="restart" method="post" class="inline-form"><p class="muted">重新開店：店鋪資料全部重設，資金回到 100,000 G，無法復原。<br>創業滿 3 小時才能使用，請輸入 restart。</p><label>重新開店 <input name="value" type="text" size="10" autocomplete="off" required disabled></label><button type="submit" disabled>重新開店</button></form>
+<form data-profile-mode="close" method="post" class="inline-form"><p class="muted">關閉店鋪：立即結束這家店，資金、商品與紀錄全部失去，無法復原。<br>關店後可以馬上在這條街或其他街道重新開店。確定要關店，請輸入 closeshop。</p><label>關閉店鋪 <input name="value" type="text" size="10" maxlength="12" autocomplete="off" required disabled></label><button type="submit" disabled>關店</button></form></div>
+<div class="account-procedure-native"><h4>密碼修改</h4>
+<form id="account-password" method="post" class="inline-form">
+<label>新密碼 <input name="password" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
+<label>再次輸入新密碼 <input name="confirmation" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
+<button type="submit" disabled>變更密碼</button>
+</form>
+<p class="muted">變更成功後須重新登入。</p></div></div>
+<div data-account-page="sweep"><section id="account-sweep-section" hidden>
+<h3 id="account-sweep-title">● 掃除</h3>
+<div class="account-sweep-attendant"><div id="account-sweep-art" hidden></div><p id="account-sweep-advice"></p></div>
+<form id="account-sweep" method="post" class="inline-form" hidden>
+<label><span id="account-sweep-preset-label">時間指定 </span><select name="preset" disabled><option value="0">請選擇</option></select> 小時</label>
+<label><span id="account-sweep-custom-label">或 </span><input name="hours" inputmode="numeric" size="7" disabled> 小時</label>
+<button type="submit" disabled>掃除</button>
+</form>
+</section></div>
+<div data-account-page="market"><section id="account-market" hidden><h3 class="section-title">● 市場</h3><div id="account-market-rows"></div></section></div>
+<div data-account-page="stock"><section id="account-warehouse" hidden><h3 id="account-warehouse-layout" class="section-title">● 倉庫</h3><button id="account-use-open" type="button" hidden>物品使用</button><div id="account-warehouse-rows"></div></section></div>
+<div data-account-page="use"><section id="account-use-result" hidden aria-live="polite"></section>
+<section id="account-use" hidden><h3 class="section-title">● 物品使用</h3><button id="account-use-back" type="button" hidden>返回倉庫</button><div id="account-use-rows"></div></section></div>
+<div data-account-page="item"><section id="account-item-detail" class="account-full-item-detail" hidden></section></div>
+<div data-account-page="shelves"><section id="account-shelves" hidden><h3 class="section-title">● 展示架</h3><div id="account-shelves-home" role="region" aria-label="展示架表格" tabindex="0"><div id="account-shelves-rows"></div></div></section></div>
+<div data-account-page="balance"><section id="account-balance" hidden><h3 class="section-title">● 收支／店舖情報</h3><div id="account-balance-art" class="account-identity-art" hidden></div><div id="account-balance-rows"></div></section></div>
+<p class="muted account-owner-technical">其餘外部設施及完整經營介面尚未開放。</p>
+</div>
+</section>
+<footer id="account-source-footer" hidden><button id="account-staff-open" type="button" class="text-link" disabled>［製作名單］</button> 商人物語 based 05-03-30 &amp; edited 05-01-06(SD) with Watlas layout</footer>
+</main></body></html>

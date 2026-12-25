@@ -1,5 +1,63 @@
 # 《商人物語》標準街 — 現代化移植工作區
 
+## 本機試玩（最簡單）
+
+需要 Node.js 22+ 與 Perl。在 `modern` 目錄執行：
+
+```sh
+npm run play
+```
+
+依畫面顯示的網址用瀏覽器開啟，從首頁登記主帳號、選街、開店，再進入自己的店。憑證是在本機自製的，所以瀏覽器會警告一次。按 Ctrl+C 結束，再執行同一行指令會接續存檔。
+
+只有這台電腦連得到。存檔在 `modern/.local-data/play/`，不會進 git。程式更新後不能載入舊存檔，會自動另開新存檔，舊的保留不動。預設連接埠是 4443，可用 `npm run play -- --port 4444` 更換。
+
+伺服器執行時，遊戲時間約每 5 分鐘自動前進一次；關閉期間的時間會在下次啟動後補上，包括 36 小時決算。新街道開店後，約 5 分鐘內市場才會有貨。同一條街可以有多位店主，時間和決算會一起進行。
+
+店主超過 7 天沒有登入，店鋪會在下一次 36 小時決算時閉店；停機期間也算在內。登入店鋪就會重新計算 7 天，不必另外操作（原版要做會存檔的操作才算）。閉店後，同一個帳號可以馬上在同一條街重新開店，不必等其他玩家（原版要等）。
+
+店主也可以在「各種手續」輸入 `closeshop` 自行關店。關店立即生效而且無法復原，但可以馬上在原街或其他街道重新開店。
+
+## 現行玩家啟動指引（F180 候選，非公開發布）
+
+現行玩家帳號入口是 `dev:account`；下文 `dev:local` 是歷史單店來源／差分比較入口，不是現行帳號或多人平台。先核對目前 checkout 是否含 `dev:account`（正式基線尚未收錄本 F 候選），使用完整 repository、Node.js 22+ 與原生 Perl，並確認環境檢查通過。以下為本候選程式的 CLI 契約，不代表已完成全功能、真人驗收或正式發布。
+
+在 Bash（Linux／macOS／適用的 Windows Bash）中，首次啟動：
+
+```sh
+cd modern
+npm run check:env
+export AKIMONO_SAVE_DIR="$(mktemp -d)"
+printf '請保存此私人存檔目錄：%s\n' "$AKIMONO_SAVE_DIR"
+export AKIMONO_PORT=4173
+npm run dev:account
+```
+
+開啟終端輸出的 `AKIMONO_ACCOUNT_READY` loopback 網址。在街道首頁登記店主、登入，透過已開放的真倉庫／市場／USE／陳列等功能經營。成功交易由帳號伺服器提交至已簽署的雙世代存檔；不要使用歷史入口的 reset 或另造存檔。使用 Ctrl+C 正常停止，下一次於**相同 checkout、Node/Perl 環境、review flags 及相同私人目錄**重啟：
+
+```sh
+cd modern
+export AKIMONO_SAVE_DIR="/首次保存的絕對路徑"
+export AKIMONO_PORT=4173
+npm run dev:account
+```
+
+上述路徑是佔位符，必須替換成第一次列出的實際目錄。登入原店主續玩；不要再執行 mktemp 或將舊版／正式資料直接交給不同 runtime。備份完整目錄（含簽署資料及雙世代），不修改 key、proof、遷移 pin；相容性拒絕時保留原件並使用相容原版 runtime，不繞過拒絕。埠衝突可設 0 並讀實際輸出。預設 CLI 僅 loopback、單店帳號入口，不等於 E 主帳號選街或受控 managed V3 多店。OWNER_INFORMATION、USE_RESULT、CAREER_CHANGE 的既有 review flags 預設不啟用，只有已審模式才個別啟用，重啟保持一致。不得啟用 fixture RNG、legacy memory-only 或關閉 reviewed normal time。多人平台的正式玩家組裝仍待完成。
+
+交付狀態以 [F 九層交付清冊](docs/f116-unified-playable-delivery.md) 和 [PR #28 最新保存](https://github.com/Prysline/akimono/pull/28) 為準。F 唯一成熟版本正式程式正常 PR 合併責任，不等於公開部署；歷史紅燈與獨立驗收仍保留。
+
+## 2026-11-27｜歷史 runtime 環境前置檢查（D 整合候選；非現行玩家入口）
+
+**Node.js 22+ 與原生 Perl 都是目前本機新版的執行需求。** 即使不跑 Oracle，checkpoint 指紋與 EVENT hash/replay 仍須 Perl；不需要部署原 CGI server。Windows 建議由 [Strawberry Perl](https://strawberryperl.com/) 安裝，重新開啟 PowerShell，確認 Get-Command perl -All、where.exe perl、perl -v；Linux Debian/Ubuntu 可安裝 perl、git，使用 Node 22+。
+
+在 modern/：
+    npm run check:env
+    npm run dev:local
+
+開啟 http://127.0.0.1:4173。若需差分測試，npm run check:env -- --oracle、npm test；原版 Perl 測試另於 tests/original-perl 執行 prove -v *.t。npm run audit:runtime-deps 為不執行 Perl 的唯讀依賴清冊。dev:local 會先檢查原生 Perl Config/JSON::PP/固定 seed hash，缺少時明確拒絕啟動，無跳過 checkpoint 的模式。
+
+**既有存檔注意：** Node/Perl 版本、架構與程式/source fingerprint 可能不相容；本次環境程式變更也會改 runtime fingerprint。先保留完整原存檔目錄與原版執行環境，新候選使用新目錄，不刪 key 或改 proof。Windows 實機全量相容性尚待驗證。詳細見 [執行環境依賴稽核](docs/runtime-environment-audit.md)，包括安裝、錯誤診斷、Hash/RNG/歷史及長期 Perl 限縮策略。本工作不阻擋其他移植，不改原版規則、不強制移除 Perl。
+
 > **2026-11-25｜現行基線同步：** P3 A–E 已通過並由 PR #17 正式合入 migration；下文 2026-11-23 及更早里程碑、未實作判定和 CI 數字均為歷史記錄，不是現行操作指令。 [最新基線、驗收與接續指引](docs/current-baseline-status.md)。
 >
 > **下方為歷史內容，保留原始來源及當時紀錄。**

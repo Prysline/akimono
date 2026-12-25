@@ -1,0 +1,3 @@
+# D87 — compose stable noncrossing candidate (not a commit)
+
+D84 stable SortDT/PLUS and D86 stable ordinary EVENT reviews now explicitly pair in the pure normal-turn candidate. Default ID1 remains supported only by the legacy pair; mixed/fabricated review scope rejects. Existing exact source draw tape and native hash replay unchanged. Controlled ID100 from source empty-market fixture, two successive source time slices compare to the actual pre-EVENT and Perl 17-key oracle; no acquisition or persistence claim. Cross-period continues to reject here. No account HTTP or source commit capability opened. CI pending.

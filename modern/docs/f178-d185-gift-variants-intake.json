@@ -1,0 +1,72 @@
+{
+  "batch": "F178",
+  "parent": "57243996ab4c2babbfa53d5ee5439f9595d94a92",
+  "parentTree": "38ceb6ac322bd5a7bf83ba6ad59c29d1f1103a4d",
+  "source": "ca4d4f08fc97b148e4418c956b218cd8a801d3ba",
+  "sourceTree": "27db8596dc2282f1aea98cf765ef7c4272bd5a86",
+  "sourceParent": "2b5e0a7fd3a94014ff80a73e0a4206806ed82806",
+  "sourceEvidence": "https://github.com/Prysline/akimono/pull/28#issuecomment-7528235980",
+  "scope": "D185 narrow clocked multi-owner gift variants; no client enablement",
+  "unchangedDifferential": {
+    "path": "modern/tests/r2-gift-use-variants.test.mjs",
+    "sha": "e8c68b2cbd215a555432c4eb027dd6247129028e"
+  },
+  "files": [
+    {
+      "path": "modern/src/original-r4-stable-gift-use.mjs",
+      "prior": "93bc7aaba2d7fa5ae347017907bb4315cafb3109",
+      "donor": "56e78fc4e28ea289c6bed8cdc8c5506b70ff6bf7",
+      "result": "56e78fc4e28ea289c6bed8cdc8c5506b70ff6bf7",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "0d4a37bdeb0144148609a4b8ada5aa08ba1934ea",
+      "donor": "699978a16c69ed252471db6ef29374c0bc1989ed",
+      "result": "3358670703c6f750915bf0a4321bd3e459b3fd19",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "899fff92f026240e519dcb8973cd1be5611360e8",
+      "donor": "54f82cb40a69f4cb0844a7bd3d95508dc556c9e7",
+      "result": "55842ab8eb9bd72e1d2f50d1c6c2c13c1b953339",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d185-native-multi-gift-variants.test.mjs",
+      "prior": null,
+      "donor": "7ebe2e0083a35d9a0156cafc9b93d89efa84fc1e",
+      "result": "7ebe2e0083a35d9a0156cafc9b93d89efa84fc1e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/r4-d185-multi-gift-variants.md",
+      "prior": null,
+      "donor": "f8ca6177ddd13ea6e606776e213a26260bb1e4d2",
+      "result": "f8ca6177ddd13ea6e606776e213a26260bb1e4d2",
+      "mode": "100644"
+    },
+    {
+      "path": ".github/workflows/f-frontend-exact.yml",
+      "prior": "663ba140c2c35f642b6d21796a9c1c72a83c8612",
+      "donor": "88d0ab362880d005d6561af41a9db82319ef9ba1",
+      "result": "f509be52032d35e6f1b4dc3f0e29cd7b0606581d",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f116-unified-playable-delivery.md",
+      "prior": "b0a59bbd7e9a391fd3e1a738b517ffdd7764ee33",
+      "donor": null,
+      "result": "42867c5f3764a4b4db152cb31aa21ec0a0712f80",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/f122-ui-asset-delivery.md",
+      "prior": "1329769baa57ac02e43e05e96801f62b0061a106",
+      "donor": null,
+      "result": "e19164902c649677d0736540b8d894368bf99a28",
+      "mode": "100644"
+    }
+  ]
+}

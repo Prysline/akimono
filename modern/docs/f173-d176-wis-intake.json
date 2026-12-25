@@ -1,0 +1,160 @@
+{
+  "sourceHead": "303c6812078c78d12abe44c109d92333a15a55c2",
+  "sourceTree": "c274d978c0024da164c88c87e9900792dcdc37c4",
+  "sourceBase": "2dfbf690c2b90f0f661a9e21b3ef968b36d596e2",
+  "sourceJob": 146149507209,
+  "sourceRun": 47670899660,
+  "fParent": "2dc339f1ee33fdbb0e0253a19bb0e193a0717d3e",
+  "fParentTree": "c0d87f0a02dbf2e59c123083188521a6249a6d41",
+  "scope": "D176 WIS replay, source subdata disk, V3 lifecycle and native HTTP candidate; preserve F wholesale/career/owner-info/use-result and previous multi-commerce read/write guards. D171 broader actor-scoped commerce/news/army projections, D177.1 discard, D178 positive buy, F player menu/LoginMember and E real pair remain pending. No migration pin or default V1/V2/CLI enablement.",
+  "files": [
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "prior": "f389494f5d656f92599380244271dcb43353a4de",
+      "source": "3ee319fc3bff4ee61b7e1a51587f48024e539fe1",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "prior": "623ceb9b905c1cab2c496e8f9d029c082926248b",
+      "source": "ea859cd5dd65eb3a2fa916c90669f4f09f661e7b",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "prior": "9134b6d64cbc72ad05cead3188fef3000ff417e2",
+      "source": "647ae1d97f78c43565533993cc644453df793998",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "prior": "a08616cc7d10604ca3638bc809cb52697ef346e8",
+      "source": "37edc8c11f6f1d8d6b39a73f74c5debcf5843e42",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/src/r4-reviewed-wis-subdata.mjs",
+      "prior": null,
+      "source": "d164b2ddf71854d6e133f1fb8f44888613d4b829",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/tests/d176-native-wis-subdata.test.mjs",
+      "prior": null,
+      "source": "3fba2fcd0e9054cd5b00d75a665cbf66cd9dd627",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/docs/r4-d176-wis-subdata.md",
+      "prior": null,
+      "source": "f84bbd140ecbef5adb5c8c8cd2e2b522b681ed38",
+      "method": "exact source blob; unchanged predecessor or absent"
+    },
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "prior": "06ef231613c62f4c801599e984ce8adb52d92ddc",
+      "source": "e0fa112628edfd1640a8f8ec452dace3dbc04f7f",
+      "method": "exact hunks with narrow F adaptation"
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "prior": "7bc6a513ff1885b795378ee0971a85188ab7a76f",
+      "source": "2712a0243324675520e75ca6af53b6688df8d561",
+      "method": "exact hunks with narrow F adaptation"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "208381675d1cca69a38daea5943d50dbbbf1e97e",
+      "source": "22a69687d77247c055880b908f5ebb7870b86076",
+      "method": "exact hunks with narrow F adaptation"
+    },
+    {
+      "path": "modern/scripts/dev-local-account.mjs",
+      "prior": "fe0d5c7e4cf3bde8dbe38338c3927089d31741f6",
+      "source": "3a37fe8a5bbd0d5b4eb282a75279338c512473d8",
+      "method": "exact hunks with narrow F adaptation"
+    },
+    {
+      "path": "modern/src/r4-account-http.mjs",
+      "prior": "3aecd6b8fa677456e33f4050a2fb555c52c37f88",
+      "source": "f0602d62f0208d36f9701aa5013942629ea6fd50",
+      "method": "exact hunks with narrow F adaptation"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "6f03100dcf4b457b5adb789f4b7196cd9928bab2",
+      "source": "67c0e72f409b9a079017d55d587810ea4e011a6a",
+      "method": "exact hunks with narrow F adaptation"
+    }
+  ],
+  "exactDependencies": [
+    {
+      "path": "custom/inc-menu.cgi",
+      "sha": "53e8e64f1b3c1d0eeb67104cc3377b50996c4187",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/pinned-wis.cgi",
+      "sha": "9cf103e681229dd765c04465a41aa4975d9d7fac",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/b-account-wis.mjs",
+      "sha": "79b55a025e903be96a031e97577f194c6109da4a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-wis.mjs",
+      "sha": "18be457bc822187422962a2126a0f880732d423c",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-owner-credential-record.mjs",
+      "sha": "1522f41196f3ce923e1abc1504b44963468f9352",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-stable-owner-sessions.mjs",
+      "sha": "2e94fae6c8482f5e4a0805a8aa951a0bc47c323f",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-account-registration-command.mjs",
+      "sha": "795ba84f878b09926678021fa1a342e8a0122907",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-account-password-command.mjs",
+      "sha": "fbf1ab4c28ee2b1d2fb4f0efd00c13f97104be78",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/reviewed-history-checkpoint-store.mjs",
+      "sha": "9ac8c4cadc840b62ba49bfdf41769cc72790d42e",
+      "mode": "100644"
+    }
+  ],
+  "pending": [
+    "D171 scoped owner commerce/read views and full preceding producer tests",
+    "D177.1 discard",
+    "D178 positive wholesale",
+    "F WIS player form/menu LoginMember safe text",
+    "E actual pair",
+    "F CI"
+  ]
+}

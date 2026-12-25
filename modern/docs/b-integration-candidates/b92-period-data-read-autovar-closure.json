@@ -1,0 +1,18 @@
+{
+  "candidate": "B92 DataRead AutoVar and fixed event require source evidence",
+  "base": "62dcf971e2ec6a0587be786fd2cecadbfebbd2ad",
+  "committable": false,
+  "scope": "Original extracted DataRead/GetDTPoint/AutoVar only; lazy raw versus materialized town/item/user, STORE, immediate arrays/maps, empty user, fixed synthetic require ordering/cache/failure. No runtime codec, real event module execution, arbitrary paths, identity, publisher, official authorization or player acceptance. D/E strict canonical guards unchanged.",
+  "files": [
+    {
+      "path": "modern/tests/original-perl/inc-func.cgi",
+      "sha": "e7a8add7b0291901e71fe797783b664dff1568a0",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/b92-period-data-read-autovar.test.mjs",
+      "sha": "b988c8575d0e3f48a4bfb6e1566c2f919a6105c3",
+      "mode": "100644"
+    }
+  ]
+}

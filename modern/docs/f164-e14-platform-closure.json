@@ -1,0 +1,123 @@
+{
+  "batch": "F164",
+  "donor": "994e6a8c48a51555af0386bafe75dde30efb3ccd",
+  "donorTree": "b0fed1b29f892b3adbaf8c6bbb961ff73f70120e",
+  "predecessor": "1573eaed69e72c43c45a448ee241ceff9fd12e19",
+  "sourceEvidence": {
+    "v3Push": 146147383859,
+    "v3PR": 146147401664,
+    "unit": 146147383577,
+    "full": 146147402831
+  },
+  "changes": [
+    {
+      "path": "modern/src/platform/platform-http.mjs",
+      "old": "a5121953584148d4fa751ff4772777fe553b5569",
+      "sha": "dcd75dc53a3f7a54c1d02a0ecb62a1e87b562cc3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/platform-service.mjs",
+      "old": "167f2d666dccb521bbb51a02ca145f815bf1ede1",
+      "sha": "265832ef36e7465912b61235949e090c80cc13db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/reserved-street-initializer.mjs",
+      "old": "88d28376056664032ab16cd7fb86ffdf52211ca4",
+      "sha": "85ac25b13e4debe5f70e76edbbfa9c75415fe2c1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/platform/e-master-platform-integration.mjs",
+      "old": "b1ee83b2f35de9d80ff114e8f2d3605e4f6f2a4e",
+      "sha": "cbbaed0d85d777b1b81f71419b2c740faf06f265",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/platform/e-managed-v3-process.mjs",
+      "old": null,
+      "sha": "6b14c6822bf041eeb063e2f18b7a3e7806c4173e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/docs/platform/e3-master-platform-service.md",
+      "old": "20c6fc9813b97ca09cb320bedfafc3b5f5cfc6c3",
+      "sha": "61c62029a59377604c2e8a9e7ed854fd12575207",
+      "mode": "100644"
+    }
+  ],
+  "platformModulePins": [
+    {
+      "path": "modern/src/platform/due-street-planner.mjs",
+      "sha": "8b5fa30106a028a8557a8d86e6a7d10c1f9b374a",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/file-master-account-store.mjs",
+      "sha": "b13b0c25084fdbb41d8c7c7fc3c7721c39dfe16b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/file-shop-binding-store.mjs",
+      "sha": "aab88e2df89660d0322c179b8e165192bd14e1d5",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/file-street-intent-store.mjs",
+      "sha": "4e6e2a957eb61c62d34ceb371efbc02f813a4332",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/managed-registration-coordinator.mjs",
+      "sha": "edb2b636a00ebbc23791a43df0783e934c337f25",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/master-sessions.mjs",
+      "sha": "9733e4055ae0189269dc3090d47ae435acfb6b73",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/owner-binding-resolver.mjs",
+      "sha": "13ebec3b5f8b975d674863a5da5d31cb7de193fa",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/owner-scope.mjs",
+      "sha": "a017a13a5cdd3f28b2b1e8a388a5ec87a3375484",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/platform-http.mjs",
+      "sha": "dcd75dc53a3f7a54c1d02a0ecb62a1e87b562cc3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/platform-service.mjs",
+      "sha": "265832ef36e7465912b61235949e090c80cc13db",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/registry.mjs",
+      "sha": "c10f68c1105e0ddd8013170eb6c347f69e00a213",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/reserved-street-initializer.mjs",
+      "sha": "85ac25b13e4debe5f70e76edbbfa9c75415fe2c1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/source-street-identity.mjs",
+      "sha": "e4679f56c7babc3f9c0221af651f968550975e67",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/platform/street-initialization.mjs",
+      "sha": "0b21bcb482ec2b78337b1aa9d21c9da9d6213636",
+      "mode": "100644"
+    }
+  ],
+  "scope": "E14 exact source and existing master HTTP preflight; V3 opt-in not enabled in F; historical D173 overlay separated from native F V2/master/HTTPS."
+}

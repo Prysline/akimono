@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../local-ui/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../local-ui/index.html',import.meta.url),'utf8');
+const node=tag=>({tag,children:[],textContent:'',append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+const flat=n=>[n,...n.children.flatMap(flat)];
+const logic=app.slice(app.indexOf('function sourceGuildModel('),app.indexOf('function syncSourceGuild('));
+const {sourceGuildModel,renderSourceGuild}=new Function('document','mountSourceRaster',logic+';return {sourceGuildModel,renderSourceGuild}')({createElement:node},(p,path)=>{const n=node('img');n.src=path;p.append(n);return n});
+const row=(rank,code)=>({rank,code,name:code,dominion:true,money:-2,deficit:true,attackWidth:-1,defenseWidth:100,income:5,outgo:7,dealPercent:2.5,feePercent:3.1,member:'成員',memberCount:1,homepage:true,comment:'<script>opaque</script>'});
+const fixture=()=>({hall:{committable:false,mode:'list',menu:[{route:'gd',label:'[ギルド一覧]',query:''}],actorShopName:null,guildName:null,battleSeconds:-3,pageInfo:[0,0,2,0,-1,0],rows:[row(1,'Z'),row(2,'A')],repairNeededCodes:['internal'],commandsVisible:false}});
+test('F53 guild hall preserves source order, skipped rows and signed source values; no repair or navigation authority',()=>{
+ const v=fixture(),model=sourceGuildModel(v),p=node('div');assert.deepEqual(model.rows.map(r=>r.code),['Z','A']);
+ assert.ok(!Object.hasOwn(model,'repairNeededCodes'));renderSourceGuild(p,model);const a=flat(p);
+ assert.deepEqual(a.filter(n=>/^No\./.test(n.textContent)).map(n=>n.textContent),['No.1','No.2']);
+ assert.ok(a.some(n=>n.textContent==='資金 -2 G（赤字）'));assert.ok(a.some(n=>n.textContent==='<script>opaque</script>'));
+ assert.ok(a.some(n=>n.textContent==='公會對抗戰結束剩餘時間（來源秒數）：-3'));
+ assert.ok(a.some(n=>n.src==='image/guildprize.png'));assert.ok(a.filter(n=>n.tag==='img'&&n.width!==undefined).every(n=>n.width>0&&n.width<=100));
+ assert.ok(a.filter(n=>n.tag==='button').every(n=>n.disabled));assert.ok(!a.some(n=>n.tag==='a'||n.tag==='form'));
+});
+test('F53 forming and headquarters are distinct source modes; invalid route and row fail closed',()=>{
+ const v=fixture(),p=node('div');Object.assign(v.hall,{mode:'forming',actorShopName:'店',rows:[],pageInfo:null,battleSeconds:null});
+ renderSourceGuild(p,sourceGuildModel(v));assert.ok(flat(p).some(n=>n.textContent.includes('店的公會目前正在成立中')));
+ assert.ok(!flat(p).some(n=>n.tag==='table'));
+ const h=fixture();Object.assign(h.hall,{mode:'headquarters',guildName:'本部',commandsVisible:true});
+ renderSourceGuild(p,sourceGuildModel(h));assert.ok(flat(p).some(n=>n.textContent.includes('公會指令尚待')));
+ h.hall.menu.push({route:'evil',label:'X',query:''});assert.equal(sourceGuildModel(h),null);
+ const bad=fixture();bad.hall.rows[1].rank=5;assert.equal(sourceGuildModel(bad),null);
+ renderSourceGuild(p,sourceGuildModel(bad));assert.equal(p.children.length,0);
+ assert.ok(html.includes('id="guild-tab" disabled'));assert.ok(app.includes("guildAvailable&&t.route==='gd'?'guild'"));
+});

@@ -107,7 +107,7 @@ test('R4 declarative event rejects unreviewed state/draws and leaves input atomi
   assert.throws(()=>projectOriginalR4DeclarativeEventCycle({...base,
     randomDraws:[0,0,0],activeUntilSeconds:-1}),/expiration/);
   assert.throws(()=>projectOriginalR4DeclarativeEventCycle({...base,
-    randomDraws:[0,0,0],spanSeconds:129600}),/span/);
+    randomDraws:[0,0,0],spanSeconds:129601}),/span/);
   assert.throws(()=>projectOriginalR4DeclarativeEventCycle({...base,
     randomDraws:[0,0,0],eventCode:'rebel'}),/key/);
   assert.equal(JSON.stringify(before),snapshot);

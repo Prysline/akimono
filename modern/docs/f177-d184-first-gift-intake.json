@@ -1,0 +1,155 @@
+{
+  "parent": "97a27f5a06ef4a62add913187493abd4b18ebe33",
+  "parentTree": "73714d9a06712246be750d28b0ed64ef699d0d17",
+  "donor": "2b5e0a7fd3a94014ff80a73e0a4206806ed82806",
+  "donorTree": "e27d6324710a68182986bbdf4062126d8e39dbba",
+  "scope": "D184 reviewed first gift #79/0 only, active managed V3 2–12 shops, trusted request clock, original deterministic 2 vouchers to #12/#9/#14 and 1800s; no money/RNG/callback, preserve peer/DTlasttime/WIS/log and F career/use-result/wholesale/A49/art. No other multi USE variants, no UI activation or formal merge. D185 not selected.",
+  "changes": [
+    {
+      "path": "modern/src/original-r4-independent-world-disk.mjs",
+      "prior": "60018af699bec6a4042f8ab559f9efd18399c501",
+      "result": "934527ed2f9540f7e1d875a6900d256618ba63e5",
+      "donor": "30cd04e0efa7835fe77ce2428b0c2dd7d1ae3c13",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-reviewed-world-time.mjs",
+      "prior": "e744d2ca11a24c2c171c44ecf63352b3104482c9",
+      "result": "ddcdfce3129401f6d3125403eb88d7eb02d9763f",
+      "donor": "028e3f92878f6355c19d27951299950cb13ca95a",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/original-r4-stable-gift-use.mjs",
+      "prior": "af0050c578bdc8c19cf40d38316b2fe6830c0ed9",
+      "result": "93bc7aaba2d7fa5ae347017907bb4315cafb3109",
+      "donor": "93bc7aaba2d7fa5ae347017907bb4315cafb3109",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/r4-account-world-publisher.mjs",
+      "prior": "0ba5f056cdf58a48b280d24107676e2476850c25",
+      "result": "0d4a37bdeb0144148609a4b8ada5aa08ba1934ea",
+      "donor": "551671eabafbd6e579a0b3d2260436911123470e",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/src/reviewed-ordinary-command-policy.mjs",
+      "prior": "064d638cbbb74770393f084c848fcb3d6ccfddcb",
+      "result": "cb49703cdebeafc9f2c97374e3a4cbc01205223c",
+      "donor": "cb49703cdebeafc9f2c97374e3a4cbc01205223c",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/reviewed-world-time-history.mjs",
+      "prior": "276e8280e29caeda1d177ae119cf0333b7cf979d",
+      "result": "187e25916f543e4f327feeb4e7024d20642f28ee",
+      "donor": "187e25916f543e4f327feeb4e7024d20642f28ee",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/shared-use-item-core.mjs",
+      "prior": "6f9c45ea141f31474fe5942a0eb3cf209037c719",
+      "result": "3eabf09672a5c2a3a9afb9978ebea2d997ca0efc",
+      "donor": "3eabf09672a5c2a3a9afb9978ebea2d997ca0efc",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/src/standard-street-module.mjs",
+      "prior": "d8aa39fcfeb11f14e7081a8e074d50807e541e44",
+      "result": "899fff92f026240e519dcb8973cd1be5611360e8",
+      "donor": "edcd3ef08b44911ca24ea0c4c076e89602fbf839",
+      "mode": "100644",
+      "method": "source hunks preserving F"
+    },
+    {
+      "path": "modern/tests/d184-native-multi-gift.test.mjs",
+      "prior": null,
+      "result": "53306998fb851d87cf2a0456759494d2d523072c",
+      "donor": "53306998fb851d87cf2a0456759494d2d523072c",
+      "mode": "100644",
+      "method": "exact"
+    },
+    {
+      "path": "modern/docs/r4-d184-multi-gift.md",
+      "prior": null,
+      "result": "c8b93bfc2fe333b23c65e3d24d7a0a4fc0987b07",
+      "donor": "c8b93bfc2fe333b23c65e3d24d7a0a4fc0987b07",
+      "mode": "100644",
+      "method": "exact"
+    }
+  ],
+  "exactDependencies": [
+    {
+      "path": "modern/tests/original-perl/core-item-s.cgi",
+      "sha": "bf895cb9c4672fe984cc9be352d52a856d3ac4e3",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-gift-map-use-probe.pl",
+      "sha": "803179a5f298230f9100d7b51630778d2332fa25",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/original-perl/original-gift-map-use.t",
+      "sha": "b0d7fc060e596edd99998861c2cb1191b7e51b73",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/reviewed-gift-map-use.test.mjs",
+      "sha": "50a463b24ec0752c003a4abf8c88ef8d5f1febad",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/r2-gift-use-variants.test.mjs",
+      "sha": "e8c68b2cbd215a555432c4eb027dd6247129028e",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/original-r4-owner-read-scope.mjs",
+      "sha": "f76fd0ce27f8cad11b7906ca8c82116df21922fe",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/game-core-contract.mjs",
+      "sha": "980bb83fade3e5700e915ac2ccd950477244e304",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-reviewed-wis-subdata.mjs",
+      "sha": "d164b2ddf71854d6e133f1fb8f44888613d4b829",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/r4-independent-period-disk-store.mjs",
+      "sha": "ea859cd5dd65eb3a2fa916c90669f4f09f661e7b",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/src/local-world-save-store.mjs",
+      "sha": "3ee319fc3bff4ee61b7e1a51587f48024e539fe1",
+      "mode": "100644"
+    },
+    {
+      "path": "modern/tests/d183-native-multi-showcase.test.mjs",
+      "sha": "9edc7aff2e1c5afbac16edf876a96ccd4a5db160",
+      "mode": "100644"
+    }
+  ],
+  "priorEvidence": {
+    "run": 48133412669,
+    "node": 147715379643,
+    "showcase": 147715379991,
+    "zeroSweep": 147715380173,
+    "commerce": 147715380175,
+    "wis": 147715380513,
+    "perl": 147715379429
+  }
+}

@@ -7,6 +7,7 @@
  * we expose source arithmetic as a read-only demand forecast, NOT fabricated
  * sword inventory/sales or changed nominal item prices.
  */
+import {SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {validateOriginalPeriodSeed} from './original-period-world-seed.mjs';
@@ -134,7 +135,7 @@ export function projectOriginalSwordStart({
      reviewed.plusTimeSeconds!==86400)
     fail('source-reviewed sword event required');
   safe(startSeconds,'start');safe(spanSeconds,'span',1);
-  if(spanSeconds>3600||!Array.isArray(randomDraws)||
+  if(spanSeconds>SOURCE_PERIOD_SECONDS||!Array.isArray(randomDraws)||
      randomDraws.length!==2||randomDraws.some(n=>
        !Number.isSafeInteger(n)||n<0||n>=1000000))
     fail('exact two source duration random draws required');
@@ -155,7 +156,7 @@ export function projectOriginalSwordExpiry({
      typeof eventState!=='object'||Array.isArray(eventState))
     fail('sword expiry source prerequisites');
   safe(startSeconds,'start');safe(spanSeconds,'span',1);
-  if(spanSeconds>3600||!Number.isSafeInteger(startSeconds+spanSeconds))
+  if(spanSeconds>SOURCE_PERIOD_SECONDS||!Number.isSafeInteger(startSeconds+spanSeconds))
     fail('unreviewed event span');
   const keys=Object.keys(eventState);
   if(keys.some(k=>k!==B61_SWORD_CODE)||keys.length>1)
@@ -183,7 +184,7 @@ export function projectOriginalSwordDemand({
      saleSpeed!==12)
     fail('original source demand prerequisites');
   safe(timespanSeconds,'timespan',1);
-  if(timespanSeconds>3600)fail('unreviewed source span');
+  if(timespanSeconds>SOURCE_PERIOD_SECONDS)fail('unreviewed source span');
   return Object.freeze({
     source:reviewed.source,eventCode:B61_SWORD_CODE,
     activeAtDataRead,elapsedSeconds:timespanSeconds,
