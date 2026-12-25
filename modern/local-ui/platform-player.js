@@ -2,6 +2,8 @@ import {createShopRegistrationForm} from './shop-registration.js';
 // Presentation only. E owns identity, selection, binding and reconciliation.
 const notice=document.querySelector('#notice');
 const say=message=>{notice.textContent=message};
+// The goods and rules a street runs, by its settings version.
+const streetLabel=row=>{const name={'standard-street-source-v1':'標準街','uron-street-source-v1':'烏龍麵街'}[row.settingsVersionId];return row.operatingStreetId+(name?'（'+name+'）':'')};
 async function wire(path,body){
  const response=await fetch('/api/platform/'+path,{
   method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
@@ -55,7 +57,7 @@ if(streets){
  function show(row,retry=false){
   if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed','closed'].includes(row.registrationState))throw Error('invalid selection');
   selected=row.operatingStreetId;selection.hidden=false;
-  binding.textContent=row.operatingStreetId+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
+  binding.textContent=streetLabel(row)+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
   reconcile.hidden=row.registrationState!=='pending';
   // E rechecks the binding on entry; this link grants nothing by itself.
   if(row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}
@@ -117,7 +119,7 @@ if(streets){
    streets.replaceChildren();
    if(!rows.length){streets.textContent='目前沒有可選擇的商店街。';return}
    for(const row of rows){
-    const button=document.createElement('button');button.type='button';button.textContent=row.operatingStreetId;
+    const button=document.createElement('button');button.type='button';button.textContent=streetLabel(row);
     button.addEventListener('click',()=>select(row.operatingStreetId));streets.append(button);
    }
   }catch(error){invalidate();failure(error)}finally{lock(false)}

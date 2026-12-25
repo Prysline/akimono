@@ -5,6 +5,7 @@
  * the committed shop; what changes in the street itself goes on as a command of
  * original-r4-owner-guild.mjs. The rules are the reviewed guild modules'. This
  * file adds the refusals, the frozen zh_TW words and one plain page shape. */
+import {streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {isGuildCode,isGuildShortname,readStreetGuildFiles,MAX_GUILDS} from './original-r4-street-guild.mjs';
 import {GUILD_EMBLEMS,isGuildEmblem,GUILD_DEFINITIONS_FILE,readGuildDefinitions,guildDefinitionsFile} from './r4-guild-definitions.mjs';
 import {isGuildTitle} from './original-r4-owner-guild.mjs';
@@ -44,9 +45,9 @@ export function isGuildView(view,arg){
 }
 export function reviewGuildOffice(s){
  const token=Object.freeze({committable:false}),dsl=parseDsl(s.itemDsl,'custom/inc-item-data.cgi').blocks,define=dsl.find(b=>b.kind==='DEFINE').fields;
- const typeOf=new Map(Array.from({length:11},(_,i)=>[define['type'+i][0].value,i]));
+ const {typeCount,itemCount}=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},s),typeOf=new Map(Array.from({length:typeCount+1},(_,i)=>[define['type'+i][0].value,i]));
  const catalog=[{no:0,type:0},...dsl.filter(b=>b.kind==='ITEM').map(b=>({no:Number(b.fields.no[0].value),type:typeOf.get(b.fields.type[0].value)}))];
- if(catalog.length!==80||catalog.some(x=>x.type===undefined))fail('item types');
+ if(catalog.length!==itemCount+1||catalog.some(x=>x.type===undefined))fail('item types');
  reviews.set(token,{catalog,jobs:new Map(define.job.map(r=>r.value.trim().split(/\s+/))),found:reviewGuildEstablishment({handler:s.establish,sub:s.sub,config:s.config}),entry:reviewGuildEntry({reader:s.permit,entry:s.entry}),
   hall:reviewGuildHall({hall:s.hall,menu:s.menu,page:s.page,time:s.time}),forms:reviewGuildCommandForms(s.commandForms),detail:reviewGuildDetail({detail:s.detail,page:s.page,time:s.time,letter:s.letter}),
   info:reviewGuildIntelligence({handler:s.intelligence,page:s.page,time:s.time}),room:reviewBulletinBoards(s.board),roomView:reviewExchangeViews({...s.board,board:s.board})});

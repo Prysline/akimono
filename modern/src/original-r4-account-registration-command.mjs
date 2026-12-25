@@ -3,6 +3,7 @@
  * publisher. The wire uses a keyed address equality token, not raw IP.
  * The private planner reviews later source registrations only with the
  * owning controller's exact lifecycle header. Publication is separately gated. */
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewRegistrationState,projectRegistrationState} from './original-r4-registration-state.mjs';
 import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
@@ -15,7 +16,7 @@ const reviews=new WeakMap(),fail=()=>{throw new RangeError('R4 account registrat
 const token=s=>typeof s==='string'&&/^ip-[a-f0-9]{64}$/.test(s);
 const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
 const exact=(o,keys)=>plain(o)&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')&&d.enumerable;});
-export function reviewOriginalRegistrationCommand(sources){
+export function reviewOriginalRegistrationCommand(sources,profile=STANDARD_STREET_PROFILE){
  const config=sources?.configSource;
  if(typeof config!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(config)+'\0').update(config).digest('hex')!=='87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0'||
     !/\$NEW_SHOP_ADMIN\s*=\s*0;/.test(config)||!/\$NEW_SHOP_BLOCKIP\s*=\s*1;/.test(config)||
@@ -23,10 +24,10 @@ export function reviewOriginalRegistrationCommand(sources){
     !/\$NEW_SHOP_KEYWORD\s*=\s*'';/.test(config))fail();
  const forbidden=config.match(/@NG_SHOP_NAME\s*=\s*qw\(([^)]+)\);/)?.[1].trim().split(/\s+/);
  if(!forbidden?.length)fail();
- const state=reviewRegistrationState({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource,compiler:sources.compilerSource,detail:sources.detailSource,dsl:sources.itemDsl,rebel:sources.rebelDsl});
+ const state=reviewRegistrationState({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource,compiler:sources.compilerSource,detail:sources.detailSource,dsl:sources.itemDsl,rebel:sources.rebelDsl},profile);
  const lookup=reviewOriginalRegistrationLookup({newShop:sources.newSource,name:sources.nameSource});
  const directory=reviewLifecycleDirectorySources({newShop:sources.newSource,login:sources.loginSource,ip:sources.ipSource,membership:sources.membershipSource});
- const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
+ const codec={itemCount:profile.itemCount,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:true}),townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
  const review=Object.freeze({});reviews.set(review,{state,lookup,directory,codec,multiCodec:{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:config},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})},forbidden});return review;
 }
 function names(r,ownerName,shopName){

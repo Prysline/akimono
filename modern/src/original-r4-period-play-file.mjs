@@ -2,7 +2,7 @@
  * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
-import {MAX_GOODS_ID,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,STANDARD_STREET_PROFILE,URON_STREET_PROFILE,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
@@ -32,11 +32,17 @@ function field(v,k,crossPeriod=false,signedCash=false){
   if(k==='costtoday')return decimal(v,crossPeriod);
   return String(integer(v,k,fieldMin(k,signedCash)));
 }
+// The udon street counts its own noodles and names them. The owner's record is
+// the last of the seven parts, so a name may hold a colon (split(/:/,...,7)).
+const ownerCounters=new Set(URON_STREET_PROFILE.ownerCounters),ownerNames=new Set(URON_STREET_PROFILE.ownerTexts.filter(k=>k!=='_so_e'));
+const segments=row=>{const a=row.split(':');return a.length>7?[...a.slice(0,6),a.slice(6).join(':')]:a;};
 const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
 function wireMap(m,k,crossPeriod=false){
   if(!plain(m)||Object.keys(m).length>(crossPeriod?MAX_GOODS_ID:1))fail('one-key item/user map '+k);
   return Object.entries(m).flatMap(([id,v])=>{
     if(k==='user'){
+      if(crossPeriod&&ownerCounters.has(id)&&Number.isSafeInteger(v)&&v>=0)return [id,String(v)];
+      if(crossPeriod&&ownerNames.has(id)&&typeof v==='string'&&v!==''&&!/[\r\n,\t]/.test(v))return [id,v];
       if(crossPeriod&&(!id||!v||['__proto__','constructor','prototype'].includes(id)))fail('invalid user map');
       return [safeText(id,k),safeText(v,k)];
     }
@@ -51,14 +57,19 @@ function wireArray(a,k,n){
 // A rebellion can leave these below zero until the next settlement.
 const stateMin=k=>k==='develop'||k==='safety'?-Number.MAX_SAFE_INTEGER:0;
 const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel','kill-ken','kill-yoroi','kill-tate','kill-tue']);
-function eventWire(events){
+// Each street knows only its own EVENTs; the goods count tells the street here.
+const udonEvents=new Set([...URON_STREET_PROFILE.timedEvents,'rebel']);
+const eventsOf=goods=>goods===URON_STREET_PROFILE.itemCount?udonEvents:normalEvents;
+function eventWire(events,goods){
+  const normalEvents=eventsOf(goods);
   if(!plain(events)||Object.keys(events).length>normalEvents.size)fail('known EVENT map required');
   return Object.entries(events).flatMap(([code,until])=>{
     if(!normalEvents.has(code))fail('unreviewed EVENT '+code);
     return [code,String(integer(until,'EVENT expiry',1))];
   }).join(',');
 }
-function readEvents(line){
+function readEvents(line,goods){
+  const normalEvents=eventsOf(goods);
   if(line==='')return {};
   const a=line.split(','),out={};if(a.length%2)fail('invalid EVENT pairs');
   for(let i=0;i<a.length;i+=2){if(!normalEvents.has(a[i])||Object.hasOwn(out,a[i]))fail('duplicate or unknown EVENT');out[a[i]]=integer(a[i+1],'EVENT expiry',1);}
@@ -114,7 +125,7 @@ export function serializePeriodPlay({reviewed,townReview,world}){
   if(!plain(world)||!plain(world.events)||(!reviewed.crossPeriod&&Object.keys(world.events).length!==0)||!Array.isArray(world.shops)||world.shops.length>(reviewed.stableMultiSource?50:reviewed.twoShopSource?2:1))fail(reviewed.stableMultiSource?'reviewed stable multi active shop count required':reviewed.twoShopSource?'explicit empty EVENT and reviewed active shop count required':'explicit empty EVENT and zero/one active shop required');
   const lines=[String(integer(world.lasttime,'lasttime',1)),
     [integer(world.people,'people'),integer(world.nextid,'nextid',1),safeText(world.blockip,'blockip'),integer(world.taxRate,'taxRate'),reviewed.stateFields.map(k=>integer(world.state?.[k],k,stateMin(k))).join(':')].join(','),
-    reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',goodsLength(world.wholesale)),reviewed.crossPeriod?eventWire(world.events):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
+    reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',goodsLength(world.wholesale)),reviewed.crossPeriod?eventWire(world.events,world.wholesale?.length):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
   for(const s of (reviewed.twoShopSource||reviewed.stableMultiSource?sourceOrderedShops(world):world.shops)){
     const shelves=integer(s.showcasecount,'showcasecount',1);
     if((reviewed.stableSingleSource||reviewed.stableMultiSource)&&integer(s.id,'id',1)>=integer(world.nextid,'nextid',1))fail('stable shop ID requires canonical nextid');
@@ -127,22 +138,26 @@ export function serializePeriodPlay({reviewed,townReview,world}){
 function readMap(s,k,crossPeriod=false){
   if(s==='')return {};
   const a=s.split(','),out={};
-  if(a.length%2||a.length>(crossPeriod?158:2))fail('invalid map '+k);
+  if(a.length%2||a.length>(crossPeriod?2*MAX_GOODS_ID:2))fail('invalid map '+k);
   for(let i=0;i<a.length;i+=2){const id=a[i];if(!id||Object.hasOwn(out,id)||['__proto__','constructor','prototype'].includes(id))fail('invalid map '+k);out[id]=k==='user'?a[i+1]:integer(a[i+1],k);}
   wireMap(out,k,crossPeriod);return out;
 }
-export function parsePeriodPlay({reviewed,townReview,bytes}){
+/** The wholesale line may be shorter than the goods list. Its street is known
+ * by itemCount, or by the goods of its shops, else it is the standard one. */
+export function parsePeriodPlay({reviewed,townReview,bytes,itemCount=null}){
   check(reviewed);
   if(typeof bytes!=='string'||!bytes.endsWith('\n'))fail('invalid play bytes');
   const rows=bytes.slice(0,-1).split('\n');
   if(!(reviewed.stableMultiSource?rows.length>=6&&rows.length<=106&&rows.length%2===0:(reviewed.twoShopSource?[6,8,10]:[6,8]).includes(rows.length))||(!reviewed.crossPeriod&&rows[3]!=='')||rows[5]!=='//')fail('unreviewed play layout or EVENT');
   const h=rows[1].split(',');if(h.length!==5)fail('world header');
   const values=h[4].split(':');if(values.length!==11)fail('state fields');
-  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k,stateMin(k))])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],79).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3]):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
+  const goods=itemCount??(rows.length>7?rows[7].split(':')[2]?.split(',').length:STANDARD_STREET_PROFILE.itemCount);
+  if(!isGoodsCount(goods))fail('goods count');
+  const world={lasttime:integer(rows[0],'lasttime',1),people:integer(h[0],'people'),nextid:integer(h[1],'nextid',1),blockip:h[2],taxRate:integer(h[3],'taxRate'),state:Object.fromEntries(reviewed.stateFields.map((k,i)=>[k,integer(values[i],k,stateMin(k))])),wholesale:reviewed.crossPeriod?[...parseWorldWholesaleLine(rows[2],goods).stock]:rows[2].split(',').map(v=>integer(v,'wholesale')),events:reviewed.crossPeriod?readEvents(rows[3],goods):{},...(reviewed.crossPeriod?{wholesaleCsv:rows[2]}:{}),town:parseTownLine({reviewed:townReview,line:rows[4]}),shops:[]};
   for(let row=6;row<rows.length;row+=2){
     const cols=rows[row].split(',');if(cols.length!==32)fail('shop fields');
     const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,fieldMin(k,reviewed.signedCash))]));
-    const parts=rows[row+1].split(':');if(parts.length!==7)fail('shop segments');
+    const parts=segments(rows[row+1]);if(parts.length!==7)fail('shop segments');
     s.status=1;
     for(const [i,k] of ['showcase','price','item'].entries())s[k]=parts[i].split(',').map(v=>integer(v,k));
     for(const [i,k] of ['itemyesterday','itemtoday','exp','user'].entries())s[k]=readMap(parts[i+3],k,reviewed.crossPeriod);
@@ -159,7 +174,7 @@ export function parsePeriodPlay({reviewed,townReview,bytes}){
     const cols=canonical[row].split(','),sourceCols=raw[row].split(',');
     cols[reviewed.shopFields.indexOf('costtoday')]=sourceCols[reviewed.shopFields.indexOf('costtoday')];canonical[row]=cols.join(',');
     if(canonical[row]!==raw[row])fail('noncanonical play wire');
-    const seg=canonical[row+1].split(':'),original=raw[row+1].split(':');
+    const seg=segments(canonical[row+1]),original=segments(raw[row+1]);
     for(let i=3;i<7;i++)seg[i]=original[i];canonical[row+1]=seg.join(':');
     }
   }

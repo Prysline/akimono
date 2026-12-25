@@ -13,7 +13,8 @@ import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/ori
 import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
 import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
 import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
-import {STANDARD_STREET_PROFILE} from '../src/platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE,findStreetRuleProfile} from '../src/platform/street-rule-profiles.mjs';
+import {createUronStreetKit} from '../src/uron-street-kit.mjs';
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
 import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
 import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
@@ -120,7 +121,13 @@ const sourcePaths={
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
  originalWisSource:'modern/tests/original-perl/pinned-wis.cgi',originalWisMenuSource:'custom/inc-menu.cgi',
 };
-const {settingsVersionId:SETTINGS_VERSION,ruleModuleId:RULE_MODULE}=STANDARD_STREET_PROFILE;
+// A street other than the standard one replaces its own files. The standard
+// turn file stays beside them: the udon rules are reviewed against it.
+const streetSourcePaths={'uron-street':{itemDsl:'modern/streets/uron/custom/inc-item-data.cgi',rebelDsl:'modern/streets/uron/custom/inc-rebel-data.cgi',
+ originalPalaceConfigSource:'modern/streets/uron/custom/inc-palace.cgi',originalTurnSource:'modern/streets/uron/custom/inc-turn.cgi',standardTurnSource:sourcePaths.originalTurnSource}};
+const streetKits={'uron-street':s=>createUronStreetKit({itemDsl:s.itemDsl,rebelDsl:s.rebelDsl,turnSource:s.originalTurnSource,standardTurnSource:s.standardTurnSource,
+ compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,configSource:s.originalConfigSource})};
+const STANDARD_RULE=STANDARD_STREET_PROFILE.ruleModuleId;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,
  shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource,read:sources.originalDataReadSource});
@@ -134,12 +141,14 @@ const armySourceStrings=s=>({view:s.originalArmyFacilitySource,army:s.originalAr
 const newsSourceStrings=sources=>({newsViewSource:sources.originalNewsViewSource,newsHtmlSource:sources.originalNewsHtmlSource,newsPageSource:sources.originalWholesalePageSource,newsTimeSource:sources.originalNewsTimeSource,logSource:sources.originalLogSource,configSource:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,compilerSource:sources.originalCompilerSource,ownerMainSource:sources.originalLoginMainSource,readSource:sources.originalDataReadSource,localeSource:sources.originalWholesaleLocaleSource});
 const awardSourceStrings=s=>({newsSource:s.originalNewsViewSource,awardSource:s.originalNewsAwardSource,readSource:s.originalDataReadSource,detailSource:s.originalDetailSource,customSource:s.originalCustomSource,configSource:s.originalConfigSource,localeSource:s.originalWholesaleLocaleSource});
 const rankingSourceStrings=s=>({...awardSourceStrings(s),rankingSource:s.originalNewsRankingSource,topSource:s.originalNewsTopSource,dignitySource:s.originalNewsDignitySource,ownerInfoSource:s.originalNewsOwnerInfoSource,pageSource:s.originalWholesalePageSource,timeSource:s.originalNewsTimeSource,imageSource:s.originalWholesaleImageSource,itemDsl:s.itemDsl,compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,turnSource:s.originalTurnSource});
-export const readAccountSources=async()=>Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
-async function loadAccountRuntime({enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
+export const readAccountSources=async(ruleModuleId=STANDARD_RULE)=>Object.fromEntries(await Promise.all(Object.entries({...sourcePaths,...streetSourcePaths[ruleModuleId]}).map(async([k,p])=>[k,normalizeLocalSourceText(await readFile(new URL(p,root),'utf8'))])));
+async function loadAccountRuntime({ruleModuleId=STANDARD_RULE,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}={}){
+const profile=findStreetRuleProfile(ruleModuleId);
+if(profile===null||profile!==STANDARD_STREET_PROFILE&&!Object.hasOwn(streetKits,ruleModuleId))throw Error('unknown street rule');
 const runtime=checkRuntimeEnvironment();
-const sources=await readAccountSources();
-const streetModule=createStandardStreetModule({...sources,expectedNativeInterpreter:runtime.interpreter,
- enableReviewedOwnerInformation,enableReviewedStableCareerChange,
+const sources=await readAccountSources(ruleModuleId),streetKit=streetKits[ruleModuleId]?.(sources)??null;
+const streetModule=createStandardStreetModule({...sources,streetKit,expectedNativeInterpreter:runtime.interpreter,
+ enableReviewedOwnerInformation,enableReviewedStableCareerChange:enableReviewedStableCareerChange&&!streetKit,
  enableReviewedNormalTime:true,enableReviewedCrossPeriod:true,enableReviewedMarketCommerce:true,enableReviewedStableSourceTime:true,
  enableReviewedOwnerLogin:true,enableReviewedAccountPasswordChange:true,enableReviewedAccountRegistration:true,
  localFileSources:{bride:sources.originalBrideSource,brideEdit:sources.originalBrideEditSource,request:sources.originalBoardReaderSource,requestSubmit:sources.originalBoardSubmitSource},
@@ -162,41 +171,42 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  enableReviewedOwnerProfile:true,ownerProfileSources:{formSource:sources.originalSettingsFormSource,ownerMainSource:sources.originalOwnerMainViewSource,
   listSource:sources.originalIconListSource,imagePluginSource:sources.originalImagePluginSource,newFormSource:sources.originalNewFormSource,turnSource:sources.originalTurnSource},
  enableReviewedOwnerUse:true,
- enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
+ enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:!streetKit,enableReviewedStableShowcaseResize:!streetKit,enableReviewedStableBookWork:!streetKit,
  wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||
- !['initialize-source-market','market-buy','edit-showcase','use-item'].every(c=>streetModule.capabilities.includes(c)))
+ !['initialize-source-market','market-buy','edit-showcase',streetKit?'owner-use-item':'use-item'].every(c=>streetModule.capabilities.includes(c)))
  throw Error('account source capabilities missing');
  reviewAccountStreetLists({sources:streetListSourceStrings(sources),streetModule,itemDsl:sources.itemDsl});
  reviewAccountPalace(palaceSourceStrings(sources));
  reviewAccountLord(lordSourceStrings(sources));
  reviewAccountArmy(armySourceStrings(sources));
- reviewOriginalStreetNews(newsSourceStrings(sources));
+ reviewOriginalStreetNews(newsSourceStrings(sources),profile);
  reviewOriginalNewsAwards(awardSourceStrings(sources));
  reviewOriginalNewsInformation(rankingSourceStrings(sources));
 const reviewed=reviewOriginalPeriodBootstrap({periodSource:sources.originalPeriodSource,adminSource:sources.originalAdminInitSource,
- readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41});
+ readSource:sources.originalDataReadSource,writeSource:sources.originalDataWriteSource,reviewedB41:streetModule.reviewedB41??streetKit?.clock});
 const createInitialWorld=({worldId,nowSeconds})=>createPeriodMemoryWorld({worldId,streetId:streetModule.id,nowSeconds,period:createOriginalPeriodSeed(reviewed)});
 const historyPolicy={streetModule,createInitialWorld,isOrdinaryCommand:c=>isReviewedOrdinaryCommand(c,streetModule),
  verifyOrdinaryDraws:(_world,c)=>!Object.hasOwn(c,'randomDraws')};
 const identity=fingerprintReviewedCheckpointRuntime({sourceDirectory:fileURLToPath(new URL('modern/src/',root)),
  entrypoint:fileURLToPath(import.meta.url),sources:['D80-account-local.v1',...Object.values(sources)]});
 if(identity.interpreter!==runtime.interpreter)throw Error('native interpreter changed during account startup');
-return {sources,streetModule,createInitialWorld,historyPolicy,identity};
+return {sources,streetModule,profile,createInitialWorld,historyPolicy,identity};
 }
 
 // Trusted deployment discovery, never request input. The fingerprint includes
 // source bytes, executable policy and Node version; interpreter is pinned too.
-export async function getAccountWorldRuntimePin(){
- const {identity}=await loadAccountRuntime();
- return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:RULE_MODULE,...identity});
+export async function getAccountWorldRuntimePin(ruleModuleId=STANDARD_RULE){
+ const {identity,profile}=await loadAccountRuntime({ruleModuleId});
+ return Object.freeze({settingsVersionId:profile.settingsVersionId,ruleModuleId:profile.ruleModuleId,...identity});
 }
 
 async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}){
- const {sources,streetModule,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({enableReviewedOwnerInformation,enableReviewedStableCareerChange});
+ if(runtimePin&&findStreetRuleProfile(runtimePin.ruleModuleId)===null)throw Error('ACCOUNT_WORLD_SOURCE_PIN_MISMATCH');
+ const {sources,streetModule,profile,createInitialWorld,historyPolicy,identity}=await loadAccountRuntime({ruleModuleId:runtimePin?.ruleModuleId??STANDARD_RULE,enableReviewedOwnerInformation,enableReviewedStableCareerChange});
  if(worldId!==null&&(typeof worldId!=='string'||!UUID.test(worldId)||
     !runtimePin||Object.keys(runtimePin).sort().join(',')!=='interpreter,ruleModuleId,settingsVersionId,sourceFingerprint'||
-    runtimePin.settingsVersionId!==SETTINGS_VERSION||runtimePin.ruleModuleId!==streetModule.id||
+    runtimePin.settingsVersionId!==profile.settingsVersionId||runtimePin.ruleModuleId!==streetModule.id||
     runtimePin.sourceFingerprint!==identity.sourceFingerprint||runtimePin.interpreter!==identity.interpreter))
    throw Error('ACCOUNT_WORLD_SOURCE_PIN_MISMATCH');
  directory=path.resolve(directory);
@@ -263,8 +273,8 @@ try{
   }
  }
  const receipt=Object.freeze({worldId:committed.world.worldId,ruleModuleId:streetModule.id,
-   settingsVersionId:SETTINGS_VERSION,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
- return {sources,streetModule,historyPolicy,checkpointStore,saveStore,committed,receipt,release};
+   settingsVersionId:profile.settingsVersionId,generation:committed.generation,revision:committed.world.revision,reloadVerified:true});
+ return {sources,streetModule,profile,historyPolicy,checkpointStore,saveStore,committed,receipt,release};
  }catch(error){
   // Keep the shared namespace lock on an uncertain E publication. No
   // automatic retry may convert an unconfirmed durable result to success.
@@ -436,7 +446,7 @@ export async function startReservedAccountServer({directory,worldId,runtimePin,p
 // D111 versioned, server-private managed factory. Presence of this exact
 // export is the capability contract, not a substitute for the independently
 // reviewed runtime pin. No unmanaged fallback and no extra authority.
-function requireManagedRegistration(platformRegistration){
+function requireManagedRegistration(platformRegistration,runtimePin){
  const keys=['operatingStreetId','settingsVersionId','authorizeIntent'];
  const denied=()=>Object.assign(Error('Explicit managed registration configuration required'),{code:'PLATFORM_MANAGED_REGISTRATION_REQUIRED'});
  if(!platformRegistration||Object.getPrototypeOf(platformRegistration)!==Object.prototype||
@@ -447,11 +457,11 @@ function requireManagedRegistration(platformRegistration){
  }
  const platform=Object.freeze({...platformRegistration});
  if(typeof platform.operatingStreetId!=='string'||!/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(platform.operatingStreetId)||
-    platform.settingsVersionId!==SETTINGS_VERSION||typeof platform.authorizeIntent!=='function')throw denied();
+    platform.settingsVersionId!==(findStreetRuleProfile(runtimePin?.ruleModuleId)??STANDARD_STREET_PROFILE).settingsVersionId||typeof platform.authorizeIntent!=='function')throw denied();
  return platform;
 }
 export async function startManagedReservedAccountServerV1({directory,worldId,runtimePin,port=0,platformRegistration}={}){
- const platform=requireManagedRegistration(platformRegistration);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin);
  return startReservedAccountServer({directory,worldId,runtimePin,port,platformRegistration:platform});
 }
 // Versioned opt-in, server-private only. E still owns actual operating lease
@@ -464,7 +474,7 @@ function requireManagedTime(platformTime){
  return Object.freeze({authorizeLease:d.value});
 }
 export async function startManagedReservedAccountServerV2({directory,worldId,runtimePin,port=0,platformRegistration,platformTime}={}){
- const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time});
 }
@@ -472,7 +482,7 @@ export async function startManagedReservedAccountServerV2({directory,worldId,run
 // retain the original default gate. Multi-owner Turn and commerce remain
 // independently guarded; a valid managed registration is not a time grant.
 export async function startManagedReservedAccountServerV3({directory,worldId,runtimePin,port=0,platformRegistration,platformTime,platformCommon=null}={}){
- const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
+ const platform=requireManagedRegistration(platformRegistration,runtimePin),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,platformCommon,
   enableReviewedMultiOwnerLifecycle:true,enableReviewedOwnerInformation:true,enableReviewedUseResult:true});

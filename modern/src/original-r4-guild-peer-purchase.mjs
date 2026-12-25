@@ -3,6 +3,7 @@
  * Controlled RNG values are source differential inputs, never runtime evidence.
  */
 import {createHash} from 'node:crypto';
+import {STANDARD_STREET_PROFILE,isGoodsCount,streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {quoteUnguildedPurchase} from './economy-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
@@ -25,25 +26,30 @@ const sameKeys=(a,b)=>Object.keys(a).sort().join(',')===Object.keys(b).sort().jo
 const ledgerKeys=['money','in','out','atk','def'];
 export function reviewGuildPeerPurchase(sources){
   if(!plain(sources)||!sameKeys(sources,pins))fail('exact source set');
-  for(const [k,pin] of Object.entries(pins)){
+  for(const [k,pin] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
     const s=sources[k];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('source drift '+k);
   }
-  const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl);
+  const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl,streetProfileOf(pins,sources));
+  const profile=streetProfileOf(pins,sources),standard=profile===STANDARD_STREET_PROFILE;
   const item=model.items.find(x=>x.id===79);
-  if(!item||item.price!==10000||item.limitRaw!=='10/0'||item.funcbRaw!==null)fail('ITEM 79 metadata');
+  if(standard&&(!item||item.price!==10000||item.limitRaw!=='10/0'||item.funcbRaw!==null))fail('ITEM 79 metadata');
   const r=Object.freeze({source:'r4-guild-peer-purchase-candidate.v1',committable:false});
   const eligible=model.items.filter(x=>x.price>0&&!x.flagRaw.split('|').includes('noshowcase')&&x.funcbRaw===null);
   const limits=new Map(eligible.map(x=>[x.id,compileLiteralItemLimit(x.limitRaw).limit]));
-  if(limits.size!==67)fail('frozen normal peer catalog');
+  if(limits.size!==profile.peerGoods)fail('frozen normal peer catalog');
   // CheckUserPass requires generated FUNCINIT before the peer buy handler.
   // Source time starts at 20m and applies the buyer's two transport modifiers
   // in original order; unlike wholesale, peer buy does not halve it again.
-  const appraiser=model.items.find(x=>x.id===24);
-  if(appraiser?.code!=='skill-mekiki'||appraiser.name!=='行家的精隨'||
+  const appraiser=model.items.find(x=>x.id===24),{transport}=profile;
+  if(!standard){
+    if(transport.kind!=='bicycle-and-car'||!sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if (($DT->{item}[@@ITEMNO"腳踏車"-1])&&(!$DT->{item}[@@ITEMNO"汽車"-1]));')||
+       !sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4) if $DT->{item}[@@ITEMNO"汽車"-1];')||
+       model.items[transport.bicycleIndex]?.name!=='腳踏車'||model.items[transport.carIndex]?.name!=='汽車')fail('frozen peer FUNCINIT transport');
+  }else if(appraiser?.code!=='skill-mekiki'||appraiser.name!=='行家的精隨'||
      !sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if $DT->{item}[@@ITEMNO"行家的精隨"-1];')||
      !sources.itemDsl.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'peddle';"))fail('frozen peer FUNCINIT transport');
-  models.set(r,{model,limits,appraiserIndex:appraiser.id-1});return r;
+  models.set(r,{model,limits,itemCount:profile.itemCount,transport});return r;
 }
 export function listReviewedGuildPeerItems(reviewed){
   const review=models.get(reviewed);if(!review)fail('reviewed peer catalog required');
@@ -51,7 +57,7 @@ export function listReviewedGuildPeerItems(reviewed){
 }
 function checkShop(s){
   if(!plain(s)||!int(s.id,1)||s.status!==1||typeof s.guild!=='string'||!signed(s.money)||!signed(s.time)||
-     !Array.isArray(s.item)||s.item.length!==79||!s.item.every(x=>int(x)))fail('explicit active shop');
+     !Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(x=>int(x)))fail('explicit active shop');
 }
 function peerPrice(buyer,seller,definitions,ledgers,baseprice){
   let type=buyer.guild&&seller.guild?(buyer.guild===seller.guild?1:2):0;
@@ -66,7 +72,9 @@ function peerPrice(buyer,seller,definitions,ledgers,baseprice){
 }
 function peerTransport(review,buyer,sendItemTime){
   let effectiveSendItemTime=sendItemTime;
-  if(buyer.item[review.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
+  const {transport}=review;
+  if(transport.kind==='bicycle-and-car')return buyer.item[transport.carIndex]?Math.trunc(sendItemTime/4):buyer.item[transport.bicycleIndex]?Math.trunc(sendItemTime/4*3):sendItemTime;
+  if(buyer.item[transport.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
   if(buyer.job==='peddle')effectiveSendItemTime=Math.trunc(effectiveSendItemTime/2);
   return effectiveSendItemTime;
 }
@@ -79,7 +87,7 @@ export function describeGuildPeerBuyForm({reviewed,reviewedForm,before,definitio
   const review=models.get(reviewed);
   if(!review||!plain(before)||!plain(definitions)||!plain(before.ledgers)||
      !sameKeys(definitions,before.ledgers)||!int(nowSeconds,259200)||sendItemTime!==1200||
-     !int(shelf,0,7)||!int(itemId,1,79))fail('explicit reviewed peer form context');
+     !int(shelf,0,7)||!int(itemId,1,models.get(reviewed)?.itemCount??0))fail('explicit reviewed peer form context');
   const {buyer,seller,ledgers}=before;
   checkShop(buyer);checkShop(seller);
   if(buyer.id===seller.id)fail('distinct peer form actors');

@@ -24,6 +24,7 @@ export function reviewOriginalDiscard(sources,{stableSingleSource=false}={}){
     if(!meta||typeof meta.name!=='string'||typeof meta.scaleRaw!=='string'||!Number.isFinite(limit?.wslimit))fail('source ITEM metadata');
     return Object.freeze({...row,name:meta.name,scale:meta.scaleRaw,wslimit:limit.wslimit});
   });
+  if(items.length!==sources.limits.length)fail('source ITEM count');
   const reviewed=Object.freeze({items:Object.freeze(items),...(stableSingleSource?{stableSingleSource:true}:{})});reviews.add(reviewed);return reviewed;
 }
 const validShopId=(reviewed,id)=>reviewed.stableSingleSource===true?Number.isSafeInteger(id)&&id>=100:id===1;

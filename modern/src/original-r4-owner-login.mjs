@@ -6,13 +6,14 @@
  * The clocked form is a deliberate change the user chose on 2026-12-25: a
  * login is saved as activity, so the seven days before an absent owner's shop
  * closes start again. The original only saves it with the next shop command. */
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {projectLifecycleDirectory,reviewLifecycleDirectorySources} from './original-r4-lifecycle-directory.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
 const pins={mainSource:'f4c899ad28eb9a38445a60d3b050048f0a40528b',configSource:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'};
 const reviews=new WeakMap(),fail=()=>{throw new RangeError('R4 owner login: reviewed private authority required');};
-export function reviewOriginalOwnerLogin(sources){
- for(const [k,sha] of Object.entries(pins)){
+export function reviewOriginalOwnerLogin(sources,profile=STANDARD_STREET_PROFILE){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
   const s=sources?.[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail();
  }
  const directory=reviewLifecycleDirectorySources({newShop:sources.newSource,login:sources.loginSource,ip:sources.ipSource,membership:sources.membershipSource});

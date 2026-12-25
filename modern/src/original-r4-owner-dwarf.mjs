@@ -2,6 +2,7 @@
  * The rule, its file and its pages are the already reviewed ones; this file
  * binds them to one owner command. The optional letter (NoticeDwarf) needs the
  * common mail box of all streets and is not offered. */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {decodeAccountDwarfLocalBody} from './b-account-dwarf-http.mjs';
@@ -25,7 +26,7 @@ export function reviewOriginalOwnerDwarf({dwarf,readSource,writeSource,customSou
 }
 /** One new parcel, or at least one numbered parcel; never a letter. */
 export function isDwarfParcelCommand(command){
- try{const c=decodeAccountDwarfLocalBody({expectedRevision:0,command});return c.ok===true&&(command.kind==='new'?command.toId>=100:command.numbers.length>0)}catch{return false}
+ try{const c=decodeAccountDwarfLocalBody({expectedRevision:0,command},MAX_GOODS_ID);return c.ok===true&&(command.kind==='new'?command.toId>=100:command.numbers.length>0)}catch{return false}
 }
 export function isOwnerDwarfCommand(c){
  const clocked=c&&Object.hasOwn(c,'observedAtSeconds');

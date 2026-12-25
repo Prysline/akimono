@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'modern/src/**'
+      - 'modern/streets/**'
+      - 'modern/tests/platform/e-uron-*.mjs'
       - 'modern/local-ui/**'
       - 'modern/scripts/dev-local-account.mjs'
       - 'modern/scripts/play-local.mjs'
@@ -143,3 +145,36 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/e-login-renews.mjs | tee "$RUNNER_TEMP/login-renews.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/login-renews.log"; done
+  udon-street:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Owners open every page of an udon street, desktop and phone
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/udon-pw" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/udon-pw/node_modules/.bin/playwright" install --with-deps chromium
+          F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/udon-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-uron-page.mjs | tee "$RUNNER_TEMP/udon-page.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/udon-page.log"; done
+      - name: Trade, time and every use of an udon street
+        run: |
+          set -euo pipefail
+          for name in e-uron-street e-uron-use; do
+            node --test --test-reporter=tap modern/tests/platform/$name.mjs | tee "$RUNNER_TEMP/$name.log"
+            for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/$name.log"; done
+          done
+      - name: The facilities of the standard street work on an udon street
+        env:
+          E_STREET_RULE: uron-street
+        run: |
+          set -euo pipefail
+          for name in e-account-scenery e-owner-arena e-owner-army e-owner-board e-owner-close e-owner-dwarf e-owner-guild e-owner-house e-owner-lord e-owner-mail e-owner-palace e-owner-peer e-owner-requests; do
+            node --test --test-reporter=tap modern/tests/platform/$name.mjs | tee "$RUNNER_TEMP/$name.log"
+            for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/$name.log"; done
+          done

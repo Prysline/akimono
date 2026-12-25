@@ -199,6 +199,8 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    return observed;
   }),
   readOwnerEntryBinding,
+  /** Which rules an open street runs; the ingress picks its page by it. */
+  readStreetRule:input=>initializer.readActiveStreet(selection(input).operatingStreetId).ruleModuleId,
   // Trusted ingress only. entry carries transport facts, never a shop or
   // actor. D re-reads the binding through readShopId at every session check,
   // so master logout or a changed binding also stops an open owner session.

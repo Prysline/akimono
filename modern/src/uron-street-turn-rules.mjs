@@ -50,7 +50,7 @@ export function reviewUronStreetTurn({itemDsl,rebelDsl,compilerSource,turnSource
  for(const e of events.compiled)if(e.compiled&&(e.callbacks.start!==null)!==URON_START_EVENTS.includes(e.code)||Object.hasOwn(messages,e.code)!==(e.baseTimeSeconds>0))fail('event kind '+e.code);
  for(const [code,m] of Object.entries(messages)){const e=events.compiled.find(x=>x.code===code);messages[code]=Object.freeze({...m,baseTimeSeconds:e.baseTimeSeconds,plusTimeSeconds:e.plusTimeSeconds});}
  return registerStreetTurnRules({profile,limits,model,goods,saleStyle:URON_SALE_STYLE,upkeepCosts:goods.upkeepCosts,plusSeconds,
-  catalog:events.compiled,turnSlices:reviewOriginalR4TimeSlices({turnSource,configSource}),
+  catalog:events.compiled,eventCatalog:events,params,turnSlices:reviewOriginalR4TimeSlices({turnSource,configSource}),
   // Sales 121, item turns 3, decay, a start and an event draw or two, all lots.
   drawsPerShop:175+limits[LOTS-1].limit,
   check:shop=>validateNormalCommerceInventory(shop,{limits},goods),

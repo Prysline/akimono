@@ -1,3 +1,4 @@
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
 import {isOwnerActionKind,isOwnerActionCommand,isReviewedMultiOwnerActionCommand,ownerActionSource,projectOwnerActionLogRows,projectOwnerActionTown,projectOwnerActionFiles,ownerActionRenewsLog,ownerActionChangesMarket,ownerActionKeepsPeer,ownerActionStampsActor,ownerActionCloses,ownerActionRemaining,ownerActionKeepsPeriod,ownerActionTaxRate} from './original-r4-owner-actions.mjs';
@@ -75,9 +76,9 @@ export function independentCandidateWorld(world){
 function sha1(s){return typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null}
 // Same reviewed locale row for the formal first-store path and the isolated
 // later-store candidate. Timestamp is request NOW_TIME, not DTlasttime.
-export function projectRegistrationAnnouncement({observedAtSeconds,shopName}){
+export function projectRegistrationAnnouncement({observedAtSeconds,shopName,profile=STANDARD_STREET_PROFILE}){
   if(!safe(observedAtSeconds)||typeof shopName!=='string'||!shopName||/[\t\r\n\0]/.test(shopName))fail('source registration announcement');
-  return [observedAtSeconds,1,0,shopName+'開設新商店了。'].join('\t')+'\n';
+  return [observedAtSeconds,1,0,shopName+profile.openingNews].join('\t')+'\n';
 }
 // D112: the deterministic file-generation projection is shared by the
 // existing publisher and a future distinct request-clock transition.
@@ -163,30 +164,31 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   if(enableReviewedRequestPublication&&!localFiles)fail('request publication requires fresh local file coverage');
   if(enableReviewedRequestCompletion&&!enableReviewedRequestPublication)fail('request completion requires publication');
   const lifecycle=stableAccount?reviewR4LifecycleHeader({read:sources.readSource,write:sources.writeSource,register:sources.newSource,membership:sources.membershipSource}):null;
-  const codec={reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
+  const profile=street.profile??STANDARD_STREET_PROFILE;
+  const codec={itemCount:profile.itemCount,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableSingleSource:stableAccount,signedCash:true}),
     townReview:reviewTownFiles({custom:sources.customSource,read:sources.readSource,write:sources.writeSource})};
   reviewBackupDisk({period:sources.periodSource,write:sources.writeSource,config:sources.configSource});
   const multiCodec=stableAccount?{...codec,reviewed:reviewPeriodPlay({writeSource:sources.writeSource,incFuncSource:sources.readSource,detailSource:sources.detailSource,configSource:sources.configSource},{crossPeriod:true,ordinaryMultiShelf:true,stableMultiSource:true,signedCash:true})}:null;
   const worldCodec=world=>world.shops.length>1&&multiCodec?multiCodec:codec;
   const closeArchive=stableAccount&&sources.errorSource!==undefined?reviewR4CloseShopArchiveSource(sources):null;
-  const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount});
+  const log=reviewPeriodLog({log:sources.logSource,period:sources.periodSource,dsl:sources.itemDsl,config:sources.configSource},{stableSingleSource:stableAccount,profile});
   // Source log activation follows the existing staged market-commerce
   // capability. Legacy adapter logs stay unchanged in the default mode.
   const reviewedLocale=street.marketBuy?.reviewedVoucher||stableAccount?reviewOriginalCommerceLocale(sources):null;
   // Frozen new.cgi emits PushLog after FUNCNEW unless NOLOG is set.
   // The exact reviewed Standard Street DSL only comments out that option.
-  if(reviewedLocale&&(sha1(sources.itemDsl)!=='7a18185e98b32aee82ca1ce30d6f3c395157dbcb'||
+  if(reviewedLocale&&(sha1(sources.itemDsl)!==streetSourcePins({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},profile).itemDsl||
     !sources.newSource.includes('PushLog(1,0,l("%1が新装開店しました。",$Q{sname})) if !$DEFINE_FUNCNEW || !$DEFINE_FUNCNEW_NOLOG;')))
     fail('frozen new-shop announcement source');
-  const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
-  const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount}):null;
+  const buyLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalWholesaleBuyLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount,profile}):null;
+  const showcaseLog=reviewedLocale&&street.marketBuy?.reviewedVoucher?reviewOriginalShowcaseLog({...sources,catalog:street.catalog,reviewedLocale},{stableSingleSource:stableAccount,profile}):null;
   const initialHeader={nextid:100,blockip:'',town:{},taxRate:0};
   function sourceHeader(world){
     const p=parsePeriodPlay({...worldCodec(world),bytes:world.period.disk.live['play.cgi'].bytes});
     if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
     // DTtown has no other home than this wire. The palace task is its only
     // reviewed key on an independent street.
-    if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^[0-5]$/.test(v)))fail('unreviewed shared town data');
+    if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^\d$/.test(v)||Number(v)>=street.profile.palaceTaskCount))fail('unreviewed shared town data');
     // DTTaxrate has no other home either; only a lord or a rebellion sets it.
     if(!safe(p.taxRate)||p.taxRate>40)fail('committed play tax rate');
     return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip,town:p.town,taxRate:p.taxRate};
@@ -321,7 +323,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     const sourceTown=header.town;
     let taxRate=old&&stableAccount?header.taxRate:0;
     if(ownerAction){taxRate=ownerActionTaxRate({command,taxRate,receipt:applied.receipt});if(!safe(taxRate)||taxRate>40)fail('source tax rate');}
-    if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt})};
+    if(ownerAction)header={...header,town:projectOwnerActionTown({command,town:sourceTown,townReview:codec.townReview,receipt:applied.receipt,taskCount:street.profile.palaceTaskCount})};
     // cls remembers the address of the owner who left, as new.cgi does.
     if(ownerClose)header={...projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'close-shop',actorId:command.shopId}).canonicalReloadHeader,town:header.town};
     const registeredShop=registration?shops.at(-1):null;
@@ -332,7 +334,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
       if(laterRegistration&&(registeredShop.name!==command.ownerName||registeredShop.shopname!==command.shopName||
          registeredShop.icon!==command.icon||registeredShop.status!==1||registeredShop.pass!==''||
          registeredShop.foundation!==observedAtSeconds||registeredShop.lastlogin!==observedAtSeconds||
-         registeredShop.time!==observedAtSeconds-43200||applied.receipt?.action!=='register-owner'||
+         registeredShop.time!==observedAtSeconds-profile.openingSeconds||applied.receipt?.action!=='register-owner'||
          applied.receipt.shopId!==command.shopId))fail('source registration successor identity or clock');
       header=projectR4LifecycleHeader({reviewed:lifecycle,header,shops:before.shops,nowSeconds:observedAtSeconds,operation:'register',registrationIp:command.sourceIpToken}).canonicalReloadHeader;
       header={...header,town:sourceTown};
@@ -346,14 +348,14 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     // Local ordinary operation messages are explicit adapter logs, not a
     // claim of historical locale / original login / CGI formatting parity.
     // Source locale is enabled only in the same staged commerce mode.
-    if(registration)newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds,shopName:registeredShop.shopname}));
+    if(registration)newRows.unshift(projectRegistrationAnnouncement({observedAtSeconds,shopName:registeredShop.shopname,profile}));
     if(command.kind==='open-shop')newRows.unshift([now,1,0,shops[0].shopname+(reviewedLocale?'開設新商店了。':'が新装開店しました。')].join('\t')+'\n');
     if(street.reviewedDiscard===true&&command.kind==='discard-item'){
       if(applied.receipt.source!=='r4-frozen-item-t-no-guild.v1'||applied.receipt.shopId!==command.shopId||!before.shops.some(s=>s.id===applied.receipt.shopId)||!shops.some(s=>s.id===applied.receipt.shopId)||
          (!multiDiscard&&(applied.receipt.shopId!==before.shops[0]?.id||applied.receipt.shopId!==shops[0]?.id))||(!stableAccount&&applied.receipt.shopId!==1)||typeof applied.receipt.originalMessage!=='string')fail('source discard log identity');
       newRows.unshift([observedAtSeconds,0,applied.receipt.shopId,applied.receipt.originalMessage].join('\t')+'\n');
     }
-    if(ownerAction)newRows.unshift(...projectOwnerActionLogRows({before:before.shops.find(s=>s.id===command.shopId),after:shops.find(s=>s.id===command.shopId),command,receipt:applied.receipt,nowSeconds:observedAtSeconds}));
+    if(ownerAction)newRows.unshift(...projectOwnerActionLogRows({before:before.shops.find(s=>s.id===command.shopId),after:shops.find(s=>s.id===command.shopId),command,receipt:applied.receipt,nowSeconds:observedAtSeconds,profile}));
     const sourceShowcase=showcaseLog&&command.kind==='edit-showcase';
     const sourceBuy=buyLog&&command.kind==='market-buy';
     if(multiShowcase&&!sourceShowcase)fail('multi-owner source showcase log required');

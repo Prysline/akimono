@@ -2,6 +2,7 @@
  * Only local independent shops: no invented unread-mail count or external authority.
  * Original zh_TW locale a512f6887cee214e66828769a382ad2b18bcd5b3.
  */
+import {isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 const reviews=new WeakSet();
 export function reviewOriginalOwnerHelp(source){
@@ -17,8 +18,8 @@ export function describeOriginalOwnerHelp({reviewed,world}){
   // Original new.cgi leaves garbage unset until the first update.
   if(![world.nowSeconds,s.foundation,trush,s.showcasecount].every(safe)||world.nowSeconds<s.foundation||
       s.showcasecount<1||s.showcasecount>8||!Array.isArray(s.showcase)||s.showcase.length!==s.showcasecount||
-      !Array.isArray(s.item)||s.item.length!==79||s.item.some(n=>!safe(n))||
-      s.showcase.some(n=>!safe(n)||n>79))throw new RangeError('R4 owner help invalid source shop');
+      !Array.isArray(s.item)||!isGoodsCount(s.item.length)||s.item.some(n=>!safe(n))||
+      s.showcase.some(n=>!safe(n)||n>s.item.length))throw new RangeError('R4 owner help invalid source shop');
   const hasDisplayedStock=s.showcase.some(id=>id>0&&s.item[id-1]>0);
   const common={source:reviewed.source,mailSupported:false,hasDisplayedStock,speaker:'小幫手'};
   // The original's first branch is mail. Mail does not exist in this

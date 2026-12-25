@@ -7,6 +7,8 @@
  * another shop and for a guild, and the forbidden book, change other shops:
  * the core takes their price, the reviewed callback does the rest. The
  * rumour about a trade (#65/2) starts an event of eight hours. */
+import {readUseMessage} from './uron-street-use-callbacks.mjs';
+import {STANDARD_STREET_PROFILE,URON_STREET_PROFILE,MAX_CALCULATED_GOODS,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
@@ -22,21 +24,22 @@ const reviews=new WeakMap(),pins={submitSource:'bf895cb9c4672fe984cc9be352d52a85
 const DRAW_SPACE=2**40;
 const int=(n,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const fail=m=>{throw new RangeError('R4 owner use: '+m)};
-export function reviewOwnerUse(sources){
- for(const [k,pin] of Object.entries(pins)){
+export function reviewOwnerUse(sources,profile=STANDARD_STREET_PROFILE){
+ for(const [k,pin] of Object.entries(streetSourcePins(pins,profile))){
   const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('source drift '+k);
  }
  const field=(b,k)=>b.fields[k]?.at(-1)?.value,blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks,facts=new Map();
+ const unit=field(blocks.find(b=>b.kind==='DEFINE'),'scale');
  for(const item of blocks.filter(b=>b.kind==='ITEM')){
   // The compiler carries scale and action on to the next use of the same
   // item, but starts every use with empty messages.
-  let scale=field(item,'scale')??'回',action='使用';
+  let scale=field(item,'scale')??unit??'回',action='使用';
   for(const [useId,u] of blocks.filter(b=>b.kind==='USE'&&b.ownerItemLine===item.startLine).entries()){
    scale=field(u,'scale')??scale;action=field(u,'action')??action;
    facts.set(field(item,'no')+':'+useId,Object.freeze({info:field(u,'info')??'',scale,action,ngmsg:field(u,'ngmsg')??null}));
   }
  }
- if(facts.size!==116)fail('source uses');
+ if(facts.size!==profile.sourceCounts.uses)fail('source uses');
  const r=Object.freeze({source:OWNER_USE_SOURCE});reviews.set(r,facts);return r;
 }
 /** item.cgi names a use only while its materials are in the warehouse. */
@@ -50,7 +53,10 @@ export function describeOwnerUse({reviewed,rule,item}){
 export const isOwnUseRule=rule=>rule?.supported===true&&rule.inlineCallback?.kind!=='advertise-other';
 const TARGETS=new Set(['62:1','65:0','65:1','65:2']),OTHERS=new Set([...TARGETS,'62:2']);
 const key=c=>c.itemId+':'+c.useId;
-export const needsTargetShop=c=>TARGETS.has(key(c));
+export const needsTargetShop=(c,profile=null)=>profile?.targetUses?profile.targetUses.includes(key(c)):TARGETS.has(key(c));
+/** The most characters of the text a use asks for, or 0. */
+export const useMessageLimit=(c,profile=null)=>profile?.messageUses?.[key(c)]??0;
+const streetOf=c=>URON_STREET_PROFILE.targetUses.includes(key(c))&&Object.hasOwn(c,'targetShopId')||Object.hasOwn(c,'message')?URON_STREET_PROFILE:null;
 /** The price of these uses for the core, from their reviewed declarations. */
 export function reviewTargetUses({sources,advertisement,limits}){
  const callbacks=reviewTargetCommerceCallbacks(sources),names=new Map();
@@ -104,6 +110,13 @@ function applyTargetUse({targets,world,command,applied,now,sample}){
 export function keepsOwnerUsePeer({command,before,after}){
  const k=key(command),target=before.id===command.targetShopId,rest=(s,fields)=>JSON.stringify(Object.fromEntries(Object.entries(s).filter(([f])=>!fields.includes(f)).sort(([a],[b])=>a<b?-1:1)));
  const same=(...fields)=>rest(before,['point',...fields])===rest(after,['point',...fields]);
+ // The gangster of the udon street: swaps goods, steals or spreads a rumour.
+ if(streetOf(command)){
+  if(!target)return false;
+  if(k==='8:3')return same('showcase','price','item');
+  if(k==='8:4')return same('item')&&after.item.every((n,i)=>n>=0&&n<=before.item[i]);
+  return k==='8:5'&&same('rank')&&after.rank>=0&&after.rank<=before.rank;
+ }
  if(k==='62:2')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
  if(!target)return false;
  if(k==='62:1')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
@@ -122,12 +135,14 @@ function keepsRumourPeriod(before,after){
   Object.keys(after.eventState).length===old.length+1&&old.every(([k,v])=>after.eventState[k]===v)&&
   JSON.stringify({...before,eventState:0})===JSON.stringify({...after,eventState:0});
 }
-export function isOwnerUseCommand(c){
+/** Without a profile (a log row of a committed command) the shape tells the street. */
+export function isOwnerUseCommand(c,street=null){
  if(!c||typeof c!=='object'||Object.getPrototypeOf(c)!==Object.prototype)return false;
- const {observedAtSeconds,targetShopId,...rest}=c;
+ const {observedAtSeconds,targetShopId,message,...rest}=c,profile=street??streetOf(c),limit=useMessageLimit(c,profile);
  return Object.keys(rest).sort().join()==='draw,expectedRevision,itemId,kind,requestedCount,shopId,useId'&&c.kind===OWNER_USE_KIND&&
-  (!Object.hasOwn(c,'observedAtSeconds')||int(observedAtSeconds,0))&&int(c.expectedRevision,0)&&int(c.shopId,100)&&int(c.itemId,1,79)&&int(c.useId,0,99)&&
-  needsTargetShop(c)===Object.hasOwn(c,'targetShopId')&&(!needsTargetShop(c)||int(targetShopId,100))&&int(c.requestedCount,1)&&int(c.draw,0,DRAW_SPACE-1);
+  (!Object.hasOwn(c,'observedAtSeconds')||int(observedAtSeconds,0))&&int(c.expectedRevision,0)&&int(c.shopId,100)&&int(c.itemId,1,MAX_CALCULATED_GOODS)&&int(c.useId,0,99)&&
+  int(c.itemId,1,profile?.itemCount??79)&&needsTargetShop(c,profile)===Object.hasOwn(c,'targetShopId')&&(!needsTargetShop(c,profile)||int(targetShopId,100))&&
+  (limit>0)===Object.hasOwn(c,'message')&&(!limit||typeof message==='string'&&message.length<=400)&&int(c.requestedCount,1)&&int(c.draw,0,DRAW_SPACE-1);
 }
 /** rand(), from the one number the server drew for this command: a replay of
  * the history meets the same luck, and no player can know it beforehand. */
@@ -141,8 +156,8 @@ const tieOrder=draw=>({exp})=>{
  const place=id=>createHash('sha256').update('akimono.owner-use-tie.v1|'+draw+'|'+id).digest('hex');
  return Object.keys(exp).sort((a,b)=>exp[a]-exp[b]||(place(a)<place(b)?-1:1));
 };
-export function projectOwnerUse({reviewed,useItem,targets=null,world,command}){
- if(!reviews.has(reviewed)||!isOwnerUseCommand(command)||command.expectedRevision!==world?.revision)fail('exact command');
+export function projectOwnerUse({reviewed,useItem,targets=null,world,command,profile=STANDARD_STREET_PROFILE}){
+ if(!reviews.has(reviewed)||!isOwnerUseCommand(command,profile)||command.expectedRevision!==world?.revision)fail('exact command');
  const shop=selectOriginalOwnerReadShop({world,ownerId:command.shopId}),multi=world.shops.length>1;
  if(!shop||shop.status!==1||world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)||multi!==Object.hasOwn(command,'observedAtSeconds')||
     multi&&command.observedAtSeconds<shop.lastlogin)fail('trusted actor or clock');
@@ -153,13 +168,14 @@ export function projectOwnerUse({reviewed,useItem,targets=null,world,command}){
  const registry={...useItem,...(other?{getRule:()=>other}:{}),validateWorld:({world,rule})=>useItem.validateWorld({world:{...world,shops:[shop]},rule}),
   validateEventState:()=>true,reviewRequestClock:()=>true,resolveExperienceOrder:tieOrder(command.draw)};
  const sample=sampler(command.draw),applied=projectSharedUseItem({world,useItem:registry,sample,
-  command:{kind:USE_ITEM_COMMAND,expectedRevision,shopId,itemId,useId,requestedCount,observedAtSeconds:now}});
+  command:{kind:USE_ITEM_COMMAND,expectedRevision,shopId,itemId,useId,requestedCount,observedAtSeconds:now,...(rule.streetCallback?.needsTarget?{targetShopId:command.targetShopId}:{}),
+   ...(rule.streetCallback?.messageLimit?{message:readUseMessage(command.message,rule.streetCallback.messageLimit)}:{})}});
  const effect=other?applyTargetUse({targets,world,command,applied,now,sample}):null;
  return {shops:effect?.shops??applied.shops,market:applied.market,...(effect?.period?{period:effect.period}:{}),receipt:{action:OWNER_USE_KIND,source:OWNER_USE_SOURCE,shopId,use:{...applied.receipt,...(effect?{originalFunctionReturn:effect.returned,originalInlineLogCalls:effect.logs}:{}),originalResultNg:reviews.get(reviewed).get(itemId+':'+useId).ngmsg}}};
 }
 /** Only the callbacks write to the log; making goods is nobody else's news. */
-export function projectOwnerUseLogRows({command,receipt,nowSeconds}){
- if(!isOwnerUseCommand(command)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
+export function projectOwnerUseLogRows({command,receipt,nowSeconds,profile=null}){
+ if(!isOwnerUseCommand(command,profile)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
  return (receipt.use.originalInlineLogCalls??[]).map(row=>{
   if(!Array.isArray(row)||row.length!==3||!int(row[0],0,3)||row[1]!==(row[0]===0?command.shopId:0)||typeof row[2]!=='string'||/[\r\n\t]/.test(row[2]))fail('callback log');
   return [nowSeconds,...row].join('\t')+'\n';

@@ -31,7 +31,7 @@ test('two owners hire and dismiss soldiers',{timeout:300000},()=>{
   assert.deepEqual([first.count,first.cost,first.soldiers],[3000,3000000,3000]);
   assert.deepEqual([after.money,after.time-Math.max(before.time,(await last()).nowSeconds-259200)],[before.money-3000000,2400]);
   assert.equal((await army()).bytes,'100,3000\n\n');
-  assert.match((await last()).period.disk.live['log0.cgi'].bytes,/^\d+\t0\t100\t在軍營僱傭了 3000 名矮人士兵 @\\1,000\(合計\\3,000,000名\)\/消費時間40分\n/);
+  assert.match((await last()).period.disk.live['log0.cgi'].bytes,/^\d+\t0\t100\t在軍營僱傭了 3000 名矮人士兵 @[\\￥]1,000\(合計[\\￥]3,000,000名\)\/消費時間40分\n/);
   // Two shops: each keeps its own soldiers and the other shop is untouched.
   await two.open();assert.equal(await two.enter(),200);const untouched=await shop(one);
   assert.equal((await change(two,'hire-army',99999)).soldiers,20000);assert.deepEqual(await shop(one),untouched);

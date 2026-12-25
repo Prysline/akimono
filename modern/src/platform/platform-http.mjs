@@ -229,7 +229,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     if(!forbidden.has(error?.code))throw error;
     location='/platform/streets';
    }
-   if(location===null){sendOwnerPage(req,res);return}
+   if(location===null){sendOwnerPage(req,res,platform.readStreetRule(input));return}
    res.writeHead(303,{Location:location,'Content-Length':0,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end();return;
   }
   if(req.method==='POST'){

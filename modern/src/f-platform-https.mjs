@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createPlatformHttpEndpoint,isPlatformHttpRequest,isPlatformStreetRequest} from './platform/platform-http.mjs';
 
+import {createStreetPages} from './street-page.mjs';
 import {accountEntryCsp,loadAccountEntryAssets} from './r4-account-entry-static.mjs';
 
 const credentials=(register)=>'<form id="credentials" method="post" action="/platform/'+(register?'register':'login')+'" class="player-form"><label>帳號 <input name="loginName" required autocomplete="username" minlength="3" maxlength="64" pattern="[a-z][a-z0-9._\\x2d]{2,63}"></label><label>密碼 <input name="password" type="password" required autocomplete="'+(register?'new-password':'current-password')+'" minlength="12" maxlength="128"></label><button type="submit" class="primary" disabled>'+(register?'登記':'登入')+'</button></form>';
@@ -49,16 +50,16 @@ export async function startFPlatformHttps({serviceOptions,publicOrigin,key,cert,
  // Exact approved allowlist of the account UI. The page itself has no open
  // route; E sends it only after master and shop binding checks.
  const accountAssets=await loadAccountEntryAssets({uiRoot:new URL('../local-ui/',import.meta.url)});
- const ownerPage=accountAssets.get('/account-entry.html').bytes;
- for(const [route,asset] of accountAssets){
+ const {pageOf,pictures}=createStreetPages(accountAssets.get('/account-entry.html').bytes);
+ for(const [route,asset] of [...accountAssets,...pictures]){
   if(route==='/'||route==='/account-entry.html')continue;
   if(files.has(route))throw Error('F platform asset route conflict');
   files.set(route,[asset.type,asset.bytes]);
  }
  // The loader above verified every raster, as the local entry reports too.
- const sendOwnerPage=(req,res)=>{
+ const sendOwnerPage=(req,res,ruleModuleId)=>{
   res.setHeader('X-Akimono-Approved-Raster-Manifest','1');
-  send(req,res,200,'text/html; charset=utf-8',ownerPage,accountEntryCsp);
+  send(req,res,200,'text/html; charset=utf-8',pageOf(ruleModuleId),accountEntryCsp);
  };
  const server=createServer({key,cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000});
  server.setTimeout(15000,socket=>socket.destroy());

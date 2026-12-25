@@ -1,5 +1,6 @@
 /** Isolated guild definition and ledger files; no formal period/CAS commit. */
 import {createHash} from 'node:crypto';
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {readFile,writeFile,rename,unlink,readdir,realpath,lstat,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -12,7 +13,7 @@ const keys=['money','in','out','atk','def'];
 const fileNames=['guild.cgi','guildbal.cgi'];
 const prefix="use utf8;\n$GUILDIDX_name=0;$GUILDIDX_dealrate=1;$GUILDIDX_feerate=2;%GUILD=(";
 export function reviewGuildFiles(sources){
-  for(const [k,sha] of Object.entries(pins)){
+  for(const [k,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
     const s=sources[k];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }

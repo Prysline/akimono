@@ -1,20 +1,21 @@
 /** Frozen log.cgi + ReadLog and inc-html-log.cgi independent owner view.
  * Only existing live log0/log1 and current source EVENT INFO are projected.
  * No new public/private authorization, disk mutation, or multi-shop ranking. */
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {queryOriginalNews,sourcePageNumbers} from './shared-source-news-query.mjs';
 const pins={newsViewSource:'d499068d1e8df00abbab71e7bcdbb0b1290daaf2',newsHtmlSource:'830196aa4a1b10f26934ec34675a239b19d822f8',newsPageSource:'aa8b04dcec124276cb5b4eeeba650137b4449779',newsTimeSource:'e164091d4dc6de084bb4770e0b9b4bf6005d9f3f',logSource:'0f9143c49d1552233f27754e3937e1cdc2740f0a',configSource:'87e4fd4eefba063d982e3b79aa7cfa6565e1a1e0',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a',compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69'};
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 original news: '+m)};
-export function reviewOriginalNews(sources){
- for(const [key,sha] of Object.entries(pins)){
+export function reviewOriginalNews(sources,profile=STANDARD_STREET_PROFILE){
+ for(const [key,sha] of Object.entries(streetSourcePins(pins,profile))){
   const s=sources[key];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
  }
  if(!/\$LIST_PAGE_ROWS_PC\s*=25\s*;/.test(sources.configSource)||!/\$TZ_JST\s*=60\*60\*9\s*;/.test(sources.configSource))fail('source paging or time config');
  const declarations=[...parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks,...parseDsl(sources.rebelDsl,'custom/inc-rebel-data.cgi').blocks].filter(b=>b.kind==='EVENT');
  const infos=Object.freeze(Object.fromEntries(declarations.map(b=>[b.fields.code[0].value,b.fields.info?.[0]?.value??''])));
- if(Object.keys(infos).length!==25)fail('original EVENT info set');
+ if(Object.keys(infos).length!==profile.sourceCounts.events)fail('original EVENT info set');
  if(sources.ownerMainSource!=null&&createHash('sha1').update('blob '+Buffer.byteLength(sources.ownerMainSource)+'\0').update(sources.ownerMainSource).digest('hex')!=='f4c899ad28eb9a38445a60d3b050048f0a40528b')fail('source drift ownerMainSource');
  if(sources.ownerMainSource!=null&&!/\$MAIN_LOG_PAGE_ROWS\s*=10\s*;/.test(sources.configSource))fail('source owner topic rows');
  const reviewed=Object.freeze({infos,pageRows:25,timezoneSeconds:9*3600,ownerMainReviewed:sources.ownerMainSource!=null});reviews.add(reviewed);return reviewed;
@@ -53,8 +54,8 @@ export function describeOriginalNews({reviewed,world}){
 
 const streetReviews=new WeakMap();
 /** Separate review preserves existing independent owner DTO. */
-export function reviewOriginalStreetNews(sources){
- const news=reviewOriginalNews(sources);
+export function reviewOriginalStreetNews(sources,profile=STANDARD_STREET_PROFILE){
+ const news=reviewOriginalNews(sources,profile);
  if(!news.ownerMainReviewed||!/\$LIST_PAGE_ROWS_MOBILE\s*=5\s*;/.test(sources.configSource))fail('source topic and mobile config');
  for(const [key,sha] of Object.entries({readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',localeSource:'a512f6887cee214e66828769a382ad2b18bcd5b3'})){
   const s=sources[key];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);

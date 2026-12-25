@@ -2,7 +2,7 @@
  * Pure source projection. D owns authorization, same-street persisted order,
  * publication and public DTO. Never return whole DT or cached point.
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_GOODS_ID,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
@@ -29,10 +29,10 @@ export function reviewOriginalNewsRanking(sources){
  }
  const awards=reviewOriginalNewsAwards(sources);
  const commerce=reviewNormalCommerceItems(sources);
- const parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
+ const {typeCount}=streetProfileOf({itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'},sources),parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
  const define=parsed.blocks.find(b=>b.kind==='DEFINE');
  const jobs=Object.fromEntries(define.fields.job.map(r=>r.value.trim().split(/\s+/)));
- const types=Array.from({length:11},(_,i)=>define.fields['type'+i][0].value);
+ const types=Array.from({length:typeCount+1},(_,i)=>define.fields['type'+i][0].value);
  const items=Object.fromEntries(parsed.blocks.filter(b=>b.kind==='ITEM').map(b=>{
   const id=Number(b.fields.no[0].value);
   return [id,Object.freeze({itemId:id,name:b.fields.name[0].value,code:b.fields.code[0].value,typeId:commerce.items[id-1].type})];

@@ -13,7 +13,7 @@ import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
 const clientSource=await readFile(new URL('../../local-ui/account-entry-client.js',import.meta.url));
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientSource.toString('base64'));
 
-export async function withStreet(run,{streets=['street-a']}={}){
+export async function withStreet(run,{streets=['street-a'],rule=process.env.E_STREET_RULE??'standard-street'}={}){
  const root=await realpath(await mkdtemp(join(tmpdir(),'e-street-')));
  // Only this process sees the shifted clock; every other part is the real one.
  const real=Date.now.bind(Date);let offset=0,server;Date.now=()=>real()+offset;
@@ -23,10 +23,10 @@ export async function withStreet(run,{streets=['street-a']}={}){
   const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const {key,cert}=createLoopbackCertificate(real()),operator=Object.freeze({}),origin='https://127.0.0.1:'+port;
   const boot=async mode=>startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{authorizeAdministrator:c=>c===operator,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,
-   runtimePin:await getAccountWorldRuntimePin(),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory,commonMode:mode}});
+   runtimePin:await getAccountWorldRuntimePin(rule),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory,commonMode:mode}});
   server=await boot('create');
   for(const operatingStreetId of streets){
-   await server.operate('open',operator,{operatingStreetId,settingsVersionId:'standard-street-source-v1'});
+   await server.operate('open',operator,{operatingStreetId,settingsVersionId:rule+'-source-v1'});
    await server.operate('serve',operator,{operatingStreetId});await server.operate('activate',operator,{operatingStreetId});
   }
   const advance=async seconds=>{

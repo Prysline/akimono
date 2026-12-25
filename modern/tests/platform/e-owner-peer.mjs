@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
 // New shops start with a title and money: both take days of play to earn.
+const udon=process.env.E_STREET_RULE==='uron-street';
+// What the seller offers; the udon market is too small to buy it on the first day.
+const GOODS=udon?16:10,COUNT=udon?83:79;
 let raised=0;
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
- return {...loaded,source:String(loaded.source).replace(/  return \{\n    id, status: 1,[\s\S]*?\n  \};/,text=>{raised++;return text.replace('  return {','  const shop={').concat('\n  return {...shop,dignity:20,money:30000000};')})};
+ return {...loaded,source:String(loaded.source).replace(/  return \{\n    id, status: 1,[\s\S]*?\n  \};/,text=>{raised++;return (udon?'  if(id===101)item[GOODS-1]=20;\n'.replace('GOODS',GOODS):'')+text.replace('  return {','  const shop={').concat('\n  return {...shop,dignity:20,money:30000000};')})};
 }});
 const {withStreet}=await import('../support/platform-street.mjs');
 
@@ -27,14 +30,14 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   };
   await one.open();
   // A street with one shop has nobody to buy from.
-  await advance(301);assert.equal(await one.enter(),200);assert.equal((await one.game('peer/101/0/10')).status,404);assert.equal((await one.pages.streetLists()).products.some(r=>r.offer),false);
+  await advance(301);assert.equal(await one.enter(),200);assert.equal((await one.game('peer/101/0/'+GOODS)).status,404);assert.equal((await one.pages.streetLists()).products.some(r=>r.offer),false);
   await two.open();await advance(301);assert.equal(await two.enter(),200);assert.equal(await one.enter(),200);
   // The seller stocks up at the market and fills a shelf.
-  const market=(await two.game('commerce')).body,good=market.marketOffers.find(o=>o.itemId===10);assert.ok(good.canBuy);
-  ok(await two.pages.buy({expectedRevision:market.revision,itemId:10,requestedCount:9,marketShelf:good.shelf,expectedPrice:good.price}));
-  const stocked=(await shop(two)).item[9];assert.ok(stocked>=9);
-  ok(await two.pages.showcase({expectedRevision:await revision(two),shelf:0,itemId:10,per:100,priceOverride:0}));
-  const list=ok(await one.pages.streetLists()),row=list.products.find(r=>r.itemId===10);assert.deepEqual(row.offer,{sellerId:101,shelf:0,itemId:10});
+  const market=(await two.game('commerce')).body,good=market.marketOffers.find(o=>o.itemId===GOODS);assert.ok(udon||good.canBuy);
+  if(!udon)ok(await two.pages.buy({expectedRevision:market.revision,itemId:GOODS,requestedCount:9,marketShelf:good.shelf,expectedPrice:good.price}));
+  const stocked=(await shop(two)).item[GOODS-1];assert.ok(stocked>=9);
+  ok(await two.pages.showcase({expectedRevision:await revision(two),shelf:0,itemId:GOODS,per:100,priceOverride:0}));
+  const list=ok(await one.pages.streetLists()),row=list.products.find(r=>r.itemId===GOODS);assert.deepEqual(row.offer,{sellerId:101,shelf:0,itemId:GOODS});
   assert.deepEqual(ok(await one.pages.streetLists({filters:{ds:101}})).shops[0].offer,row.offer);assert.equal(ok(await two.pages.streetLists()).products[0].offer,undefined);
   // The page: price, stock and choices. A stale shelf or shop is told apart.
   const offer=async(p=one)=>ok(await p.pages.peerOffer(row.offer)),first=await offer();
@@ -47,8 +50,8 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   const a=await shop(one),b=await shop(two),got=await buy(one,{...deal,count:2}),a1=await shop(one),b1=await shop(two);
   assert.deepEqual([got.sellerId,got.purchasedCount,got.unitPrice,got.totalPaid,got.guildType],[101,2,deal.price,2*deal.price,0]);assert.equal(got.timeConsumedSeconds,first.timeSeconds);
   const tax=b1.taxtoday-(b.taxtoday??0),took=2*deal.price;
-  assert.deepEqual([a1.item[9]-a.item[9],a.money-a1.money,a1.paytoday-(a.paytoday??0)],[2,took,took]);
-  assert.deepEqual([b.item[9]-b1.item[9],b1.money-b.money,b1.saletoday-(b.saletoday??0),b1.itemtoday[10],b1.trush-(b.trush??0),b1.lastlogin],[2,took-tax,took,2,took/2,b.lastlogin]);
+  assert.deepEqual([a1.item[GOODS-1]-a.item[GOODS-1],a.money-a1.money,a1.paytoday-(a.paytoday??0)],[2,took,took]);
+  assert.deepEqual([b.item[GOODS-1]-b1.item[GOODS-1],b1.money-b.money,b1.saletoday-(b.saletoday??0),b1.itemtoday[GOODS],b1.trush-(b.trush??0),b1.lastlogin],[2,took-tax,took,2,took/2,b.lastlogin]);
   const logs=Object.values((await last()).period.disk).map(x=>JSON.stringify(x)).join('');assert.match(logs,/購買第二小店的[^"]*2[^"]*合計[^"]*購買於\/消費時間/);
   // Members pay less while the guild can afford it.
   const words={name:'紅之商會',shortname:'紅會',dealrate:'300',feerate:'30',member:'同伴',comment:'大家好',appeal:'互相幫助',needed:'寫信給會長'};
@@ -64,15 +67,23 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   await guild(one,{kind:'fire',targetId:101});await guild(two,{kind:'found',emblem:2,code:'ao',fields:{...words,shortname:'青會',dealrate:'200'}});
   assert.deepEqual([(await offer()).guildType,(await offer()).price],[2,row.price]);
   await advance(301);const dear=row.price+Math.trunc(row.price*200/1000),other=await offer();assert.deepEqual([other.guildType,other.price,other.guildName],[2,dear,'青會']);
-  const left=(await shop(two)).item[9],popular=(await shop(two)).rank;assert.ok(left>0);assert.equal((await buy(one,{...deal,price:dear,count:left+5})).purchasedCount,left);
-  assert.equal(await fund('ao'),left*(dear-row.price));assert.equal((await shop(two)).item[9],0);assert.equal((await shop(two)).rank,popular-Math.trunc((popular/100)**3/1000));
+  const left=(await shop(two)).item[GOODS-1],popular=(await shop(two)).rank;assert.ok(left>0);assert.equal((await buy(one,{...deal,price:dear,count:left+5})).purchasedCount,left);
+  assert.equal(await fund('ao'),left*(dear-row.price));assert.equal((await shop(two)).item[GOODS-1],0);assert.equal((await shop(two)).rank,popular-Math.trunc((popular/100)**3/1000));
   assert.equal((await one.pages.peerOffer(row.offer)).code,'PEER_STALE');await buy(one,{...deal,price:dear,count:1},'PEER_STALE');assert.equal(ok(await one.pages.streetLists()).products.some(r=>r.offer),false);
   // The deals survive a restart and a settlement.
-  const goods=(await shop(one)).item[9];await restart();for(const p of [one,two])assert.equal(await p.enter(),200);assert.equal((await shop(one)).item[9],goods);
+  const goods=(await shop(one)).item[GOODS-1];await restart();for(const p of [one,two])assert.equal(await p.enter(),200);assert.equal((await shop(one)).item[GOODS-1],goods);
   const day=(await shop(two)).saletoday;let settled=false;assert.ok(day>0);
   for(let i=0;i<5;i++){await advance(9*3600);settled||=(await shop(two)).saleyesterday>=day}assert.ok(settled);for(const p of [one,two])assert.equal(await p.enter(),200);
   for(const body of [{},{expectedRevision:1},{expectedRevision:1,purchase:{...deal,count:0}},{expectedRevision:1,purchase:{...deal,count:1,draw:1}},{expectedRevision:1,purchase:{...deal,count:1},shopId:100}])assert.equal((await one.game('peer/buy',body)).status,400);
-  assert.equal((await one.game('peer/101/8/10')).status,404);assert.equal((await one.game('peer/101/0/80')).status,400);
-  await one.visit();assert.equal((await one.game('peer/101/0/10')).status,401);assert.equal((await one.game('peer/buy',{expectedRevision:(await last()).revision,purchase:{...deal,count:1}})).status,401);
+  assert.equal((await one.game('peer/101/8/'+GOODS)).status,404);assert.equal((await one.game('peer/101/0/'+(COUNT+1))).status,400);
+  // Goods of the other street do not exist here, whatever is done with them.
+  for(let itemId=COUNT+1;itemId<=84;itemId++){
+   const expectedRevision=await revision(one),marketShelf=COUNT-1;
+   for(const [path,body] of [['buy',{itemId,requestedCount:1,marketShelf,expectedPrice:1}],['discard',{itemId,count:1}],['showcase',{shelf:0,itemId,per:100,priceOverride:0}],['use',{itemId,useId:0,requestedCount:1}],['peer/buy',{purchase:{...deal,itemId,count:1}}]]){
+    const {status}=await one.game(path,{expectedRevision,...body});assert.ok(status>=400&&status<500,path+' '+itemId+' '+status);
+   }
+   assert.equal(await revision(one),expectedRevision);
+  }
+  await one.visit();assert.equal((await one.game('peer/101/0/'+GOODS)).status,401);assert.equal((await one.game('peer/buy',{expectedRevision:(await last()).revision,purchase:{...deal,count:1}})).status,401);
  });
 });

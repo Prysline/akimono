@@ -53,10 +53,17 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  if(managedRegistration!==null&&(!exact(managedRegistration,['authorizeIntent','readClientContext'])||
     typeof managedRegistration.authorizeIntent!=='function'||typeof managedRegistration.readClientContext!=='function'))fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
  const managed=managedRegistration===null?null:Object.freeze({...managedRegistration});
- if(!exact(runtimePin,keys)||!isStreetRulePair(runtimePin.ruleModuleId,runtimePin.settingsVersionId)||
-    typeof runtimePin.sourceFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(runtimePin.sourceFingerprint)||
-    typeof runtimePin.interpreter!=='string'||!runtimePin.interpreter)fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
- const pin=Object.freeze({...runtimePin});
+ // One pin, or one for each street rule this platform runs. A street whose
+ // rule has no pin here can neither be opened nor served.
+ const pins=new Map();
+ for(const p of Array.isArray(runtimePin)?runtimePin:[runtimePin]){
+  if(!exact(p,keys)||!isStreetRulePair(p.ruleModuleId,p.settingsVersionId)||pins.has(p.ruleModuleId)||
+     typeof p.sourceFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(p.sourceFingerprint)||
+     typeof p.interpreter!=='string'||!p.interpreter)fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
+  pins.set(p.ruleModuleId,Object.freeze({...p}));
+ }
+ if(!pins.size)fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
+ const pinOf=ruleModuleId=>pins.get(ruleModuleId)??fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
  const rootStat=privateDirectory(worldRoot);
  privateDirectory(metadataDirectory);
  if(within(worldRoot,metadataDirectory)||within(metadataDirectory,worldRoot))fail('PLATFORM_NAMESPACES_OVERLAP');
@@ -71,7 +78,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   // The coordinator validates the identity and reserves it durably before
   // calling this port. A client cannot specify a directory, source or clock.
   const directory=path.join(worldRoot,identity.operatingStreetId);
-  const result=await prepareReservedAccountWorld({directory,worldId:identity.worldId,runtimePin:pin,initialize});
+  const result=await prepareReservedAccountWorld({directory,worldId:identity.worldId,runtimePin:pinOf(identity.ruleModuleId),initialize});
   checkRoot();
   if(result===null){
    if(initialize)fail('WORLD_INITIALIZATION_NOT_VERIFIED');
@@ -97,7 +104,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(!exact(request,['operatingStreetId','settingsVersionId']))fail('INVALID_STREET_OPEN_REQUEST');
   const {operatingStreetId,settingsVersionId}=request;
   const proposal={operatingStreetId,settingsVersionId,worldId:randomUUID()};
-  registry.validateStreetRequest(context,proposal);
+  pinOf(registry.validateStreetRequest(context,proposal).ruleModuleId);
   const identity=await intentStore.withStreetLease(operatingStreetId,()=>{
    const candidate=registry.validateStreetRequest(context,proposal);
    const prior=intentStore.listIntents().find(row=>row.operatingStreetId===operatingStreetId);
@@ -171,7 +178,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    };
    let opened;
    starting.add(id);
-   try{opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin,
+   try{opened=await factory({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pinOf(row.ruleModuleId),
      ...(managed===null?{}:{platformRegistration:Object.freeze({operatingStreetId:id,
        settingsVersionId:row.settingsVersionId,authorizeIntent:managed.authorizeIntent})}),
      ...(enableManagedTime?{platformTime:{authorizeLease}}:{}),
@@ -446,7 +453,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
    if(!row||!['verified','active'].includes(row.state))fail('STREET_INITIALIZATION_REQUIRED');
    if(serving.has(id))fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
    checkRoot();
-   const v=await accountRuntime.readReservedAccountWorldSchedule({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pin});
+   const v=await accountRuntime.readReservedAccountWorldSchedule({directory:path.join(worldRoot,id),worldId:row.worldId,runtimePin:pinOf(row.ruleModuleId)});
    checkRoot();registry.listStreets(context);
    const current=intentStore.listIntents().find(r=>r.operatingStreetId===id);
    if(!current||JSON.stringify(current)!==JSON.stringify(row))fail('STREET_INTENT_CONFLICT');

@@ -1,6 +1,7 @@
 /** Original local-street dwarf parcel delivery, without optional host trade.
  * Source-only effects. D resolves stable actors, recipients and locale. */
 import {createHash} from 'node:crypto';
+import {isGoodsCount,streetSourcePins,streetProfileOf,MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
 import {compileLiteralItemLimit} from './item-limit-model.mjs';
 import {reviewLetterBox,projectDwarfNotice} from './original-r4-letter-box.mjs';
@@ -13,16 +14,16 @@ const signed=n=>Number.isSafeInteger(n);
 const record=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const fields=['no','tm','from','to','item','num','price','mode','trade'];
 export function reviewDwarfDelivery(sources){
- for(const [k,sha] of Object.entries(pins)){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
    const s=sources?.[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
  }
- const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl);
+ const model=loadStandardStreetModel(sources.itemDsl,sources.rebelDsl,streetProfileOf(pins,sources));
  const items=new Map(model.items.map(x=>[x.id,{...x,limit:compileLiteralItemLimit(x.limitRaw).limit,flags:x.flagRaw.split('|')}]));
  const letter=reviewLetterBox(sources.letterSources);
  const token=Object.freeze({source:'r4-original-local-dwarf-delivery.v1',committable:false});
  reviews.set(token,{items,letter});return token;
 }
-function valid(r){return record(r)&&Object.keys(r).length===9&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&pos(r.from)&&r.from!==99&&pos(r.to)&&r.to!==99&&r.to!==r.from&&pos(r.item)&&r.item<=79&&pos(r.num)&&pos(r.price)&&[1,2,3].includes(r.mode)&&r.trade==='';}
+function valid(r){return record(r)&&Object.keys(r).length===9&&fields.every(k=>Object.hasOwn(r,k))&&pos(r.no)&&nat(r.tm)&&pos(r.from)&&r.from!==99&&pos(r.to)&&r.to!==99&&r.to!==r.from&&pos(r.item)&&r.item<=MAX_GOODS_ID&&pos(r.num)&&pos(r.price)&&[1,2,3].includes(r.mode)&&r.trade==='';}
 export function parseDwarfDelivery(bytes){
  if(typeof bytes!=='string'||bytes!==''&&!bytes.endsWith('\n'))fail('canonical parcel bytes');
  const rows=bytes===''?[]:bytes.slice(0,-1).split('\n').map(l=>{
@@ -47,7 +48,7 @@ export function projectDwarfNoticeSend(input){
 function projectDelivery({reviewed,shops,actorId,street,dwarfBytes,letterBytes,nowSeconds,townTaxRate,command,localize},orderedNotice){
  const review=reviews.get(reviewed);
  if(!review||!Array.isArray(shops)||!pos(actorId)||typeof street!=='string'||!street||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||!record(command)||!['new','receive','reject','delete'].includes(command.kind)||typeof letterBytes!=='string')fail('reviewed current context');
- if(shops.some(s=>!record(s)||!pos(s.id)||s.id===99||s.status!==1||typeof s.shopname!=='string'||!signed(s.money)||!nat(s.paytoday)||!nat(s.saletoday)||!nat(s.taxtoday)||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))||new Set(shops.map(s=>s.id)).size!==shops.length)fail('active shop rows');
+ if(shops.some(s=>!record(s)||!pos(s.id)||s.id===99||s.status!==1||typeof s.shopname!=='string'||!signed(s.money)||!nat(s.paytoday)||!nat(s.saletoday)||!nat(s.taxtoday)||!Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(nat))||new Set(shops.map(s=>s.id)).size!==shops.length)fail('active shop rows');
  const next=structuredClone(shops),actor=next.find(s=>s.id===actorId);
  if(!actor)fail('actor not active');
  let rows=parseDwarfDelivery(dwarfBytes).filter(r=>r.tm+172800>=nowSeconds);

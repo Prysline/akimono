@@ -5,6 +5,7 @@
  * Guild definitions and invitations are shared by all streets, so who may do
  * what is decided by r4-guild-office.mjs. A command carries the shared facts it
  * used, and replaying it never reads a shared file. */
+import {STANDARD_STREET_PROFILE,findStreetRuleProfile} from './platform/street-rule-profiles.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {isGuildCode,readStreetGuildFiles,writeGuildLedger} from './original-r4-street-guild.mjs';
@@ -46,16 +47,17 @@ const sentences={
  '%1がギルド「%2」から除名されました。':'%1被逐出了商會「%2」。','%1がギルド「%2」の%3となりました。':'%1在商會「%2」擔任%3的職位。',
  '%1がギルド「%2」に%3寄付しました。':'%1向商會「%2」進行了捐款。','ギルド「%1」が軍備を増強しました。':'商會「%1」將軍備提升了。',
  'ギルド「%1」のブレイク。':'對商會「%1」的突破戰。','しかし「%1」は防御！':'但是「%1」防守住了！','「%1」から%2を奪取！':'從「%1」中奪取了%2！'};
-function say(m){
+function say(m,sign){
  if(typeof m==='string')return m;
- if(m?.source==='GetMoneyString')return '\\'+m.amount.toLocaleString('en-US');
+ if(m?.source==='GetMoneyString')return sign+m.amount.toLocaleString('en-US');
  if(!m||!Object.hasOwn(sentences,m.key))fail('unknown announcement');
- return sentences[m.key].replace(/%([1-3])/g,(_,n)=>say(m.args[n-1]??''));
+ return sentences[m.key].replace(/%([1-3])/g,(_,n)=>say(m.args[n-1]??'',sign));
 }
 /** PushLog(level,0,text). The break reward's own call lacks an argument in the
  * original and reaches no reader; the reply on the page tells it instead. */
-const announce=calls=>calls.filter(c=>c.length===3).map(([level,,text])=>[level,(Array.isArray(text)?text:[text]).map(say).join('')]);
+const announceWith=sign=>calls=>calls.filter(c=>c.length===3).map(([level,,text])=>[level,(Array.isArray(text)?text:[text]).map(m=>say(m,sign)).join('')]);
 function effect(r,{world,shop,guild:c,nowSeconds}){
+ const announce=announceWith((findStreetRuleProfile(world.streetId)??STANDARD_STREET_PROFILE).currencyPrefix);
  const {guilds,data}=readStreetGuildFiles(world),named=code=>({name:guilds.get(code)?.shortname??''});
  if(c.kind==='join'||c.kind==='found'){
   if(shop.guild)fail('already a member');

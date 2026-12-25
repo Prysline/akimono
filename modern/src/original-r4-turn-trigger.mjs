@@ -2,6 +2,7 @@
  * Source-reviewed CGI Turn() admission only. This is not a time command,
  * scheduler, lock, settlement, RNG authority or durable publication.
  */
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewOriginalR4TimeSlices,projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
 export const R4_TURN_TRIGGER_SOURCE='r4-frozen-inc-func-turn-trigger';
@@ -49,10 +50,11 @@ const directRoutes=Object.freeze({
   'sc-s':['0bada620cff769bed782707d61b87e48cce0a58c',false],
   new:['9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7',false],
 });
+const turnPin={turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'};
 export function reviewOriginalR4RequestTurn({readSource,configSource,writeSource,turnSource,actionSource,routeSources}){
   const gate=reviewOriginalR4TurnTrigger({readSource,configSource,writeSource});
   if(typeof actionSource!=='string'||hash(actionSource)!=='4b75cd5dc0eabcd629b186e82c59e9c5e187614d'||
-     typeof turnSource!=='string'||hash(turnSource)!=='b8a4980275f475a952846a8d6072fad45f8dff50')
+     typeof turnSource!=='string'||hash(turnSource)!==streetSourcePins(turnPin,streetProfileOf(turnPin,{turnSource})).turnSource)
     fail('dispatch or turn source drift');
   const order=['Lock();','DataRead();','ReadGuild();','ReadGuildData();','$now=$NOW_TIME+$TZ_JST-$DATE_REVISE_TIME;'];
   let at=-1;

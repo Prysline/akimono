@@ -3,6 +3,7 @@
  * them to a stable shop ID and one command. The browser never supplies the
  * actor or the clock. Name duplicates are decided by the publisher, which owns
  * the login index that GetDoubleName reads. */
+import {STANDARD_STREET_PROFILE,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 import {reviewOriginalOwnerIcon,isOwnerIcon} from './original-r4-owner-icon.mjs';
@@ -26,8 +27,8 @@ export function reviewOriginalOwnerProfile(sources){
  if(rename.cost!==token.renameCost||comment.maxLength!==token.commentLength||icon.count!==token.iconCount)fail('source limits');
  const restart=reviewR4RestartState({sourceTexts:{membership:sources.submitSource,form:sources.formSource,compiler:sources.compilerSource,
   dsl:sources.itemDsl,core:sources.readSource,writer:sources.writeSource,subdata:sources.userSource},detailSource:sources.detailSource},{stableSingleSource:true});
- const closing=sources.turnSource===undefined?null:{effects:reviewR4CloseShopEffects({writeSource:sources.writeSource,readSource:sources.readSource,configSource:sources.configSource},{fullCommerce:true}),
-  hash:reviewR4CloseArchiveHash({readSource:sources.readSource,turnSource:sources.turnSource,writeSource:sources.writeSource,userSource:sources.userSource})};
+ const closing=sources.turnSource===undefined?null:{effects:reviewR4CloseShopEffects({writeSource:sources.writeSource,readSource:sources.readSource,configSource:sources.configSource},{fullCommerce:true},streetProfileOf({turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'},sources)),
+  hash:reviewR4CloseArchiveHash({readSource:sources.readSource,turnSource:sources.turnSource,writeSource:sources.writeSource,userSource:sources.userSource},streetProfileOf({turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'},sources))};
  reviews.set(token,{comment,rename,restart,closing});return token;
 }
 export function isOwnerProfileCommand(c){
@@ -94,10 +95,12 @@ export function projectOwnerClosure({reviewed,world,command}){
  return {shopId:s.id,effect:projectR4CloseShopEffects({reviewed:closing.effects,shopId:s.id,shop,reason:'自行關店',archiveHashOrders,sessionFileNames:Object.keys(world.period?.disk?.subdata??{})})};
 }
 /** New names and a restart are announced: PushLog(1,0,...) in user.cgi. */
-export function projectOwnerProfileLogRows({before,after,command,receipt,nowSeconds}){
+export function projectOwnerProfileLogRows({before,after,command,receipt,nowSeconds,profile=STANDARD_STREET_PROFILE}){
  if(!isOwnerProfileCommand(command)||receipt?.action!==OWNER_PROFILE_KIND||receipt.source!==OWNER_PROFILE_SOURCE||
   receipt.shopId!==command.shopId||receipt.mode!==command.mode||before?.id!==command.shopId||(command.mode==='close'?after!==undefined:after?.id!==command.shopId)||!safe(nowSeconds))fail('committed setting required');
- if(command.mode==='restart')return [[nowSeconds,1,0,before.shopname+'重新出發了。'].join('\t')+'\n'];
+ if(command.mode==='restart')return [[nowSeconds,1,0,before.shopname+'重新出發了。'].join('\t')+'\n',
+  // A FUNCNEW that writes its own news also does so here, before this line.
+  ...(profile===STANDARD_STREET_PROFILE?[]:[[nowSeconds,1,0,before.shopname+profile.openingNews].join('\t')+'\n'])];
  if(command.mode==='close')return [[nowSeconds,1,0,before.shopname+'將店鋪關閉了。'].join('\t')+'\n'];
  const key={shopname:'shopname',owname:'name'}[command.mode];
  if(!key)return [];

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 /** The one list of street rules this build can run.
  * A street is created with a rule ID and a settings version. Platform and core
  * code asks this table instead of naming the standard street, so adding a
@@ -5,15 +6,17 @@
  * listed is always refused. The rule ID and settings version are part of saved
  * data: never rename or reuse a released one.
  */
-export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
+export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),openingGoods:Object.freeze(o.openingGoods.map(x=>Object.freeze([...x]))),
  sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
- rumourEvents:Object.freeze([...o.rumourEvents]),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
+ rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
- ruleModuleId:'standard-street',
+ ruleModuleId:'standard-street',streetName:'標準街',
  settingsVersionId:'standard-street-source-v1',
- itemCount:79,
+ itemCount:79,palaceTaskCount:6,
+ // @@FUNCNEW: the time a new shop starts with, and the news of its opening.
+ openingMoney:100000,openingGoods:[[63,1],[79,5]],openingSeconds:43200,openingNews:'開設新商店了。',
  typeCount:10,
  sourceCounts:{items:79,uses:116,events:25,functions:7},
  // Events the original compiler keeps, those without a chance of their own,
@@ -26,6 +29,8 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  rumourEvents:['kill-ken','kill-yoroi','kill-tate','kill-tue'],
  // Entries a shop may keep in its own record ($DT->{user}).
  ownerTexts:['_so_e'],ownerCounters:[],
+ // Goods with a price that players may buy from each other's shelves.
+ peerGoods:67,
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
  // #65 can be displayed but the original natural sale gives it no buyers.
  zeroPopularityGoods:[65],
@@ -41,6 +46,38 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
   'custom/inc-rebel-data.cgi':'923634e58a05beca9ab004515fc7669d53a1ba3a',
  },
 });
+export const URON_STREET_PROFILE=defineStreetRuleProfile({
+ ruleModuleId:'uron-street',streetName:'烏龍麵街',
+ settingsVersionId:'uron-street-source-v1',
+ itemCount:83,palaceTaskCount:7,
+ peerGoods:61,openingMoney:200000,openingGoods:[[67,1]],openingSeconds:86400,openingNews:'拉著一輛拖車，出現在城鎮上了。',
+ typeCount:6,
+ sourceCounts:{items:83,uses:154,events:19,functions:8},
+ turnCounts:{events:19,chancelessEvents:2,goodsEvents:4,refilledGoods:41},
+ shelfCosts:[0,1000,2000,4000,8000,16000,32000,64000],
+ currencyPrefix:'￥',
+ rumourEvents:[],
+ // Uses that name another shop, and uses that take a text of so many characters.
+ targetUses:['8:3','8:4','8:5'],messageUses:{'5:11':30,'6:11':30,'7:10':100,'60:1':30,'61:1':30},
+ // Events that last for a while and change goods or popularity meanwhile.
+ timedEvents:['udon-boom','soba-boom','plusup-katuo','plusup-tyouzame','happy'],
+ // Names of the shop's own noodles, how often they were made, and time tricks.
+ ownerTexts:['_so_e','udon','soba'],ownerCounters:['black','udoncnt','sobacnt'],
+ jobs:['agri','fish','temp','udon','soba','man','black'],
+ // These can be displayed, but the original gives them no buyers.
+ zeroPopularityGoods:[63,66],
+ wholesaleVoucher:{key:'uron-street-global-wholesale-voucher',itemId:59,itemName:'抽獎卷',limit:1000,
+  minTotal:500000,sourceLine:4116,logBefore:'收到來自市場的抽獎卷',logAfter:'枚了'},
+ transport:{kind:'bicycle-and-car',bicycleIndex:78,carIndex:81},
+ sourceBaseline:'14c64c80',
+ originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
+ contentPins:{
+  'modern/streets/uron/custom/inc-item-data.cgi':'5623f8bebc2bd941cf8520d7b0f3d7cc7ceb278f',
+  'modern/streets/uron/custom/inc-rebel-data.cgi':'923634e58a05beca9ab004515fc7669d53a1ba3a',
+  'modern/streets/uron/custom/inc-turn.cgi':'5da4a602dda254124c0ffb7eb2cffdba1ee2c72d',
+  'modern/streets/uron/custom/inc-palace.cgi':'399dafc49cc4021c72ed5ae1dee896dd36d606ca',
+ },
+});
 /** True when a shop of this street may keep this entry in its own record.
  * A noodle name may hold a colon; the record is joined with commas only. */
 export const isOwnerEntry=(profile,key,value)=>profile.ownerCounters.includes(key)?
@@ -52,9 +89,17 @@ export const isOwnerEntry=(profile,key,value)=>profile.ownerCounters.includes(ke
 export function streetSourcePins(shared,profile){
  const own=name=>Object.entries(profile.contentPins).find(([file])=>file.endsWith('/'+name))?.[1];
  return Object.fromEntries(Object.entries(shared).map(([key,pin])=>[key,
-  own({itemDsl:'inc-item-data.cgi',rebelDsl:'inc-rebel-data.cgi',turnSource:'inc-turn.cgi'}[key])??pin]));
+  own({itemDsl:'inc-item-data.cgi',dsl:'inc-item-data.cgi',rebelDsl:'inc-rebel-data.cgi',rebel:'inc-rebel-data.cgi',turnSource:'inc-turn.cgi',turn:'inc-turn.cgi'}[key])??pin]));
 }
-const profiles=Object.freeze([STANDARD_STREET_PROFILE]);
+const profiles=Object.freeze([STANDARD_STREET_PROFILE,URON_STREET_PROFILE]);
+/** The street whose own files these are. All of them must belong to the same
+ * listed street; anything else is read as the standard street, whose pins then
+ * refuse it. For reviews that get the sources but not the street. */
+export function streetProfileOf(pins,sources){
+ return profiles.find(p=>Object.entries(streetSourcePins(pins,p)).every(([k,pin])=>pin===pins[k]||
+  typeof sources?.[k]==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(sources[k])+'\0').update(sources[k]).digest('hex')===pin)&&
+  Object.entries(streetSourcePins(pins,p)).some(([k,pin])=>pin!==pins[k]))??STANDARD_STREET_PROFILE;
+}
 export const listStreetRuleProfiles=()=>profiles;
 export const findStreetRuleProfile=ruleModuleId=>profiles.find(p=>p.ruleModuleId===ruleModuleId)??null;
 export const findStreetSettingsProfile=settingsVersionId=>profiles.find(p=>p.settingsVersionId===settingsVersionId)??null;
@@ -68,6 +113,9 @@ export const isStreetRulePair=(ruleModuleId,settingsVersionId)=>
  * They accept the count of any listed rule; the world validator in
  * game-core-contract.mjs pins each world to the count of its own street. */
 const goodsCounts=new Set(profiles.map(p=>p.itemCount));
+const eventCounts=new Set(profiles.map(p=>p.turnCounts.events));
+/** How many kinds of EVENT the order of a turn lists: all of its street. */
+export const isEventCount=n=>eventCounts.has(n);
 export const isGoodsCount=n=>goodsCounts.has(n);
 export const MAX_GOODS_ID=Math.max(...goodsCounts);
 /** Bound for pure calculations only, which also run for a street that is still

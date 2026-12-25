@@ -10,8 +10,9 @@ import {connect} from 'node:net';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const LOCAL_STREETS=Object.freeze(['street-a','street-b']);
-const settingsVersionId='standard-street-source-v1',day=86400000;
+/** Two standard streets and one udon street. */
+export const LOCAL_STREETS=Object.freeze(['street-a','street-b','street-udon']);
+const ruleOf=id=>id==='street-udon'?'uron-street':'standard-street',day=86400000;
 const problem=message=>Object.assign(Error(message),{playMessage:true});
 
 /** Self-signed P-256 certificate for exactly https://127.0.0.1. */
@@ -79,8 +80,8 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   const {getAccountWorldRuntimePin}=await import('./dev-local-account.mjs');
   const {startFPlatformHttps}=await import('../src/f-platform-https.mjs');
   const {createStreetTimeScheduler}=await import('../src/platform/street-time-scheduler.mjs');
-  const runtimePin=await getAccountWorldRuntimePin();
-  const id=createHash('sha256').update(JSON.stringify(Object.entries(runtimePin).sort())).digest('hex').slice(0,12);
+  const runtimePin=[];for(const rule of new Set(LOCAL_STREETS.map(ruleOf)))runtimePin.push(await getAccountWorldRuntimePin(rule));
+  const id=createHash('sha256').update(JSON.stringify(runtimePin.map(pin=>Object.entries(pin).sort()))).digest('hex').slice(0,12);
   const save=join(root,'save-'+id),ready=join(save,'ready.json');
   const olderSaves=readdirSync(root).filter(name=>name.startsWith('save-')&&name!=='save-'+id).length;
   // ready.json is written after the three ledgers exist. Without it the
@@ -99,7 +100,7 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   if(!resumed)writeFileSync(ready,JSON.stringify({runtimePin}),{mode:0o600});
   for(const operatingStreetId of LOCAL_STREETS){
    const state=()=>server.operate('intents',operator).then(rows=>rows.find(row=>row.operatingStreetId===operatingStreetId)?.state);
-   if(!['verified','active'].includes(await state()))await server.operate('open',operator,{operatingStreetId,settingsVersionId});
+   if(!['verified','active'].includes(await state()))await server.operate('open',operator,{operatingStreetId,settingsVersionId:ruleOf(operatingStreetId)+'-source-v1'});
    await server.operate('serve',operator,{operatingStreetId});
    if(await state()!=='active')await server.operate('activate',operator,{operatingStreetId});
   }

@@ -1,5 +1,6 @@
 /** Frozen army wire and actual isolated rebel event file IO. Not WorldState. */
 import {createHash} from 'node:crypto';
+import {streetSourcePins,streetProfileOf} from './platform/street-rule-profiles.mjs';
 import {readFile,writeFile,lstat,realpath,mkdir,rename,unlink,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -13,7 +14,7 @@ const id=s=>typeof s==='string'&&/^[1-9]\d*$/.test(s)&&validId(Number(s));
 const number=s=>typeof s==='string'&&/^(0|[1-9]\d*)$/.test(s)&&Number.isSafeInteger(Number(s));
 const pins={army:'cd29bcbfe52bac84794c4c79426bd559d7616d85',turn:'b8a4980275f475a952846a8d6072fad45f8dff50',write:'203f33b37511e838800a45b84183af98fcf46e4c'};
 export function reviewArmyFiles(sources){
-  for(const [k,sha] of Object.entries(pins)){
+  for(const [k,sha] of Object.entries(streetSourcePins(pins,streetProfileOf(pins,sources)))){
     const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
   }
   const r=Object.freeze({committable:false});reviews.add(r);return r;

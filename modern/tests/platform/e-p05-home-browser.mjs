@@ -83,7 +83,7 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   await page.getByText('street-b：尚無店鋪歸屬',{exact:true}).waitFor();
   assert.equal(await page.locator('.streets').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
   await capture('authenticated');
-  await page.getByRole('link',{name:'前往既有商店街頁面'}).click();await page.waitForURL('**/platform/streets');await page.getByRole('button',{name:'street-b',exact:true}).waitFor();
+  await page.getByRole('link',{name:'前往既有商店街頁面'}).click();await page.waitForURL('**/platform/streets');await page.getByRole('button',{name:/^street-b(?:（標準街）)?$/}).waitFor();
   await page.goto(origin);await page.locator('#logout:enabled').waitFor();await page.locator('#logout').click();await page.locator('#login-button:enabled').waitFor();
   assert.equal(await page.locator('#street-cards .street').count(),0);
   assert.equal((await context.cookies()).some(c=>c.name==='__Host-akimono-master'),false);

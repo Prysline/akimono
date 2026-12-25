@@ -1,3 +1,4 @@
+import {STANDARD_STREET_PROFILE,isEventCount} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SLICES,SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
@@ -21,7 +22,7 @@ import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {R4_HASH_POLICY,R4_COMMAND_HASH_POLICY} from './original-r4-perl-hash-replay.mjs';
-import {R4_STREET_DRAW_POLICY,R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command-draws.mjs';
+import {MAX_STREET_DRAWS_PER_SHOP,R4_STREET_DRAW_POLICY,R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command-draws.mjs';
 import {R4_MANUAL_COMMERCE_EVENT_CODES} from './original-r4-manual-commerce-events.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const MAX_REVIEWED_HISTORY_COMMANDS=128;
@@ -74,15 +75,15 @@ function validTrace(t){
     t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
     typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&
     arr(t.slices,1,MAX_SOURCE_TURN_SLICES,s=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,drawCount,drawsSha256,effectsSha256')&&
-      [0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&
-      s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&integer(s.drawCount,0,50*175+400)&&sha(s.drawsSha256)&&sha(s.effectsSha256))&&
+      [0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&isEventCount(s.eventOrder.length)&&codes(s.nowOrder)&&
+      s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&integer(s.drawCount,0,50*MAX_STREET_DRAWS_PER_SHOP+400)&&sha(s.drawsSha256)&&sha(s.effectsSha256))&&
     t.slices.slice(0,-1).every(s=>s.dateupdate===1);
-  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
+  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&isEventCount(s.eventOrder.length)&&codes(s.nowOrder)&&s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   return exact(t,'drawPolicy,hashPolicy,seed,interpreter,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,afterSha256,effectsSha256')&&
     t.drawPolicy===R4_TIME_DRAW_POLICY&&t.hashPolicy===R4_HASH_POLICY&&
     typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
     typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&
-    codes(t.activeOrder)&&codes(t.eventOrder)&&t.eventOrder.length===17&&codes(t.nowOrder)&&
+    codes(t.activeOrder)&&codes(t.eventOrder)&&isEventCount(t.eventOrder.length)&&codes(t.nowOrder)&&
     t.activeOrder.every(k=>known(k,t.eventOrder))&&t.nowOrder.every(k=>known(k,t.eventOrder))&&
     arr(t.preEventDraws,0,121,unit)&&arr(t.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&
     Array.isArray(t.eventSamples)&&t.eventSamples.length===t.eventDrawRanges.length&&
@@ -175,7 +176,7 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
   if(!shop||shop.status!==1||shop.name!==command.ownerName||shop.shopname!==command.shopName||
      shop.icon!==command.icon||shop.remoteaddr!==command.sourceIpToken||shop.pass!==''||
      shop.foundation!==command.observedAtSeconds||shop.lastlogin!==command.observedAtSeconds||
-     shop.time!==command.observedAtSeconds-43200)fail('registration successor identity or request clock');
+     shop.time!==command.observedAtSeconds-(streetModule.profile??STANDARD_STREET_PROFILE).openingSeconds)fail('registration successor identity or request clock');
   return clock;
 }
 export function appendReviewedWorldHistory({proof,before,command,result,isOrdinaryCommand,verifyOrdinaryDraws,streetModule=null,continuation=null}){

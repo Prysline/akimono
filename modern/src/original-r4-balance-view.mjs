@@ -1,3 +1,4 @@
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
 /** Read-only source inc-info.cgi: no ledger mutation, account or guild authority. */
 import {createHash} from 'node:crypto';
@@ -10,15 +11,15 @@ const pins={readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',balanceViewSou
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 balance view: '+m)};
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-export function reviewOriginalBalanceView(sources){
- for(const [k,sha] of Object.entries(pins)){
+export function reviewOriginalBalanceView(sources,profile=STANDARD_STREET_PROFILE){
+ for(const [k,sha] of Object.entries(streetSourcePins(pins,profile))){
   const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
  }
  // Reuse the source-reviewed ledger's 8 indexed fixed shelf charges.
- const ledger=reviewOriginalPeriodShopLedger({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl),includeReviewedMultiShelf:true});
+ const ledger=reviewOriginalPeriodShopLedger({...sources,model:loadStandardStreetModel(sources.itemDsl,sources.rebelDsl,profile),includeReviewedMultiShelf:true},profile);
  const d=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.find(b=>b.kind==='DEFINE');
  const jobs=Object.fromEntries(d.fields.job.map(r=>r.value.trim().split(/\s+/)));
- if(Object.keys(jobs).length!==8)fail('frozen job definitions');
+ if(Object.keys(jobs).length!==profile.jobs.length)fail('frozen job definitions');
  const {names,points}=readOriginalDignityConfig(sources.configSource);
  const review=Object.freeze({shelfCosts:ledger.showcaseMaintenanceCosts,jobs:Object.freeze(jobs),names:Object.freeze(names),points:Object.freeze(points)});
  reviews.add(review);return review;
