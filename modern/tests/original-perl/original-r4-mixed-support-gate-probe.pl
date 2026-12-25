@@ -23,9 +23,9 @@ BEGIN {
     }
     die 'unsafe original RNG fixture' unless
       defined($sample)&&$sample=~/^\d+$/&&$sample<1000000;
-    my $range=0+($_[0]||1); # rand(0) is rand(1)
+    my $range=0+($_[0]//1);
     push @main::R4_MULTI_RANGES,$range;
-    return $sample*$range/1000000;
+    return $sample*($range||1)/1000000; # rand(0) is rand(1)
   };
 }
 binmode STDOUT,':raw';

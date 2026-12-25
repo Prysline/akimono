@@ -23,7 +23,9 @@ test('owners race dragons and settle their fees',{timeout:600000},()=>withStreet
  const rich=await money();assert.ok(rich>4.9e6);assert.equal((await files())['drapay-street_a'].bytes,'100\t-1000000\n100\t-500000\n');
  await submit(one,{kind:'torace',dr:1,rcode:0,jock:0,str:0});await restart();assert.equal(await one.enter(),200);assert.equal(await far.enter(),200);
  const row=(await view(far,'race',0)).tables[0].rows[0];assert.equal(row.cells[1],'第一店的飛龍');assert.equal(row.cells[5],'第一店的牧場');assert.equal((await far.game('arena/dragon/1')).status,409);
- for(let i=0;i<5&&await money()>4.5e6;i++)await advance(9*3600);const paid=rich-await money();assert.ok(paid>1.4e6&&paid<1.6e6,String(paid));
+ for(let i=0;i<5&&await money()>4.5e6;i++)await advance(9*3600);const paid=rich-await money();
+ // Both payments, more than the larger one alone; subsidies of 100,000 may have come in.
+ assert.ok(paid>1.05e6&&paid<1.6e6,String(paid));
  // Every page view moves the shared clock by at most one due step.
  assert.equal(await far.enter(),200);let news='';for(let i=0;i<12&&!/「第一店的牧場」/.test(news);i++)news=(await view(far,'news')).news.map(n=>n.text).join('\n');assert.match(news,/第一店的牧場/);
  for(const body of [{},{command:{kind:'x'}},{command:{kind:'ranch-new',name:'第一店的牧場',town:'x'}},{command:{kind:'ranch-new',name:'第一店的牧場'},shopId:100}])assert.equal((await far.game('arena/command',body)).status,400);
