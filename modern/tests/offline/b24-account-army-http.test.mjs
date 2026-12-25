@@ -62,7 +62,7 @@ test('B24 source-backed mercenary facility on real account HTTP, ACL, no write a
  assert.equal(dto.shopId,shop.id);assert.equal(dto.shopId,100);assert.equal(dto.shopName,shop.shopname);
  assert.equal(dto.armyFilePresent,false);assert.equal(dto.count,0);assert.equal(dto.riot,false);assert.equal(dto.rebellion,false);
  assert.equal(dto.dignity,shop.dignity);assert.equal(dto.maximum,shop.dignity*1000);assert.equal(dto.unitPrice,1000);
- assert.equal(dto.committable,false);assert.equal(dto.submissionAvailable,false);assert.equal(dto.militaryMutationAvailable,false);
+ assert.equal(dto.committable,false);assert.equal(dto.submissionAvailable,true);assert.equal(dto.militaryMutationAvailable,false);
  const {execFileSync}=await import('node:child_process');
  const probe=fileURLToPath(new URL('../original-perl/original-r4-army-view-probe.pl',import.meta.url));
  const oracle=JSON.parse(execFileSync('perl',[probe,JSON.stringify({nowSeconds:world.nowSeconds,dignity:shop.dignity,money:shop.money,time:shop.time,army:0,rebel:false,riot:false})],{encoding:'utf8',timeout:30000}));
@@ -73,8 +73,14 @@ test('B24 source-backed mercenary facility on real account HTTP, ACL, no write a
    calc:await read('../original-perl/calc.cgi'),config:await read('../../../_config.cgi'),turn:await read('../original-perl/inc-turn.cgi'),
    write:await read('../original-perl/write.cgi'),read:await read('../original-perl/inc-func.cgi'),
    detail:await read('../original-perl/core-detail.cgi'),custom:await read('../original-perl/pinned-custom.cgi')});
+ // The barracks take orders now, so the server hands over the army file it
+ // knows to be absent. Without one only the read-only quote can be shown.
+ const armyFile={status:'absent'};
  const actor={revision:world.revision,worldId:world.worldId,streetId:world.streetId,shopId:shop.id,ownerName:shop.name};
- assert.deepEqual(projectAccountArmy({review,world,actor}),dto);
+ const quote=projectAccountArmy({review,world,actor,armyFile,observedAtSeconds:world.nowSeconds});
+ assert.equal(quote.submissionAvailable,false);
+ // Only the live server opens the orders and tells which side the owner is on.
+ assert.deepEqual({...quote,conflict:{side:null,start:null},submissionAvailable:true},dto);
  assert.throws(()=>projectAccountArmy({review,world,actor:{...actor,shopId:101}}),/trusted committed/);
  const unsupported=structuredClone(world);unsupported.period.disk.live['army.cgi']={bytes:'\n\n',mtime:world.nowSeconds};
  assert.deepEqual(projectAccountArmy({review,world:unsupported,actor}),{ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
