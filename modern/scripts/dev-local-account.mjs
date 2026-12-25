@@ -13,6 +13,7 @@ import {reviewOriginalPeriodBootstrap,createOriginalPeriodSeed} from '../src/ori
 import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMemoryCommand} from '../src/game-core-contract.mjs';
 import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
 import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
+import {STANDARD_STREET_PROFILE} from '../src/platform/street-rule-profiles.mjs';
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
 import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
 import {createIndependentPeriodDiskStore,independentPeriodDiskDigest,PERIOD_DISK_DIRECTORY} from '../src/r4-independent-period-disk-store.mjs';
@@ -119,7 +120,7 @@ const sourcePaths={
  originalSweepSubmitSource:'modern/tests/original-perl/core-sweep-s.cgi',
  originalWisSource:'modern/tests/original-perl/pinned-wis.cgi',originalWisMenuSource:'custom/inc-menu.cgi',
 };
-const SETTINGS_VERSION='standard-street-source-v1';
+const {settingsVersionId:SETTINGS_VERSION,ruleModuleId:RULE_MODULE}=STANDARD_STREET_PROFILE;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,
  shop:sources.originalStreetShopSource,page:sources.originalStreetPageSource,config:sources.originalConfigSource,read:sources.originalDataReadSource});
@@ -188,7 +189,7 @@ return {sources,streetModule,createInitialWorld,historyPolicy,identity};
 // source bytes, executable policy and Node version; interpreter is pinned too.
 export async function getAccountWorldRuntimePin(){
  const {identity}=await loadAccountRuntime();
- return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:'standard-street',...identity});
+ return Object.freeze({settingsVersionId:SETTINGS_VERSION,ruleModuleId:RULE_MODULE,...identity});
 }
 
 async function openAccountWorld({directory,worldId=null,runtimePin=null,initialize=true,enableReviewedOwnerInformation=false,enableReviewedStableCareerChange=false}){

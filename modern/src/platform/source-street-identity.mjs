@@ -2,6 +2,7 @@
  * original SCRIPT_NAME values bound to E's actual durable world identities.
  * Never infer MYDIR from a modern URL, rule ID, or client input. No global
  * common snapshot, filesystem, or transaction authority is created here. */
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const fail=code=>{throw Object.assign(new Error(code),{code})};
@@ -97,7 +98,7 @@ export function createSourceStreetIdentityReader({bindings=[],otherDirs=[],readA
   if(!configured)fail('SOURCE_STREET_BINDING_UNAVAILABLE');
   if(!exact(active,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
      active.operatingStreetId!==id||active.worldId!==configured.worldId||active.state!=='active'||
-     active.ruleModuleId!=='standard-street'||active.settingsVersionId!=='standard-street-source-v1'||
+     !isStreetRulePair(active.ruleModuleId,active.settingsVersionId)||
      !Number.isSafeInteger(active.lifecycleRevision)||active.lifecycleRevision<1)
    fail('SOURCE_STREET_BINDING_CONFLICT');
   return Object.freeze({operatingStreetId:id,worldId:active.worldId,ruleModuleId:active.ruleModuleId,

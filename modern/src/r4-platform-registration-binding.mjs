@@ -3,6 +3,7 @@
  * its street/account lease. D binds it to the SAME signed credential/world
  * generation. Nothing here is a player HTTP DTO or a standalone save.
  */
+import {isStreetRulePair} from './platform/street-rule-profiles.mjs';
 const keys=['operatingStreetId','accountId','worldId','ruleModuleId','settingsVersionId','operationId'];
 const fields=[...keys,'initialOwnerName','initialShopName','initialIcon','createdGeneration','createdRevision'];
 const exact=(o,ks)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
@@ -16,8 +17,7 @@ const pick=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o[k]]));
 const fail=()=>{throw new RangeError('R4 private platform registration binding invalid');};
 export function validatePlatformRegistrationIntent(o){
  if(!exact(o,keys)||!isOperatingStreetId(o.operatingStreetId)||!account(o.accountId)||
-    !uuid(o.worldId)||!uuid(o.operationId)||o.ruleModuleId!=='standard-street'||
-    o.settingsVersionId!=='standard-street-source-v1')fail();
+    !uuid(o.worldId)||!uuid(o.operationId)||!isStreetRulePair(o.ruleModuleId,o.settingsVersionId))fail();
  return Object.freeze(pick(o,keys));
 }
 export function validatePlatformRegistrationBinding(o,binding){

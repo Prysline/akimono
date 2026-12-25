@@ -2,6 +2,7 @@
  * Only the publisher / reserved-world inspection can attest a committed
  * snapshot. This helper performs the source arithmetic and DTO validation.
  */
+import {isStreetRule} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewOriginalR4TurnTrigger,projectOriginalR4TurnTrigger} from './original-r4-turn-trigger.mjs';
 import {reviewOriginalR4TimeSlices,projectOriginalR4TimeSlices} from './original-r4-time-slices.mjs';
@@ -18,7 +19,7 @@ export function reviewCommittedAccountSchedule(sources){
 }
 export function projectCommittedAccountSchedule({reviewed,snapshot,streetModule}={}){
  const r=reviews.get(reviewed),world=snapshot?.world,p=world?.period;
- if(!r||streetModule?.id!=='standard-street'||world?.streetId!==streetModule.id||
+ if(!r||!isStreetRule(streetModule?.id)||world?.streetId!==streetModule.id||
     typeof world.worldId!=='string'||!world.worldId||!positive(world.revision)||
     !positive(snapshot.generation)||typeof streetModule.readReviewedLifecycleHeader!=='function'||
     !p||p.periodSeconds!==r.partition.periodSeconds||p.clockShiftSeconds!==r.partition.shiftSeconds||

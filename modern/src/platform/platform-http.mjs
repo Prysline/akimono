@@ -5,6 +5,7 @@
  */
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
+import {isStreetSettingsVersion} from './street-rule-profiles.mjs';
 const cookie='__Host-akimono-master';
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
@@ -173,7 +174,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   // Validate before taking a bounded per-street admission slot. Independent
   // streets must remain operable while another street is slow or failing.
   if(route==='open'){
-   if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||body.settingsVersionId!=='standard-street-source-v1')fail(400,'INVALID_STREET_OPEN_REQUEST');
+   if(!exact(body,['operatingStreetId','settingsVersionId'])||!street(body.operatingStreetId)||!isStreetSettingsVersion(body.settingsVersionId))fail(400,'INVALID_STREET_OPEN_REQUEST');
   }else if(route==='source-time'){
    if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');

@@ -1,5 +1,6 @@
 /** E3.1 server-private scope preflight candidate. Not an authentication,
  * account binding, activation, or mutation authority. No route calls this. */
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 import {isStableOwnerSessionAuthority} from '../r4-stable-owner-sessions.mjs';
 import {validateMemoryWorld,encodeMemorySnapshot,PERIOD_WORLD_SCHEMA} from '../game-core-contract.mjs';
 
@@ -21,7 +22,7 @@ export function createOwnerScopePreflight({readActiveStreet,readAuthenticatedBin
   const row=readActiveStreet(id);
   // Verified initialization alone is NOT an active street.
   if(!exact(row,streetKeys)||row.operatingStreetId!==id||row.state!=='active'||
-     row.ruleModuleId!=='standard-street'||row.settingsVersionId!=='standard-street-source-v1'||
+     !isStreetRulePair(row.ruleModuleId,row.settingsVersionId)||
      !worldId(row.worldId)||!int(row.lifecycleRevision,1))fail('STREET_NOT_ACTIVE');
   return copy(row,streetKeys);
  }

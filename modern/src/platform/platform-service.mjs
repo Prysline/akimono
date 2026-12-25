@@ -14,6 +14,7 @@ import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
 import {createManagedRegistrationCoordinator} from './managed-registration-coordinator.mjs';
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&d.enumerable&&Object.hasOwn(d,'value')});
@@ -248,7 +249,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
     if(!exact(row,['operatingStreetId','worldId','ruleModuleId','settingsVersionId','state','lifecycleRevision'])||
        row.operatingStreetId!==identity.operatingStreetId||row.worldId!==identity.worldId||
        row.ruleModuleId!==identity.ruleModuleId||row.lifecycleRevision!==identity.lifecycleRevision||
-       row.settingsVersionId!=='standard-street-source-v1'||row.state!=='active')
+       !isStreetRulePair(row.ruleModuleId,row.settingsVersionId)||row.state!=='active')
      fail('SOURCE_STREET_BINDING_CONFLICT');
     return Object.freeze({...row});
    });

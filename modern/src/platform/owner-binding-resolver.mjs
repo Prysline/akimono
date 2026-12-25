@@ -3,6 +3,7 @@
  * authority (future D integration); this module does not issue credentials,
  * authenticate passwords, infer identity by name or create sessions.
  */
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 const fail=code=>{throw Object.assign(Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
@@ -21,7 +22,7 @@ export function createPlatformOwnerBindingResolver({readMasterIdentity,readActiv
   const st=readActiveStreet(operatingStreetId);
   if(st===null)return null;
   if(!exact(st,scopeKeys)||st.operatingStreetId!==operatingStreetId||!uuid(st.worldId)||
-     st.ruleModuleId!=='standard-street'||st.settingsVersionId!=='standard-street-source-v1'||
+     !isStreetRulePair(st.ruleModuleId,st.settingsVersionId)||
      st.state!=='active'||!Number.isSafeInteger(st.lifecycleRevision)||st.lifecycleRevision<1)fail('PLATFORM_ACTIVE_SCOPE_INVALID');
   return Object.freeze({accountId:master.accountId,...st});
  }
