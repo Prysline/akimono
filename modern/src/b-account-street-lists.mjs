@@ -39,7 +39,7 @@ export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
 // HTTP supplies only canonical filters. No actor/time/price/world from query.
 const filterKeys=['productPage','shopPage','tp','itn','ds','senditem'];
 const limits={tp:10,itn:MAX_GOODS_ID};
-export function parseAccountStreetListFilters(query){
+export function parseAccountStreetListFilters(query,maxItem=MAX_GOODS_ID){
  const result=Object.fromEntries(filterKeys.map(k=>[k,0]));
  if(query===undefined)return result;
  if(typeof query!=='string'||!query||query.length>256)return null;
@@ -48,7 +48,7 @@ export function parseAccountStreetListFilters(query){
    const match=/^([A-Za-z]+)=(0|[1-9][0-9]*)$/.exec(pair);
    if(!match||!filterKeys.includes(match[1])||seen.has(match[1]))return null;
    const [,key,raw]=match,value=Number(raw);
-   if(!Number.isSafeInteger(value)||value>(limits[key]??Number.MAX_SAFE_INTEGER))return null;
+   if(!Number.isSafeInteger(value)||value>(key==='itn'?maxItem:limits[key]??Number.MAX_SAFE_INTEGER))return null;
    seen.add(key);result[key]=value;
  }
  return result;

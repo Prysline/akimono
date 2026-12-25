@@ -188,7 +188,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      }
      if(streetPath){
        if(typeof publisher.readStreetLists!=='function')return deny(res,404,'NOT_FOUND');
-       const filters=parseAccountStreetListFilters(streetPath[2]);
+       const filters=parseAccountStreetListFilters(streetPath[2],publisher.goodsCount??STANDARD_STREET_PROFILE.itemCount);
        if(!filters)return deny(res,404,'NOT_FOUND');
        const guest=path==='/street-lists/public';
        if(guest&&typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
