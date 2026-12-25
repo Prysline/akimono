@@ -5,11 +5,18 @@
  * listed is always refused. The rule ID and settings version are part of saved
  * data: never rename or reuse a released one.
  */
-const profile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins})});
-export const STANDARD_STREET_PROFILE=profile({
+export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
+ sourceCounts:Object.freeze({...o.sourceCounts}),jobs:Object.freeze([...o.jobs]),
+ zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods])});
+export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',
  settingsVersionId:'standard-street-source-v1',
  itemCount:79,
+ typeCount:10,
+ sourceCounts:{items:79,uses:116,events:25,functions:7},
+ jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
+ // #65 can be displayed but the original natural sale gives it no buyers.
+ zeroPopularityGoods:[65],
  sourceBaseline:'08fdd3b31ff130e66d0337360430fda3d73fdc8d',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{

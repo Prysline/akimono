@@ -58,10 +58,10 @@ function readDefine(define, name) {
  * Extract a *limited* source-backed data model. Original inline Perl is retained
  * in parseDsl source blocks and is not executed or blindly translated.
  */
-export function loadStandardStreetModel(itemDsl, rebelDsl) {
+export function loadStandardStreetModel(itemDsl, rebelDsl, profile = STANDARD_STREET_PROFILE) {
   const main = parseDsl(itemDsl, 'custom/inc-item-data.cgi');
   const rebel = parseDsl(rebelDsl, 'custom/inc-rebel-data.cgi');
-  const audit = validateStandardStreet([main, rebel]);
+  const audit = validateStandardStreet([main, rebel], profile.sourceCounts);
   if (!audit.ok) fail('Standard Street DSL source audit failed');
   const define = main.blocks.find(block => block.kind === 'DEFINE');
   const hook = main.blocks.find(block => block.kind === 'FUNCNEW');
@@ -106,9 +106,9 @@ export function loadStandardStreetModel(itemDsl, rebelDsl) {
     });
   const maxItem = Math.max(...items.map(item => item.id));
   const ids = new Set(items.map(item => item.id));
-  if (ids.size !== items.length || maxItem !== STANDARD_STREET_PROFILE.itemCount ||
+  if (ids.size !== items.length || maxItem !== profile.itemCount ||
       Array.from({ length: maxItem }, (_, i) => i + 1).some(id => !ids.has(id))) {
-    fail('Expected contiguous original item IDs 1..79');
+    fail('Expected contiguous original item IDs 1..' + profile.itemCount);
   }
 
   const grantsRaw = readDefine(define, 'NewShopItem').split(':');
