@@ -1,4 +1,4 @@
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {MAX_CALCULATED_GOODS,MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {calculateSourceSaleTax} from './shared-source-sale-tax.mjs';
 import {calculateSourceMarketStatus} from './shared-source-market-status.mjs';
 import {isReviewedManualSaleRule} from './original-r4-manual-commerce-events.mjs';
@@ -13,6 +13,17 @@ const int=(v,s,min=0)=>{
   return v;
 };
 
+/** How the sales of another street differ from the standard street. Only
+ * registered styles are accepted, and they always need the street demand. */
+const saleStyles=new WeakSet();
+export function registerStreetSaleStyle({everyShelfCounts,negativePointGoods,zeroPopularityGoods,residue}){
+  const goods=list=>Object.freeze(list.map(id=>int(id,'sale style goods',1)));
+  const style=Object.freeze({everyShelfCounts:everyShelfCounts===true,negativePointGoods:goods(negativePointGoods),
+    zeroPopularityGoods:goods(zeroPopularityGoods),
+    residue:residue===null?null:Object.freeze(Object.fromEntries(['itemId','limit','from','to','except'].map(k=>[k,int(residue[k],'sale residue',1)])))});
+  saleStyles.add(style);return style;
+}
+
 /** Original inc-turn.cgi shop loop + market.cgi::GetMarketStatus.
  * The first shelf uses fourth-power demand; the second uses third-power
  * demand. Multiple shelves of the SAME ITEM share a demand denominator,
@@ -23,13 +34,15 @@ export function projectSharedNaturalSale({
   shop,rule=null,saleRules=null,upkeepCosts,spanSeconds,randomDraws,
   popularOverride=null,population=500000,saleSpeed=12,
   popDownRate=5,baseUpkeep=0,reviewedSignedCash=false,recordShelfSales=false,
-  sourceDemandBaseBefore=null,streetDemand=null,plusTaxRate=0,
+  sourceDemandBaseBefore=null,streetDemand=null,plusTaxRate=0,saleStyle=null,
 }){
+  if(saleStyle!==null&&(!saleStyles.has(saleStyle)||streetDemand===null))fail('registered sale style and street demand');
+  const maxGoods=saleStyle===null?MAX_GOODS_ID:MAX_CALCULATED_GOODS;
   if(int(plusTaxRate,'user tax rate')>80)fail('user tax rate');
   int(spanSeconds,'timespan',1);int(population,'population',1);
   int(saleSpeed,'speed',1);int(popDownRate,'pop down',1);
   int(baseUpkeep,'base upkeep');
-  if(!shop||!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
+  if(!shop||!Array.isArray(shop.item)||(saleStyle===null?!isGoodsCount(shop.item.length):shop.item.length>maxGoods)||
      !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||
      shop.showcase.length!==shop.price.length||
      shop.showcase.length<1||shop.showcase.length>8||
@@ -66,8 +79,8 @@ export function projectSharedNaturalSale({
     const r=sourceRule(id);
     if(!r||r.itemId!==id||int(r.unitPrice,'source base price',1)<1||
        listed<1||int(r.popularSeconds,'source popularity')<0||
-       (r.popularSeconds===0&&(id!==65||r.zeroPopularReviewed!==true))||
-       (!Number.isSafeInteger(r.point)||r.point<0&&!isReviewedManualSaleRule(r))||id>MAX_GOODS_ID)
+       (r.popularSeconds===0&&(!(saleStyle?.zeroPopularityGoods??[65]).includes(id)||r.zeroPopularReviewed!==true))||
+       (!Number.isSafeInteger(r.point)||r.point<0&&!isReviewedManualSaleRule(r)&&!saleStyle?.negativePointGoods.includes(id))||id>maxGoods)
       fail('displayed ITEM price or rule not source reviewed');
     if(shelfCount===1&&rule?.itemId!==id)
       fail('single original shelf rule mismatch');
@@ -172,6 +185,9 @@ export function projectSharedNaturalSale({
       taxtoday=int(taxtoday+tax,'taxtoday after sale');
       const stockBefore=item[id-1];
       item[id-1]-=take;
+      const residue=saleStyle?.residue;
+      if(residue&&id>=residue.from&&id<=residue.to&&id!==residue.except)
+        item[residue.itemId-1]=Math.min(residue.limit,item[residue.itemId-1]+take);
       // Evidence from the same mutation, including the DataRead ITEM POINT
       // actually used by this sale (manual EVENT may make it negative).
       // The pre-rounding contribution is a lossless decimal string: receipt
@@ -221,7 +237,8 @@ const streetDemands=new WeakSet();
 /** The first inc-turn loop and GetMarketStatus over every shop of a street,
  * in @DT order. buypeoplebase keeps adding across the slices of one command.
  */
-export function projectStreetDemand({shops,saleRules,population=500000,saleSpeed=12,sourceDemandBaseBefore={}}){
+export function projectStreetDemand({shops,saleRules,population=500000,saleSpeed=12,sourceDemandBaseBefore={},saleStyle=null}){
+  if(saleStyle!==null&&!saleStyles.has(saleStyle))fail('registered sale style');
   if(!Array.isArray(shops)||shops.length<1||shops.length>50||!saleRules||typeof saleRules!=='object')fail('source street required');
   int(population,'population',1);int(saleSpeed,'speed',1);
   const base={...sourceDemandBaseBefore},status=new Map();let rankSum=0;
@@ -236,7 +253,7 @@ export function projectStreetDemand({shops,saleRules,population=500000,saleSpeed
         else group=rule.itemType;
       }
       if(!stock)continue;
-      if(open)base[id]=(base[id]??0)+(rule.unitPrice/price)**(shelf===0?4:3);
+      if(open||saleStyle?.everyShelfCounts)base[id]=(base[id]??0)+(rule.unitPrice/price)**(shelf===0?4:3);
       const row=status.get(id)??{stock:0,weightedPrice:0,rule};
       row.stock+=stock;row.weightedPrice=int(row.weightedPrice+stock*price,'street shelf value');
       status.set(id,row);
