@@ -41,7 +41,7 @@ const noGuild=shop=>isAbsentGuild(shop.guild)||shop.id>=100&&isGuildCode(shop.gu
 /** sample, when given, supplies each rand() in turn instead of a fixed list. */
 export function projectSharedUseItem({world,command,useItem,sample=null}){
   exact(command,['kind','expectedRevision','shopId','itemId','useId',
-    'requestedCount'],['randomDraws','targetShopId','observedAtSeconds','message']);
+    'requestedCount'],['randomDraws','targetShopId','observedAtSeconds','message','select']);
   if(command.kind!==USE_ITEM_COMMAND)fail('command kind');
   int(command.shopId,'shopId',1);
   int(command.itemId,'itemId',1);
@@ -51,7 +51,14 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
      typeof useItem.validateWorld!=='function'||
      typeof useItem.writeMarket!=='function')
     fail('source USE registry/codec missing');
-  const rule=useItem.getRule(command.itemId,command.useId);
+  let rule=useItem.getRule(command.itemId,command.useId);
+  // @@USE funcb of a street: whether this shop may use it now, and with what.
+  if(rule?.streetBefore){
+    const actor=Array.isArray(world.shops)?world.shops.find(s=>s.id===command.shopId):null;
+    if(typeof useItem.prepareStreetUse!=='function'||!actor)fail('street before callback');
+    rule=useItem.prepareStreetUse({rule,world,shop:actor});
+    if(!rule)fail('original GetUseItem/CheckUseItem effective count zero');
+  }
   if(!rule||rule.itemId!==command.itemId||
      rule.useId!==command.useId||rule.supported!==true)
     fail(useItem.describe?.(command.itemId,command.useId)??
@@ -69,6 +76,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
   if(!isTargetAdvertisement&&!streetCallback?.needsTarget&&Object.hasOwn(command,'targetShopId'))
     fail('targetShopId is only reviewed for original #62/1');
   if(isTargetAdvertisement)int(command.targetShopId,'targetShopId',1);
+  if(Boolean(rule.selectOptions)!==Object.hasOwn(command,'select')||rule.selectOptions&&!rule.selectOptions.some(o=>o.value===command.select))fail('use choice');
   const effects=readCommonUseEffectPlan(rule);
   if(!world.market||!Array.isArray(world.market.wholesale)||
      world.market.wholesale.length!==rule.limits.length)
@@ -239,17 +247,20 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     paytoday:original.paytoday,time:original.storedTimeSeconds,
     ...(clocked?{lastlogin:now}:{}),
   };
-  let street=null,streetTarget=null;
+  let street=null,streetTarget=null,streetShops=null;
   if(streetCallback){
     if(rule.singleUseOnly&&original.count!==1)fail('street callback count');
     // The owner may name their own shop: then both are one record.
     streetTarget=streetTargetIndex<0?null:streetTargetIndex===shopIndex?nextShop:
       {...world.shops[streetTargetIndex],item:[...original.shops[streetTargetIndex]],
-        showcase:[...world.shops[streetTargetIndex].showcase],price:[...world.shops[streetTargetIndex].price]};
-    nextShop.showcase=[...(shop.showcase??[])];nextShop.price=[...(shop.price??[])];
+        showcase:[...world.shops[streetTargetIndex].showcase],price:[...world.shops[streetTargetIndex].price],exp:{...world.shops[streetTargetIndex].exp}};
+    nextShop.showcase=[...(shop.showcase??[])];nextShop.price=[...(shop.price??[])];nextShop.exp={...expRecord};
+    // A use may reach every shop of the street, its town and its files.
+    if(streetCallback.wholeStreet)streetShops=world.shops.map((row,i)=>i===shopIndex?nextShop:i===streetTargetIndex?streetTarget:{...row,item:[...original.shops[i]]});
     street=useItem.runStreetCallback({rule,shop:nextShop,target:streetTarget,count:original.count,
-      message:command.message??null,random,limits:rule.limits});
-    for(const row of [nextShop,...(streetTarget?[streetTarget]:[])])
+      message:command.message??null,random,limits:rule.limits,
+      ...(streetCallback.wholeStreet?{world,shops:streetShops,select:command.select??null}:{})});
+    for(const row of streetShops??[nextShop,...(streetTarget?[streetTarget]:[])])
       if(!Number.isSafeInteger(row.rank)||row.rank<0||row.rank>10000||!Number.isSafeInteger(row.money)||
          !Number.isSafeInteger(row.time)||row.item.length!==rule.limits.length||row.item.some(n=>!Number.isSafeInteger(n)||n<0)||
          row.showcase.length!==row.showcasecount||row.price.length!==row.showcasecount)fail('street callback result');
@@ -393,7 +404,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     fail('extra random samples beyond original call sequence');
   let experienceGain=0,experienceReductions=[];
   if(rule.experienceCallback){
-    const next=originalUseExperience({records:expRecord,itemId:rule.itemId,
+    const next=originalUseExperience({records:street?nextShop.exp:expRecord,itemId:rule.itemId,
       points:effects.expPoints,count:original.count,
       limit:3600,resolveOrder:typeof useItem.resolveExperienceOrder==='function'?
         args=>useItem.resolveExperienceOrder({...args,world,command}):null});
@@ -401,7 +412,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     experienceGain=next.gained;
     experienceReductions=next.reductions;
   }
-  const nextShops=world.shops.map((row,i)=>i===shopIndex?nextShop:
+  const nextShops=streetShops??world.shops.map((row,i)=>i===shopIndex?nextShop:
     i===targetIndex?{
       ...row,item:[...original.shops[i]],
       rank:inlineTargetAdvertisement.rank,
@@ -414,7 +425,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
       produced:x.amount,drawCount:x.draws,branch:x.branch,
     }));
   return {
-    shops:nextShops,market,
+    shops:nextShops,market,...(street?.files?{files:street.files}:{}),...(street?.town?{town:street.town}:{}),
     receipt:{
       action:USE_ITEM_COMMAND,shopId:command.shopId,
       itemId:rule.itemId,useId:rule.useId,source:rule.source,
@@ -439,7 +450,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
           inlineCareer?.logCalls??inlineDairy?.logCalls??
           inlineShowcase?.logCalls??inlineWork.logCalls),
       }:{}),
-      ...(street?{originalInlineLogCalls:street.logs}:{}),
+      ...(street?{originalInlineLogCalls:street.logs}:{}),...(street?.scene?{streetScene:street.scene}:{}),
       ...(inlineShowcase?{
         showcaseCountBefore:inlineShowcase.showcaseCountBefore,
         showcaseCountAfter:inlineShowcase.showcaseCountAfter,
