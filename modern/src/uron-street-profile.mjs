@@ -13,6 +13,9 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  jobs:['agri','fish','temp','udon','soba','man','black'],
  // These can be displayed, but the original gives them no buyers.
  zeroPopularityGoods:[63,66],
+ wholesaleVoucher:{key:'uron-street-global-wholesale-voucher',itemId:59,itemName:'抽獎卷',limit:1000,
+  minTotal:500000,sourceLine:4116,logBefore:'收到來自市場的抽獎卷',logAfter:'枚了'},
+ transport:{kind:'bicycle-and-car',bicycleIndex:78,carIndex:81},
  sourceBaseline:'14c64c80',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{

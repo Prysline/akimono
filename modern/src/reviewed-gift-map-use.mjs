@@ -10,8 +10,7 @@
  * explicitly-seeded TEST wholesale data. No real market/game is claimed.
  */
 import {parseDsl} from './parse-dsl.mjs';
-import {compileOrderedItemLimit,compileLiteralItemLimit}
-  from './item-limit-model.mjs';
+import {compileStreetItemLimits} from './street-item-limits.mjs';
 
 const fail=s=>{throw new RangeError('B-33 reviewed gift map: '+s);};
 const integer=(v,n,min=0)=>{
@@ -88,34 +87,7 @@ export function compileReviewedGiftMapUse({itemDsl,rebelDsl,model}){
   if(usesCompiled[0].itemId!==79||
      createsCompiled.map(x=>x.itemId).join(',')!=='12,9,14')
     fail('real DSL item number resolution drift');
-  // All 79 current source ITEMs have one literal price and limit, with
-  // PRICE preceding LIMIT. Fail closed if that ceases to hold.
-  const limits=items.map(block=>{
-    const id=integer(Number(first(block,'no')),'ITEM id',1);
-    const priceRows=block.fields.price??[],limitRows=block.fields.limit??[];
-    if(priceRows.length!==1||limitRows.length!==1)
-      fail('unreviewed repeated PRICE/LIMIT at '+id);
-    const modelItem=model.items.find(x=>x.id===id);
-    if(!modelItem||modelItem.code!==first(block,'code'))
-      fail('mismatched ITEM model '+id);
-    if(!/^\d+$/.test(priceRows[0].value)||
-       !/^\d+(?:\/\d+(?:\.\d+)?)?$/.test(limitRows[0].value)||
-       limitRows[0].line<priceRows[0].line)
-      fail('unreviewed PRICE/LIMIT syntax or order at '+id);
-    // Frozen GetBuffer only installs a PRICE-based default when PRICE>0.
-    // Actual ITEM #13 book-work and #63 edit-showcase have PRICE 0
-    // followed by explicit LIMIT 1/1: preserve that source behavior.
-    const price=Number(priceRows[0].value);
-    const compiled=price===0
-      ? compileLiteralItemLimit(limitRows[0].value)
-      : compileOrderedItemLimit({
-          price,priceLine:priceRows[0].line,
-          limitRaw:limitRows[0].value,limitLine:limitRows[0].line,
-        });
-    return {id,code:modelItem.code,limit:compiled.limit,wslimit:compiled.wslimit};
-  });
-  limits.sort((a,b)=>a.id-b.id);
-  if(limits.some((x,i)=>x.id!==i+1))fail('noncontiguous 79 limits');
+  const limits=compileStreetItemLimits({items,model});
   const sourceGiftGrant=model.grants.find(x=>x.id===79);
   if(!sourceGiftGrant||sourceGiftGrant.count!==5)
     fail('initial gift grant must be explicitly reviewed');

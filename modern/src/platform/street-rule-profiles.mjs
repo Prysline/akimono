@@ -7,7 +7,8 @@
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
  sourceCounts:Object.freeze({...o.sourceCounts}),jobs:Object.freeze([...o.jobs]),
- zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods])});
+ zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
+ wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',
  settingsVersionId:'standard-street-source-v1',
@@ -17,6 +18,11 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
  // #65 can be displayed but the original natural sale gives it no buyers.
  zeroPopularityGoods:[65],
+ // @@FUNCBUY: one voucher per minTotal spent in a market purchase.
+ wholesaleVoucher:{key:'standard-street-global-wholesale-voucher',itemId:79,itemName:'禮物卷',limit:10,
+  minTotal:500000,sourceLine:3369,logBefore:'收到了市場贈送的禮物卷',logAfter:'枚'},
+ // @@FUNCINIT: who needs less time to send goods.
+ transport:{kind:'appraiser-and-peddler',appraiserIndex:23,job:'peddle'},
  sourceBaseline:'08fdd3b31ff130e66d0337360430fda3d73fdc8d',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{

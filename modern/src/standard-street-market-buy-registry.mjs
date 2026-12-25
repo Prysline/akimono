@@ -10,10 +10,10 @@
  * remains a separate historical fixture, never a production price policy.
  */
 import {parseDsl} from './parse-dsl.mjs';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 
 const ITEM_SOURCE='custom/inc-item-data.cgi';
 const REBEL_SOURCE='custom/inc-rebel-data.cgi';
-const ITEM_BLOB='7a18185e98b32aee82ca1ce30d6f3c395157dbcb';
 function fail(message){throw new RangeError('R2-B market registry: '+message);}
 function one(block,key){
   const rows=block.fields[key]??[];
@@ -38,6 +38,37 @@ export function calculateSourceWholesalePrice({basePrice,marketStock,priceBase=0
   }
   if(!Number.isSafeInteger(price)||price<0)fail('invalid original market quote');
   return price;
+}
+/** Source @@FUNCINIT: TIME_SEND_ITEM of this shop before the market halves it. */
+function sourceSendItemTime(seconds,transport,shop){
+  const held=index=>{
+    const n=Array.isArray(shop.item)?shop.item[index]:null;
+    if(!Number.isSafeInteger(n)||n<0)fail('invalid zero-price source transport context');
+    return n>0;
+  };
+  if(!transport)fail('invalid zero-price source transport context');
+  if(Object.hasOwn(transport,'carIndex')){
+    const bicycle=held(transport.bicycleIndex);
+    if(held(transport.carIndex))return Math.trunc(seconds/4);
+    return bicycle?Math.trunc(seconds/4*3):seconds;
+  }
+  let send=held(transport.appraiserIndex)?Math.trunc(seconds/4*3):seconds;
+  if(shop.job===transport.job)send=Math.trunc(send/2);
+  return send;
+}
+/** Bind each street's reviewed transport rule to its exact FUNCINIT source. */
+function reviewTransport(rule,init,model){
+  if(init.length!==1)return null;
+  const raw=init[0].raw,named=(index,code,name)=>model.items.some(x=>x.id===index+1&&x.code===code&&x.name===name);
+  if(rule.kind==='appraiser-and-peddler')return raw.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if $DT->{item}[@@ITEMNO"行家的精隨"-1];')&&
+    raw.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'peddle';")&&
+    named(rule.appraiserIndex,'skill-mekiki','行家的精隨')?
+    Object.freeze({appraiserIndex:rule.appraiserIndex,job:rule.job}):null;
+  if(rule.kind==='bicycle-and-car')return raw.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if (($DT->{item}[@@ITEMNO"腳踏車"-1])&&(!$DT->{item}[@@ITEMNO"汽車"-1]));')&&
+    raw.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4) if $DT->{item}[@@ITEMNO"汽車"-1];')&&
+    model.items[rule.bicycleIndex]?.name==='腳踏車'&&model.items[rule.carIndex]?.name==='汽車'?
+    Object.freeze({bicycleIndex:rule.bicycleIndex,carIndex:rule.carIndex}):null;
+  return null;
 }
 export function quoteCompiledWholesaleRule(rule,marketStock,shop=null,shopCount=1){
   if(!rule||!['common-static','common-dynamic'].includes(rule.classification))
@@ -71,12 +102,7 @@ export function quoteCompiledWholesaleRule(rule,marketStock,shop=null,shopCount=
   // Full commerce includes the same transport modifiers for positive prices.
   if(shop!==null&&(zero||rule.sourceTransport)){
     const transport=rule.sourceTransport??rule.zeroPriceTransport;
-    if(!transport||!Array.isArray(shop.item)||
-      !Number.isSafeInteger(shop.item[transport.appraiserIndex])||shop.item[transport.appraiserIndex]<0)
-      fail('invalid zero-price source transport context');
-    let originalSend=rule.marketTimeSeconds*2;
-    if(shop.item[transport.appraiserIndex]>0)originalSend=Math.trunc(originalSend/4*3);
-    if(shop.job===transport.job)originalSend=Math.trunc(originalSend/2);
+    const originalSend=sourceSendItemTime(rule.marketTimeSeconds*2,transport,shop);
     timeSeconds=Math.trunc(Math.trunc(originalSend/2)*multiplier);
   }
   if(!Number.isSafeInteger(timeSeconds)||timeSeconds<0)
@@ -90,15 +116,16 @@ function sourceMarker(text,fragment){
 export function compileStandardStreetMarketBuyRegistry({
   itemDsl,rebelDsl,model,compiled,compilerSource,buySource,
   wholeSource,itemSource,globalBuyCallback=null,includeReviewedShowcaseTool=false,
+  profile=STANDARD_STREET_PROFILE,
 }){
   if(typeof includeReviewedShowcaseTool!=='boolean')fail('explicit showcase tool source review');
-  if(!Array.isArray(model?.items)||model.items.length!==79||
-     !Array.isArray(compiled?.limits)||compiled.limits.length!==79)
-    fail('79 audited items and compiled stock limits required');
+  if(!Array.isArray(model?.items)||model.items.length!==profile.itemCount||
+     !Array.isArray(compiled?.limits)||compiled.limits.length!==profile.itemCount)
+    fail(profile.itemCount+' audited items and compiled stock limits required');
   if(!globalBuyCallback||
-     globalBuyCallback.key!=='standard-street-global-wholesale-voucher'||
+     globalBuyCallback.key!==profile.wholesaleVoucher.key||
      !Number.isSafeInteger(globalBuyCallback.minTotal)||
-     globalBuyCallback.minTotal!==500000||
+     globalBuyCallback.minTotal!==profile.wholesaleVoucher.minTotal||
      !globalBuyCallback.source?.startsWith('custom/inc-item-data.cgi:'))
     fail('source-reviewed global FUNCBUY metadata required');
   for(const [s,fragment] of [
@@ -132,14 +159,12 @@ export function compileStandardStreetMarketBuyRegistry({
   // GetTimeDeal(price*num,item,num) has multiplier 1.
   const marketTimeSeconds=600;
   const init=main.blocks.filter(b=>b.kind==='FUNCINIT');
-  const zeroTransport=init.length===1&&init[0].raw.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if $DT->{item}[@@ITEMNO"行家的精隨"-1];')&&
-    init[0].raw.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'peddle';")&&
-    model.items.some(x=>x.id===24&&x.code==='skill-mekiki'&&x.name==='行家的精隨')?
-    Object.freeze({appraiserIndex:23,job:'peddle'}):null;
+  const zeroTransport=reviewTransport(profile.transport,init,model);
+  const itemBlob=Object.entries(profile.contentPins).find(([file])=>file.endsWith('/inc-item-data.cgi'))?.[1];
   if(includeReviewedShowcaseTool&&zeroTransport===null)fail('original FUNCINIT transport review required');
   const sourceItems=[...main.blocks,...rebel.blocks]
     .filter(b=>b.kind==='ITEM');
-  if(sourceItems.length!==79)fail('original ITEM count');
+  if(sourceItems.length!==profile.itemCount)fail('original ITEM count');
   const byId=new Map();
   const entries=sourceItems.map((block,sort)=>{
     const itemId=positive(one(block,'no')?.value,'ITEM number');
@@ -198,7 +223,7 @@ export function compileStandardStreetMarketBuyRegistry({
     }
     if(reason&&classification==='common-static')classification='unsupported';
     const source=block.file+':'+block.startLine+
-      ' @ GitBlob '+ITEM_BLOB+'; fixed buy-s.cgi/whole.cgi/item.cgi';
+      ' @ GitBlob '+itemBlob+'; fixed buy-s.cgi/whole.cgi/item.cgi';
     const entry={
       itemId,itemName:item.name,itemCode:item.code,
       shopIndex:itemId-1,wholesaleIndex:itemId-1,
