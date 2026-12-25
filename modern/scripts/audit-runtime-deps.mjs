@@ -16,7 +16,6 @@ const perlMarker=/['"\x60]perl(?:\.exe)?['"\x60]|PERL_HASH_SEED|PERL_PERTURB_KEY
 const httpMarker=/dev-local\.mjs|genuinePlayer|genuine-v2-player/;
 const nativeModules=new Set(['src/runtime-environment.mjs','src/reviewed-history-checkpoint-store.mjs','src/original-r4-perl-hash-replay.mjs','src/original-r4-use-exp-hash-replay.mjs']);
 const pendingModules=new Set(['src/original-r4-close-archive-hash.mjs','src/original-r4-close-shop-effects.mjs']);
-const pendingManualModules=new Set(['src/original-r4-manual-commerce-events.mjs']);
 const paths=['src','scripts','tests'].flatMap(dir=>walk(join(root,dir)));
 const js=paths.filter(p=>/\.(mjs|js|cjs)$/.test(p));
 const hits=[];
@@ -35,7 +34,6 @@ for(const p of js){
   if(!callLines.length&&!markerLines.length&&!httpLines.length&&!processLines.length&&!environmentLines.length)continue;
   const category=nativeModules.has(name)?'runtime-native-or-fingerprint':
     pendingModules.has(name)?'candidate-close-native-not-live':
-    pendingManualModules.has(name)?'candidate-manual-activation-native-not-live':
     name==='scripts/dev-local.mjs'?'runtime-entry':
     name==='scripts/check-env.mjs'?'environment-diagnostic':
     name.startsWith('scripts/demo-')?'demo-review':

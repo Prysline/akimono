@@ -638,22 +638,29 @@ function dwarfView(v){
 }
 // bride.cgi and hometown.cgi: the street of houses, the couples, the own store.
 const houseLots=[100,101,0,102,103,0,104,105,106,107,108,0,109,110,0,0],houseStates={'プロポーズ':0,'共用倉庫':1,'一戸建て':3};
+const churchGoods=n=>n===0||itemId(n);
+const churchCouple=c=>exact(c,'age,couple,fund,items,no,owned,point,rank,status')&&integer(c.rank)&&integer(c.no)&&c.no>0&&Number.isSafeInteger(c.point)&&Object.hasOwn(houseStates,c.status)&&typeof c.owned==='boolean'&&
+  Array.isArray(c.couple)&&c.couple.length===2&&c.couple.every(label)&&/^\d+(時間|日)$/.test(c.age)&&/^(\d+(万|億)円以下)?$/.test(c.fund)&&Array.isArray(c.items)&&c.items.every(churchGoods);
+const churchCouples=rows=>rows.map(c=>({...structuredClone(c),status:houseStates[c.status],age:c.age.replace('時間',' 小時').replace('日',' 天'),fund:c.fund.replace('万',' 萬 ').replace('億',' 億 ').replace('円以下','G 以下')}));
+// The church for somebody without a shop: nobody's own row, no steps.
+function churchView(v){
+ if(!exact(v,'code,couples,ok,revision')||v.ok!==true||v.code!=='CHURCH_COUPLES'||!integer(v.revision)||!Array.isArray(v.couples)||!v.couples.every(c=>churchCouple(c)&&!c.owned))return null;
+ return {kind:'ok',revision:v.revision,couples:churchCouples(v.couples)};
+}
 function houseView(v){
  if(!exact(v,'code,couples,ok,own,partners,revision,shopId,town')||v.ok!==true||v.code!=='SHARED_HOUSES'||!integer(v.revision)||!integer(v.shopId)||v.shopId<100||
     !exact(v.town,'people,road,tiles')||![1,2,3].includes(v.town.road)||![v.town.tiles,v.town.people,v.couples,v.partners].every(Array.isArray)||v.town.tiles.length!==16)return null;
- const goods=n=>n===0||itemId(n),choice=low=>o=>exact(o,'label,value')&&Number.isSafeInteger(o.value)&&o.value>=low&&label(o.label);
+ const choice=low=>o=>exact(o,'label,value')&&Number.isSafeInteger(o.value)&&o.value>=low&&label(o.label);
  const tile=(t,i)=>exact(t,'asset,code,label')&&t.code===houseLots[i]&&(t.code===0?t.label===null&&t.asset==='map/tree'+(v.town.road===3?2:1)+'.png':t.code===100?t.asset==='map/house1d.png':label(t.label)&&['map/housez.png','map/house2a.png'].includes(t.asset));
- const couple=c=>exact(c,'age,couple,fund,items,no,owned,point,rank,status')&&integer(c.rank)&&integer(c.no)&&c.no>0&&Number.isSafeInteger(c.point)&&Object.hasOwn(houseStates,c.status)&&typeof c.owned==='boolean'&&
-  Array.isArray(c.couple)&&c.couple.length===2&&c.couple.every(label)&&/^\d+(時間|日)$/.test(c.age)&&/^(\d+(万|億)円以下)?$/.test(c.fund)&&Array.isArray(c.items)&&c.items.every(goods);
- if(!v.town.tiles.every(tile)||!v.town.people.every(p=>exact(p,'id,slot')&&integer(p.slot)&&p.slot<9&&/^[a-d][12]$/.test(p.id))||!v.couples.every(couple)||!v.partners.every(choice(100)))return null;
+ if(!v.town.tiles.every(tile)||!v.town.people.every(p=>exact(p,'id,slot')&&integer(p.slot)&&p.slot<9&&/^[a-d][12]$/.test(p.id))||!v.couples.every(churchCouple)||!v.partners.every(choice(100)))return null;
  const o=v.own;
  if(o!==null&&!(exact(o,'no,role')&&integer(o.no)&&['proposer','asked'].includes(o.role))){
   if(!exact(o,'mode,money,moneyLimit,no,offers,place,role,slots,stored')||o.role!=='married'||!integer(o.no)||![1,3,5,7].includes(o.mode)||!integer(o.money)||o.moneyLimit!==o.mode*20000000||!(o.place===0||houseLots.includes(o.place)&&o.place>100)||
-     !Array.isArray(o.slots)||o.slots.length!==o.mode||!o.slots.every((s,i)=>exact(s,'count,itemId,limit,name,scale,slot')&&s.slot===i&&goods(s.itemId)&&integer(s.count)&&integer(s.limit)&&(s.itemId===0)===(s.count===0))||
+     !Array.isArray(o.slots)||o.slots.length!==o.mode||!o.slots.every((s,i)=>exact(s,'count,itemId,limit,name,scale,slot')&&s.slot===i&&churchGoods(s.itemId)&&integer(s.count)&&integer(s.limit)&&(s.itemId===0)===(s.count===0))||
      ![o.offers,o.stored].every(a=>Array.isArray(a)&&a.length>0&&a.every(choice(-1))))return null;
  }
  const {ok,code,...rest}=v;
- return {kind:'ok',...structuredClone(rest),couples:v.couples.map(c=>({...structuredClone(c),status:houseStates[c.status],age:c.age.replace('時間',' 小時').replace('日',' 天'),fund:c.fund.replace('万',' 萬 ').replace('億',' 億 ').replace('円以下','G 以下')}))};
+ return {kind:'ok',...structuredClone(rest),couples:churchCouples(v.couples)};
 }
 // treebbs.cgi: a page of topics, one topic or one article with its reply form.
 function boardView(v,s){
@@ -685,13 +692,16 @@ function arenaReceipt(v,payload){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='ARENA_DONE'&&integer(v.revision)&&exact(d,'done,shopId')&&integer(d.shopId)&&d.shopId>=100&&d.done===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+// A member's row shows the shopkeeper, the job and what the shop sells.
+const guildMember=m=>exact(m,'goods,icon,job,shopId,specialty')&&integer(m.icon)&&m.icon>0&&m.icon<26&&/^[a-z]{0,16}$/.test(m.job)&&integer(m.shopId)&&m.shopId>=100&&integer(m.specialty)&&m.specialty<11&&
+ Array.isArray(m.goods)&&m.goods.length<=8&&m.goods.every(g=>exact(g,'itemId,typeId')&&itemId(g.itemId)&&integer(g.typeId)&&g.typeId>0&&g.typeId<11);
 // gd.cgi: every guild page is messages, facts, tables, posts and forms.
 function guildView(v,view,arg){
  const all=(rows,check)=>Array.isArray(rows)&&rows.every(r=>plain(r)&&check(r)),words=rows=>Array.isArray(rows)&&rows.every(label);
  if(!exact(v,'arg,code,facts,forms,guild,lastPage,menu,messages,ok,page,posts,revision,shopId,tables,title,view')||v.ok!==true||v.code!=='OWNER_GUILD'||v.view!==view||v.arg!==arg||
   ![v.revision,v.shopId,v.page,v.lastPage].every(integer)||v.shopId<100||v.page>v.lastPage||!label(v.title)||!words(v.messages)||v.guild!==null&&(!exact(v.guild,'code,name')||!guildCode(v.guild.code)||!label(v.guild.name))||
   !all(v.menu,m=>/^[a-z]+$/.test(m.view)&&label(m.label))||!all(v.facts,f=>label(f.label)&&label(f.value))||
-  !all(v.tables,t=>label(t.title)&&words(t.columns)&&all(t.rows,r=>words(r.cells)&&r.cells.length===t.columns.length&&plain(r.bars)&&Object.values(r.bars).every(n=>integer(n)&&n<=100)&&(r.link===null||r.link?.view==='detail'&&guildCode(r.link.arg))))||
+  !all(v.tables,t=>label(t.title)&&words(t.columns)&&all(t.rows,r=>words(r.cells)&&r.cells.length===t.columns.length&&plain(r.bars)&&Object.values(r.bars).every(n=>integer(n)&&n<=100)&&(r.link===null||r.link?.view==='detail'&&guildCode(r.link.arg))&&(r.member===undefined||guildMember(r.member))))||
   !all(v.posts,p=>[p.no,p.icon].every(integer)&&[p.street,p.shopName,p.ownerName,p.time,p.message].every(label))||
   !all(v.forms,f=>/^[a-z]*$/.test(f.kind)&&[f.title,f.submit,f.hint].every(label)&&typeof f.confirm==='boolean'&&plain(f.fixed)&&
    all(f.fields,x=>label(x.name)&&label(x.label)&&integer(x.max)&&label(x.value)&&(x.options===null||all(x.options,o=>label(o.value)&&label(o.label))))))return null;
@@ -864,6 +874,11 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     }catch{return uncertain();}
    },
    submitMail:command=>request('mail/command',{command:structuredClone(command)}),
+   church:async()=>{
+    try{const response=await fetcher('/api/account/house/public',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?churchView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
    house:async()=>{
     try{const response=await fetcher('/api/account/house',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?houseView(v)??uncertain():uncertain();

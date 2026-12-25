@@ -1,12 +1,16 @@
-/** Four source #65/2 manual ITEM overlays. START -1 excludes them from
- * automatic %EVENT, but OutEventData still emits their event/<code> files.
- * Only the exact negative POINT assignments are admitted; no arbitrary
- * negative ITEM metadata, automatic start, or external target authority.
+/** The four EVENTs a rumour about a trade (#65/2) starts. START -1 keeps them
+ * out of %EVENT, so they never begin by themselves and hold no group, but
+ * OutEventData still writes their event/<code> file, which DataRead loads.
+ *
+ * inc-turn.cgi looks their END message up in %EVENT and therefore never prints
+ * the one the item data declares. The street prints it: a deliberate
+ * difference, so the players learn that the rumour is over.
  */
 import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
 import {reviewOriginalCompiledEventCatalog} from './original-event-compiled-catalog.mjs';
 import {loadStandardStreetModel} from './standard-street-model.mjs';
+import {parseDsl} from './parse-dsl.mjs';
+import {runPerl} from './original-r4-perl-hash-replay.mjs';
 export const R4_MANUAL_COMMERCE_EVENT_CODES=Object.freeze(['kill-ken','kill-yoroi','kill-tate','kill-tue']);
 const reviews=new WeakSet(),saleRules=new WeakSet();
 const fail=s=>{throw new RangeError('R4 manual commerce EVENT: '+s)};
@@ -24,7 +28,7 @@ export function reviewManualCommerceEvents(sources){
     !sources.turnSource.includes('my $E=$EVENT{$key};')||
     !sources.turnSource.includes('PushLog(2,0,$E->{endmsg}) if $E->{endmsg};')||
     !sources.readSource.includes('foreach(keys(%DTevent)){require(GetPath($ITEM_DIR,"event",$_));}'))fail('manual event compiler/END source drift');
-  const rules={};
+  const rules={},endMessages={},blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.filter(b=>b.kind==='EVENT');
   for(const code of R4_MANUAL_COMMERCE_EVENT_CODES){
     const event=catalog.declared.find(e=>e.code===code);
     if(!event||event.compiled||event.startProba!==-1||event.baseTimeSeconds!==0||event.plusTimeSeconds!==0||
@@ -38,8 +42,11 @@ export function reviewManualCommerceEvents(sources){
     const wanted=code==='kill-yoroi'||code==='kill-tate'?[0,0,-100,-200,-300,-400]:[0,-100,-200,-300,-400];
     if(rows.map(r=>r.point).join(',')!==wanted.join(',')||new Set(rows.map(r=>r.itemId)).size!==rows.length)fail('manual point source drift '+code);
     rules[code]=Object.freeze(rows);
+    const ends=blocks.filter(b=>b.fields.code?.[0]?.value===code).flatMap(b=>b.fields.endmsg??[]);
+    if(ends.length!==1||!ends[0].value)fail('manual END message '+code);
+    endMessages[code]=ends[0].value;
   }
-  const review=Object.freeze({source:'r4-frozen-manual-commerce-event-overlay.v1',rules:Object.freeze(rules),committable:false});
+  const review=Object.freeze({source:'r4-frozen-manual-commerce-event-overlay.v1',rules:Object.freeze(rules),endMessages:Object.freeze(endMessages),committable:false});
   reviews.add(review);return review;
 }
 export function projectManualCommerceEventItems({reviewed,code,items}){
@@ -56,10 +63,10 @@ export function reviewedManualSaleRule({reviewed,rule,activeOrder}){
 }
 
 /** Native USE-request hash reconstruction; seed is local replay policy. */
-export function orderManualCommerceActivation({reviewed,world,code,expiresAtSeconds}){
+export function orderManualCommerceActivation({reviewed,world,code,expiresAtSeconds,nowSeconds=world?.nowSeconds}){
   if(!reviews.has(reviewed)||!R4_MANUAL_COMMERCE_EVENT_CODES.includes(code)||
     typeof world?.worldId!=='string'||!Number.isSafeInteger(world.revision)||
-    !Number.isSafeInteger(world.nowSeconds)||expiresAtSeconds!==world.nowSeconds+28800||
+    !Number.isSafeInteger(world.nowSeconds)||!Number.isSafeInteger(nowSeconds)||nowSeconds<world.nowSeconds||expiresAtSeconds!==nowSeconds+28800||
     !Number.isSafeInteger(expiresAtSeconds))fail('manual activation identity');
   const active=Object.entries(world.period.eventState);
   if(active.length>20||active.some(([k,v])=>k===code||!Number.isSafeInteger(v)||v<0||!/^[a-z0-9-]+$/.test(k)))fail('manual activation input');
@@ -68,7 +75,7 @@ export function orderManualCommerceActivation({reviewed,world,code,expiresAtSeco
   for(const k of ['PERL5OPT','PERL5LIB','PERLLIB','PERL_LOCAL_LIB_ROOT','PERL_MB_OPT','PERL_MM_OPT','PERL_HASH_SEED_DEBUG','PERL_UNICODE'])delete env[k];
   const program='use strict;use warnings;use JSON::PP;local $/;my $in=decode_json(<STDIN>);my %DTevent=split(/,/,join(",",map { @$_ } @{$in->{active}}));$DTevent{$in->{code}}=$in->{until};print encode_json([keys %DTevent]);';
   let keys;
-  try{keys=JSON.parse(execFileSync('perl',['-e',program],{input:JSON.stringify({active,code,until:expiresAtSeconds}),encoding:'utf8',env,timeout:3000,maxBuffer:16384,stdio:['pipe','pipe','pipe']}));}
+  try{keys=runPerl(program,JSON.stringify({active,code,until:expiresAtSeconds}),env);}
   catch{fail('native manual USE hash helper unavailable');}
   const values=Object.fromEntries([...active,[code,expiresAtSeconds]]);
   if(!Array.isArray(keys)||keys.length!==Object.keys(values).length||new Set(keys).size!==keys.length||keys.some(k=>!Object.hasOwn(values,k)))fail('native activation hash order');

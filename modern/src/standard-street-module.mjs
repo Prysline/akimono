@@ -11,7 +11,7 @@ import {streetStockShops} from './market-buy-core.mjs';
 import {reviewTargetUses,needsTargetShop,OWNER_USE_KIND,UNKNOWN_USE,reviewOwnerUse,isOwnUseRule,describeOwnerUse,projectOwnerUse} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
-import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
+import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse,readChurchCouples} from './original-r4-owner-house.mjs';
 import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
 import {OWNER_REBELLION_KIND,OWNER_LORD_KIND,reviewOriginalOwnerLord,readOwnerRebellion,refuseOwnerRebellion,projectOwnerRebellion,readOwnerLord,refuseOwnerLord,projectOwnerLord,committedTownTaxRate} from './original-r4-owner-lord.mjs';
 import {streetSaleTaxRate} from './original-r4-street-lord.mjs';
@@ -881,7 +881,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       readOwnerLord:input=>readOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)}),refuseOwnerLord:input=>refuseOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)})}:{}),
     ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
     ...(ownerGuildReview?{planOwnerGuild:input=>planOwnerGuild({...input,reviewed:ownerGuildReview})}:{}),
-    ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview})}:{}),
+    ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview}),readChurchCouples:input=>readChurchCouples({...input,reviewed:ownerHouseReview})}:{}),
     ...(ownerDwarfReview?{refuseOwnerDwarf:input=>refuseOwnerDwarf({...input,reviewed:ownerDwarfReview}),readOwnerDwarf:input=>readOwnerDwarf({...input,reviewed:ownerDwarfReview})}:{}),
     ...(ownerArmyReview?{refuseOwnerArmy:input=>refuseOwnerArmy({...input,reviewed:ownerArmyReview}),readOwnerArmy:input=>readOwnerArmy({...input,reviewed:ownerArmyReview})}:{}),
     ...(ownerRequestReview?{refuseOwnerRequest:input=>refuseOwnerRequest({...input,reviewed:ownerRequestReview}),readOwnerRequests:input=>readOwnerRequests({...input,reviewed:ownerRequestReview})}:{}),

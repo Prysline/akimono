@@ -8,6 +8,7 @@ import {R4_DECLARATIVE_EVENT_SOURCE,R4_DECLARATIVE_EVENT_CODES}
   from './original-r4-declarative-event-cycle.mjs';
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
 import {projectR4EventItemParams} from './original-r4-event-item-param.mjs';
+import {isReviewedManualCommerceEvents,projectManualCommerceEventItems} from './original-r4-manual-commerce-events.mjs';
 import {B57_SUPPORT_SOURCE,projectOriginalSupportEventCallback,isStableSupportEventReview}
   from './original-b57-support-event-callbacks.mjs';
 import {B55_SOURCE,projectOriginalInstantEventCallback,isStableInstantEventReview}
@@ -44,7 +45,7 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
   reviewedInstantCallbacks=null,reviewedLotoCallbacks=null,
   reviewedHappyEvent=null,reviewedIronEvent=null,
   reviewedSwordEvent=null,reviewedGuildbattleEvent=null,
-  reviewedRebelEvent=null},{stableSingleSource=false}={}){
+  reviewedRebelEvent=null,reviewedManualEvents=null},{stableSingleSource=false}={}){
   if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(!isStableSupportEventReview(reviewedSupportCallbacks)||!isStableInstantEventReview(reviewedInstantCallbacks)||!isStableLotoEventReview(reviewedLotoCallbacks)||!isStableHappyEventReview(reviewedHappyEvent)||reviewedGuildbattleEvent!==null||reviewedRebelEvent!==null)))
     fail('stable ordinary EVENT requires exact stable callback reviews and no external context');
   if(compiledCatalog?.source!==B53_EVENT_CATALOG_SOURCE||
@@ -140,6 +141,7 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
      compiledCatalog.compiled.find(e=>e.code==='rebel')?.startProba!==0||
      compiledCatalog.compiled.find(e=>e.code==='rebel')?.callbacks.now!=='_local_'))
     fail('source-reviewed rebel NOW and 17-key EVENT required');
+  if(reviewedManualEvents!==null&&!isReviewedManualCommerceEvents(reviewedManualEvents))fail('source-reviewed manual EVENTs required');
   const catalogCodes=compiledCatalog.compiled.map(e=>e.code);
   if(new Set(catalogCodes).size!==17||
      compiledCatalog.compiled.filter(e=>e.startProba===0).length!==2)
@@ -165,7 +167,7 @@ export function reviewOriginalR4MultiEventFixture({compiledCatalog,reviewedSeven
     instant:reviewedInstantCallbacks,loto:reviewedLotoCallbacks,
     happy:reviewedHappyEvent,iron:reviewedIronEvent,
     sword:reviewedSwordEvent,guildbattle:reviewedGuildbattleEvent,
-    rebel:reviewedRebelEvent,committable:false,
+    rebel:reviewedRebelEvent,manual:reviewedManualEvents,committable:false,
     orderMode:'explicit-same-Perl-process-hash-order-per-oracle-slice',
     scope:'17 compiled EVENT keys: seven declarative durable events plus optional happy START/END/NOWFUNC, plusup-tetu/ken-sale START/END/DataRead overlays, and getmoney/getpop, manbiki/goutou, loto STARTFUNC; one range-logged RNG; unreviewed rebellion/guild state and WorldState/period still unsupported'});
   if(stableSingleSource)stableReviews.add(review);
@@ -196,12 +198,12 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
      Array.isArray(activeUntilSeconds)||
      !Array.isArray(items)||items.length!==79)
     fail('ITEM and active EVENT source fixture required');
-  const keys=Object.keys(activeUntilSeconds);
-  if(keys.length>(7+(reviewed.happy!==null?1:0)+
+  const keys=Object.keys(activeUntilSeconds),manual=code=>reviewed.manual!==null&&own(reviewed.manual.rules,code);
+  if(keys.filter(code=>!manual(code)).length>(7+(reviewed.happy!==null?1:0)+
     (reviewed.iron!==null?1:0)+(reviewed.sword!==null?1:0)+
     (reviewed.guildbattle!==null?1:0)+(reviewed.rebel!==null?1:0))||
     keys.some(code=>
-    !(R4_DECLARATIVE_EVENT_CODES.includes(code)||
+    !(manual(code)||R4_DECLARATIVE_EVENT_CODES.includes(code)||
       (code==='happy'&&reviewed.happy!==null)||
       (code===B59_IRON_CODE&&reviewed.iron!==null)||
       (code===B61_SWORD_CODE&&reviewed.sword!==null)||
@@ -258,6 +260,7 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
   for(const code of activeHashOrderFixture){
     // happy affects rank only through NOWFUNC; it has no DataRead ITEM overlay.
     if(code==='happy'||code==='guildbattle'||code==='rebel')continue;
+    if(manual(code)){current=projectManualCommerceEventItems({reviewed:reviewed.manual,code,items:current});continue;}
     current=projectR4EventItemParams({
       reviewed:reviewed.seven.params,eventCode:code,items:current}).items;
   }
@@ -293,12 +296,12 @@ export function projectOriginalR4MultiEventFixture({reviewed,items,
         nextGuild={dominion:ended.dominion,guilds:ended.guildRecords};
         guildEndCallbacks.push(code);
         logs.push([2,0,ended.message]);
-      }else if(code!=='rebel')logs.push([2,0,code==='happy'?
+      }else if(code!=='rebel')logs.push([2,0,manual(code)?reviewed.manual.endMessages[code]:code==='happy'?
         reviewed.happy.endMessage:
         code===B59_IRON_CODE?reviewed.iron.endMessage:
         code===B61_SWORD_CODE?reviewed.sword.endMessage:
         reviewed.seven.events[code].endMessage]);
-    }else groups.add(event.group);
+    }else if(event)groups.add(event.group);
   }
   let used=0;
   const consumed=[];

@@ -34,6 +34,8 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   assert.equal((await shop(one)).guild,'aka');assert.deepEqual(Object.keys(await files()).filter(n=>/guild|gdgone/.test(n)),['guilds']);assert.match((await view(one,'list')).messages[0],/正在組建/);await submit(one,{kind:'fund',amount:1000},'GUILD_FORMING');
   await advance(301);assert.match((await view(one,'list')).title,/紅會 本部/);assert.deepEqual((await view(two,'list')).tables[0].rows[0].cells.slice(0,3),['No.1','紅會','￥0']);
   const facts=(await view(two,'detail','aka')).facts;assert.deepEqual(facts.map(f=>f.value).slice(0,4),['紅之商會','第一小店（street-a）','沒有','互相<幫助>&合作']);
+  const [member]=(await view(two,'detail','aka')).tables[0].rows,seller=await shop(one);assert.deepEqual([member.member.shopId,member.member.icon,member.member.goods.map(g=>g.itemId)],[100,1,seller.showcase.slice(0,seller.showcasecount).filter(Boolean)]);
+  assert.match(member.cells[0],new RegExp('^No\\.1.*\\n'+seller.point+'$'));assert.deepEqual([member.cells[1],member.cells[2],member.cells[3]],['第一店主','自由業','\n第一小店']);
   // The chosen emblem is public; one outside the built-in set is refused.
   const emblems=async p=>{const v=await p.pages.guildEmblems();assert.equal(v.kind,'ok');return v.emblems};
   assert.deepEqual(await emblems(two),[{name:'紅會',emblem:3}]);assert.deepEqual(await emblems(far),[{name:'紅會',emblem:3}]);

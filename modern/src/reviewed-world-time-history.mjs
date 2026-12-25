@@ -22,6 +22,7 @@ import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemoryS
 import {isReviewedWorldTimeCommand,REVIEWED_WORLD_TIME_COMMAND} from './original-r4-reviewed-world-time.mjs';
 import {R4_HASH_POLICY,R4_COMMAND_HASH_POLICY} from './original-r4-perl-hash-replay.mjs';
 import {R4_STREET_DRAW_POLICY,R4_TIME_DRAW_POLICY,R4_CROSS_PERIOD_DRAW_POLICY} from './r4-time-command-draws.mjs';
+import {R4_MANUAL_COMMERCE_EVENT_CODES} from './original-r4-manual-commerce-events.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const MAX_REVIEWED_HISTORY_COMMANDS=128;
 export const MAX_REVIEWED_HISTORY_WIRE_BYTES=500000;
@@ -34,7 +35,9 @@ const digest=s=>createHash('sha256').update(s,'utf8').digest('hex');
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===keys.split(',').sort().join(',');
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const arr=(a,min,max,f)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(f);
-const codes=a=>arr(a,0,17,k=>typeof k==='string'&&/^[a-z][a-z0-9-]{0,39}$/.test(k))&&new Set(a).size===a.length;
+const codes=a=>arr(a,0,21,k=>typeof k==='string'&&/^[a-z][a-z0-9-]{0,39}$/.test(k))&&new Set(a).size===a.length;
+// A rumour about a trade is active without standing in the EVENT table.
+const known=(k,order)=>order.includes(k)||R4_MANUAL_COMMERCE_EVENT_CODES.includes(k);
 const unit=n=>integer(n,0,999999);
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 function traceFrom(result){
@@ -72,15 +75,15 @@ function validTrace(t){
     typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&
     arr(t.slices,1,MAX_SOURCE_TURN_SLICES,s=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,drawCount,drawsSha256,effectsSha256')&&
       [0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&
-      s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&integer(s.drawCount,0,50*175+400)&&sha(s.drawsSha256)&&sha(s.effectsSha256))&&
+      s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&integer(s.drawCount,0,50*175+400)&&sha(s.drawsSha256)&&sha(s.effectsSha256))&&
     t.slices.slice(0,-1).every(s=>s.dateupdate===1);
-  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>s.eventOrder.includes(x))&&s.nowOrder.every(x=>s.eventOrder.includes(x))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
+  if(t?.drawPolicy===R4_CROSS_PERIOD_DRAW_POLICY)return exact(t,'drawPolicy,hashPolicy,seed,interpreter,slices,afterSha256'+(Object.hasOwn(t,'closedShopIds')?',closedShopIds':''))&&(!Object.hasOwn(t,'closedShopIds')||arr(t.closedShopIds,1,50,n=>integer(n,100))&&new Set(t.closedShopIds).size===t.closedShopIds.length)&&t.hashPolicy===R4_COMMAND_HASH_POLICY&&typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&sha(t.afterSha256)&&arr(t.slices,1,MAX_SOURCE_TURN_SLICES,(s)=>exact(s,'dateupdate,spanSeconds,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,effectsSha256')&&[0,1].includes(s.dateupdate)&&integer(s.spanSeconds,1,SOURCE_PERIOD_SECONDS)&&codes(s.activeOrder)&&codes(s.eventOrder)&&s.eventOrder.length===17&&codes(s.nowOrder)&&s.activeOrder.every(x=>known(x,s.eventOrder))&&s.nowOrder.every(x=>known(x,s.eventOrder))&&arr(s.preEventDraws,0,125,unit)&&arr(s.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&Array.isArray(s.eventSamples)&&s.eventSamples.length===s.eventDrawRanges.length&&s.eventSamples.every((n,i)=>s.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&sha(s.effectsSha256))&&t.slices.slice(0,-1).every(s=>s.dateupdate===1);
   return exact(t,'drawPolicy,hashPolicy,seed,interpreter,activeOrder,eventOrder,nowOrder,preEventDraws,eventDrawRanges,eventSamples,afterSha256,effectsSha256')&&
     t.drawPolicy===R4_TIME_DRAW_POLICY&&t.hashPolicy===R4_HASH_POLICY&&
     typeof t.seed==='string'&&/^0x[a-f0-9]{32}$/.test(t.seed)&&
     typeof t.interpreter==='string'&&t.interpreter.length>=1&&t.interpreter.length<=120&&
     codes(t.activeOrder)&&codes(t.eventOrder)&&t.eventOrder.length===17&&codes(t.nowOrder)&&
-    t.activeOrder.every(k=>t.eventOrder.includes(k))&&t.nowOrder.every(k=>t.eventOrder.includes(k))&&
+    t.activeOrder.every(k=>known(k,t.eventOrder))&&t.nowOrder.every(k=>known(k,t.eventOrder))&&
     arr(t.preEventDraws,0,121,unit)&&arr(t.eventDrawRanges,0,100,n=>integer(n,0,LOTO_RANGE))&&
     Array.isArray(t.eventSamples)&&t.eventSamples.length===t.eventDrawRanges.length&&
     t.eventSamples.every((n,i)=>t.eventDrawRanges[i]===LOTO_RANGE?integer(n,0,LOTO_RANGE-1):unit(n))&&

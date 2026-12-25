@@ -49,7 +49,7 @@ function wireArray(a,k,n){
 }
 // A rebellion can leave these below zero until the next settlement.
 const stateMin=k=>k==='develop'||k==='safety'?-Number.MAX_SAFE_INTEGER:0;
-const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel']);
+const normalEvents=new Set(['boom-posyon','ken-sale','tate-sale','yoroi-sale','tue-sale','plusdown-yakusou','plusup-tetu','plusup-misuriru','plusup-oriharukon','happy','rebel','kill-ken','kill-yoroi','kill-tate','kill-tue']);
 function eventWire(events){
   if(!plain(events)||Object.keys(events).length>normalEvents.size)fail('known EVENT map required');
   return Object.entries(events).flatMap(([code,until])=>{
