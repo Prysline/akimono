@@ -833,6 +833,13 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     }catch{return uncertain();}
    },
    buyFromPeer:({expectedRevision,purchase})=>request('peer/buy',{expectedRevision,purchase:{...purchase}}),
+   guildEmblems:async()=>{
+    try{const response=await fetcher('/api/account/guild/emblems',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();
+     return response.status===200&&exact(v,'code,emblems,ok')&&v.ok===true&&v.code==='GUILD_EMBLEMS'&&Array.isArray(v.emblems)&&
+      v.emblems.every(e=>exact(e,'emblem,name')&&label(e.name)&&integer(e.emblem)&&e.emblem>=1&&e.emblem<=12)?{kind:'ok',emblems:v.emblems.map(e=>({...e}))}:uncertain();
+    }catch{return uncertain();}
+   },
    submitGuild:({expectedRevision,command})=>request('guild/command',{expectedRevision,command:structuredClone(command)}),
    submitArena:command=>request('arena/command',{command:structuredClone(command)}),
    submitBoard:command=>request('board/command',{command:structuredClone(command)}),

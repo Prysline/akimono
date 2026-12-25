@@ -52,7 +52,7 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   const logs=Object.values((await last()).period.disk).map(x=>JSON.stringify(x)).join('');assert.match(logs,/購買第二小店的[^"]*2[^"]*合計[^"]*購買於\/消費時間/);
   // Members pay less while the guild can afford it.
   const words={name:'紅之商會',shortname:'紅會',dealrate:'300',feerate:'30',member:'同伴',comment:'大家好',appeal:'互相幫助',needed:'寫信給會長'};
-  await guild(one,{kind:'found',code:'aka',fields:words});await advance(301);await guild(one,{kind:'grant',street:'street_a',shopId:101});await guild(two,{kind:'join',code:'aka'});
+  await guild(one,{kind:'found',emblem:2,code:'aka',fields:words});await advance(301);await guild(one,{kind:'grant',street:'street_a',shopId:101});await guild(two,{kind:'join',code:'aka'});
   const fund=async code=>Number(new RegExp('^'+code+'\\t.*?money\\t(-?\\d+)','m').exec((await last()).period.disk.live['guildbal.cgi'].bytes)?.[1]??0);
   const poor=await offer();assert.deepEqual([poor.guildType,poor.price,poor.guildName],[-1,row.price,'紅會']);assert.equal((await buy(one,{...deal,count:1})).guildType,-1);
   await guild(one,{kind:'fund',amount:1000000});
@@ -61,7 +61,7 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   const cash=(await shop(one)).money,sold=(await shop(two)).saletoday;await buy(one,{...deal,price:less,count:2});
   assert.equal((await shop(one)).money,cash-2*less);assert.equal((await shop(two)).saletoday,sold+2*row.price);assert.equal(await fund('aka'),1000000-2*(row.price-less));
   // Between guilds the seller's guild takes a surcharge; the last ones sell out.
-  await guild(one,{kind:'fire',targetId:101});await guild(two,{kind:'found',code:'ao',fields:{...words,shortname:'青會',dealrate:'200'}});
+  await guild(one,{kind:'fire',targetId:101});await guild(two,{kind:'found',emblem:2,code:'ao',fields:{...words,shortname:'青會',dealrate:'200'}});
   assert.deepEqual([(await offer()).guildType,(await offer()).price],[2,row.price]);
   await advance(301);const dear=row.price+Math.trunc(row.price*200/1000),other=await offer();assert.deepEqual([other.guildType,other.price,other.guildName],[2,dear,'青會']);
   const left=(await shop(two)).item[9],popular=(await shop(two)).rank;assert.ok(left>0);assert.equal((await buy(one,{...deal,price:dear,count:left+5})).purchasedCount,left);

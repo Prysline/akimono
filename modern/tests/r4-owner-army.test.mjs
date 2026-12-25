@@ -20,8 +20,8 @@ test('the receipt gives a private log row and the whole army file',()=>{
  assert.throws(()=>projectOwnerArmyFiles({files,receipt:{...receipt,source:'other'},nowSeconds:150}),RangeError);
  assert.throws(()=>projectOwnerArmyLogRows({command,receipt:{...receipt,shopId:101},nowSeconds:150}),RangeError);
 });
-test('a street may keep soldiers of its shops, but no rebellion',()=>{
+test('a street may keep soldiers of its shops, and its rebels',()=>{
  const files=bytes=>({'bride.cgi':{status:'absent'},'request.cgi':{status:'absent'},'army.cgi':{status:'present',bytes,mtime:150}}),good=files('100,3,101,20\n\n');
- assert.equal(validateStreetLocalFileState(good,'board'),good);assert.equal(latestStreetLocalFileTime(good),150);assert.throws(()=>validateStreetLocalFileState(good,true),RangeError);
- for(const bytes of ['1,3\n\n','100,0\n\n','100,3\n100\n','100,3\n','x\n\n'])assert.throws(()=>validateStreetLocalFileState(files(bytes),'board'),RangeError);
+ assert.equal(validateStreetLocalFileState(good,'board'),good);const rebels=files('100,3\n100\n');assert.equal(validateStreetLocalFileState(rebels,'board'),rebels);assert.equal(latestStreetLocalFileTime(good),150);assert.throws(()=>validateStreetLocalFileState(good,true),RangeError);
+ for(const bytes of ['1,3\n\n','100,0\n\n','100,3\n1\n','100,3\n101,100\nx','100,3\n','x\n\n'])assert.throws(()=>validateStreetLocalFileState(files(bytes),'board'),RangeError);
 });

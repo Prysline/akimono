@@ -404,7 +404,7 @@ async function showStreetLists(byShop=false,filters={}){
  const guest=mode==='guest',panel=$(guest?'account-guest-street-lists-panel':'account-street-lists-panel');if(!panel)return;
  const request=++streetListsRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取商店街…'));
- const v=await api.streetLists({guest,filters});
+ const [v]=await Promise.all([api.streetLists({guest,filters}),loadGuildEmblems()]);
  if(request!==streetListsRequest||mode!==(guest?'guest':'owner'))return;
  panel.replaceChildren(element('h3','●商店街：'+(byShop?'依店名顯示':'依商品顯示')));
  if(v.kind!=='ok'||v.revision!==revision||(!guest&&(v.shopChoices.length?v.shopChoices.some(o=>o.id===ownerId):v.shopId!==ownerId))){panel.append(element('p','商店街狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
@@ -452,10 +452,10 @@ async function showStreetLists(byShop=false,filters={}){
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
   for(const g of v.groups){
-   panel.append(element('p','RANK '+g.rank+' '+guildMark(g.guildName)+g.shopname));
+   const head=element('p','RANK '+g.rank+' ');head.append(guildShop(g.guildName,g.shopname));panel.append(head);
    table(g.rows.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale,...buyCell(r)]));
   }
- }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,guildMark(r.guildName)+r.shopname,...buyCell(r)]));
+ }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,guildShop(r.guildName,r.shopname),...buyCell(r)]));
  const [page,,,,,pageMax]=byShop?v.shopPageInfo:v.productPageInfo;
  if(pageMax>0){
   const nav=element('div');
@@ -480,7 +480,7 @@ async function showPeerOffer(offer,back){
  if(v.kind==='denied'){panel.append(element('p',profileRefusals[v.code]));again();return;}
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商品狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const minutes=Math.floor(v.timeSeconds/60),seconds=v.timeSeconds%60;
- tableRows(panel,[],[['店名',guildMark(v.guildName)+v.shopname],[v.hired?'名稱':'商品',v.name],['價格','@'+moneyText(v.basePrice)],
+ tableRows(panel,[],[['店名',guildShop(v.guildName,v.shopname)],[v.hired?'名稱':'商品',v.name],['價格','@'+moneyText(v.basePrice)],
   ...(v.guildType===1?[['商會內折扣價','@'+moneyText(v.price)]]:v.guildType===2?[['商會間加價後價格','@'+moneyText(v.price)]]:v.guildType===-1?[['商會資金不足','商會內沒有折扣輔助']]:[]),
   ['販售庫存數',v.stock+v.scale],['自店持有數',v.owned+v.scale]]);
  if(!v.form.available){panel.append(element('p',v.form.reason+'。'));again();return;}
@@ -692,7 +692,7 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
   const portrait=img('kao/kao'+r.icon+'.png',r.ownerName);portrait.width=48;portrait.height=48;
   const job=element('span',r.job.name);if(jobs.includes(r.job.code))job.prepend(img('job/job'+r.job.code+'.gif',r.job.name));
   const shop=element('div');
-  if(r.guild)shop.append(element('span',guildMark(r.guild.name)));
+  if(r.guild)shop.append(guildShop(r.guild.name,''));
   if(r.shopLink?.kind==='shop-b')button(shop,r.shopName,()=>void showStreetLists(true,{ds:r.shopId,senditem:r.shopId}));else shop.append(element('span',r.shopName));
   if(r.wins)shop.append(img('rank'+r.wins.level+'.png',r.wins.text));
   shop.append(element('br'));
@@ -1068,7 +1068,7 @@ async function showGuild(view='list',arg='0'){
  if(pending||mode!=='owner')return;
  const panel=$('account-guild-panel'),request=++guildRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取商會…'));
- const v=await api.guild(view,arg);
+ const [v]=await Promise.all([api.guild(view,arg),loadGuildEmblems()]);
  if(request!==guildRequest||mode!=='owner')return;
  panel.replaceChildren();
  if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','商會狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
@@ -1081,12 +1081,18 @@ async function showGuild(view='list',arg='0'){
  const bar=n=>{const box=element('span'),part=element('i');box.className='arena-bar guild-bar';part.style.width=n+'%';box.title=n+'%';box.append(part);return box;};
  for(const t of v.tables){
   if(t.title)panel.append(element('h4','● '+t.title));const box=element('div');box.className='arena-table';
-  if(t.rows.length)tableRows(box,t.columns,t.rows.map(r=>r.cells.map((c,i)=>Object.hasOwn(r.bars,i)?bar(r.bars[i]):i===1&&r.link?go(c,r.link.view,r.link.arg):c)));else box.append(element('p','目前沒有資料。'));
+  if(t.rows.length)tableRows(box,t.columns,t.rows.map(r=>r.cells.map((c,i)=>Object.hasOwn(r.bars,i)?bar(r.bars[i]):i===1&&r.link?guildNamed(c,go(c,r.link.view,r.link.arg)):c)));else box.append(element('p','目前沒有資料。'));
   panel.append(box);
  }
  for(const f of v.forms){
   const form=element('form'),inputs=[];form.append(element('h4','● '+f.title));if(!f.kind){form.append(element('p',f.hint));panel.append(form);continue;}
   for(const x of f.fields){
+   if(x.name==='emblem'){
+    // One picture to choose, like the shopkeeper's portrait.
+    const set=element('fieldset'),chosen={value:x.value};set.className='guild-emblems';set.append(element('legend',x.label));
+    for(const o of x.options){const l=element('label'),radio=element('input');radio.type='radio';radio.name='emblem';radio.value=o.value;radio.checked=o.value===x.value;radio.addEventListener('change',()=>{chosen.value=o.value;});l.title=guildFigures[Number(o.value)-1][0];l.append(radio,guildEmblem(Number(o.value)));set.append(l);}
+    form.append(set);inputs.push([x,chosen]);continue;
+   }
    const input=element(x.options?'select':x.max>=100?'textarea':'input'),row=element('p'),l=element('label',x.label+' ');
    if(x.options){for(const o of x.options){const c=element('option',o.label);c.value=o.value;input.append(c);}if(x.value)input.value=x.value;}
    else{if(x.max>=100){input.rows=3;input.cols=50;}else{input.type='text';input.size=Math.min(40,Math.max(6,x.max));}input.maxLength=x.max;input.value=x.value;}
@@ -1099,7 +1105,7 @@ async function showGuild(view='list',arg='0'){
    if(f.confirm&&!window.confirm('確定要'+f.submit+'嗎？'))return;
    const value=Object.fromEntries(inputs.map(([x,input])=>[x.name,x.options?input.value:input.value.trim()])),command={kind:f.kind,...f.fixed};
    if(f.kind==='found'||f.kind==='edit'){
-    command.fields=Object.fromEntries(Object.entries(value).filter(([k])=>k!=='code'&&!k.startsWith('officer ')));
+    command.fields=Object.fromEntries(Object.entries(value).filter(([k])=>k!=='code'&&k!=='emblem'&&!k.startsWith('officer ')));command.emblem=Number(value.emblem);
     if(f.kind==='found')command.code=value.code;else command.officers=Object.fromEntries(Object.entries(value).filter(([k,n])=>k.startsWith('officer ')&&n).map(([k,n])=>[k.slice(8),Number(n)]));
    }else if(f.kind==='grant'){const [street,id]=value.shop.split(':');command.street=street;command.shopId=Number(id);}
    else if(f.kind==='fund'){const text=value.amount.replaceAll(',','');if(!/^[1-9]\d{0,14}$/.test(text)){notice('請指定捐款金額。');return;}command.amount=Number(text);}
@@ -1289,8 +1295,36 @@ async function showPalace(){
 function positive(raw){
  return /^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
 }
-// The original shows the guild's picture here, with its name as the text.
+// The original shows the guild's picture here, with its name as the text. The
+// emblems are drawn from these 10 by 10 figures; their number is what is saved.
+const guildFigures=[
+ ['長劍','#8f2d2d','003 007 00e 01c 238 370 1e0 0e0 1b0 310'],
+ ['王冠','#6b3f8f','000 231 333 37b 3ff 3ff 1fe 000 1fe 1fe'],
+ ['星星','#23527c','030 030 078 3ff 1fe 0fc 0fc 1ce 186 102'],
+ ['金幣','#8a6414','078 1fe 186 333 333 333 333 186 1fe 078'],
+ ['葉子','#2f6b3a','00f 03f 0fe 1ee 1de 3dc 3bc 178 120 200'],
+ ['火焰','#b0481c','020 030 072 0f6 1ff 1f7 367 346 18c 0f8'],
+ ['月亮','#2b2f5e','078 0e0 1c0 1c0 1c0 1c0 1e2 0ff 07e 03c'],
+ ['鐵鎚','#4a4a4a','0fe 0ff 0ff 0fe 018 018 018 018 018 018'],
+ ['愛心','#a83260','000 1ce 3ff 3ff 3ff 1fe 0fc 078 030 000'],
+ ['船錨','#1f6a73','030 048 030 0fc 030 231 333 1b6 0fc 030'],
+ ['藥瓶','#3d7a5c','078 030 030 048 084 102 1fe 1fe 1fe 0fc'],
+ ['盾牌','#5d4a2c','3cf 3cf 3cf 000 000 3cf 1ce 1ce 0cc 048'],
+];
+let guildEmblemOf=new Map();
+async function loadGuildEmblems(){const v=await api.guildEmblems();if(v.kind==='ok')guildEmblemOf=new Map(v.emblems.map(e=>[e.name,e.emblem]));}
+function guildEmblem(number){
+ const [title,color,bits]=guildFigures[number-1],svg=(tag,set)=>{const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(set))x.setAttribute(k,v);return x;};
+ const box=svg('svg',{viewBox:'0 0 14 14',width:20,height:20,class:'guild-emblem',role:'img','aria-label':title,'shape-rendering':'crispEdges'});
+ box.append(svg('rect',{width:14,height:14,fill:'#2b2420'}),svg('rect',{x:1,y:1,width:12,height:12,fill:color}));
+ bits.split(' ').forEach((row,y)=>{for(let x=0;x<10;x++)if(parseInt(row,16)>>(9-x)&1)box.append(svg('rect',{x:x+2,y:y+2,width:1,height:1,fill:'#f6e7b4'}));});
+ return box;
+}
 const guildMark=name=>name?'〔'+name+'〕':'';
+function guildNamed(name,text){
+ const cell=element('span'),emblem=guildEmblemOf.get(name);if(emblem)cell.append(guildEmblem(emblem),' ');cell.append(text);return cell;
+}
+const guildShop=(name,shopname)=>guildNamed(name,guildMark(name)+shopname);
 function commerceForm(row,label,submit,{options=[],single=false,max=null,buttonText=label,commerce,action,offer}={}){
  const f=element('form');f.method='post';f.className='inline-form';
  const select=element('select'),input=element('input'),button=element('button',buttonText);

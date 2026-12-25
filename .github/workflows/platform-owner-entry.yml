@@ -22,6 +22,7 @@ on:
       - 'modern/tests/platform/e-owner-peer.mjs'
       - 'modern/tests/platform/e-owner-close.mjs'
       - 'modern/tests/platform/e-owner-lord.mjs'
+      - 'modern/tests/platform/e-login-renews.mjs'
       - 'modern/tests/support/platform-street.mjs'
       - '.github/workflows/platform-owner-entry.yml'
 permissions:
@@ -119,3 +120,8 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/e-owner-lord.mjs | tee "$RUNNER_TEMP/owner-lord.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-lord.log"; done
+      - name: A login keeps the shop and a week away closes it
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/e-login-renews.mjs | tee "$RUNNER_TEMP/login-renews.log"
+          for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/login-renews.log"; done

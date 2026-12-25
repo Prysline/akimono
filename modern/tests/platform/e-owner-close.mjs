@@ -24,9 +24,11 @@ test('owners close their own shops until the street is empty',{timeout:600000},(
  assert.match(await archive(),/自行關店\n(?:[^\n]*,)?102,/);assert.match(await log(),/^\d+\t1\t0\t第三小店將店鋪關閉了。\n/);
  assert.equal(after.period.disk.live['play.cgi'].bytes.split('\n')[1].split(',')[2],before.shops.find(s=>s.id===102).remoteaddr);
  assert.equal((await three.game('commerce')).status>=400,true);assert.equal(await state(three),'closed');assert.equal(await state(one),'committed');
- // The original keeps the last address out until somebody else has registered.
- assert.notEqual((await three.register()).body.state,'committed');
- await advance(301);await restart();for(const p of [one,two])assert.equal(await p.enter(),200);assert.equal(await state(three),'pending');
+ // The original keeps the last address out until somebody else has registered;
+ // here the owner may start again at once, on the same street and address.
+ const back=await three.register();assert.equal(back.body.state,'committed',JSON.stringify(back.body));assert.equal(back.body.receipt.shopId,103);
+ await advance(301);assert.equal(await three.enter(),200);assert.equal((await close(three)).kind,'ok');
+ await advance(301);await restart();for(const p of [one,two])assert.equal(await p.enter(),200);assert.equal(await state(three),'closed');
  // Two shops, a moment after a Turn: the street catches up, then one is left.
  assert.equal((await two.pages.profile({expectedRevision:await revision(two),mode:'comment',value:'再見'})).kind,'ok');
  const pair=await last(),left=await close(two);assert.equal(left.kind,'ok',JSON.stringify(left));
@@ -38,6 +40,6 @@ test('owners close their own shops until the street is empty',{timeout:600000},(
  // The last shop may close as well; the empty street is saved and reopened.
  const only=await close(one);assert.equal(only.kind,'ok',JSON.stringify(only));assert.deepEqual(await names(),[]);assert.equal(await state(one),'closed');
  await restart();assert.deepEqual(await names(),[]);
- await three.enter();assert.equal((await three.register()).body.state,'committed');assert.deepEqual((await last()).shops.map(s=>s.id),[103]);
+ await three.enter();assert.equal((await three.register()).body.state,'committed');assert.deepEqual((await last()).shops.map(s=>s.id),[104]);
  await advance(301);assert.equal(await three.enter(),200);assert.equal(await state(three),'committed');
 }));

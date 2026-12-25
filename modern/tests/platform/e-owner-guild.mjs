@@ -28,20 +28,24 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   await one.open();await two.open();await far.open();await advance(301);assert.equal(await one.enter(),200);assert.equal(await two.enter(),200);assert.equal(await far.enter(),200);
   assert.deepEqual((await view(one,'list')).tables[0].rows,[]);assert.match((await view(one,'join')).messages.at(-1),/沒有任何商會/);assert.equal((await view(one,'found')).forms[0].kind,'found');
   // Founding: every refusal leaves both the street and the shared files alone.
-  await submit(one,{kind:'found',code:'Aka',fields},'GUILD_CODE');await submit(one,{kind:'found',code:'aka',fields:{...fields,comment:''}},'GUILD_FIELDS');
-  await submit(one,{kind:'found',code:'aka',fields:{...fields,dealrate:'9'}},'GUILD_RATE');await submit(one,{kind:'found',code:'aka',fields:{...fields,shortname:"a'b"}},'GUILD_CHARACTERS');
-  await submit(one,{kind:'leave'},'GUILD_NONE');await submit(one,{kind:'found',code:'aka',fields});await submit(two,{kind:'found',code:'aka',fields},'GUILD_TAKEN');await submit(one,{kind:'found',code:'ki',fields},'GUILD_MEMBER');
+  await submit(one,{kind:'found',emblem:3,code:'Aka',fields},'GUILD_CODE');await submit(one,{kind:'found',emblem:3,code:'aka',fields:{...fields,comment:''}},'GUILD_FIELDS');
+  await submit(one,{kind:'found',emblem:3,code:'aka',fields:{...fields,dealrate:'9'}},'GUILD_RATE');await submit(one,{kind:'found',emblem:3,code:'aka',fields:{...fields,shortname:"a'b"}},'GUILD_CHARACTERS');
+  await submit(one,{kind:'leave'},'GUILD_NONE');await submit(one,{kind:'found',emblem:3,code:'aka',fields});await submit(two,{kind:'found',emblem:3,code:'aka',fields},'GUILD_TAKEN');await submit(one,{kind:'found',emblem:3,code:'ki',fields},'GUILD_MEMBER');
   assert.equal((await shop(one)).guild,'aka');assert.deepEqual(Object.keys(await files()).filter(n=>/guild|gdgone/.test(n)),['guilds']);assert.match((await view(one,'list')).messages[0],/正在組建/);await submit(one,{kind:'fund',amount:1000},'GUILD_FORMING');
   await advance(301);assert.match((await view(one,'list')).title,/紅會 本部/);assert.deepEqual((await view(two,'list')).tables[0].rows[0].cells.slice(0,3),['No.1','紅會','0 G']);
   const facts=(await view(two,'detail','aka')).facts;assert.deepEqual(facts.map(f=>f.value).slice(0,4),['紅之商會','第一小店（street-a）','沒有','互相<幫助>&合作']);
+  // The chosen emblem is public; one outside the built-in set is refused.
+  const emblems=async p=>{const v=await p.pages.guildEmblems();assert.equal(v.kind,'ok');return v.emblems};
+  assert.deepEqual(await emblems(two),[{name:'紅會',emblem:3}]);assert.deepEqual(await emblems(far),[{name:'紅會',emblem:3}]);
+  for(const emblem of [0,13,'3',undefined])assert.equal((await one.game('guild/command',{expectedRevision:(await one.game('commerce')).body.revision,command:{kind:'edit',emblem,fields:{...fields,url:''},officers:{}}})).status,400);
   // Invitations reach another street and are used up.
   await submit(two,{kind:'join',code:'aka'},'GUILD_UNINVITED');await submit(two,{kind:'grant',street:'street_a',shopId:101},'GUILD_NONE');
   await submit(one,{kind:'grant',street:'street_a',shopId:101});await submit(one,{kind:'grant',street:'street_a',shopId:101},'GUILD_INVITED');await submit(one,{kind:'grant',street:'street_b',shopId:100});await submit(one,{kind:'grant',street:'street_b',shopId:109},'GUILD_GONE');
   assert.equal((await view(one,'permit')).tables[0].rows.length,2);await submit(two,{kind:'join',code:'aka'});await submit(far,{kind:'join',code:'aka'});assert.equal((await files()).guildentry.bytes,'');
-  assert.equal((await saves('street-b')).at(-1).shops[0].guild,'aka');await submit(two,{kind:'edit',fields:{...fields,url:''},officers:{}},'GUILD_STAFF');await submit(two,{kind:'title',targetId:100,title:'x'},'GUILD_STAFF');
+  assert.equal((await saves('street-b')).at(-1).shops[0].guild,'aka');await submit(two,{kind:'edit',emblem:5,fields:{...fields,url:''},officers:{}},'GUILD_STAFF');await submit(two,{kind:'title',targetId:100,title:'x'},'GUILD_STAFF');
   // Titles, officers and money.
   await submit(one,{kind:'force'},'GUILD_TITLE');await submit(one,{kind:'title',targetId:100,title:'a:b'},'GUILD_CHARACTERS');await submit(one,{kind:'title',targetId:101,title:'軍師大人'});assert.deepEqual((await shop(two)).user,{_so_e:'軍師大人'});await submit(one,{kind:'title',targetId:100,title:'會長'});
-  await submit(one,{kind:'edit',fields:{...fields,url:'https://example.com/',feerate:'50'},officers:{street_a:101}});assert.equal((await view(two,'staff')).forms.length,2);await submit(two,{kind:'fire',targetId:100},'GUILD_LEADER');
+  await submit(one,{kind:'edit',emblem:5,fields:{...fields,url:'https://example.com/',feerate:'50'},officers:{street_a:101}});assert.deepEqual(await emblems(one),[{name:'紅會',emblem:5}]);assert.equal((await view(one,'office')).forms[0].fields.find(f=>f.name==='emblem').value,'5');assert.equal((await view(two,'staff')).forms.length,2);await submit(two,{kind:'fire',targetId:100},'GUILD_LEADER');
   await submit(one,{kind:'leave'},'GUILD_LEADER');await submit(one,{kind:'fund',amount:1e9},'GUILD_FUNDS');
   const rich=(await shop(one)).money;assert.equal((await submit(one,{kind:'fund',amount:8000000})).count,8000000);assert.equal((await shop(one)).money,rich-8000000);
   assert.equal((await submit(two,{kind:'force'})).count,2000000);
@@ -57,7 +61,7 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   const post=(await view(one,'room')).posts[0];assert.deepEqual([post.message,post.shopName,post.street],['集合<了>','第二小店','street-b']);
   // The other shop leaves, founds its own guild and is broken into.
   await submit(one,{kind:'fire',targetId:101});assert.deepEqual([(await shop(two)).guild,(await shop(two)).user],['',{}]);assert.match((await view(two,'room')).messages[0],/沒有加入/);
-  await submit(two,{kind:'found',code:'ao',fields:{...fields,name:'青之商會',shortname:'青會'}});await advance(301);await submit(two,{kind:'fund',amount:20000000});await submit(one,{kind:'break',target:'aka'},'GUILD_TARGET');
+  await submit(two,{kind:'found',emblem:3,code:'ao',fields:{...fields,name:'青之商會',shortname:'青會'}});await advance(301);await submit(two,{kind:'fund',amount:20000000});await submit(one,{kind:'break',target:'aka'},'GUILD_TARGET');
   const broke=await submit(one,{kind:'break',target:'ao'});assert.ok(broke.count>0&&broke.income>1000);assert.match((await view(two,'list')).tables[0].rows.map(r=>r.cells.join()).join('\n'),/青會/);
   // Settlements collect the fees; ordinary work and pages go on for members.
   await restart();for(const p of [one,two,far])assert.equal(await p.enter(),200);

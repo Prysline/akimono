@@ -9,6 +9,7 @@ import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand} from './r4
 import {isReviewedWisCommand,isWisKind} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {isRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {isRenewingLogin} from './original-r4-owner-login.mjs';
 import {isPasswordChangeCommand} from './original-r4-account-password-command.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
 const int=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -38,7 +39,7 @@ export function isReviewedOrdinaryCommand(c,street){
       (Object.hasOwn(c,'observedAtSeconds')?street.reviewedMultiDiscard===true&&isReviewedMultiDiscardCommand(c):
        exact(c,'kind,expectedRevision,shopId,itemId,count')&&int(c.itemId,1,79)&&int(c.count,1));
     if(c.kind==='change-owner-password')return street.reviewedAccountPasswordChange===true&&int(c.shopId,100)&&isPasswordChangeCommand(c);
-    return c.kind==='owner-login'&&int(c.shopId,100)&&exact(c,'kind,expectedRevision,shopId')&&street.reviewedOwnerLogin===true;
+    return c.kind==='owner-login'&&int(c.shopId,100)&&(isRenewingLogin(c)||exact(c,'kind,expectedRevision,shopId'))&&street.reviewedOwnerLogin===true;
   }
   if(c.shopId!==1)return false;
   const common='kind,expectedRevision,shopId,';

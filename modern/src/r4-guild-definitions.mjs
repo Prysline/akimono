@@ -11,8 +11,13 @@ const text=(s,max)=>typeof s==='string'&&[...s].length<=max&&!/[\x00-\x1f\x7f]/.
 const natural=n=>Number.isSafeInteger(n)&&n>=0;
 /** code -> {mtime,name,shortname,dealrate,feerate,member,comment,appeal,needed,leadt,leader,url,officers} */
 export const GUILD_TEXTS=Object.freeze({name:150,shortname:60,member:30,comment:150,appeal:600,needed:600,url:300});
+/** The original stores a GIF each guild uploads. The user chose built-in emblems
+ * instead (2026-12-25): a guild keeps the number of the one its leader picked.
+ * Guilds founded before that have none. */
+export const GUILD_EMBLEMS=12;
+export const isGuildEmblem=n=>Number.isSafeInteger(n)&&n>=1&&n<=GUILD_EMBLEMS;
 export function validateGuildDefinition(code,d){
-  if(!isGuildCode(code)||!plain(d)||Object.keys(d).sort().join(',')!=='appeal,comment,dealrate,feerate,leader,leadt,member,mtime,name,needed,officers,shortname,url'||
+  if(!isGuildCode(code)||!plain(d)||Object.keys(d).sort().filter(k=>k!=='emblem').join(',')!=='appeal,comment,dealrate,feerate,leader,leadt,member,mtime,name,needed,officers,shortname,url'||Object.hasOwn(d,'emblem')&&!isGuildEmblem(d.emblem)||
      !Object.entries(GUILD_TEXTS).every(([k,max])=>text(d[k],max)&&(k==='url'||d[k]!==''))||!isGuildShortname(d.shortname)||!natural(d.mtime)||
      ![d.dealrate,d.feerate].every(n=>natural(n)&&n>=10&&n<=500)||!/^[a-z0-9_]{1,64}$/.test(d.leadt)||!natural(d.leader)||d.leader<100||
      !plain(d.officers)||!Object.entries(d.officers).every(([street,id])=>/^[a-z0-9_]{1,64}$/.test(street)&&natural(id)&&id>=100))fail('definition '+code);

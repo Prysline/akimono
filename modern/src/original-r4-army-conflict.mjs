@@ -130,7 +130,8 @@ function accountContext({reviewed,world,actor,armyFile,observedAtSeconds}){
   const active=world.shops.filter(s=>s.status===1),shop=active.find(s=>s.id===actor.shopId&&s.name===actor.ownerName);
   if(!shop||!safe(shop.time)||typeof shop.shopname!=='string'||!shop.shopname||/[\r\n\t]/.test(shop.shopname))fail('active owner row required');
   const {town,eventState:events}=world.period??{};
-  if(!exact(town,townKeys)||!townNumbers(town))fail('explicit source town required');
+  // The first settlement adds the settled population to the town; it is kept.
+  if(!exact(town,Object.hasOwn(town??{},'people')?townKeys+',people':townKeys)||!townNumbers(town))fail('explicit source town required');
   if(!plain(events)||Object.values(events).some(n=>!safe(n)))fail('explicit current events required');
   const present=exactData(armyFile,['status','bytes','mtime'])&&armyFile.status==='present'&&
     typeof armyFile.bytes==='string'&&Buffer.byteLength(armyFile.bytes)<=160000&&safe(armyFile.mtime)&&armyFile.mtime<=observedAtSeconds;

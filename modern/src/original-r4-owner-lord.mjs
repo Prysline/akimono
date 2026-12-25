@@ -105,7 +105,8 @@ export function projectOwnerLord({reviewed,world,command,taxRate}){
  // This save writes an ordinary shop as 0, where the original removes the key.
  const shops=e.shops.map(row=>({...row,taxmode:row.taxmode||0}));
  return {shops:stamp(shops.map((row,i)=>(world.shops[i].taxmode||0)===row.taxmode&&world.shops[i].rank===row.rank?world.shops[i]:row),s.id,now),
-  period:{...world.period,town:e.town},
+  // The office knows the lord's own fields; the settled population stays.
+  period:{...world.period,town:{...world.period.town,...e.town}},
   receipt:{action:OWNER_LORD_KIND,source:OWNER_LORD_SOURCE,shopId:s.id,office:c.kind,taxRate:e.taxRate,news}};
 }
 const rows=({receipt,nowSeconds})=>{

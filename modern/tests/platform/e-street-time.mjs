@@ -109,8 +109,9 @@ test('a street with two owners advances, settles and closes only the absent one'
   assert.match(JSON.stringify((await one.pages.news()).rows),/第壹小店重新出發了。/);
   assert.equal(await two.enter(),200);await one.rename('第二店主','PROFILE_DUPLICATE');await one.rename('新任店主');
   assert.equal((await one.game('commerce')).body.shop.ownerName,'新任店主');await one.trade();
-  await advance(300000);
-  assert.equal(await one.enter(),200);assert.equal(await two.enter(),403,'the absent owner lost the shop');
+  // A login alone keeps a shop: only the owner who stays away loses it.
+  for(let i=0;i<3;i++){await advance(300000);assert.equal(await one.enter(),200)}
+  assert.equal(await two.enter(),403,'the absent owner lost the shop');
   const kept=(await one.game('commerce')).body;assert.equal(kept.shop.id,100);
   // A restart replays the whole signed history, several-shop Turns included.
   await server.close();server=await boot('open');await server.operate('serve',operator,{operatingStreetId});

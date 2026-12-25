@@ -88,9 +88,8 @@ test('local trial starts, resumes the same shop, recovers after a kill and advan
    const {expectedRevision:revision}=(await send('/api/platform/shop/registration-revision',{operatingStreetId:'street-a'})).body;
    return (await send('/api/platform/shop/register',{operatingStreetId:'street-a',registration:{expectedRevision:revision,ownerName:owner.ownerName,shopName:'重開小店',icon:3,password:owner.password,confirmation:owner.password}})).body;
   };
-  // new.cgi refuses the address that opened the street's last shop.
-  assert.equal((await again()).code,'REGISTRATION_IP_DENIED');
-  from='127.0.0.2';await enter();
+  // new.cgi would refuse this address until someone else opened a shop here;
+  // the user chose not to make the player wait.
   const second=await again();assert.equal(second.state,'committed',JSON.stringify(second));
   assert.equal(second.receipt.shopId,made.body.receipt.shopId+1);made.body=second;
   await reopen();await stop(gone.p,false);

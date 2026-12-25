@@ -93,7 +93,7 @@ if(streets){
    await verifyIdentity(expected);
    const result=await wire('shop/register',{operatingStreetId:id,registration:{expectedRevision:preflight.expectedRevision,...input}});
    if(result?.state==='denied'){
-    await selectObserved(id,expected);say(result.code==='REGISTRATION_IP_DENIED'?'開店未完成：同一個網路位址在這條街開過店。依原版規則，要等其他玩家在這條街開店並登入後，才能從這個位址再開店。':'開店未完成：'+result.code+'。請先查核待確認紀錄。');return;
+    await selectObserved(id,expected);say(result.code==='REGISTRATION_IP_DENIED'?'開店未完成：這個網路位址在這條街已經有營業中的店鋪。':'開店未完成：'+result.code+'。請先查核待確認紀錄。');return;
    }
    if(result?.state!=='committed'||result.accountId!==expected||result.operatingStreetId!==id||result.worldId!==scope.worldId||result.receipt?.worldId!==scope.worldId||!Number.isSafeInteger(result.receipt?.shopId))throw Error('registration receipt unverified');
    const row=await selectObserved(id,expected);

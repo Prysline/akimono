@@ -69,6 +69,10 @@ export function registrationCommandClock({world,command}){
     world.shops.some(s=>s.status!==1||!Number.isSafeInteger(s.id)||s.id<100||s.id>=command.shopId||s.pass!==''))fail();
  return projectRegistrationClock({lasttime:world.nowSeconds,activeShopCount:world.shops.length,observedAtSeconds:command.observedAtSeconds});
 }
+// new.cgi also refuses the address of a shop that has already closed, until
+// another owner opens a shop there. The user chose on 2026-12-25 not to make a
+// player wait: only an address or a name still held by an open shop counts.
+const heldAddress=(world,h,address)=>h.blockip===address&&world.shops.some(s=>s.remoteaddr===address);
 export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ownerDirectory,body,sourceIp,sourceIpToken,observedAtSeconds,readReviewedLifecycleHeader=null}){
  const r=reviews.get(reviewed);if(!r||!token(sourceIpToken))fail();
  const deny=code=>({ok:false,code});
@@ -77,14 +81,14 @@ export function planPrivateOwnerRegistration({reviewed,world,ownerCredentials,ow
     !Number.isSafeInteger(body.icon)||body.icon<0)return deny('BAD_REQUEST');
  const {ownerName,shopName,icon,password,confirmation}=body;
  if(!names(r,ownerName,shopName)||typeof password!=='string'||!/^[-A-Za-z0-9_]{1,12}$/.test(password)||password==='0'||password===ownerName||password!==confirmation)return deny('REGISTRATION_REJECTED');
- const h=header(r,world),records=validateOwnerDirectory(ownerDirectory),credentials=validateCommittedOwnerCredentials({world,records:ownerCredentials});
+ const h=header(r,world),records=validateOwnerDirectory(ownerDirectory).filter(x=>world.shops.some(s=>s.id===x.shopId)),credentials=validateCommittedOwnerCredentials({world,records:ownerCredentials});
  if(world.shops.length>0){
    if(typeof readReviewedLifecycleHeader!=='function')return deny('REGISTRATION_CAPACITY_NOT_REVIEWED');
    const verified=readReviewedLifecycleHeader(world);
    if(!exact(verified,['lasttime','nextid','blockip'])||verified.lasttime!==h.lasttime||verified.nextid!==h.nextid||verified.blockip!==h.blockip)fail();
  }
  const gate=projectLifecycleDirectory({review:r.directory,kind:'registration',activeOwnerNames:world.shops.map(s=>s.name),records,sourceIP:sourceIp,blockIP:h.blockip,blockEnabled:false});
- if(!gate.allowedBySourceIpGate||h.blockip===sourceIpToken)return deny('REGISTRATION_IP_DENIED');
+ if(!gate.allowedBySourceIpGate||heldAddress(world,h,sourceIpToken))return deny('REGISTRATION_IP_DENIED');
  // Frozen new.cgi calls checkMaxUser before its locked duplicate checks.
  if(world.shops.length>=50)return deny('REGISTRATION_CAPACITY_FULL');
  // All modern KDF records are nonempty, matching frozen PASSWORD_CRYPT=1
@@ -101,7 +105,7 @@ export function projectOriginalRegistrationCommand({reviewed,world,command}){
  const r=reviews.get(reviewed);
  if(!r||!isRegistrationCommand(command)||command.expectedRevision!==world.revision||!names(r,command.ownerName,command.shopName))fail();
  const h=header(r,world);
- if(command.shopId!==h.nextid||h.blockip===command.sourceIpToken)fail();
+ if(command.shopId!==h.nextid||heldAddress(world,h,command.sourceIpToken))fail();
  const clock=registrationCommandClock({world,command});
  const projected=projectRegistrationState({reviewed:r.state,header:h,shops:world.shops,nowSeconds:clock.observedAtSeconds,identity:{name:command.ownerName,shopname:command.shopName,icon:command.icon,sourceIp:command.sourceIpToken}});
  const {moneystock,...shop}=projected.shop; // runtime-only original scalar

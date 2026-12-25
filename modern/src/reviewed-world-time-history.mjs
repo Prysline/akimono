@@ -15,6 +15,7 @@ import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand} from './r4
 import {isReviewedWisCommand,isWisKind} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {firstRegistrationClock,isRegistrationCommand} from './original-r4-account-registration-command.mjs';
+import {isRenewingLogin} from './original-r4-owner-login.mjs';
 import {isPasswordChangeCommand,passwordChangeCommandClock} from './original-r4-account-password-command.mjs';
 import {projectRegistrationClock} from './original-r4-lifecycle-header.mjs';
 import {applyGameCommand,executeMemoryCommand,encodeMemorySnapshot,decodeMemorySnapshot,createSourceReviewedMemoryWorldAdapter} from './game-core-contract.mjs';
@@ -140,7 +141,8 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
   }
   if(command.kind==='owner-login'&&before.shops.length>1){
     if(streetModule?.reviewedOwnerLogin!==true||!before.shops.some(s=>s.id===command.shopId&&s.status===1)||
-       encodeMemorySnapshot({...before,revision:after.revision})!==encodeMemorySnapshot(after))fail('multi-shop login must preserve source state');
+       (isRenewingLogin(command)?command.observedAtSeconds<before.nowSeconds||JSON.stringify(after.shops)!==JSON.stringify(before.shops.map(s=>s.id===command.shopId?{...s,lastlogin:command.observedAtSeconds}:s)):
+        encodeMemorySnapshot({...before,revision:after.revision})!==encodeMemorySnapshot(after)))fail('multi-shop login must preserve source state');
     return before.nowSeconds;
   }
   if(command.kind==='change-owner-password'&&before.shops.length>1){
@@ -207,7 +209,7 @@ export function preflightReviewedHistoryLineage({anchor,commands,streetModule,is
   for(const entry of commands){
     if(streetModule.reviewedAccountRegistration===true&&activeIds.size>1&&entry?.kind!=='register-owner'&&
        !(streetModule.reviewedStreetTime===true&&entry?.kind===REVIEWED_WORLD_TIME_COMMAND)&&
-       !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&activeIds.has(entry.shopId))&&
+       !(streetModule.reviewedOwnerLogin===true&&entry?.kind==='owner-login'&&(!Object.hasOwn(entry,'observedAtSeconds')||isRenewingLogin(entry)&&entry.observedAtSeconds>=clock)&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedAccountPasswordChange===true&&isPasswordChangeCommand(entry)&&Object.hasOwn(entry,'observedAtSeconds')&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedRequestPublication===true&&isReviewedRequestPublicationCommand(entry,streetModule.reviewedRequestCompletion===true)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId))&&
        !(streetModule.reviewedWisSubdata===true&&isReviewedWisCommand(entry)&&entry.observedAtSeconds>=clock&&activeIds.has(entry.shopId)&&(entry.kind!=='send-wis'||activeIds.has(entry.recipientId)))&&

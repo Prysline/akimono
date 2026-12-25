@@ -958,7 +958,7 @@ test('B integration: lord public and owner views read actual committed city, ori
  assert.equal(owner.status,200);assert.equal(pub.status,200);
  const dto=owner.json;
  assert.deepEqual(pub.json,{...dto,guest:true});assert.equal(dto.revision,world.revision);
- assert.equal(dto.code,'LORD_PUBLIC_VIEW');assert.equal(dto.scope,'stable-independent-unled-desktop');
+ assert.equal(dto.code,'LORD_PUBLIC_VIEW');assert.equal(dto.scope,'stable-street-desktop');
  assert.equal(dto.officeAvailable,false);assert.equal(dto.militaryMutationAvailable,false);
  assert.equal(dto.committable,false);assert.deepEqual(dto.forms,[]);
  assert.equal(dto.fiscal.people,Math.trunc(Number(people)/10));assert.equal(dto.fiscal.taxRate,Number(taxRate));

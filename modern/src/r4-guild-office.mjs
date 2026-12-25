@@ -6,7 +6,7 @@
  * original-r4-owner-guild.mjs. The rules are the reviewed guild modules'. This
  * file adds the refusals, the frozen zh_TW words and one plain page shape. */
 import {isGuildCode,isGuildShortname,readStreetGuildFiles,MAX_GUILDS} from './original-r4-street-guild.mjs';
-import {GUILD_DEFINITIONS_FILE,readGuildDefinitions,guildDefinitionsFile} from './r4-guild-definitions.mjs';
+import {GUILD_EMBLEMS,isGuildEmblem,GUILD_DEFINITIONS_FILE,readGuildDefinitions,guildDefinitionsFile} from './r4-guild-definitions.mjs';
 import {isGuildTitle} from './original-r4-owner-guild.mjs';
 import {reviewGuildEstablishment,projectGuildEstablishment} from './original-r4-guild-establishment.mjs';
 import {reviewGuildEntry,projectGuildEntry,readActiveGuildEntryRows} from './original-r4-guild-entry.mjs';
@@ -26,8 +26,8 @@ const natural=n=>Number.isSafeInteger(n)&&n>=0,shopId=n=>natural(n)&&n>=100,stre
 const FIELDS=['name','shortname','dealrate','feerate','member','comment','appeal','needed'];
 const typed=(o,keys)=>exact(o,[...keys].sort().join())&&keys.every(k=>typeof o[k]==='string'&&o[k].length<=300);
 const shapes={
- found:c=>exact(c,'code,fields,kind')&&typeof c.code==='string'&&c.code.length<=40&&typed(c.fields,FIELDS),
- edit:c=>exact(c,'fields,kind,officers')&&typed(c.fields,[...FIELDS,'url'])&&c.officers!==null&&typeof c.officers==='object'&&Object.getPrototypeOf(c.officers)===Object.prototype&&
+ found:c=>exact(c,'code,emblem,fields,kind')&&isGuildEmblem(c.emblem)&&typeof c.code==='string'&&c.code.length<=40&&typed(c.fields,FIELDS),
+ edit:c=>exact(c,'emblem,fields,kind,officers')&&isGuildEmblem(c.emblem)&&typed(c.fields,[...FIELDS,'url'])&&c.officers!==null&&typeof c.officers==='object'&&Object.getPrototypeOf(c.officers)===Object.prototype&&
   Object.entries(c.officers).every(([s,id])=>street(s)&&shopId(id)),
  grant:c=>exact(c,'kind,shopId,street')&&street(c.street)&&shopId(c.shopId),
  join:c=>exact(c,'code,kind')&&isGuildCode(c.code),leave:c=>exact(c,'kind'),
@@ -54,8 +54,8 @@ function open({review,world,actor,port,now,streetNow=now}){
  const leader=own!==null&&own.leadt===here&&own.leader===shop.id,officer=own!==null&&own.officers[here]===shop.id;
  return {r,world,shop,port,now,streetNow,defs,own,here,leader,staff:leader||officer,...readStreetGuildFiles(world),entryText:entry.status==='present'?entry.bytes:''};
 }
-/** The establishment rule wants the picture it stores. Pictures from owners are
- * not taken yet, so it gets this stand-in and nothing is stored. */
+/** The establishment rule wants the picture it stores. A guild picks one of the
+ * built-in emblems instead, so it gets this stand-in and nothing is stored. */
 const STAND_IN='R0lGODlhAQABAAAAACw=';
 const plainText=s=>(s??'').replace(/&(amp|lt|gt|quot);/g,(_,k)=>({amp:'&',lt:'<',gt:'>',quot:'"'})[k]);
 function define(c,command){
@@ -69,7 +69,7 @@ function define(c,command){
   if(/required field/.test(error.message))return {refusal:'fields'};
   throw error;
  }
- const row={mtime:c.now,officers:editing?command.officers:{},leadt:c.here,leader:c.shop.id,dealrate:Number(d.dealrate),feerate:Number(d.feerate)};
+ const row={emblem:command.emblem,mtime:c.now,officers:editing?command.officers:{},leadt:c.here,leader:c.shop.id,dealrate:Number(d.dealrate),feerate:Number(d.feerate)};
  for(const k of ['name','shortname','member','comment','appeal','needed','url'])row[k]=plainText(d[k]);
  if(['name','shortname','member','comment','appeal','needed'].some(k=>row[k]===''))return {refusal:'fields'};
  if(Object.values(row).some(v=>typeof v==='string'&&/[\x00-\x1f\x7f]/.test(v))||!isGuildShortname(row.shortname)||row.url&&!/^https?:\/\/[^\s"<>]+$/.test(row.url))return {refusal:'characters'};
@@ -133,9 +133,18 @@ const blocked={'資金の余裕がありません':'資金不足。捐款後店�
 const pageOf=(rows,arg,size)=>{const last=Math.max(0,Math.ceil(rows/size)-1);return {page:Math.min(Number(arg),last),lastPage:last};};
 const form=(kind,title,submit,fields=[],extra={})=>({kind,title,submit,fields,fixed:{},hint:'',confirm:false,...extra});
 const pick=(name,label,options)=>({name,label,options,value:'',max:0}),write=(name,label,max,value='',hint='')=>({name,label,max,value,options:null,hint});
-const profile=(d={})=>[write('name','商會正式名稱（30 字以內，顯示詳細訊息時使用）',30,d.name),write('shortname','商會簡稱（12 字以內，常用名稱）',12,d.shortname),
+const profile=(d={})=>[{...pick('emblem','商會圖示',Array.from({length:GUILD_EMBLEMS},(_,i)=>({value:String(i+1),label:'圖示 '+(i+1)}))),value:String(d.emblem??1)},write('name','商會正式名稱（30 字以內，顯示詳細訊息時使用）',30,d.name),write('shortname','商會簡稱（12 字以內，常用名稱）',12,d.shortname),
  write('dealrate','商會內折扣增加率（請輸入 10 倍的值，30% 請輸入 300，10～500）',3,String(d.dealrate??'')),write('feerate','商會會費費率（請輸入 10 倍的值，3% 請輸入 30，10～500）',3,String(d.feerate??'')),
  write('member','會員稱呼（6 字以內）',6,d.member),write('comment','評論（30 字以內）',30,d.comment),write('appeal','商會介紹（120 字以內）',120,d.appeal),write('needed','加入條件（120 字以內）',120,d.needed)];
+/** Which emblem stands beside a guild's short name on the street's pages. A
+ * street may still use the name from before a change, so both names count. Two
+ * guilds of one name with different emblems show none. */
+export function readGuildEmblems({world,port}){
+ const {guilds}=readStreetGuildFiles(world),found=new Map();
+ for(const [code,d] of readGuildDefinitions(port))for(const name of new Set([d.shortname,guilds.get(code)?.shortname??d.shortname]))
+  found.set(name,found.has(name)&&found.get(name)!==(d.emblem??null)?null:d.emblem??null);
+ return [...found].filter(([,emblem])=>emblem!==null).map(([name,emblem])=>({name,emblem}));
+}
 export function readGuildOffice({view,arg,...input}){
  if(!isGuildView(view,arg))fail('page');
  const o=open(input),{shop,own,here,leader,staff,world,now}=o,streets=o.port.streets();
@@ -186,7 +195,7 @@ export function readGuildOffice({view,arg,...input}){
   if(member)return denied('已經加入商會。');
   if(view==='found'){
    if(shop.dignity<GUILD_FOUNDER_DIGNITY)return denied('創立商會需要 '+GUILD_FOUNDER_DIGNITY+' 點以上的爵位。目前不符合條件。');
-   page.messages=['新商會會長，打算組建什麼樣的商會？','目前尚未開放自訂商會圖示，各處會以商會簡稱標示。'];
+   page.messages=['新商會會長，打算組建什麼樣的商會？'];
    page.forms.push(form('found','成立宣言','成立',[write('code','商會代碼（半形英文小寫，10 字以內）',10),...profile()],{hint:'需要幾分鐘才會生效'}));return page;
   }
   page.messages=['加入商會必須取得商會會長或者軍師的同意。','請先看想加入的商會的加入條件，再寫信詢問。'];

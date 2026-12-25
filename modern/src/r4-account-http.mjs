@@ -219,6 +219,11 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readArena({request,view:arena[1],number:Number(arena[2])});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
+     if(path==='/guild/emblems'){
+       if(typeof publisher.readGuildMarks!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readGuildMarks();
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      const guild=/^\/guild\/([a-z]{1,8})\/([a-z]{1,10}|\d{1,4})$/.exec(path);
      if(guild){
        if(typeof publisher.readGuild!=='function')return deny(res,404,'NOT_FOUND');
