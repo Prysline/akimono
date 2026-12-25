@@ -8,6 +8,7 @@ on:
       - 'modern/scripts/play-local.mjs'
       - 'modern/tests/platform/e-owner-entry.mjs'
       - 'modern/tests/platform/play-local.mjs'
+      - 'modern/tests/platform/e-page-frame.mjs'
       - 'modern/tests/platform/e-street-time.mjs'
       - 'modern/tests/platform/e-owner-palace.mjs'
       - 'modern/tests/platform/e-owner-requests.mjs'
@@ -45,6 +46,11 @@ jobs:
           "$RUNNER_TEMP/entry-pw/node_modules/.bin/playwright" install --with-deps chromium
           F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/entry-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-owner-entry.mjs | tee "$RUNNER_TEMP/owner-entry.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-entry.log"; done
+      - name: Page frame on a shared street, desktop and phone
+        run: |
+          set -euo pipefail
+          F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/entry-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-page-frame.mjs | tee "$RUNNER_TEMP/page-frame.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/page-frame.log"; done
       - name: One-command local trial starts, resumes and recovers
         run: |
           set -euo pipefail

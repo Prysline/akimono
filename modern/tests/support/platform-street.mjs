@@ -47,7 +47,7 @@ export async function withStreet(run,{streets=['street-a']}={}){
    });
    const game=(path,body)=>send('/street/'+operatingStreetId+'/api/account/'+path,body);
    const pages=createAccountEntryClient(async(path,{body:sent})=>{const {status,body}=await game(path.replace('/api/account/',''),sent&&JSON.parse(sent));return {status,json:async()=>body}});
-   return {game,pages,owner,
+   return {game,pages,owner,master,
     /** What the platform tells this account about the street. */
     async binding(){return (await send('/api/platform/streets')).body},
     async register(){
@@ -66,7 +66,7 @@ export async function withStreet(run,{streets=['street-a']}={}){
   /** The two signed generations, older first. */
   const saves=async(operatingStreetId=streets[0])=>(await Promise.all(['world-a.json','world-b.json'].map(async n=>JSON.parse(await readFile(join(worldRoot,operatingStreetId,n),'utf8'))))).sort((a,b)=>a.generation-b.generation).map(s=>JSON.parse(s.world));
   const restart=async(between=()=>{})=>{await server.close();await between(commonDirectory);server=await boot('open');for(const operatingStreetId of streets)await server.operate('serve',operator,{operatingStreetId})};
-  await run({advance,player,saves,restart,commonFile:join(commonDirectory,'common-files.json')});
+  await run({origin,advance,player,saves,restart,commonFile:join(commonDirectory,'common-files.json')});
  }finally{
   try{await server?.close()}finally{Date.now=real;await rm(root,{recursive:true,force:true})}
  }

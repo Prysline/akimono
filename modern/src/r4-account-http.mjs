@@ -169,7 +169,10 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    if(typeof url!=='string'||!url.startsWith('/api/account/')||(!streetPath&&url.includes('?'))||url.includes('#'))return deny(res,404,'NOT_FOUND');
    const path=streetPath?'/'+streetPath[1]:url.slice('/api/account'.length);
    if(req.method==='GET'){
-     if(path==='/status')return send(res,200,{ok:true,revision:publisher.status().revision});
+     if(path==='/status'){
+       const menu=publisher.readMenu?.()??null;
+       return send(res,200,menu===null?{ok:true,revision:publisher.status().revision}:{ok:true,revision:menu.revision,menu:{settlement:menu.settlement,activeShops:menu.activeShops}});
+     }
      if(path==='/wis/form'){
        if(typeof publisher.readOwnerWisForm!=='function')return deny(res,404,'NOT_FOUND');
        const result=publisher.readOwnerWisForm({request});

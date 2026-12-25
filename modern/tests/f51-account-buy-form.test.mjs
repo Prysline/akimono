@@ -27,7 +27,7 @@ test('F51 actual renderCommerce refuses malformed or denied form, keeps valid so
  const host={'account-refresh':{hidden:true}};const forms=[];
  const recovery=ui.match(/function requestAccountRecovery\(\)\{[^\n]+\}/)?.[0];assert.ok(recovery,'actual renderer recovery helper');
  const node=(tag,textContent='')=>({tag,textContent,children:[],attributes:{},setAttribute(k,v){this.attributes[k]=String(v)},append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
- const render=new Function('$','element','commerceForm','api','allowsCommerceMutation','let approvedScene=false,accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap(),recoveryNeeded=false;'+recovery+';'+ui.slice(start,end)+';return renderCommerce')(
+ const render=new Function('$','element','commerceForm','api','allowsCommerceMutation','let approvedScene=false,accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap(),recoveryNeeded=false;'+recovery+';'+ui.match(/^const moneyText=.+$/m)[0]+ui.slice(start,end)+';return renderCommerce')(
   id=>host[id]??(host[id]=node('div')),node,(_row,label,_submit,opts)=>forms.push({label,opts}),{},allowsCommerceMutation);
  const base={itemId:9,name:'地圖',price:10000,marketStock:3,shelf:0,owned:0,canBuy:true,form:null};
  const view=(o,capabilities)=>{const commerce={kind:'ok',revision:7,shop:{id:100},marketOffers:[o],useOffers:[],...(capabilities?{capabilities}:{})};render(commerce);return commerce;};

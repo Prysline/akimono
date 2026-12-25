@@ -53,7 +53,7 @@ test('D80 actual local account process registration paid purchase password resta
  const start=()=>{const proc=launch(directory);children.push(proc);return proc;};
  t.after(async()=>{for(const proc of children)await proc.stop();await rm(directory,{recursive:true,force:true});});
  const first=start(),origin=await first.ready,c=client(origin),a='/api/account';
- assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});
+ {const {menu,...rest}=(await c.call(a+'/status')).json;assert.deepEqual(rest,{ok:true,revision:1});assert.deepEqual(Object.keys(menu).sort(),['activeShops','settlement']);assert.match(menu.settlement,/^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有.+\]$/);}
  assert.equal((await c.call('/api/state')).status,404);
  assert.equal((await c.call(a+'/commerce')).status,401);
  const competing=start();assert.notEqual((await competing.exited)[0],0);
@@ -214,7 +214,7 @@ test('D85 F38 same-origin account entry serves only approved static bytes and so
  assert.equal(await raw('/account-entry.html','POST'),404);
  assert.equal((await fetch(origin+'/account-entry.html',{headers:{origin:'https://example.invalid'}})).status,403);
  assert.equal((await c.call(a+'/commerce')).status,401);
- assert.deepEqual((await c.call(a+'/status')).json,{ok:true,revision:1});
+ {const {menu,...rest}=(await c.call(a+'/status')).json;assert.deepEqual(rest,{ok:true,revision:1});assert.deepEqual(Object.keys(menu).sort(),['activeShops','settlement']);assert.match(menu.settlement,/^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有.+\]$/);}
  assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
  assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
  const before=(await c.call(a+'/commerce')).json;

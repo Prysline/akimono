@@ -917,13 +917,16 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       if(!commerceReadItems(world,ownerId))return null;
       return describeOriginalShowcase({reviewed:showcaseViewReview,world,normalCommerce:reviewedMarketToolMetadata,ownerId,effectiveTaxRate:shopTaxRate(world,ownerId)});
     }}:{}),
-    ...(ownerInformationSort?{describeOwnerInformation(world,shop){
+    ...(ownerInformationSort?{describeOwnerInformation(world,shop,{observedAtSeconds=null}={}){
       // Server-private read-only hook: exact same committed owner object; no caller IDs, tax, time or mutation.
-      if(!commerceReadItems(world)||world.shops[0]!==shop)return null;
-      const {baseTaxRate}=describeOriginalBalance({reviewed:balanceReview,world,effectiveTaxRate:shopTaxRate(world,shop.id)});
-      const rank=projectOriginalSoloSort({reviewed:ownerInformationSort,shop});
-      const rankPosition=rank.idToIndex[shop.id]+1;
-      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds:world.nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:shop.guild?readStreetGuildFiles(world).guilds.get(shop.guild)?.feerate??null:null,mobile:false}),
+      const multi=world.shops.length>1,ownerId=multi?shop.id:null;
+      if(!commerceReadItems(world,ownerId)||selectOriginalOwnerReadShop({world,ownerId})!==shop)return null;
+      const {baseTaxRate}=describeOriginalBalance({reviewed:balanceReview,world,ownerId,observedAtSeconds,effectiveTaxRate:shopTaxRate(world,shop.id)});
+      // DataRead keeps the shops in the order of the last sort, and RANK is the
+      // place in that order. One shop alone still goes through its own sort.
+      const rankPosition=(multi?world.shops.indexOf(shop):projectOriginalSoloSort({reviewed:ownerInformationSort,shop}).idToIndex[shop.id])+1;
+      const nowSeconds=multi?originalOwnerReadNow({world,shop,observedAtSeconds}):world.nowSeconds;
+      return Object.freeze({balance:describeOriginalOwnerBalance({reviewed:balanceReview,shop,nowSeconds,rankPosition,effectiveTaxRate:baseTaxRate,guildFeeRate:shop.guild?readStreetGuildFiles(world).guilds.get(shop.guild)?.feerate??null:null,mobile:false}),
         showcase:describeOriginalOwnerShowcase({reviewed:showcaseViewReview,shop,normalCommerce:reviewedMarketToolMetadata,effectiveTaxRate:baseTaxRate,mobile:false})});
     }}:{}),
     ...(passwordChangeReview?{reviewedAccountPasswordChange:true}:{}),

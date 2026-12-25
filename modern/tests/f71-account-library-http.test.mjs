@@ -56,6 +56,6 @@ test('F71 native account guest library all exact chapters, fixed asset and immut
  assert.equal((await fetch(origin+'/assets/image/kao/kaolib.png',{method:'HEAD'})).status,200);
  assert.equal((await fetch(origin+'/assets/image/kao/kaolib.png?x=1')).status,404);
  assert.equal((await fetch(origin+'/assets/manifest.json')).status,404);
- assert.deepEqual(await (await call('status')).json(),{ok:true,revision:1});
+ {const {menu,...rest}=await (await call('status')).json();assert.deepEqual(rest,{ok:true,revision:1});assert.deepEqual(Object.keys(menu).sort(),['activeShops','settlement']);assert.match(menu.settlement,/^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有.+\]$/);}
  assert.deepEqual(await inventory(directory),before);
 });
