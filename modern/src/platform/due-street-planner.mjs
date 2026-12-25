@@ -1,5 +1,6 @@
 /** E4.1 read-only due street planning candidate; no clock, timer, period
  * counter, settlement formula, game write or independent completion state. */
+import {isStreetRule} from './street-rule-profiles.mjs';
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&d.enumerable&&Object.hasOwn(d,'value')});
@@ -21,7 +22,7 @@ export function createDueStreetPlanner({readStreets,readSchedule,clock}={}){
   const ids=new Set(),worlds=new Set(),active=[];
   // Validate whole catalog before touching any schedule reader.
   for(const s of rows){
-   if(!exact(s,streetKeys)||!streetId(s.operatingStreetId)||!uuid(s.worldId)||s.ruleModuleId!=='standard-street'||
+   if(!exact(s,streetKeys)||!streetId(s.operatingStreetId)||!uuid(s.worldId)||!isStreetRule(s.ruleModuleId)||
       !['active','initializing','closed'].includes(s.state)||!positive(s.lifecycleRevision)||
       ids.has(s.operatingStreetId)||worlds.has(s.worldId))fail('STREET_CATALOG_INVALID');
    ids.add(s.operatingStreetId);worlds.add(s.worldId);

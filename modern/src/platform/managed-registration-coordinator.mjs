@@ -2,6 +2,7 @@
  * No route, master credential issuer, active lifecycle authority or D save write.
  * resolveScope MUST authenticate the request and read the current active street.
  */
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 const fail=code=>{throw Object.assign(new Error(code),{code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
@@ -30,7 +31,7 @@ export function createManagedRegistrationCoordinator({intentStore,resolveScope,r
  function scope(request,id){
   const s=resolveScope({request,operatingStreetId:id});
   if(!exact(s,scopeKeys)||s.operatingStreetId!==id||!account(s.accountId)||!uuid(s.worldId)||
-     s.ruleModuleId!=='standard-street'||s.settingsVersionId!=='standard-street-source-v1'||
+     !isStreetRulePair(s.ruleModuleId,s.settingsVersionId)||
      s.state!=='active'||!positive(s.lifecycleRevision))fail('PLATFORM_REGISTRATION_SCOPE_DENIED');
   return pick(s,scopeKeys);
  }

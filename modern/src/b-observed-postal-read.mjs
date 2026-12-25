@@ -6,6 +6,7 @@
  * supply current owner/physical directory evidence and own publication.
  * Inbox is a potentially mutating read and deliberately excluded here.
  */
+import {isStreetRule} from './platform/street-rule-profiles.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {projectVersionedPostal} from './b-account-postal-scope.mjs';
 const fail=m=>{throw new RangeError('Observed postal read: '+m)};
@@ -15,7 +16,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0;
 const code=s=>typeof s==='string'&&/^[A-Za-z0-9_]+$/.test(s)&&!/[\r\n]/.test(s);
 const hex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const memberKeys=['operatingStreetId','worldId','ruleModuleId','lifecycleRevision','sourceStreetCode'];
-const member=m=>exact(m,memberKeys)&&nonempty(m.operatingStreetId)&&nonempty(m.worldId)&&m.ruleModuleId==='standard-street'&&nat(m.lifecycleRevision)&&m.lifecycleRevision>0&&code(m.sourceStreetCode);
+const member=m=>exact(m,memberKeys)&&nonempty(m.operatingStreetId)&&nonempty(m.worldId)&&isStreetRule(m.ruleModuleId)&&nat(m.lifecycleRevision)&&m.lifecycleRevision>0&&code(m.sourceStreetCode);
 function validateObservation(o){
  if(!exact(o,['point','directory','committable'])||o.committable!==false)fail('trusted E observation required');
  const p=o.point,d=o.directory;

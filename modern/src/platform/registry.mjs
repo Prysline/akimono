@@ -1,4 +1,5 @@
 /** E1 in-memory platform domain candidate; no formal account, save, or game authority. */
+import {listStreetRuleProfiles} from './street-rule-profiles.mjs';
 export function createPlatformRegistry({authorizeAdministrator} = {}) {
   if (typeof authorizeAdministrator !== 'function') throw new TypeError('trusted administrator authorizer required');
   const fail = code => { const error = new Error(code); error.code = code; throw error; };
@@ -11,19 +12,17 @@ export function createPlatformRegistry({authorizeAdministrator} = {}) {
   const streetId = value => typeof value === 'string' && /^street-[a-z0-9][a-z0-9-]{0,62}$/.test(value);
   const accountId = value => typeof value === 'string' && /^account-[a-z0-9][a-z0-9-]{0,62}$/.test(value);
   const worldId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
-  const version = Object.freeze({
-    settingsVersionId: 'standard-street-source-v1',
-    ruleModuleId: 'standard-street',
-    sourceBaseline: '08fdd3b31ff130e66d0337360430fda3d73fdc8d',
-    originalCoreCommit: '738d71a2985fd088f2ca90f25145706392ee2365',
-    contentPins: Object.freeze({
-      'custom/inc-item-data.cgi': '7a18185e98b32aee82ca1ce30d6f3c395157dbcb',
-      'custom/inc-rebel-data.cgi': '923634e58a05beca9ab004515fc7669d53a1ba3a'
-    }),
+  const versions = Object.freeze(listStreetRuleProfiles().map(profile => Object.freeze({
+    settingsVersionId: profile.settingsVersionId,
+    ruleModuleId: profile.ruleModuleId,
+    sourceBaseline: profile.sourceBaseline,
+    originalCoreCommit: profile.originalCoreCommit,
+    contentPins: profile.contentPins,
     status: 'fixed-source-reference',
     initialResources: 'delegated-to-source-game-core',
     settlement: 'delegated-to-source-game-core'
-  });
+  })));
+  const findVersion = id => versions.find(version => version.settingsVersionId === id) ?? null;
   const streets = new Map(), worlds = new Map();
   function requireAdmin(context) {
     if (authorizeAdministrator(context) !== true) fail('PLATFORM_ADMIN_REQUIRED');
@@ -39,7 +38,8 @@ export function createPlatformRegistry({authorizeAdministrator} = {}) {
     if (!fields(request, ['operatingStreetId', 'settingsVersionId', 'worldId'])) fail('INVALID_STREET_REQUEST');
     const {operatingStreetId, settingsVersionId, worldId: id} = request;
     if (!streetId(operatingStreetId)) fail('INVALID_OPERATING_STREET_ID');
-    if (settingsVersionId !== version.settingsVersionId) fail('SETTINGS_VERSION_NOT_FOUND');
+    const version = findVersion(settingsVersionId);
+    if (version === null) fail('SETTINGS_VERSION_NOT_FOUND');
     if (!worldId(id)) fail('INVALID_WORLD_ID');
     return Object.freeze({operatingStreetId, settingsVersionId, worldId:id, ruleModuleId:version.ruleModuleId});
   }
@@ -86,8 +86,8 @@ export function createPlatformRegistry({authorizeAdministrator} = {}) {
     return Object.freeze(result);
   }
   return Object.freeze({
-    getSettingsVersion(id) { return id === version.settingsVersionId ? version : null; },
-    listSettingsVersions() { return Object.freeze([version]); },
+    getSettingsVersion(id) { return findVersion(id); },
+    listSettingsVersions() { return versions; },
     validateStreetRequest, reserveStreet, beginInitialization, checkActiveBindingCandidates,
     getStreet(context, id) { requireAdmin(context); return lookup(id); },
     listStreets(context) { requireAdmin(context); return Object.freeze([...streets.values()]); }

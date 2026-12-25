@@ -8,9 +8,9 @@ import {createPlatformRegistry} from './registry.mjs';
 import {createFileStreetIntentStore} from './file-street-intent-store.mjs';
 import {createStreetInitializationCoordinator} from './street-initialization.mjs';
 import {createDueStreetPlanner} from './due-street-planner.mjs';
+import {isStreetRulePair} from './street-rule-profiles.mjs';
 
 const fail=code=>{throw Object.assign(new Error(code),{code})};
-const version='standard-street-source-v1',rule='standard-street';
 const keys=['settingsVersionId','ruleModuleId','sourceFingerprint','interpreter'];
 const exact=(o,ks)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
  Reflect.ownKeys(o).length===ks.length&&ks.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&d.enumerable&&Object.hasOwn(d,'value')});
@@ -53,7 +53,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  if(managedRegistration!==null&&(!exact(managedRegistration,['authorizeIntent','readClientContext'])||
     typeof managedRegistration.authorizeIntent!=='function'||typeof managedRegistration.readClientContext!=='function'))fail('PLATFORM_MANAGED_REGISTRATION_REQUIRED');
  const managed=managedRegistration===null?null:Object.freeze({...managedRegistration});
- if(!exact(runtimePin,keys)||runtimePin.settingsVersionId!==version||runtimePin.ruleModuleId!==rule||
+ if(!exact(runtimePin,keys)||!isStreetRulePair(runtimePin.ruleModuleId,runtimePin.settingsVersionId)||
     typeof runtimePin.sourceFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(runtimePin.sourceFingerprint)||
     typeof runtimePin.interpreter!=='string'||!runtimePin.interpreter)fail('PLATFORM_WORLD_RUNTIME_PIN_REQUIRED');
  const pin=Object.freeze({...runtimePin});

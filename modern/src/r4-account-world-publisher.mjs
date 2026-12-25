@@ -1,3 +1,4 @@
+import {isStreetRulePair} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {reviewOriginalWholesaleMarket,describeOriginalWholesaleMarket} from './original-r4-wholesale-market.mjs';
@@ -131,7 +132,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   // E owns administrator/master-account admission and the durable intent.
   const platform=platformRegistration===null?null:Object.freeze({...platformRegistration});
   if(platform!==null&&(!registrationReview||!isOperatingStreetId(platform.operatingStreetId)||
-     platform.settingsVersionId!=='standard-street-source-v1'||typeof platform.authorizeIntent!=='function'))fail();
+     !isStreetRulePair(streetModule?.id,platform.settingsVersionId)||typeof platform.authorizeIntent!=='function'))fail();
   // E may compose this explicit private port only with its own synchronous
   // lease authority. No browser timestamp, background trigger or second clock.
   const timePort=platformTime===null?null:platformTime;
