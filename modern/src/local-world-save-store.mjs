@@ -88,7 +88,7 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
     const directoryWire=accountMode?record?.ownerDirectory:null;
     if(!hasProof||record===null||typeof record!=='object'||Array.isArray(record)||
        Object.keys(record).sort().join(',')!==
-         (accountMode?'careerProof,checkpointAuth,format,generation,ownerCredentials,ownerDirectory,sha256,world':
+         (accountMode?'careerProof,checkpointAuth,format,generation,ownerCredentials,ownerDirectory,sha256,world,writer':
           (hasProof?(hasAuth?'careerProof,checkpointAuth,format,generation,sha256,world':'careerProof,format,generation,sha256,world'):'format,generation,sha256,world'))||
        record.format!==LOCAL_SAVE_FORMAT||
        !Number.isSafeInteger(record.generation)||record.generation<1||
@@ -109,7 +109,11 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
     if(hasAuth!==(accountMode||proof?.anchorKind==='checkpoint'))fail('checkpoint envelope authentication required');
     if(hasAuth){
       if(!historyReplay?.checkpointStore)fail('checkpoint key verifier unavailable');
-      if(accountMode)historyReplay.checkpointStore.verifyAccountRecord(record);
+      if(accountMode){
+        // The signature covers the same two values, so this label cannot lie.
+        if(JSON.stringify(record.writer)!==JSON.stringify(historyReplay.checkpointStore.writer))fail('save was written by another program version');
+        historyReplay.checkpointStore.verifyAccountRecord(record);
+      }
       else historyReplay.checkpointStore.verifyRecord(record);
     }
     // Only status() may reuse an exact, previously replayed envelope.
@@ -240,7 +244,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
     const envelope={format:LOCAL_SAVE_FORMAT,generation,
       sha256:recordDigest(generation,encoded,proofText,privateWire,directoryWire),world:encoded,
       ...(proofText===null?{}:{careerProof:proofText}),
-      ...(accountMode?{ownerCredentials:privateWire,ownerDirectory:directoryWire}:{})};
+      ...(accountMode?{ownerCredentials:privateWire,ownerDirectory:directoryWire,writer:historyReplay.checkpointStore.writer}:{})};
     if(accountMode){
       if(careerProof.anchorKind==='checkpoint')historyReplay.checkpointStore.verifyChain(careerProof,generation);
       // Preflight checks bounds without creating a signing key or a slot.
