@@ -2,12 +2,13 @@
  * Never call with an HTTP-supplied world, actor, clock, source review or file.
  * No IO, revision generation, save or independent transaction authority.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {projectRequestBoard} from './original-r4-request-board.mjs';
 const fail=m=>{throw new RangeError('Account request effect: '+m)};
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const pos=n=>nat(n)&&n>0;
-const item=n=>n===-1||pos(n)&&n<=79;
+const item=n=>n===-1||pos(n)&&n<=MAX_GOODS_ID;
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Reflect.ownKeys(o).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?.enumerable&&Object.hasOwn(d,'value')});
 export function parseAccountRequestCommand(body){
  if(!exact(body,['expectedRevision','command'])||!nat(body.expectedRevision))fail('request envelope');

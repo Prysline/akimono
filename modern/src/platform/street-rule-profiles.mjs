@@ -26,3 +26,14 @@ export const isStreetSettingsVersion=settingsVersionId=>findStreetSettingsProfil
 /** True only when both IDs belong to the same listed street rule. */
 export const isStreetRulePair=(ruleModuleId,settingsVersionId)=>
  findStreetRuleProfile(ruleModuleId)?.settingsVersionId===settingsVersionId&&typeof settingsVersionId==='string';
+
+/** Shape checks for shared code that sees a goods list but not its street.
+ * They accept the count of any listed rule; the world validator in
+ * game-core-contract.mjs pins each world to the count of its own street. */
+const goodsCounts=new Set(profiles.map(p=>p.itemCount));
+export const isGoodsCount=n=>goodsCounts.has(n);
+export const MAX_GOODS_ID=Math.max(...goodsCounts);
+/** Length of a well-formed goods list; otherwise a count no such list has. */
+export const goodsLength=list=>Array.isArray(list)&&isGoodsCount(list.length)?list.length:MAX_GOODS_ID;
+/** Saved marker: the market line holds every goods slot, not only used ones. */
+export const wholeStoreShape=list=>'whole-store-'+goodsLength(list);

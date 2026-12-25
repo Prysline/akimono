@@ -4,6 +4,7 @@
  * The publisher must resolve request against committed authority and return
  * a post-publication owner projection (never a private source effect).
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const exact=(x,keys)=>plain(x)&&Reflect.ownKeys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
@@ -15,7 +16,7 @@ export function decodeAccountDwarfLocalBody(body){
  if(!plain(c))fail();
  if(c.kind==='new'){
   if(!exact(c,['kind','toId','itemId','count','price','unit','notice'])||
-     !pos(c.toId)||c.toId===99||!pos(c.itemId)||c.itemId>79||
+     !pos(c.toId)||c.toId===99||!pos(c.itemId)||c.itemId>MAX_GOODS_ID||
      !nat(c.count)||!pos(c.price)||typeof c.unit!=='boolean'||typeof c.notice!=='boolean')fail();
   // NoticeDwarf is a different, non-atomic source transaction. Do not
   // silently strip a notice or turn it into the local-only command.
@@ -30,7 +31,7 @@ export function decodeAccountDwarfLocalBody(body){
 }
 const rowKeys=['no','itemId','itemLabel','referencePrice','priceLabel','peerId','peerName','mode','status','asset','remainingLabel'];
 function publicRow(row){
- if(!plain(row)||!pos(row.no)||!pos(row.itemId)||row.itemId>79||!pos(row.peerId)||
+ if(!plain(row)||!pos(row.no)||!pos(row.itemId)||row.itemId>MAX_GOODS_ID||!pos(row.peerId)||
     ![1,2,3].includes(row.mode)||rowKeys.filter(k=>!['no','itemId','peerId','mode'].includes(k)).some(k=>typeof row[k]!=='string'))fail();
  return Object.fromEntries(rowKeys.map(k=>[k,row[k]]));
 }

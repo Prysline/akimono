@@ -3,6 +3,7 @@
  * #1 (-20m), #10 (+20m), #40 (-1h) have PLUS. Other 76 PLUS=0
  * in the original Perl probe, NOT a full market turn or persistence.
  */
+import {isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewOriginalSparsePlusTurn} from './original-sparse-wholesale-plus.mjs';
 import {listReviewedWholesalePlusItems} from './wholesale-turn-model.mjs';
 import {ORIGINAL_SPARSE_MARKET_SOURCE,validateSourceSparseMarket}
@@ -44,10 +45,10 @@ export function projectOriginalSparseMultiPlus({
     !validateSourceSparseMarket(world.market)||world.events!==null||
     !Array.isArray(world.shops)||world.shops.length!==1)
     bad('original sparse market and one shop required');
-  if(!Array.isArray(compiled?.limits)||compiled.limits.length!==79)
+  if(!Array.isArray(compiled?.limits)||!isGoodsCount(compiled.limits.length))
     bad('79 compiled source limits');
   const shop=world.shops[0];
-  if(!Array.isArray(shop?.item)||shop.item.length!==79||
+  if(!Array.isArray(shop?.item)||!isGoodsCount(shop.item.length)||
     shop.item.some((v,i)=>!Number.isSafeInteger(v)||v<0||
       (i!==62&&i!==78&&v!==0))||
     shop.item[62]!==1||shop.item[78]!==5)
@@ -78,7 +79,7 @@ export function projectOriginalSparseMultiPlus({
       drawsUsed:used-start,units,signedDelta:delta,beforeCap:candidate});
   }
   // Frozen whole.cgi::CheckWholeStore, ONCE after all PLUS.
-  for(let i=0;i<79;i++){
+  for(let i=0;i<after.length;i++){
     const limit=compiled.limits[i];if(!limit.code)continue;
     const cap=limit.wslimit<0?-limit.wslimit:
       Math.trunc(limit.wslimit*(world.shops.length||1)+0.99);

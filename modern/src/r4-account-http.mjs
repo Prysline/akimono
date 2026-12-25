@@ -1,6 +1,7 @@
 /** Local loopback account HTTP boundary. The publisher remains the ONLY
  * durable authority. No generic commands, raw worlds, reset, UI or proxy trust.
  * Startup owns the account store and wires session readers to request DTOs. */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {BOARD_BODY_LIMIT} from './original-r4-owner-board.mjs';
 import {attachCommittedUseResult} from './r4-account-use-result.mjs';
 import {isStableOwnerSessionAuthority} from './r4-stable-owner-sessions.mjs';
@@ -161,7 +162,7 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
          seen.add(match[1]);filters[match[1]]=Number(match[2]);
        }
      }
-     if(filters.tp>10||filters.itn>79)return deny(res,404,'NOT_FOUND');
+     if(filters.tp>10||filters.itn>MAX_GOODS_ID)return deny(res,404,'NOT_FOUND');
      const result=publisher.readMarketSurvey({request,guest,filters});
      return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
    }

@@ -1,3 +1,4 @@
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewR4StreetLord} from './original-r4-street-lord.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
 import {isReviewedMultiShowcaseCommand} from './original-r4-showcase-log.mjs';
@@ -167,7 +168,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       // Ordinary commerce/save scope is not the much narrower normal-turn
       // projection scope. No unreviewed time passage is granted here.
       const limits=street.reviewedGiftMapUse.limits;
-      if(!Array.isArray(shop.item)||shop.item.length!==79||
+      if(!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
          shop.item.some((n,i)=>!Number.isSafeInteger(n)||n<0||
            !Number.isSafeInteger(limits[i]?.limit)||n>limits[i].limit)||
          !Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
@@ -176,7 +177,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
         fail('ordinary source stock, career or shelf shape');
       const exp=shop.exp??{};
       if(typeof exp!=='object'||Array.isArray(exp)||Object.entries(exp).some(([id,n])=>
-        !/^[1-9][0-9]*$/.test(id)||Number(id)>79||
+        !/^[1-9][0-9]*$/.test(id)||Number(id)>MAX_GOODS_ID||
         !Number.isSafeInteger(n)||n<0||n>1000)||Object.values(exp).reduce((a,b)=>a+b,0)>3600)
         fail('ordinary source EXP bounds');
     }

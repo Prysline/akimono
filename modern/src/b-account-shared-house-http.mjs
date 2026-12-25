@@ -1,6 +1,7 @@
 /** Narrow house HTTP boundary. D authenticates the request and owns all
  * state, file writes, source time, ACL, logs and publication. No retries.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {parseAccountSharedHouseCommand} from './b-account-shared-house-effect.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const nat=n=>Number.isSafeInteger(n)&&n>=0,pos=n=>nat(n)&&n>0,str=x=>typeof x==='string';
@@ -10,7 +11,7 @@ const unavailable=()=>({ok:false,code:'ACCOUNT_TRANSITION_NOT_REVIEWED'});
 const bad=()=>({ok:false,code:'BAD_REQUEST'});
 const status=x=>['プロポーズ','共用倉庫','一戸建て'].includes(x);
 const couple=x=>Array.isArray(x)&&x.length===2&&x.every(str);
-const item=n=>nat(n)&&n<=79;
+const item=n=>nat(n)&&n<=MAX_GOODS_ID;
 function link(x){
  if(x===null)return null;
  if(!plain(x)||x.route!=='bride')fail();

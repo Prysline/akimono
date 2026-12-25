@@ -4,6 +4,7 @@
  * source intentionally compares donor ITEM NUMBER with target EXP VALUE.
  * Correcting it to donor==target would alter original game behavior.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 const fail=x=>{throw new RangeError('R2 original career callback: '+x);};
 const integer=(x,name,min=0,max=Number.MAX_SAFE_INTEGER)=>{
   if(!Number.isSafeInteger(x)||x<min||x>max)fail(name);
@@ -13,21 +14,21 @@ export function projectOriginalCareerChange({rule,shop,sourceItemNames}){
   const spec=rule?.inlineCallback;
   if(rule?.itemId!==78||spec?.kind!=='career-change'||
      !Number.isSafeInteger(rule.useId)||rule.useId<0||rule.useId>13||
-     !shop||!Array.isArray(shop.item)||shop.item.length!==79||
-     !Array.isArray(sourceItemNames)||sourceItemNames.length!==79||
+     !shop||!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
+     !Array.isArray(sourceItemNames)||!isGoodsCount(sourceItemNames.length)||
      !Number.isSafeInteger(shop.id)||shop.id<1||
      typeof spec.job!=='string'||typeof spec.jobName!=='string')
     fail('unreviewed source or world input');
   const exp={};
   for(const [key,value] of Object.entries(shop.exp??{})){
-    if(!/^[1-9]\d*$/.test(key)||Number(key)>79)
+    if(!/^[1-9]\d*$/.test(key)||Number(key)>MAX_GOODS_ID)
       fail('EXP item key');
     exp[key]=integer(value,'EXP point',0,1000);
   }
-  const target=integer(spec.targetItemId,'target item',0,79);
+  const target=integer(spec.targetItemId,'target item',0,MAX_GOODS_ID);
   const donors=spec.donorItemIds;
   if(!Array.isArray(donors)||donors.length!==(target?13:0)||
-     donors.some(n=>!Number.isSafeInteger(n)||n<1||n>79)||
+     donors.some(n=>!Number.isSafeInteger(n)||n<1||n>MAX_GOODS_ID)||
      spec.numerator!==(target?1:0)||
      spec.denominator!==(target?2:1)||
      typeof sourceItemNames[target?target-1:0]!=='string')

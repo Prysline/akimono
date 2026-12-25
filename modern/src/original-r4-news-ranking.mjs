@@ -2,6 +2,7 @@
  * Pure source projection. D owns authorization, same-street persisted order,
  * publication and public DTO. Never return whole DT or cached point.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
@@ -130,7 +131,7 @@ function row(reviewed,entry,index,nowSeconds,guest,mobile,homepage,guildNames){
  const exp=shop.exp??{};
  if(!exp||typeof exp!=='object'||Array.isArray(exp))fail('source exp map');
  const expTotal=Object.entries(exp).reduce((sum,[key,value])=>{
-  if(!/^[1-9]\d*$/.test(key)||Number(key)>79)fail('source exp item');
+  if(!/^[1-9]\d*$/.test(key)||Number(key)>MAX_GOODS_ID)fail('source exp item');
   return sum+integer(value,'exp',{empty:true});
  },0);
  if(!Number.isSafeInteger(expTotal))fail('source exp total');

@@ -3,6 +3,7 @@
  * command-draw policy. Does not authorize guilds, armies or multi-shop play.
  * The HTTP/CAS/history owner must verify the whole successor.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {getTownData,setTownData} from './original-r4-town-files.mjs';
@@ -25,7 +26,7 @@ export function reviewOriginalPalaceRules(sources){
   }
   const rows=[...sources.configSource.matchAll(/^\(\$msg\[(\d+)\],\$itemno\[(\d+)\],\$count\[(\d+)\]\)=\(l\('([^']*)'\),(\d+),(\d+)\);$/gm)];
   const threshold=Number(sources.configSource.match(/^\$deny_point=(\d+);$/m)?.[1]);
-  if(rows.length!==6||threshold!==20000||rows.some((row,i)=>row.slice(1,4).some(n=>Number(n)!==i)||!safe(Number(row[5]),1)||Number(row[5])>79||!safe(Number(row[6]),1)))fail('unreviewed palace configuration');
+  if(rows.length!==6||threshold!==20000||rows.some((row,i)=>row.slice(1,4).some(n=>Number(n)!==i)||!safe(Number(row[5]),1)||Number(row[5])>MAX_GOODS_ID||!safe(Number(row[6]),1)))fail('unreviewed palace configuration');
   const r=Object.freeze({source:'r4-frozen-palace-mission.v1',threshold,
     tasks:Object.freeze(rows.map((row,index)=>Object.freeze({index,message:row[4],itemId:Number(row[5]),count:Number(row[6])})))});
   reviews.add(r);return r;
@@ -50,7 +51,7 @@ export function describeOriginalPalace({reviewed,townReview,world}){
 }
 function describePalaceShop(reviewed,shop,index){
   const task=reviewed.tasks[index];
-  if(!Array.isArray(shop.item)||shop.item.length!==79||!safe(shop.item[task.itemId-1])||!safe(shop.dignity))fail('source inventory and dignity required');
+  if(!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||!safe(shop.item[task.itemId-1])||!safe(shop.dignity))fail('source inventory and dignity required');
   const point=calculateSourceShopPoint(shop),owned=shop.item[task.itemId-1];
   return Object.freeze({index,message:task.message,itemId:task.itemId,count:task.count,owned,
     point,requiredPoint:reviewed.threshold,dignity:shop.dignity,

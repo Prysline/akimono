@@ -1,3 +1,4 @@
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {calculateSourceSaleTax} from './shared-source-sale-tax.mjs';
 import {calculateSourceMarketStatus} from './shared-source-market-status.mjs';
 import {isReviewedManualSaleRule} from './original-r4-manual-commerce-events.mjs';
@@ -28,7 +29,7 @@ export function projectSharedNaturalSale({
   int(spanSeconds,'timespan',1);int(population,'population',1);
   int(saleSpeed,'speed',1);int(popDownRate,'pop down',1);
   int(baseUpkeep,'base upkeep');
-  if(!shop||!Array.isArray(shop.item)||shop.item.length!==79||
+  if(!shop||!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
      !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||
      shop.showcase.length!==shop.price.length||
      shop.showcase.length<1||shop.showcase.length>8||
@@ -48,7 +49,7 @@ export function projectSharedNaturalSale({
   if(sourceDemandBaseBefore!==null&&(!sourceDemandBaseBefore||
      typeof sourceDemandBaseBefore!=='object'||Array.isArray(sourceDemandBaseBefore)||
      Object.entries(sourceDemandBaseBefore).some(([id,n])=>
-       !/^[1-9]\d*$/.test(id)||Number(id)>79||!Number.isFinite(n)||n<0)))
+       !/^[1-9]\d*$/.test(id)||Number(id)>MAX_GOODS_ID||!Number.isFinite(n)||n<0)))
     fail('invalid command-local source demand base');
   const sourceDemandBase=sourceDemandBaseBefore===null?null:{...sourceDemandBaseBefore};
   const active=[],market=new Map(),displayedTypes=new Set();
@@ -66,7 +67,7 @@ export function projectSharedNaturalSale({
     if(!r||r.itemId!==id||int(r.unitPrice,'source base price',1)<1||
        listed<1||int(r.popularSeconds,'source popularity')<0||
        (r.popularSeconds===0&&(id!==65||r.zeroPopularReviewed!==true))||
-       (!Number.isSafeInteger(r.point)||r.point<0&&!isReviewedManualSaleRule(r))||id>79)
+       (!Number.isSafeInteger(r.point)||r.point<0&&!isReviewedManualSaleRule(r))||id>MAX_GOODS_ID)
       fail('displayed ITEM price or rule not source reviewed');
     if(shelfCount===1&&rule?.itemId!==id)
       fail('single original shelf rule mismatch');

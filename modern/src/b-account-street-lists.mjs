@@ -1,5 +1,6 @@
 /** B candidate: live read of shop-a/shop-b through D's sole committed world.
  * No new transaction, storage, account, clock, or peer-purchase authority. */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
@@ -20,7 +21,7 @@ export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
  const types=new Map(Array.from({length:11},(_,i)=>[field(define,'type'+i),i]));
  const entries=streetModule.marketBuyRegistry?.entries, metadata=streetModule.catalog?.items;
  const blocks=parsed.blocks.filter(x=>x.kind==='ITEM');
- if(parsed.issues.length||!defaultScale||types.size!==11||types.has(null)||entries?.length!==79||metadata?.length!==79||blocks.length!==79)fail();
+ if(parsed.issues.length||!defaultScale||types.size!==11||types.has(null)||!isGoodsCount(entries?.length)||!isGoodsCount(metadata?.length)||!isGoodsCount(blocks.length))fail();
  // The original ITEM[0] is a selector sentinel and has no sort field.
  // Its adapter-only sort is outside 0..78 and is never used to order items.
  const catalog=[{no:0,name:'なし',type:0,sort:entries.length,scale:''}];
@@ -37,7 +38,7 @@ export function reviewAccountStreetLists({sources,streetModule,itemDsl}){
 }
 // HTTP supplies only canonical filters. No actor/time/price/world from query.
 const filterKeys=['productPage','shopPage','tp','itn','ds','senditem'];
-const limits={tp:10,itn:79};
+const limits={tp:10,itn:MAX_GOODS_ID};
 export function parseAccountStreetListFilters(query){
  const result=Object.fromEntries(filterKeys.map(k=>[k,0]));
  if(query===undefined)return result;

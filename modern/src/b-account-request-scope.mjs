@@ -3,6 +3,7 @@
  * performs lock/stage/DataWrite/publication/recovery and controls availability.
  * No IO, session, standalone state, transaction or HTTP authority here.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {reviewRequestBoard} from './original-r4-request-board.mjs';
@@ -23,13 +24,13 @@ export function compileOriginalItemNames({itemDsl,rebelDsl}){
  const scale=field(main.blocks.find(b=>b.kind==='DEFINE'),'scale');
  const blocks=[...main.blocks,...rebel.blocks].filter(b=>b.kind==='ITEM');
  const flagMap=[['noshowcase','s'],['norequest','r'],['onlysend','o'],['notrash','t'],['human','h']];
- if(main.issues.length||rebel.issues.length||!nonempty(scale)||blocks.length!==79)fail('source catalog');
+ if(main.issues.length||rebel.issues.length||!nonempty(scale)||!isGoodsCount(blocks.length))fail('source catalog');
  const items=blocks.map((b,sort)=>{
   const n=Number(field(b,'no')),name=field(b,'name'),unit=field(b,'scale')??scale,raw=field(b,'price'),flags=(field(b,'flag')??'').split('|').filter(Boolean);
-  if(!pos(n)||n>79||!nonempty(name)||!nonempty(unit)||!text(raw)||!/^\d+$/.test(raw)||!nat(Number(raw))||flags.some(f=>!flagMap.some(([k])=>k===f)))fail('source ITEM metadata');
+  if(!pos(n)||n>MAX_GOODS_ID||!nonempty(name)||!nonempty(unit)||!text(raw)||!/^\d+$/.test(raw)||!nat(Number(raw))||flags.some(f=>!flagMap.some(([k])=>k===f)))fail('source ITEM metadata');
   return Object.freeze({id:n,name,scale:unit,sort,price:Number(raw),flag:flagMap.filter(([k])=>flags.includes(k)).map(([,v])=>v).join('')});
  });
- if(new Set(items.map(i=>i.id)).size!==79)fail('source ITEM identities');
+ if(new Set(items.map(i=>i.id)).size!==blocks.length)fail('source ITEM identities');
  return items;
 }
 export function reviewScopedAccountRequest(sources){

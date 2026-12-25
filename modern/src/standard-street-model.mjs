@@ -5,6 +5,7 @@
  * This module does NOT evaluate Perl, @@FUNCNEW callbacks, events, recipes,
  * user authentication, CGI requests, random sales or persistence.
  */
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import { parseDsl, validateStandardStreet } from './parse-dsl.mjs';
 
 const STOCK_CAP_SECONDS = 72 * 60 * 60; // Standard Street _config.cgi
@@ -105,7 +106,7 @@ export function loadStandardStreetModel(itemDsl, rebelDsl) {
     });
   const maxItem = Math.max(...items.map(item => item.id));
   const ids = new Set(items.map(item => item.id));
-  if (ids.size !== items.length || maxItem !== 79 ||
+  if (ids.size !== items.length || maxItem !== STANDARD_STREET_PROFILE.itemCount ||
       Array.from({ length: maxItem }, (_, i) => i + 1).some(id => !ids.has(id))) {
     fail('Expected contiguous original item IDs 1..79');
   }

@@ -3,6 +3,7 @@
  * tie order with a command-derived local replay seed; not historical PRNG
  * or historical CGI process hash identity. No client-provided permutation.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readNativePerlInterpreter} from './runtime-environment.mjs';
@@ -23,7 +24,7 @@ export function r4UseExpHashSeed({world,command}){
   if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>200||
      !validInt(world.revision,0,Number.MAX_SAFE_INTEGER)||!validInt(world.nowSeconds,0,Number.MAX_SAFE_INTEGER)||
      command?.kind!=='use-item'||command.expectedRevision!==world.revision||
-     !validInt(command.shopId,1,100)||!validInt(command.itemId,1,79)||
+     !validInt(command.shopId,1,100)||!validInt(command.itemId,1,MAX_GOODS_ID)||
      !validInt(command.useId,0,100)||!validInt(command.requestedCount,1,Number.MAX_SAFE_INTEGER))fail('command identity');
   return '0x'+createHash('sha256').update(JSON.stringify([R4_USE_EXP_HASH_POLICY,world.worldId,world.revision,world.nowSeconds,command.shopId,command.itemId,command.useId,command.requestedCount])).digest('hex').slice(0,32);
 }
@@ -38,7 +39,7 @@ const perl=[
 export function resolveR4UseExpOrder({review,world,command,records,exp,itemId,expectedInterpreter=null}){
   if(!reviewed.has(review)||itemId!==command.itemId)fail('source-reviewed order');
   const entries=Object.entries(records),keys=Object.keys(exp);
-  if(entries.length>79||keys.length>79||entries.some(([k,v])=>!validInt(Number(k),1,79)||String(Number(k))!==k||!validInt(v,0,1000))||
+  if(entries.length>MAX_GOODS_ID||keys.length>MAX_GOODS_ID||entries.some(([k,v])=>!validInt(Number(k),1,MAX_GOODS_ID)||String(Number(k))!==k||!validInt(v,0,1000))||
      !validInt(exp[itemId],0,1000)||keys.some(k=>Number(k)!==itemId&&exp[k]!==records[k])||
      entries.some(([k,v])=>Number(k)!==itemId&&exp[k]!==v))fail('bounded EXP hash input');
   // For a self-target rumor failure, source writes #62 BEFORE the EXP
@@ -49,7 +50,7 @@ export function resolveR4UseExpOrder({review,world,command,records,exp,itemId,ex
     const before=world.shops?.find(s=>s.id===command.shopId)?.exp;
     if(!before||typeof before!=='object'||Array.isArray(before))fail('local target source EXP record');
     initialEntries=Object.entries(before);
-    if(initialEntries.some(([k,v])=>!validInt(Number(k),1,79)||String(Number(k))!==k||!validInt(v,0,1000))||
+    if(initialEntries.some(([k,v])=>!validInt(Number(k),1,MAX_GOODS_ID)||String(Number(k))!==k||!validInt(v,0,1000))||
        initialEntries.some(([k,v])=>k!=='62'&&records[k]!==v)||
        entries.some(([k,v])=>k!=='62'&&before[k]!==v))fail('local target callback changed unrelated EXP');
     if(records[62]!==before[62]){
@@ -77,6 +78,6 @@ export function resolveR4UseExpOrder({review,world,command,records,exp,itemId,ex
   if(native?.interpreter!==interpreter)fail('interpreter fingerprint mismatch');
   const order=native.order;
   if(!Array.isArray(order)||order.length!==keys.length||new Set(order).size!==keys.length||
-     order.some((k,i)=>!validInt(k,1,79)||!Object.hasOwn(exp,k)||i>0&&exp[order[i-1]]>exp[k]))fail('invalid native EXP key order');
+     order.some((k,i)=>!validInt(k,1,MAX_GOODS_ID)||!Object.hasOwn(exp,k)||i>0&&exp[order[i-1]]>exp[k]))fail('invalid native EXP key order');
   return order.map(String);
 }

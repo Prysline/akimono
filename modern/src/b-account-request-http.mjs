@@ -2,6 +2,7 @@
  * D owns authenticated actor, clock, committed world, publication and replay.
  * No handler may turn the raw source CGI form's hidden actor into authority.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {parseAccountRequestCommand} from './b-account-request-effect.mjs';
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype;
 const nat=n=>Number.isSafeInteger(n)&&n>=0,pos=n=>nat(n)&&n>0;
@@ -17,7 +18,7 @@ function side(x){
    if(x.id!==-1||x.listPrice!==null||x.listPriceLabel!==null)fail();
    return fields(x,['kind','id','count','name','amountLabel','listPrice','listPriceLabel']);
  }
- if(!pos(x.id)||x.id>79||!str(x.scale)||!nat(x.listPrice)||!str(x.listPriceLabel))fail();
+ if(!pos(x.id)||x.id>MAX_GOODS_ID||!str(x.scale)||!nat(x.listPrice)||!str(x.listPriceLabel))fail();
  return fields(x,['kind','id','count','name','scale','amountLabel','listPrice','listPriceLabel']);
 }
 function row(x,guest){
@@ -50,7 +51,7 @@ function form(x){
    if(f.type==='select'){
      if(!['it','prn'].includes(f.name)||f.size!==1||!Array.isArray(f.options))fail();
      out.fields.push({type:f.type,name:f.name,size:f.size,options:f.options.map(o=>{
-       if(!plain(o)||!pos(o.value)||o.value>79||!str(o.label))fail();
+       if(!plain(o)||!pos(o.value)||o.value>MAX_GOODS_ID||!str(o.label))fail();
        return {value:o.value,label:o.label};
      })});continue;
    }

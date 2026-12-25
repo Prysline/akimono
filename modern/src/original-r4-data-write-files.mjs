@@ -6,6 +6,7 @@
  * All four source files are Git-blob pinned. Perl hash iteration order is
  * unknown, so this codec refuses maps containing more than one entry.
  */
+import {goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {writeFile, rename, unlink, mkdir, realpath, readdir, stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -127,14 +128,14 @@ export function serializeR4DataWrite({reviewed,world}) {
   if (dt.showcase?.length !== 1 || dt.price?.length !== 1) {
     fail('one showcase/price required');
   }
-  if (world.wholesale?.length !== 79 || dt.item?.length !== 79) {
+  if (!isGoodsCount(world.wholesale?.length) || !isGoodsCount(dt.item?.length)) {
     fail('79 source ITEM entries required');
   }
   const lines = [
     String(world.lasttime),
     [world.people,world.nextid,scalar(world.blockip,'blockip'),world.taxRate,
       allFields(world.state,reviewed.stateFields,'state').replaceAll(',',':')].join(','),
-    arrayWire(world.wholesale,'wholesale',79),
+    arrayWire(world.wholesale,'wholesale',goodsLength(world.wholesale)),
     mapWire(world.events,'events'),
     mapWire(world.town,'town'),
     '//',
@@ -142,7 +143,7 @@ export function serializeR4DataWrite({reviewed,world}) {
     [
       arrayWire(dt.showcase,'showcase',1),
       arrayWire(dt.price,'price',1),
-      arrayWire(dt.item,'item',79),
+      arrayWire(dt.item,'item',goodsLength(dt.item)),
       mapWire(dt.itemyesterday,'itemyesterday'),
       mapWire(dt.itemtoday,'itemtoday'),
       mapWire(dt.exp,'exp'),

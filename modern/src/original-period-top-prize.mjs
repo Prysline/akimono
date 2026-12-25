@@ -6,6 +6,7 @@
  * rank determination/territory/callback lifecycle must be executed before
  * any period WorldState commit. No automatic award via a fake standalone API.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {parseSourceNumber} from './standard-street-model.mjs';
 export const B45_PRIZE_SOURCE='standard-street-funcupdate-top1-source-prize';
 const fail=msg=>{throw new RangeError('B-45 source prize: '+msg);};
@@ -49,7 +50,7 @@ export function reviewOriginalTopPrize({itemDsl,model,originalAddItemSource,peri
        Number(match[3])!==amount)
       fail('source top prize index '+i+' changed');
     const item=model?.items?.find(it=>it.name===name);
-    if(!item||item.id<1||item.id>79)fail('unknown source award item '+name);
+    if(!item||item.id<1||item.id>MAX_GOODS_ID)fail('unknown source award item '+name);
     const raw=item.limitRaw?.split('/')[0];
     const limit=raw?parseSourceNumber(raw):null;
     if(!Number.isSafeInteger(limit)||limit<=0)
@@ -86,7 +87,7 @@ export function projectOriginalTopPrize({shop,reviewed,drawMillionths}){
   safe(drawMillionths,'source random draw');
   if(drawMillionths>=1000000)fail('rand must be below 1');
   if(!shop||(stableReviews.has(reviewed)?(!Number.isSafeInteger(shop.id)||shop.id<100):shop.id!==1)||shop.status!==1||
-     !Array.isArray(shop.item)||shop.item.length!==79||
+     !Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
      (shop.showcasecount!==undefined&&(!Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>(stableReviews.has(reviewed)?8:1))))
     fail('source one-shop top rank state');
   if(shop.item.some((n,i)=>!Number.isSafeInteger(n)||n<0))

@@ -9,6 +9,7 @@
  * The full-commerce oracle opt-in accepts an exact observed native order
  * for each map; it grants no caller-selected runtime serialization or CAS.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {execFileSync} from 'node:child_process';
 export const R4_CLOSE_SHOP_EFFECT_SOURCE='r4-original-write-cgi-CloseShop-source-effects';
 const fail=s=>{throw new RangeError('R4 original CloseShop effects: '+s);};
@@ -123,7 +124,7 @@ export function projectR4CloseShopEffects({
      !['showcase','price','item'].every(k=>
        Array.isArray(shop[k])&&shop[k].every(x=>typeof x==='string'||safe(x)))||
      !archiveMaps.every(k=>
-       plain(shop[k])&&Object.keys(shop[k]).length<=(fullCommerce?79:1)&&
+       plain(shop[k])&&Object.keys(shop[k]).length<=(fullCommerce?MAX_GOODS_ID:1)&&
        Object.entries(shop[k]).every(([key,value])=>
          !key.includes(',')&&!key.includes(':')&&
          (typeof value==='string'||safe(value))))||
@@ -136,15 +137,15 @@ export function projectR4CloseShopEffects({
   if(fullCommerce){
     if(!safe(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
        shop.showcase.length!==shop.showcasecount||shop.price.length!==shop.showcasecount||
-       shop.item.length!==79||!shop.item.every(safe)||
-       !shop.showcase.every(x=>safe(x)&&x<=79)||!shop.price.every(safe)||
+       !isGoodsCount(shop.item.length)||!shop.item.every(safe)||
+       !shop.showcase.every(x=>safe(x)&&x<=MAX_GOODS_ID)||!shop.price.every(safe)||
        !plain(archiveHashOrders)||Object.keys(archiveHashOrders).length!==archiveMaps.length||
        archiveMaps.some(k=>{
          const keys=Object.keys(shop[k]),order=archiveHashOrders[k];
          return !Array.isArray(order)||order.length!==keys.length||new Set(order).size!==keys.length||
            order.some(id=>typeof id!=='string'||!Object.hasOwn(shop[k],id))||
            keys.some(id=>k==='user'?(!id||/[\r\n\t,:]/.test(id)||typeof shop[k][id]!=='string'||/[\r\n\t,:]/.test(shop[k][id])):
-             !/^[1-9]\d*$/.test(id)||Number(id)>79||!safe(shop[k][id]));
+             !/^[1-9]\d*$/.test(id)||Number(id)>MAX_GOODS_ID||!safe(shop[k][id]));
        }))fail('exact full commerce archive map order and shelf shape required');
   }
   // Original CloseShop joins numeric Perl NV scalars. JS Number.toString

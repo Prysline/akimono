@@ -2,6 +2,7 @@
  * Explicit stable-multi and signed settlement variants review wire only.
  * Older strict one-shop codec is unchanged. This does not authorize CAS.
  */
+import {MAX_GOODS_ID,goodsLength,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewR4DataWriteFiles} from './original-r4-data-write-files.mjs';
 import {calculateSourceShopPoint} from './original-period-solo-sort.mjs';
 import {projectDataReadIdentity} from './b-period-data-read-identity.mjs';
@@ -33,13 +34,13 @@ function field(v,k,crossPeriod=false,signedCash=false){
 }
 const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
 function wireMap(m,k,crossPeriod=false){
-  if(!plain(m)||Object.keys(m).length>(crossPeriod?79:1))fail('one-key item/user map '+k);
+  if(!plain(m)||Object.keys(m).length>(crossPeriod?MAX_GOODS_ID:1))fail('one-key item/user map '+k);
   return Object.entries(m).flatMap(([id,v])=>{
     if(k==='user'){
       if(crossPeriod&&(!id||!v||['__proto__','constructor','prototype'].includes(id)))fail('invalid user map');
       return [safeText(id,k),safeText(v,k)];
     }
-    const n=integer(id,k,1);if(n>79||crossPeriod&&String(n)!==id)fail('item ID');
+    const n=integer(id,k,1);if(n>MAX_GOODS_ID||crossPeriod&&String(n)!==id)fail('item ID');
     return [String(n),String(integer(v,k))];
   }).join(',');
 }
@@ -64,8 +65,8 @@ function readEvents(line){
   return out;
 }
 function sparseWire(world){
-  const p=parseWorldWholesaleLine(world.wholesaleCsv,79);
-  if(!Array.isArray(world.wholesale)||world.wholesale.length!==79||p.stock.some((v,i)=>v!==world.wholesale[i]))fail('sparse wholesale numeric view mismatch');
+  const p=parseWorldWholesaleLine(world.wholesaleCsv,goodsLength(world.wholesale));
+  if(!Array.isArray(world.wholesale)||!isGoodsCount(world.wholesale.length)||p.stock.some((v,i)=>v!==world.wholesale[i]))fail('sparse wholesale numeric view mismatch');
   return p.originalCsv;
 }
 export function reviewPeriodPlay(sources,{crossPeriod=false,ordinaryMultiShelf=false,twoShopSource=false,stableSingleSource=false,stableMultiSource=false,signedCash=false}={}){
@@ -113,13 +114,13 @@ export function serializePeriodPlay({reviewed,townReview,world}){
   if(!plain(world)||!plain(world.events)||(!reviewed.crossPeriod&&Object.keys(world.events).length!==0)||!Array.isArray(world.shops)||world.shops.length>(reviewed.stableMultiSource?50:reviewed.twoShopSource?2:1))fail(reviewed.stableMultiSource?'reviewed stable multi active shop count required':reviewed.twoShopSource?'explicit empty EVENT and reviewed active shop count required':'explicit empty EVENT and zero/one active shop required');
   const lines=[String(integer(world.lasttime,'lasttime',1)),
     [integer(world.people,'people'),integer(world.nextid,'nextid',1),safeText(world.blockip,'blockip'),integer(world.taxRate,'taxRate'),reviewed.stateFields.map(k=>integer(world.state?.[k],k,stateMin(k))).join(':')].join(','),
-    reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',79),reviewed.crossPeriod?eventWire(world.events):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
+    reviewed.crossPeriod?sparseWire(world):wireArray(world.wholesale,'wholesale',goodsLength(world.wholesale)),reviewed.crossPeriod?eventWire(world.events):'',serializeTownLine({reviewed:townReview,town:world.town}),'//'];
   for(const s of (reviewed.twoShopSource||reviewed.stableMultiSource?sourceOrderedShops(world):world.shops)){
     const shelves=integer(s.showcasecount,'showcasecount',1);
     if((reviewed.stableSingleSource||reviewed.stableMultiSource)&&integer(s.id,'id',1)>=integer(world.nextid,'nextid',1))fail('stable shop ID requires canonical nextid');
     if(s.status!==1||(!reviewed.twoShopSource&&!reviewed.stableSingleSource&&!reviewed.stableMultiSource&&integer(s.id,'id',1)!==1)||(reviewed.stableMultiSource&&integer(s.id,'id',1)<100)||integer(s.foundation,'foundation',1)<1||integer(s.money,'money',fieldMin('money',reviewed.signedCash))>1000000000||shelves>(reviewed.ordinaryMultiShelf?8:1))fail('unreviewed B50 shop');
     lines.push(reviewed.shopFields.map(k=>field(s[k],k,reviewed.crossPeriod,reviewed.signedCash)).join(','));
-    lines.push([wireArray(s.showcase,'showcase',shelves),wireArray(s.price,'price',shelves),wireArray(s.item,'item',79),...['itemyesterday','itemtoday','exp','user'].map(k=>wireMap(s[k],k,reviewed.crossPeriod))].join(':'));
+    lines.push([wireArray(s.showcase,'showcase',shelves),wireArray(s.price,'price',shelves),wireArray(s.item,'item',goodsLength(s.item)),...['itemyesterday','itemtoday','exp','user'].map(k=>wireMap(s[k],k,reviewed.crossPeriod))].join(':'));
   }
   return lines.join('\n')+'\n';
 }

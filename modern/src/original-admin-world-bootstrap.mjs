@@ -4,6 +4,7 @@
  * DataRead split(/,/, '', MAX_ITEM) yields a zero-length Perl array.
  * The 79-slot zero NUMERIC projection is distinct from the original wire.
  */
+import {STANDARD_STREET_PROFILE,isGoodsCount,wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {parseWorldWholesaleLine} from './world-wholesale-codec.mjs';
 
 export const ORIGINAL_SPARSE_MARKET_SOURCE='core-admin-init-sparse-b34';
@@ -11,9 +12,9 @@ const BOOTSTRAP_META='500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0';
 const ORIGINAL_LITERAL=String.raw`print DATA time()."\n500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0\n\n\n//\n";`;
 function fail(message){throw new Error('B-34 original world bootstrap: '+message);}
 export function reviewOriginalSparseWorldBootstrap({
-  adminSource,readSource,writeSource,maxItem=79,
+  adminSource,readSource,writeSource,maxItem=STANDARD_STREET_PROFILE.itemCount,
 }){
-  if(maxItem!==79)fail('only Standard Street 79 ITEM slots reviewed');
+  if(!isGoodsCount(maxItem))fail('only a listed street goods count is reviewed');
   for(const [source,marker,label] of [
     [adminSource,'sub init\n','admin init'],
     [adminSource,ORIGINAL_LITERAL,'init wholesale blank world data'],
@@ -28,14 +29,14 @@ export function reviewOriginalSparseWorldBootstrap({
       fail('fixed '+label+' source drift');
   }
   const blank=parseWorldWholesaleLine('',maxItem);
-  if(blank.suppliedSlots!==0||blank.stock.length!==79||
+  if(blank.suppliedSlots!==0||!isGoodsCount(blank.stock.length)||
      blank.stock.some(x=>x!==0))fail('unexpected sparse decoder');
   return Object.freeze({
     source:ORIGINAL_SPARSE_MARKET_SOURCE,sourceFile:'inc-admin-func.cgi',
     sourceFunction:'init',sourceDataRead:'inc-func.cgi::DataRead',
     sourceDataWrite:'plug/write.cgi::DataWrite',
     initialMeta:BOOTSTRAP_META,originalWholesaleCsv:'',
-    initiallyDefinedSlots:0,maxItem:79,
+    initiallyDefinedSlots:0,maxItem,
     numericView:Object.freeze([...blank.stock]),
     meaning:'blank wholesale source line; Perl zero-length sparse array; zero numeric projection does not mean 79 serialized zeros',
   });
@@ -48,7 +49,7 @@ export function createOriginalSparseMarket(reviewed){
   if(!reviewed||reviewed.source!==ORIGINAL_SPARSE_MARKET_SOURCE||
      reviewed.originalWholesaleCsv!==''||
      reviewed.initiallyDefinedSlots!==0||
-     reviewed.maxItem!==79)fail('reviewed original init contract');
+     !isGoodsCount(reviewed.maxItem))fail('reviewed original init contract');
   return {
     source:ORIGINAL_SPARSE_MARKET_SOURCE,
     wholesale:[...reviewed.numericView],originalWholesaleCsv:'',
@@ -67,21 +68,21 @@ export function traceOriginalSparseGiftWholesale({world,compiled,original}){
     fail('not an original sparse bootstrap market');
   const written=market.sparseWrittenSlots;
   if(!Array.isArray(written)||!Array.isArray(market.wholesale)||
-     market.wholesale.length!==79||
+     !isGoodsCount(market.wholesale.length)||
      !Array.isArray(original?.multiItem?.discarded))
     fail('invalid sparse source snapshot');
   const slots=new Set();
   for(const index of written){
-    if(!Number.isSafeInteger(index)||index<0||index>=79||slots.has(index))
+    if(!Number.isSafeInteger(index)||index<0||index>=market.wholesale.length||slots.has(index))
       fail('invalid or repeated source written slot');
     slots.add(index);
   }
   // Original creation overflow: DTwholestore[itemno-1] += trash.
   for(const row of original.multiItem.discarded)slots.add(row.itemId-1);
   const shopStocks=original.shops,afterOverflow=original.multiItem.marketAfterOverflow;
-  if(!Array.isArray(afterOverflow)||afterOverflow.length!==79)
+  if(!Array.isArray(afterOverflow)||!isGoodsCount(afterOverflow.length))
     fail('intermediate original wholesale state missing');
-  for(let index=0;index<79;index++){
+  for(let index=0;index<afterOverflow.length;index++){
     const config=compiled.limits[index];
     if(!config.code)continue;
     const sum=shopStocks.reduce((a,row)=>a+row[index],0);
@@ -107,10 +108,10 @@ export function validateSourceSparseMarket(market){
   if(market?.source!==ORIGINAL_SPARSE_MARKET_SOURCE)return false;
   if(market.originalBootstrapMeta!==BOOTSTRAP_META||
      !Array.isArray(market.sparseWrittenSlots)||
-     !Array.isArray(market.wholesale)||market.wholesale.length!==79)
+     !Array.isArray(market.wholesale)||!isGoodsCount(market.wholesale.length))
     return false;
   const positions=market.sparseWrittenSlots;
-  if(positions.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>=79||
+  if(positions.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>=market.wholesale.length||
      (i>0&&v<=positions[i-1])))return false;
   if(market.wholesale.some(v=>!Number.isSafeInteger(v)||v<0))
     return false;
@@ -118,9 +119,9 @@ export function validateSourceSparseMarket(market){
   // including undef fields at the end: Perl join retains trailing commas.
   // Distinguish this from the B-34/B-37 compact sparse initializer shape.
   const wireMode=market.sourceWriteShape;
-  if(wireMode!==undefined&&wireMode!=='whole-store-79')return false;
-  const present=new Set(positions),last=wireMode==='whole-store-79'?
-    78:positions.length?positions.at(-1):-1;
+  if(wireMode!==undefined&&wireMode!==wholeStoreShape(market.wholesale))return false;
+  const present=new Set(positions),last=wireMode!==undefined?
+    market.wholesale.length-1:positions.length?positions.at(-1):-1;
   const expected=Array.from({length:last+1},(_,i)=>
     present.has(i)?String(market.wholesale[i]):'').join(',');
   return market.originalWholesaleCsv===expected &&

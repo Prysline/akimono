@@ -4,6 +4,7 @@
  * No WorldState write: prizes, world territory, events, callbacks, guilds,
  * ranking order, stale-shop closure, backup and sessions remain unimplemented.
  */
+import {isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {R4_DRAGON_BALANCE_SOURCE} from './original-r4-dragon-balance.mjs';
 import {R4_DIGNITY_SOURCE} from './original-r4-period-dignity-decay.mjs';
 import {R4_GUILD_FEE_SOURCE} from './original-r4-guild-period-fee.mjs';
@@ -59,8 +60,8 @@ export function reviewOriginalPeriodShopLedger({
     fail('Standard Street one-showcase source maintenance drift');
   guard(compilerSource,'GetDefineList("costshowcase"," ",1)','original showcase maintenance compiler');
   guard(compilerSource,'print OUT "\\@SHOWCASE_COST=qw($ary);\\n";','original showcase maintenance output');
-  if(!model||model.maxItem!==79||
-     !Array.isArray(model.items)||model.items.length!==79)
+  if(!model||!isGoodsCount(model.maxItem)||
+     !Array.isArray(model.items)||!isGoodsCount(model.items.length))
     fail('79-item Standard Street source catalog required');
   // The source lists CostShowcase1 0; original compiler indexes it as [0].
   // Never treat unspecified other shelf counts as zero.
@@ -78,7 +79,7 @@ export function reviewOriginalPeriodShopLedger({
   const reviewed=Object.freeze({
     source:B44_LEDGER_SOURCE,profitDayCount:3,
     expDownRate:60,expDownPoint:5,showcaseCount:1,
-    showcaseDailyCost:0,maxItem:79,
+    showcaseDailyCost:0,maxItem:model.maxItem,
     ...(shelfCosts?{showcaseMaintenanceCosts:shelfCosts}:{}),
     scope:shelfCosts?'single shop, 1-8 source shelf costs, isolated period ledger; no complete settlement or state writes':
       'single shop period ledger/history/limits/exp only; no complete settlement or state writes',
@@ -160,10 +161,11 @@ export function projectOriginalPeriodShopLedger({
        shop.dragon&&shop.dragon!==0||shop.drmoney&&shop.drmoney!==0))||
      (!dignityAuthorized&&shop.dignity&&shop.dignity!==0))
     fail('unreviewed guild, dragon, dignity or shop state');
-  if(!Array.isArray(shop.item)||shop.item.length!==79||
-     !Array.isArray(limits)||limits.length!==79)
+  if(!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
+     !Array.isArray(limits)||!isGoodsCount(limits.length))
     fail('source shop stock and item limits');
-  for(let i=0;i<79;i++){
+  if(limits.length!==shop.item.length)fail('source shop stock and item limits');
+  for(let i=0;i<shop.item.length;i++){
     check(shop.item[i],'item['+i+']');
     check(limits[i],'limit['+i+']');
   }

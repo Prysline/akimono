@@ -6,6 +6,7 @@
  * Original period settlement, other merchandise, auth/disk/multiplayer remain
  * unsupported. Time is advanced by an explicit isolated local test slice.
  */
+import {wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {isReviewedNormalCommerceItems,validateNormalCommerceInventory} from './reviewed-normal-commerce-items.mjs';
 import {NATURAL_PLUS_SOURCE} from './original-natural-sale-plus.mjs';
 import {parseDsl} from './parse-dsl.mjs';
@@ -301,7 +302,7 @@ function projectSourcePreEventSaleSlice({
     randomDraws.some(v=>!Number.isSafeInteger(v)||v<0||v>=1000000))
     bad('exact shared original random samples must be integer millionths');
   if(!validateSourceSparseMarket(world?.market)||
-    (!p3InventoryStage&&world.market.sourceWriteShape!=='whole-store-79')||
+    (!p3InventoryStage&&world.market.sourceWriteShape!==wholeStoreShape(world.market.wholesale))||
     world.events!==null||world.shops?.length!==1)
     bad('real post-purchase source wholesale world required');
   if(reviewed.ironEventSource!==(reviewedB59Iron?.source??null)||

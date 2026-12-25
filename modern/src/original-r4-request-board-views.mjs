@@ -2,6 +2,7 @@
  * Compiled ITEM metadata and authenticated current-street snapshot are supplied
  * by the authoritative caller; never accept these from the HTTP client.
  */
+import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
 const reviews=new WeakSet();
@@ -28,15 +29,15 @@ function timeLabel(tm){
 }
 const headers=['依頼品','報酬品','依頼者','状態','期限'];
 export function projectRequestBoardView({review,view='list',shops,actorId=null,guest=false,requestBytes=null,nowSeconds,townTaxRate,items,terms=['','',''],no=null}){
-  if(!reviews.has(review)||!Array.isArray(shops)||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||typeof guest!=='boolean'||!Array.isArray(items)||items.length!==79||!Array.isArray(terms)||terms.length!==3||!terms.every(text))fail('trusted current-street and compiled item context required');
+  if(!reviews.has(review)||!Array.isArray(shops)||!nat(nowSeconds)||!nat(townTaxRate)||townTaxRate>40||typeof guest!=='boolean'||!Array.isArray(items)||!isGoodsCount(items.length)||!Array.isArray(terms)||terms.length!==3||!terms.every(text))fail('trusted current-street and compiled item context required');
   const local=new Map();
   for(const s of shops){
-    if(!s||!id(s.id)||s.status!==1||local.has(s.id)||!text(s.shopname)||!Array.isArray(s.item)||s.item.length!==79||!s.item.every(nat))fail('canonical active shop rows');
+    if(!s||!id(s.id)||s.status!==1||local.has(s.id)||!text(s.shopname)||!Array.isArray(s.item)||!isGoodsCount(s.item.length)||!s.item.every(nat))fail('canonical active shop rows');
     local.set(s.id,s);
   }
   const catalog=new Map();
   for(const item of items){
-    if(!item||!id(item.id)||item.id>79||catalog.has(item.id)||!text(item.name)||!text(item.flag)||!text(item.scale)||!nat(item.price)||!Number.isSafeInteger(item.sort))fail('compiled ITEM metadata');
+    if(!item||!id(item.id)||item.id>MAX_GOODS_ID||catalog.has(item.id)||!text(item.name)||!text(item.flag)||!text(item.scale)||!nat(item.price)||!Number.isSafeInteger(item.sort))fail('compiled ITEM metadata');
     catalog.set(item.id,item);
   }
   const actor=guest?null:local.get(actorId);

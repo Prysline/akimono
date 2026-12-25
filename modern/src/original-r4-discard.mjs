@@ -1,6 +1,7 @@
 /** Frozen item-t.cgi, ordinary independent no-guild branch.
  * Caller supplies only requested count; all prices/caps/flags are reviewed sources.
  * No external guild money or account authentication is manufactured. */
+import {MAX_GOODS_ID,wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {isAbsentGuild,isGuildCode,readStreetGuildFiles,editGuildMoney,writeGuildLedger} from './original-r4-street-guild.mjs';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {createHash} from 'node:crypto';
@@ -47,14 +48,14 @@ export function isReviewedMultiDiscardCommand(c){
   return c!==null&&typeof c==='object'&&Object.getPrototypeOf(c)===Object.prototype&&
     Object.keys(c).sort().join(',')==='count,expectedRevision,itemId,kind,observedAtSeconds,shopId'&&
     c.kind==='discard-item'&&safe(c.expectedRevision)&&safe(c.observedAtSeconds)&&
-    safe(c.shopId)&&c.shopId>=100&&safe(c.itemId)&&c.itemId>=1&&c.itemId<=79&&safe(c.count)&&c.count>0;
+    safe(c.shopId)&&c.shopId>=100&&safe(c.itemId)&&c.itemId>=1&&c.itemId<=MAX_GOODS_ID&&safe(c.count)&&c.count>0;
 }
 export function projectOriginalDiscard({reviewed,world,command}){
   const multi=world.shops?.length>1;
   if(!reviews.has(reviewed)||command.kind!=='discard-item'||!validShopId(reviewed,command.shopId)||(multi?(!reviewed.stableSingleSource||!isReviewedMultiDiscardCommand(command)||command.expectedRevision!==world.revision||
        world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)):
        (world.shops?.length!==1||Object.hasOwn(command,'observedAtSeconds')))||
-     !Number.isSafeInteger(command.itemId)||command.itemId<1||command.itemId>79||!safe(command.count)||!command.count||
+     !Number.isSafeInteger(command.itemId)||command.itemId<1||command.itemId>MAX_GOODS_ID||!safe(command.count)||!command.count||
      !validateSourceSparseMarket(world.market))fail('independent source discard command');
   const shop=multi?selectOriginalOwnerReadShop({world,ownerId:command.shopId}):world.shops[0],i=command.itemId-1,item=reviewed.items[i];
   const observedAtSeconds=multi?command.observedAtSeconds:world.nowSeconds;
@@ -83,7 +84,7 @@ export function projectOriginalDiscard({reviewed,world,command}){
     wholesale[i]=Math.max(0,Math.min(wholesale[i]+count,cap-held));
     const positions=[...new Set([...market.sparseWrittenSlots,i])].sort((a,b)=>a-b);
     const present=new Set(positions);
-    const last=market.sourceWriteShape==='whole-store-79'?78:positions.at(-1);
+    const last=market.sourceWriteShape===wholeStoreShape(wholesale)?wholesale.length-1:positions.at(-1);
     const originalWholesaleCsv=Array.from({length:last+1},(_,j)=>present.has(j)?String(wholesale[j]):'').join(',');
     market={...market,wholesale,sparseWrittenSlots:positions,originalWholesaleCsv};
     if(!validateSourceSparseMarket(market))fail('source wholesale wire');
