@@ -473,7 +473,7 @@ export async function startManagedReservedAccountServerV3({directory,worldId,run
  const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,platformCommon,
-  enableReviewedMultiOwnerLifecycle:true});
+  enableReviewedMultiOwnerLifecycle:true,enableReviewedOwnerInformation:true});
 }
 async function runAccountServer(){
  const env=process.env;

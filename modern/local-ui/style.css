@@ -972,3 +972,40 @@ body[data-account-native="1"] .account-shelf-item-link{white-space:nowrap;text-a
 }
 .arena-table{overflow-x:auto}.arena-table table{white-space:nowrap}.arena-bar{display:inline-flex;width:160px;height:10px;background:#ddd}.arena-bar i{height:100%;background:#4a7ab5}.arena-bar .grown{background:#c9772f}.guild-bar{width:100px}.guild-emblem{vertical-align:middle}.guild-emblems{display:flex;flex-wrap:wrap;gap:4px 12px;border:1px solid #b9ab94}.guild-emblems label{display:inline-flex;align-items:center;gap:4px}.guild-emblems .guild-emblem{width:32px;height:32px}
 .board-message{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Page review 2026-12-25, batch 1: the frame every page of the prototype has.
+ * One centred title, dark green headings, an attendant's box, no second way
+ * into a page the menu already opened. */
+.account-settlement{font-size:13px;color:#606060;padding:0 4px}
+body[data-account-native="1"] [data-account-page]>button[id$="-open"]:not(#account-owner-topic-open),
+body[data-account-native="1"] [data-account-shared-page]>button[id$="-open"],
+body[data-account-native="1"] #account-wis-menu-read,
+body[data-account-native="1"] #account-page-location,
+body[data-account-native="1"] #account-owner-home,
+body[data-account-native="1"] .account-owner-technical{display:none}
+body[data-account-native="1"] .account-owner-toolbar{justify-content:flex-end}
+body[data-account-native="1"] .section-title{background:none;border:0;text-align:center;padding:0;margin:14px 0}
+body[data-account-native="1"] .section-title::before{content:none}
+body[data-account-native="1"] [data-account-page]:has(>section:not([hidden])>h3:first-child)>.section-title{display:none}
+body[data-account-native="1"] [data-account-page]>section>h3,
+body[data-account-native="1"] [data-account-page]>section>h4,
+body[data-account-native="1"] #account-guest section>h3{font-size:15px;font-weight:400;text-align:center;margin:14px 0}
+body[data-account-native="1"] [data-account-page]>section table{margin-left:auto;margin-right:auto;border-spacing:2px}
+body[data-account-native="1"] [data-account-page]>section th,
+body[data-account-native="1"] #account-guest section th{background:#4D5B42;color:#f2eadd;font-weight:400}
+body[data-account-native="1"] [data-account-page]>section .inline-form{justify-content:center;align-items:center}
+.account-speaker{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin:12px auto 16px;padding:3px 6px;background:#F0E9DB;border:2px solid #b8ad9d;text-align:left;font-size:14px}
+.account-speaker>img{width:48px;height:48px;flex:none;object-fit:contain;image-rendering:pixelated}
+.account-church-hall .account-speaker{margin:0}
+.account-church-hall{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.account-shop-facts #account-shop-comment-form{gap:4px;flex-wrap:nowrap}
+.account-shop-facts #account-shop-comment-form input{width:100%;min-width:0}
+body[data-account-native="1"] [data-account-page]>section{text-align:center}
+body[data-account-native="1"] [data-account-page]>section :is(td,th,article){text-align:left}
+.account-shop-facts #account-shop-comment-form button{white-space:nowrap;flex:none}
+@media(max-width:640px){
+ .account-settlement{flex-basis:100%;grid-column:1/-1;font-size:12px;padding:0}
+ body[data-account-native="1"] #account-owner-header .status-table,body[data-account-native="1"] #account-owner-header .status-table tbody{display:block;width:auto;background:none}
+ body[data-account-native="1"] #account-owner-header .status-table tr{display:flex;flex-wrap:wrap;gap:2px}
+ body[data-account-native="1"] #account-owner-header .status-table :is(th,td):not([hidden]){display:block;width:auto;padding:2px 4px}
+}

@@ -333,7 +333,13 @@ const success=(path,v,payload)=>{
  if(path==='army/personnel')return armyReceipt(v,payload);
  if(path==='army/conflict')return conflictReceipt(v,payload);
  if(path==='lord/command')return lordReceipt(v,payload);
- if(path==='status')return exact(v,'ok,revision')&&integer(v.revision)?{kind:'ok',revision:v.revision}:uncertain();
+ if(path==='status'){
+   if(exact(v,'ok,revision')&&integer(v.revision))return {kind:'ok',revision:v.revision};
+   const m=v.menu;
+   return exact(v,'menu,ok,revision')&&integer(v.revision)&&exact(m,'activeShops,settlement')&&typeof m.settlement==='string'&&
+     /^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有[^<>[\]]{1,20}\]$/.test(m.settlement)&&Array.isArray(m.activeShops)&&m.activeShops.every(x=>typeof x==='string')?
+     {kind:'ok',revision:v.revision,menu:{settlement:m.settlement,activeShops:[...m.activeShops]}}:uncertain();
+ }
  if(path==='commerce'){
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&

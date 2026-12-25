@@ -1,0 +1,51 @@
+/** The frame every page of the design has, on a street two players share:
+ * settlement notice, rank and score, one title, live mailbox and courier,
+ * the comment field of the shop, and whispers that arrive with the menu. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {withStreet} from '../support/platform-street.mjs';
+const {chromium}=await import(process.env.F129_PLAYWRIGHT_MODULE);
+test('two owners see the complete page frame on a desktop and on a phone',{timeout:300000},()=>withStreet(async({origin,advance,player})=>{
+ const one=player(1),two=player(2);await one.open();await two.open();await advance(301);
+ assert.equal(await one.enter(),200);assert.equal(await two.enter(),200);
+ // Server: the place in the saved order is the RANK, and it agrees with the ranking page.
+ const seen=[];
+ for(const p of [one,two]){
+  const c=(await p.game('commerce')).body,b=c.balance;assert.equal(b.source,'r4-frozen-inc-info-owner.v1');assert.equal(b.shopId,c.shop.id);
+  const own=await p.pages.newsRanking();assert.equal(own.kind,'ok');assert.equal(own.ownerInfo.rankPosition,b.rankPosition);assert.equal(own.ownerInfo.point,b.point);
+  seen.push(b.rankPosition);
+ }
+ assert.deepEqual([...seen].sort(),[1,2]);
+ const status=(await one.game('status')).body;assert.match(status.menu.settlement,/^\[下次決算 .+ 還有.+\]$/);assert.deepEqual([...status.menu.activeShops].sort(),['第一小店','第二小店']);
+ const browser=await chromium.launch(),errors=[];
+ try{
+  for(const width of [1000,390]){
+   const x=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:850}}),p=await x.newPage();p.on('pageerror',e=>errors.push(e.message));
+   await x.request.post(origin+'/api/platform/master/login',{headers:{Origin:origin,'X-Akimono-Csrf':'1'},data:one.master});
+   await p.goto(origin+'/street/street-a/');await p.locator('#account-guest-settlement').filter({hasText:'下次決算'}).waitFor();
+   // A whisper sent before the login is there with the first menu.
+   assert.equal(await two.enter(),200);const text='晚上好 '+width,{revision}=(await two.game('status')).body;
+   assert.equal((await two.pages.wisSend({expectedRevision:revision,recipientId:100,message:text})).kind,'ok');
+   await p.reload();await p.locator('#account-login [name=ownerName]').fill(one.owner.ownerName);await p.locator('#account-login input[type=password]').fill(one.owner.password);await p.locator('#account-login button[type=submit]').click();
+   await p.locator('#account-wis-menu-output').filter({hasText:text}).waitFor();
+   assert.match(await p.locator('#account-settlement').innerText(),/下次決算/);assert.equal(await p.locator('#account-shop-rank').innerText(),'RANK '+seen[0]);
+   assert.equal(await p.locator('#account-shop-popularity-row').isVisible(),true);assert.match(await p.locator('#account-money').innerText(),/^￥[\d,]+$/);
+   await p.locator('#account-shop-comment-form input').fill('歡迎 '+width);await p.locator('#account-shop-comment-form button').click();
+   await p.locator('#account-notice').filter({hasText:'變更評論已由伺服器確認'}).waitFor();assert.equal(await p.locator('#account-shop-comment-form input').inputValue(),'歡迎 '+width);
+   await p.locator('#account-scene-mail').click();await p.locator('#account-mail-panel .account-speaker').waitFor();
+   // The whisper was handed over once; the next page shows who is about.
+   await p.locator('#account-wis-menu-output').filter({hasText:'活動中'}).waitFor();
+   assert.equal(await p.locator('#account-status-rank').innerText(),String(seen[0]));
+   for(const [group,target,title] of [['self','account-shop-scene'],['trade','account-requests-open','委託所'],['trade','account-palace-open','皇宮'],['facility','account-owner-lord-open','領主情報'],['facility','account-army-open','傭兵所'],['social','account-dwarf-open','宅急便']]){
+    await p.locator('[data-account-group='+group+']').click();await p.locator('[data-account-owner-target='+target+']').click();
+    if(!title){await p.locator('#account-shop-scene').waitFor();continue}
+    const page=p.locator('[data-account-page]:visible');await page.locator('.account-speaker').first().waitFor();
+    assert.equal(await page.locator('>button:visible').count(),0,title+' has no second way in');
+    assert.equal(await page.locator(':is(h3,h4):visible').filter({hasText:new RegExp('^●\\s*'+title+'$')}).count(),1,title);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),title+' fits '+width);
+   }
+   await x.close();
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+}));

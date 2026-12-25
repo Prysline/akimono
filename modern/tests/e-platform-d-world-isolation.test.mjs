@@ -59,7 +59,7 @@ test('E2 actual D account process/HTTP isolation control: same source rules, ind
  const [urlA,urlB]=await Promise.all([pa.ready,pb.ready]);
  assert.notEqual(urlA,urlB);
  const a=client(urlA),b=client(urlB);
- for(const c of [a,b])assert.deepEqual((await c.call('status')).json,{ok:true,revision:1});
+ for(const c of [a,b]){const {menu,...rest}=(await c.call('status')).json;assert.deepEqual(rest,{ok:true,revision:1});assert.deepEqual(Object.keys(menu).sort(),['activeShops','settlement']);assert.match(menu.settlement,/^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有.+\]$/);}
  assert.equal((await a.call('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop A',icon:3,password:'pw_a',confirmation:'pw_a'})).status,200);
  assert.equal((await b.call('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop B',icon:3,password:'pw_b',confirmation:'pw_b'})).status,200);
  assert.equal((await a.call('login',{ownerName:'owner',password:'pw_a'})).status,200);
@@ -119,7 +119,7 @@ test('E2.6 actual D processes: damaged A generation cannot reset A or block B le
  const [urlA,urlB]=await Promise.all([pa.ready,pb.ready]);
  const a=client(urlA),b=client(urlB);
  for(const c of [a,b]){
-  assert.deepEqual((await c.call('status')).json,{ok:true,revision:1});
+  {const {menu,...rest}=(await c.call('status')).json;assert.deepEqual(rest,{ok:true,revision:1});assert.deepEqual(Object.keys(menu).sort(),['activeShops','settlement']);assert.match(menu.settlement,/^\[下次決算 \d\d\/\d\d \d\d:\d\d 還有.+\]$/);}
   assert.equal((await c.call('register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'owner_pw',confirmation:'owner_pw'})).status,200);
   assert.equal((await c.call('login',{ownerName:'owner',password:'owner_pw'})).status,200);
  }
