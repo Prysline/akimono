@@ -14,7 +14,7 @@ export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.f
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',
  settingsVersionId:'standard-street-source-v1',
- itemCount:79,
+ itemCount:79,palaceTaskCount:6,
  // @@FUNCNEW: the time a new shop starts with, and the news of its opening.
  openingMoney:100000,openingGoods:[[63,1],[79,5]],openingSeconds:43200,openingNews:'開設新商店了。',
  typeCount:10,
@@ -49,7 +49,7 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
 export const URON_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'uron-street',
  settingsVersionId:'uron-street-source-v1',
- itemCount:83,
+ itemCount:83,palaceTaskCount:7,
  peerGoods:61,openingMoney:200000,openingGoods:[[67,1]],openingSeconds:86400,openingNews:'拉著一輛拖車，出現在城鎮上了。',
  typeCount:6,
  sourceCounts:{items:83,uses:154,events:19,functions:8},
@@ -75,6 +75,7 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
   'modern/streets/uron/custom/inc-item-data.cgi':'5623f8bebc2bd941cf8520d7b0f3d7cc7ceb278f',
   'modern/streets/uron/custom/inc-rebel-data.cgi':'923634e58a05beca9ab004515fc7669d53a1ba3a',
   'modern/streets/uron/custom/inc-turn.cgi':'5da4a602dda254124c0ffb7eb2cffdba1ee2c72d',
+  'modern/streets/uron/custom/inc-palace.cgi':'399dafc49cc4021c72ed5ae1dee896dd36d606ca',
  },
 });
 /** True when a shop of this street may keep this entry in its own record.

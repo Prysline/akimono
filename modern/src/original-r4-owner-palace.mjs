@@ -61,6 +61,6 @@ export function projectOwnerPalaceLogRows({before,command,receipt,nowSeconds}){
 }
 /** SetTownData('evt',...) of the committed receipt, for the play writer. */
 export function projectOwnerPalaceTown({townReview,town,receipt}){
- if(!safe(receipt?.nextMissionIndex)||receipt.nextMissionIndex>5)fail('committed mission required');
+ if(!safe(receipt?.nextMissionIndex)||receipt.nextMissionIndex>6)fail('committed mission required');
  return setTownData({reviewed:townReview,town,key:'evt',value:String(receipt.nextMissionIndex)}).town;
 }

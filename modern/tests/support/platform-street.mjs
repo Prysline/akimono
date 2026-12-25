@@ -13,7 +13,7 @@ import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
 const clientSource=await readFile(new URL('../../local-ui/account-entry-client.js',import.meta.url));
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientSource.toString('base64'));
 
-export async function withStreet(run,{streets=['street-a'],rule='standard-street'}={}){
+export async function withStreet(run,{streets=['street-a'],rule=process.env.E_STREET_RULE??'standard-street'}={}){
  const root=await realpath(await mkdtemp(join(tmpdir(),'e-street-')));
  // Only this process sees the shifted clock; every other part is the real one.
  const real=Date.now.bind(Date);let offset=0,server;Date.now=()=>real()+offset;

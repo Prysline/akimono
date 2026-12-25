@@ -188,7 +188,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(p.nextid<100||p.blockip!==''&&!/^ip-[a-f0-9]{64}$/.test(p.blockip))fail('stable account source header');
     // DTtown has no other home than this wire. The palace task is its only
     // reviewed key on an independent street.
-    if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^[0-5]$/.test(v)))fail('unreviewed shared town data');
+    if(Object.entries(p.town).some(([k,v])=>k!=='evt'||!/^\d$/.test(v)||Number(v)>=street.profile.palaceTaskCount))fail('unreviewed shared town data');
     // DTTaxrate has no other home either; only a lord or a rebellion sets it.
     if(!safe(p.taxRate)||p.taxRate>40)fail('committed play tax rate');
     return {lasttime:p.lasttime,nextid:p.nextid,blockip:p.blockip,town:p.town,taxRate:p.taxRate};

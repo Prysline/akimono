@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
 // New shops start with goods to trade: the market of a new street is random.
+const udon=process.env.E_STREET_RULE==='uron-street';
+const OTHER=udon?33:57;
 let stocked=0;
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
- return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>{stocked++;return '  item[30]=40;item[56]=4;\n'+text})};
+ return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>{stocked++;return '  item[30]=40;item['+(OTHER-1)+']=4;\n'+text})};
 }});
 const {withStreet}=await import('../support/platform-street.mjs');
 
@@ -48,7 +50,7 @@ test('owners trade through the request board',{timeout:300000},()=>withStreet(as
  await submit(two,{kind:'plus',no:(await board(two)).rows[0].no});after=await shop(two);
  assert.deepEqual([after.money,after.item[goods.itemId-1]],[before.money-price,before.item[goods.itemId-1]+2]);
  await submit(two,{kind:'new',itemno:goods.itemId,num:1,prn:goods.itemId,pr:1,unit:false},'BAD_REQUEST');
- const swap=Math.max(1,Math.round(listed(57)/price));await submit(two,{kind:'new',itemno:57,num:1,prn:goods.itemId,pr:swap,unit:false});
+ const swap=Math.max(1,Math.round(listed(OTHER)/price));await submit(two,{kind:'new',itemno:OTHER,num:1,prn:goods.itemId,pr:swap,unit:false});
  // The page and the save keep the board across a restart of the server.
  const seen=await board(two);assert.equal(seen.rows.length,2);await restart();assert.equal(await two.enter(),200);assert.deepEqual((await board(two)).rows.map(r=>[r.no,r.action,r.reward]),seen.rows.map(r=>[r.no,r.action,r.reward]));
  // Two days later both have run out and the goods are gone, as in the original.

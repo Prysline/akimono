@@ -106,8 +106,8 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
   if(rules&&!streetTime)fail('street rules need closures');
   const reviewedArena=streetTime?reviewR4StreetArena({periodSource:sources.periodSource,funcSource:sources.readSource}):null;
   const reviewedGuild=streetTime&&sources.guildSource!==undefined?reviewR4StreetGuild(sources):null;
-  const reviewedLord=!rules&&streetTime&&localFileSources!==null?reviewR4StreetLord({compiledCatalog:street.reviewedEventCatalog,rebelDsl:sources.rebelDsl,turnSource:sources.turnSource,
-    periodSource:sources.periodSource,detailSource:sources.detailSource,configSource:sources.configSource}):null;
+  const reviewedLord=streetTime&&localFileSources!==null?reviewR4StreetLord({compiledCatalog:rules?rules.eventCatalog:street.reviewedEventCatalog,rebelDsl:sources.rebelDsl,turnSource:sources.turnSource,
+    periodSource:sources.periodSource,detailSource:sources.detailSource,configSource:sources.configSource},street.profile):null;
   // A lord, a tax or a rebellion: only the street-wide Turn computes these.
   const lordOf=world=>{
     if(reviewedLord===null||!world.period.disk||world.revision===0)return null;

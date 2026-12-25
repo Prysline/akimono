@@ -124,7 +124,7 @@ const sourcePaths={
 // A street other than the standard one replaces its own files. The standard
 // turn file stays beside them: the udon rules are reviewed against it.
 const streetSourcePaths={'uron-street':{itemDsl:'modern/streets/uron/custom/inc-item-data.cgi',rebelDsl:'modern/streets/uron/custom/inc-rebel-data.cgi',
- originalTurnSource:'modern/streets/uron/custom/inc-turn.cgi',standardTurnSource:sourcePaths.originalTurnSource}};
+ originalPalaceConfigSource:'modern/streets/uron/custom/inc-palace.cgi',originalTurnSource:'modern/streets/uron/custom/inc-turn.cgi',standardTurnSource:sourcePaths.originalTurnSource}};
 const streetKits={'uron-street':s=>createUronStreetKit({itemDsl:s.itemDsl,rebelDsl:s.rebelDsl,turnSource:s.originalTurnSource,standardTurnSource:s.standardTurnSource,
  compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,configSource:s.originalConfigSource})};
 const STANDARD_RULE=STANDARD_STREET_PROFILE.ruleModuleId;

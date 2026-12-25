@@ -52,7 +52,7 @@ test('owners found, join, run and fight guilds',{timeout:600000},()=>{
   const rich=(await shop(one)).money;assert.equal((await submit(one,{kind:'fund',amount:8000000})).count,8000000);assert.equal((await shop(one)).money,rich-8000000);
   assert.equal((await submit(two,{kind:'force'})).count,2000000);
   // Members are paid for what they throw away.
-  let market=(await one.game('commerce')).body;const good=market.marketOffers.find(o=>o.canBuy&&o.price>0);assert.ok(good,JSON.stringify(market.marketOffers[0]));
+  let market=(await one.game('commerce')).body;const good=market.marketOffers.find(o=>o.canBuy&&o.price>0&&!/師傅|工|夫|便利屋|小弟/.test(o.itemName??o.name));assert.ok(good,JSON.stringify(market.marketOffers[0]));
   const bought=await one.pages.buy({expectedRevision:market.revision,itemId:good.itemId,requestedCount:1,marketShelf:good.shelf,expectedPrice:good.price});assert.equal(bought.kind,'ok',JSON.stringify(bought));
   const cash=(await shop(one)).money,fund=async()=>Number(/^aka\t.*?money\t(-?\d+)/m.exec((await last()).period.disk.live['guildbal.cgi'].bytes)[1]),had=await fund();
   const thrown=await one.pages.discard({expectedRevision:(await one.game('commerce')).body.revision,itemId:good.itemId,count:1});assert.equal(thrown.kind,'ok');

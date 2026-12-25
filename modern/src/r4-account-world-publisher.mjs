@@ -864,12 +864,12 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     const world=read(),actor=resolveWisActor(request,world);
     if(!actor)return deny('OWNER_SESSION_DENIED');
-    if(!isPeerOffer(offer))return deny('BAD_REQUEST');
+    if(!isPeerOffer(offer,goodsCount))return deny('BAD_REQUEST');
     if(!peerPurchaseOpen(world)||world.shops.some(s=>s.status!==1||!hasPlainGuildField(s)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
     return streetModule.readOwnerPeerOffer({world,actor,offer,nowSeconds:registrationClock()});
   }
   function buyFromPeer({request,body}={}){
-    const {denied,world,actor,now,command}=beginOwnerAction({request,body,kind:OWNER_PEER_BUY_KIND,fields:['expectedRevision','purchase'],valid:b=>isPeerPurchase(b.purchase)});
+    const {denied,world,actor,now,command}=beginOwnerAction({request,body,kind:OWNER_PEER_BUY_KIND,fields:['expectedRevision','purchase'],valid:b=>isPeerPurchase(b.purchase,goodsCount)});
     if(denied)return denied;
     if(world.shops.length<2)return deny('PEER_GONE');
     const refusal=streetModule.refuseOwnerPeerBuy({world,shopId:actor.shopId,purchase:body.purchase,nowSeconds:now});

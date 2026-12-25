@@ -13,6 +13,12 @@ const pins={viewSource:'e197a6f05c6d155e3a38aadebf92682a4b20b565',
   handlerSource:'f3a918d6fcffd435e478dce53b812a89c1429ef2',
   configSource:'d8ccf91ccb8978c2de542d5a19db59ca168ec47e',
   readSource:'e7a8add7b0291901e71fe797783b664dff1568a0'};
+/** Each street has its own list of tasks. The udon street's is still in
+ * Japanese; the wording is the one of its frozen locale/zh_TW.po. */
+const taskLists={[pins.configSource]:{count:6},
+  '399dafc49cc4021c72ed5ae1dee896dd36d606ca':{count:7,wording:{'余は，いまグルメに凝っていてな。珍味を食したいと思っておるのじゃ。':'朕現在對美食很著迷。希望能吃點稀奇的食物。',
+    'ずっと食べたいと思っているのじゃが，この身では博多には行けぬ。':'我一直想吃，但我一個人去不了博多。',
+    '我が国には，その日の食べ物すらままならない子供たちがおるのじゃ。':'我們國家有一些孩子都沒有飯吃。'}}};
 const fail=m=>{throw new RangeError('R4 palace: '+m)};
 const reviews=new WeakSet();
 const safe=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
@@ -20,26 +26,29 @@ const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.
 const exact=(x,k)=>plain(x)&&Object.keys(x).sort().join(',')===k;
 export function reviewOriginalPalaceRules(sources){
   if(!exact(sources,Object.keys(pins).sort().join(',')))fail('exact source set required');
+  let list;
   for(const [k,sha] of Object.entries(pins)){
-    const s=sources[k];
-    if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+k);
+    const s=sources[k],hash=typeof s==='string'?createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex'):null;
+    if(k==='configSource'?!Object.hasOwn(taskLists,hash):hash!==sha)fail('source drift '+k);
+    if(k==='configSource')list=taskLists[hash];
   }
   const rows=[...sources.configSource.matchAll(/^\(\$msg\[(\d+)\],\$itemno\[(\d+)\],\$count\[(\d+)\]\)=\(l\('([^']*)'\),(\d+),(\d+)\);$/gm)];
   const threshold=Number(sources.configSource.match(/^\$deny_point=(\d+);$/m)?.[1]);
-  if(rows.length!==6||threshold!==20000||rows.some((row,i)=>row.slice(1,4).some(n=>Number(n)!==i)||!safe(Number(row[5]),1)||Number(row[5])>MAX_GOODS_ID||!safe(Number(row[6]),1)))fail('unreviewed palace configuration');
+  if(rows.length!==list.count||list.wording&&rows.some(row=>!Object.hasOwn(list.wording,row[4]))||threshold!==20000||rows.some((row,i)=>row.slice(1,4).some(n=>Number(n)!==i)||!safe(Number(row[5]),1)||Number(row[5])>MAX_GOODS_ID||!safe(Number(row[6]),1)))fail('unreviewed palace configuration');
   const r=Object.freeze({source:'r4-frozen-palace-mission.v1',threshold,
-    tasks:Object.freeze(rows.map((row,index)=>Object.freeze({index,message:row[4],itemId:Number(row[5]),count:Number(row[6])})))});
+    tasks:Object.freeze(rows.map((row,index)=>Object.freeze({index,message:list.wording?.[row[4]]??row[4],itemId:Number(row[5]),count:Number(row[6])})))});
   reviews.add(r);return r;
 }
+const isTaskIndex=(reviewed,raw)=>/^\d$/.test(raw)&&Number(raw)<reviewed.tasks.length;
 function check(r){if(!reviews.has(r))fail('source review required')}
 export function validatePalaceTown({reviewed,townReview,town}){
   check(reviewed);
   // DTtown is separate from STATE city fields and DTevent. Only evt is
   // currently reviewed in the independent player runtime.
   if(!plain(town)||Object.keys(town).some(k=>k!=='evt')||
-     (Object.hasOwn(town,'evt')&&(!/^[0-5]$/.test(town.evt)||typeof town.evt!=='string')))fail('unreviewed shared palace town wire');
+     (Object.hasOwn(town,'evt')&&(typeof town.evt!=='string'||!isTaskIndex(reviewed,town.evt))))fail('unreviewed shared palace town wire');
   const raw=getTownData({reviewed:townReview,town,key:'evt'});
-  if(raw!==''&&!/^[0-5]$/.test(raw))fail('invalid mission index');
+  if(raw!==''&&!isTaskIndex(reviewed,raw))fail('invalid mission index');
   return raw===''?0:Number(raw);
 }
 export function describeOriginalPalace({reviewed,townReview,world}){
@@ -99,7 +108,7 @@ export function describeOriginalPalaceForActor({reviewed,townReview,town,shops,a
   const actor=shops.find(s=>s.id===actorId);
   if(!actor)fail('actor not in current street');
   const raw=getTownData({reviewed:townReview,town,key:'evt'});
-  if(raw!==''&&!/^[0-5]$/.test(raw))fail('invalid mission index');
+  if(raw!==''&&!isTaskIndex(reviewed,raw))fail('invalid mission index');
   return describePalaceShop(reviewed,actor,raw===''?0:Number(raw));
 }
 export function projectOriginalPalaceForActor({reviewed,townReview,town,shops,actorId,sample}){

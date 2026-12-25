@@ -28,11 +28,11 @@ export function reviewOwnerPeerBuy({buyForm,buy,calc,item,detail,guild,itemDsl,r
   play:reviewPeriodPlay({writeSource,incFuncSource:readSource,detailSource:detail,configSource},{crossPeriod:true,ordinaryMultiShelf:true,signedCash:true,stableMultiSource:true})});
  return token;
 }
-export const isPeerOffer=o=>exact(o,'itemId,sellerId,shelf')&&safe(o.sellerId)&&o.sellerId>=100&&safe(o.shelf)&&o.shelf<=7&&safe(o.itemId)&&o.itemId>=1&&o.itemId<=MAX_GOODS_ID;
-export function isPeerPurchase(p){
+export const isPeerOffer=(o,maxItem=MAX_GOODS_ID)=>exact(o,'itemId,sellerId,shelf')&&safe(o.sellerId)&&o.sellerId>=100&&safe(o.shelf)&&o.shelf<=7&&safe(o.itemId)&&o.itemId>=1&&o.itemId<=maxItem;
+export function isPeerPurchase(p,maxItem){
  if(!exact(p,'count,itemId,price,sellerId,shelf'))return false;
  const {count,price,...offer}=p;
- return isPeerOffer(offer)&&safe(price)&&price<=MAX_MONEY&&safe(count)&&count>=1&&count<=MAX_MONEY;
+ return isPeerOffer(offer,maxItem)&&safe(price)&&price<=MAX_MONEY&&safe(count)&&count>=1&&count<=MAX_MONEY;
 }
 export function isOwnerPeerBuyCommand(c){
  return exact(c,'draw,expectedRevision,kind,observedAtSeconds,purchase,shopId')&&c.kind===OWNER_PEER_BUY_KIND&&safe(c.expectedRevision)&&

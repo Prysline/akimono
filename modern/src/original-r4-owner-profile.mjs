@@ -27,7 +27,7 @@ export function reviewOriginalOwnerProfile(sources){
  if(rename.cost!==token.renameCost||comment.maxLength!==token.commentLength||icon.count!==token.iconCount)fail('source limits');
  const restart=reviewR4RestartState({sourceTexts:{membership:sources.submitSource,form:sources.formSource,compiler:sources.compilerSource,
   dsl:sources.itemDsl,core:sources.readSource,writer:sources.writeSource,subdata:sources.userSource},detailSource:sources.detailSource},{stableSingleSource:true});
- const closing=sources.turnSource===undefined?null:{effects:reviewR4CloseShopEffects({writeSource:sources.writeSource,readSource:sources.readSource,configSource:sources.configSource},{fullCommerce:true}),
+ const closing=sources.turnSource===undefined?null:{effects:reviewR4CloseShopEffects({writeSource:sources.writeSource,readSource:sources.readSource,configSource:sources.configSource},{fullCommerce:true},streetProfileOf({turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'},sources)),
   hash:reviewR4CloseArchiveHash({readSource:sources.readSource,turnSource:sources.turnSource,writeSource:sources.writeSource,userSource:sources.userSource},streetProfileOf({turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50'},sources))};
  reviews.set(token,{comment,rename,restart,closing});return token;
 }
