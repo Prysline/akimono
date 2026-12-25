@@ -25,8 +25,18 @@ export function reviewOriginalWholesaleVoucher({itemDsl,buySource,helperSource},
   const r=Object.freeze({key,source:'custom/inc-item-data.cgi:'+sourceLine,itemId,limit,minTotal});
   reviewed.set(r,profile);return r;
 }
+/** The sea street draws instead: draw is 0..999999 for rand(1000), and a win
+ * is logged even when the store is full and nothing is added. */
+export function drawWholesaleVoucher({review,owned,num,shopId,draw}){
+  const rule=reviewed.get(review)?.wholesaleVoucher;
+  if(rule?.drawAbove===undefined||!safe(owned)||owned>review.limit||!safe(num)||num<1||!safe(shopId)||shopId<1||!safe(draw)||draw>999999)
+    fail('drawn voucher inputs');
+  if(draw<=rule.drawAbove||num<=rule.moreThan)return {granted:0,calls:[]};
+  const granted=Math.min(1,review.limit-owned);
+  return {granted,calls:[[0,shopId,rule.logBefore+granted+rule.logAfter]]};
+}
 function effect(review,owned,total,shopId){
-  if(!reviewed.has(review)||!safe(owned)||owned>review.limit||!safe(total)||!safe(shopId)||shopId<1)
+  if(!reviewed.has(review)||reviewed.get(review).wholesaleVoucher.drawAbove!==undefined||!safe(owned)||owned>review.limit||!safe(total)||!safe(shopId)||shopId<1)
     fail('reviewed voucher inventory/payment required');
   const {logBefore,logAfter}=reviewed.get(review).wholesaleVoucher;
   const requestedCount=Math.trunc(total/review.minTotal);

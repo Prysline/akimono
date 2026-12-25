@@ -52,6 +52,7 @@ function sourceSendItemTime(seconds,transport,shop){
     if(held(transport.carIndex))return Math.trunc(seconds/4);
     return bicycle?Math.trunc(seconds/4*3):seconds;
   }
+  if(!Object.hasOwn(transport,'appraiserIndex'))return shop.job===transport.job?Math.trunc(seconds/2):seconds;
   let send=held(transport.appraiserIndex)?Math.trunc(seconds/4*3):seconds;
   if(shop.job===transport.job)send=Math.trunc(send/2);
   return send;
@@ -68,6 +69,8 @@ function reviewTransport(rule,init,model){
     raw.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4) if $DT->{item}[@@ITEMNO"汽車"-1];')&&
     model.items[rule.bicycleIndex]?.name==='腳踏車'&&model.items[rule.carIndex]?.name==='汽車'?
     Object.freeze({bicycleIndex:rule.bicycleIndex,carIndex:rule.carIndex}):null;
+  if(rule.kind==='explorer')return raw.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'explore';")&&
+    raw.split('$TIME_SEND_ITEM=').length===2?Object.freeze({job:rule.job}):null;
   return null;
 }
 export function quoteCompiledWholesaleRule(rule,marketStock,shop=null,shopCount=1){
@@ -188,7 +191,9 @@ export function compileStandardStreetMarketBuyRegistry({
     const price=Number(priceRow.value);
     // P5 book and explicitly reviewed source #63 tool share one exact
     // fixed-zero buy-s/GetTimeDeal/FUNCINIT path; no blanket zero-price grant.
-    const zeroIdentity=itemId===13&&item.code==='book-work'&&
+    const free=profile.freeGoods?.[itemId];
+    const zeroIdentity=profile.freeGoods?includeReviewedShowcaseTool&&free!==undefined&&item.code===free.code&&
+      one(block,'plus')?.value===free.plus&&one(block,'flag')?.value===free.flag:itemId===13&&item.code==='book-work'&&
       one(block,'plus')?.value==='10h'&&one(block,'flag')?.value==='noshowcase'||
       includeReviewedShowcaseTool&&itemId===63&&item.code==='edit-showcase'&&
       one(block,'plus')?.value==='1d'&&one(block,'flag')?.value==='noshowcase|norequest';

@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),openingGoods:Object.freeze(o.openingGoods.map(x=>Object.freeze([...x]))),
  sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
- rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
+ rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.freeGoods?{freeGoods:Object.freeze({...o.freeGoods})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
@@ -121,9 +121,9 @@ export const isEventCount=n=>eventCounts.has(n);
 export const isGoodsCount=n=>goodsCounts.has(n);
 export const MAX_GOODS_ID=Math.max(...goodsCounts);
 /** Bound for pure calculations only, which also run for a street that is still
- * being built (udon street, 83 goods). Requests, saves and worlds must use
+ * being built (sea street, 88 goods). Requests, saves and worlds must use
  * MAX_GOODS_ID: a listed street never accepts goods it does not have. */
-export const MAX_CALCULATED_GOODS=Math.max(MAX_GOODS_ID,83);
+export const MAX_CALCULATED_GOODS=Math.max(MAX_GOODS_ID,88);
 /** Length of a well-formed goods list; otherwise a count no such list has. */
 export const goodsLength=list=>Array.isArray(list)&&isGoodsCount(list.length)?list.length:MAX_GOODS_ID;
 /** Saved marker: the market line holds every goods slot, not only used ones. */
