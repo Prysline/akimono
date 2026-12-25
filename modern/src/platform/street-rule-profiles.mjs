@@ -5,11 +5,24 @@
  * listed is always refused. The rule ID and settings version are part of saved
  * data: never rename or reuse a released one.
  */
-const profile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins})});
-export const STANDARD_STREET_PROFILE=profile({
+export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
+ sourceCounts:Object.freeze({...o.sourceCounts}),jobs:Object.freeze([...o.jobs]),
+ zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
+ wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
+export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',
  settingsVersionId:'standard-street-source-v1',
  itemCount:79,
+ typeCount:10,
+ sourceCounts:{items:79,uses:116,events:25,functions:7},
+ jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
+ // #65 can be displayed but the original natural sale gives it no buyers.
+ zeroPopularityGoods:[65],
+ // @@FUNCBUY: one voucher per minTotal spent in a market purchase.
+ wholesaleVoucher:{key:'standard-street-global-wholesale-voucher',itemId:79,itemName:'禮物卷',limit:10,
+  minTotal:500000,sourceLine:3369,logBefore:'收到了市場贈送的禮物卷',logAfter:'枚'},
+ // @@FUNCINIT: who needs less time to send goods.
+ transport:{kind:'appraiser-and-peddler',appraiserIndex:23,job:'peddle'},
  sourceBaseline:'08fdd3b31ff130e66d0337360430fda3d73fdc8d',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{
@@ -33,6 +46,10 @@ export const isStreetRulePair=(ruleModuleId,settingsVersionId)=>
 const goodsCounts=new Set(profiles.map(p=>p.itemCount));
 export const isGoodsCount=n=>goodsCounts.has(n);
 export const MAX_GOODS_ID=Math.max(...goodsCounts);
+/** Bound for pure calculations only, which also run for a street that is still
+ * being built (udon street, 83 goods). Requests, saves and worlds must use
+ * MAX_GOODS_ID: a listed street never accepts goods it does not have. */
+export const MAX_CALCULATED_GOODS=Math.max(MAX_GOODS_ID,83);
 /** Length of a well-formed goods list; otherwise a count no such list has. */
 export const goodsLength=list=>Array.isArray(list)&&isGoodsCount(list.length)?list.length:MAX_GOODS_ID;
 /** Saved marker: the market line holds every goods slot, not only used ones. */

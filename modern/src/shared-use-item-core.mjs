@@ -153,7 +153,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
   let creates=effects.creates;
   if(rule.beforeCallback){
     const callback=rule.beforeCallback;
-    if(callback.kind!=='double-create'||callback.threshold!==100)
+    if(callback.kind!=='double-create'||![50,100].includes(callback.threshold))
       fail('unreviewed before callback');
     doubled=random()*1000<=callback.threshold;
     if(doubled&&!callback.allowDouble)
@@ -165,7 +165,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     }
   }
   if(rule.afterCallback&&
-     (rule.afterCallback.kind!=='lostbook'||
+     (!['lostbook','lostman'].includes(rule.afterCallback.kind)||
       ![10,25,50,100,200].includes(rule.afterCallback.threshold)||
       rule.afterCallback.consumedCount!==1))
     fail('unreviewed after callback');
@@ -198,8 +198,13 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     fail('source output callback/branch not reviewed');
   let destroyed=false;
   let useItems=original.multiItem.consumed.map(x=>[x.itemId,x.amount]);
-  let useMsgs=original.multiItem.consumed.map((row,i)=>
-    rule.sourceUseMessages?.[i]??null);
+  // Message of each source row that moved goods; rows that drew nothing are
+  // skipped, exactly as UseItem skips their push.
+  const rowMessages=(phase,messages)=>original.multiItem.samples.filter(s=>s.phase===phase)
+    .flatMap((s,i)=>s.amount?[messages[i]??null]:[]);
+  let useMsgs=rule.useMessages?rowMessages('consume',rule.useMessages):
+    original.multiItem.consumed.map((row,i)=>rule.sourceUseMessages?.[i]??null);
+  const createMsgs=rule.createMessages?rowMessages('create',rule.createMessages):null;
   let functionReturn=null;
   const stocks=[...original.shops[shopIndex]];
   if(rule.afterCallback){
@@ -208,10 +213,12 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
     if(destroyed&&!callback.allowLoss)
       fail('source lostbook effect not reviewed');
     if(destroyed){
-      if(stocks[rule.itemId-1]<callback.consumedCount)
+      // item::UseItemSub takes what is left when the use itself took the last.
+      const taken=callback.kind==='lostman'?Math.min(stocks[rule.itemId-1],callback.consumedCount):callback.consumedCount;
+      if(stocks[rule.itemId-1]<taken)
         fail('lostbook cannot consume item');
-      stocks[rule.itemId-1]-=callback.consumedCount;
-      useItems.push([rule.itemId,callback.consumedCount]);
+      stocks[rule.itemId-1]-=taken;
+      useItems.push([rule.itemId,taken]);
       useMsgs.push(callback.message);
     }
     functionReturn='';
@@ -394,7 +401,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
       originalAddMsg:added.map(([id],index)=>
         index>=original.multiItem.added.length&&inlineDairy?
           inlineDairy.addMessages[index-original.multiItem.added.length]:
-          rule.outputMessages?.[id]??null),
+          createMsgs?createMsgs[index]??null:rule.outputMessages?.[id]??null),
       originalFunctionReturn:functionReturn,originalResultOk:resultOk,
       ...(inlineDairy||inlineWork||inlineCareer||inlineParty||
          inlineAdvertisement||inlineTargetAdvertisement||(inlineShowcase&&useItem.reviewedSourceLogs===true)?{

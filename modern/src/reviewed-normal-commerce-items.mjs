@@ -4,15 +4,15 @@
  * No arbitrary Perl/expression evaluation; only this reviewed DSL.
  */
 import {createHash} from 'node:crypto';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {parseDsl} from './parse-dsl.mjs';
 import {isSourceShowcaseListedPrice} from './shared-showcase-price.mjs';
 
-const reviewedCatalogs=new WeakSet();
+const reviewedCatalogs=new WeakMap();
 export const isReviewedNormalCommerceItems=review=>reviewedCatalogs.has(review);
 
 const fail=s=>{throw new RangeError('R4 normal commerce ITEM: '+s);};
 const pins={
-  itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',
   compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',
   showcaseSource:'0bada620cff769bed782707d61b87e48cce0a58c',
   turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50',
@@ -30,24 +30,25 @@ const one=(b,k)=>{
   if(b.fields[k]?.length!==1)fail('missing or duplicate '+k+' at '+b.startLine);
   return b.fields[k][0].value;
 };
-export function reviewNormalCommerceItems(sources){
-  for(const [key,sha] of Object.entries(pins)){
+export function reviewNormalCommerceItems(sources,profile=STANDARD_STREET_PROFILE){
+  const itemPin=Object.entries(profile.contentPins).find(([file])=>file.endsWith('/inc-item-data.cgi'))?.[1];
+  for(const [key,sha] of Object.entries({itemDsl:itemPin,...pins})){
     const s=sources[key];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)
       fail('frozen source drift '+key);
   }
   const parsed=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi');
-  if(parsed.issues.length||parsed.counts.items!==79)fail('79 ITEM declarations');
+  if(parsed.issues.length||parsed.counts.items!==profile.itemCount)fail(profile.itemCount+' ITEM declarations');
   const define=parsed.blocks.find(b=>b.kind==='DEFINE');
   const maxMoney=literal(one(define,'maxmoney'),'MAX_MONEY');
   if(maxMoney!==999999999)fail('source MAX_MONEY drift');
-  const types=new Map(Array.from({length:11},(_,i)=>[one(define,'type'+i),i]));
-  if(types.size!==11)fail('source type definitions');
+  const types=new Map(Array.from({length:profile.typeCount+1},(_,i)=>[one(define,'type'+i),i]));
+  if(types.size!==profile.typeCount+1)fail('source type definitions');
   const items=[],saleRules={},upkeepCosts={};
   const flagCodes={noshowcase:'s',norequest:'r',onlysend:'o',notrash:'t',human:'h'};
   for(const b of parsed.blocks.filter(b=>b.kind==='ITEM')){
     const id=literal(one(b,'no'),'ITEM id'),type=one(b,'type');
-    if(id<1||id>79||items[id-1]||!types.has(type)||types.get(type)===0)fail('ITEM identity/type');
+    if(id<1||id>profile.itemCount||items[id-1]||!types.has(type)||types.get(type)===0)fail('ITEM identity/type');
     let price=0,popular=0,point=0,cost=0,flag='';
     const numeric=[];
     for(const key of ['price','pop','point','cost']){
@@ -56,7 +57,9 @@ export function reviewNormalCommerceItems(sources){
     }
     one(b,'price');
     for(const {key,value} of numeric.sort((a,b)=>a.line-b.line)){
-      const n=literal(value,key+' #'+id);
+      // Selling some udon street goods costs popularity: POINT may be negative.
+      const minus=key==='point'&&value.startsWith('-');
+      const n=(minus?-1:1)*literal(minus?value.slice(1):value,key+' #'+id);
       if(key==='price'){
         price=n;
         if(price>0){
@@ -76,20 +79,20 @@ export function reviewNormalCommerceItems(sources){
     const item=Object.freeze({id,price,popular,point,cost,type:types.get(type),flag});
     items[id-1]=item;upkeepCosts[id]=cost;
     if(!flag.includes('s')&&price>0){
-      // #65 is genuinely listable, but frozen natural loop assigns no
-      // buypeople to POP=0. It still participates in type and holding cost.
-      if(popular===0&&id!==65)fail('unreviewed zero-POP display #'+id);
+      // The frozen natural loop assigns no buypeople to POP=0. Such goods
+      // still participate in type and holding cost.
+      if(popular===0&&!profile.zeroPopularityGoods.includes(id))fail('unreviewed zero-POP display #'+id);
       saleRules[id]=Object.freeze({itemId:id,itemType:type,unitPrice:price,
         popularSeconds:popular,point,cost,source:b.file+':'+b.startLine,
         ...(popular===0?{zeroPopularReviewed:true}:{})});
     }
   }
-  if(items.length!==79||Array.from({length:79},(_,i)=>items[i]).some(x=>!x))
+  if(items.length!==profile.itemCount||Array.from({length:profile.itemCount},(_,i)=>items[i]).some(x=>!x))
     fail('contiguous original ITEM ids');
   const review=Object.freeze({source:'r4-normal-commerce-frozen-item-metadata.v1',
     maxMoney,items:Object.freeze(items),saleRules:Object.freeze(saleRules),
     upkeepCosts:Object.freeze(upkeepCosts)});
-  reviewedCatalogs.add(review);
+  reviewedCatalogs.set(review,profile);
   return review;
 }
 
@@ -104,23 +107,24 @@ export function capReviewedCommerceCash(shop,reviewed){
  * A valid zero-stock shelf may persist after a sale or theft.
  */
 export function validateNormalCommerceInventory(shop,compiled,reviewed){
-  if(!reviewedCatalogs.has(reviewed))fail('actual frozen ITEM review required');
-  if(!shop||!Array.isArray(shop.item)||shop.item.length!==79||
-     !Array.isArray(compiled?.limits)||compiled.limits.length!==79||
+  const profile=reviewedCatalogs.get(reviewed);
+  if(!profile)fail('actual frozen ITEM review required');
+  if(!shop||!Array.isArray(shop.item)||shop.item.length!==profile.itemCount||
+     !Array.isArray(compiled?.limits)||compiled.limits.length!==profile.itemCount||
      compiled.limits.some(row=>!Number.isSafeInteger(row?.limit)||row.limit<0)||
      shop.item.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>compiled.limits[i].limit)||
-     !['','drug','tool','weapon','armor','material','book','peddle','cow'].includes(shop.job??''))
+     !['',...profile.jobs].includes(shop.job??''))
     fail('source holding cap, career or stock shape');
   if(!Number.isSafeInteger(shop.showcasecount)||shop.showcasecount<1||shop.showcasecount>8||
      !Array.isArray(shop.showcase)||!Array.isArray(shop.price)||
      shop.showcase.length!==shop.showcasecount||shop.price.length!==shop.showcasecount||
-     shop.showcase.some((id,i)=>!Number.isSafeInteger(id)||id<0||id>79||
+     shop.showcase.some((id,i)=>!Number.isSafeInteger(id)||id<0||id>profile.itemCount||
        (id===0?shop.price[i]!==0:
         !isSourceShowcaseListedPrice(reviewed.saleRules[id]?.unitPrice,shop.price[i]))))
     fail('source showcase shape, flag or listed price');
   const exp=shop.exp??{};
   if(typeof exp!=='object'||Array.isArray(exp)||
-     Object.entries(exp).some(([id,n])=>!/^[1-9][0-9]*$/.test(id)||Number(id)>79||
+     Object.entries(exp).some(([id,n])=>!/^[1-9][0-9]*$/.test(id)||Number(id)>profile.itemCount||
        !Number.isSafeInteger(n)||n<0||n>1000)||
      Object.values(exp).reduce((a,b)=>a+b,0)>3600)
     fail('source ITEM EXP or LIMIT_EXP');

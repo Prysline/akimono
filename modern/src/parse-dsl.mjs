@@ -79,14 +79,13 @@ export function parseDsl(text, file) {
   };
 }
 
-export function validateStandardStreet(parsedFiles) {
+export function validateStandardStreet(parsedFiles, expected = { items: 79, uses: 116, events: 25, functions: 7 }) {
   const all = parsedFiles.flatMap(p => p.blocks);
   const items = all.filter(b => b.kind === 'ITEM');
   const uses = all.filter(b => b.kind === 'USE');
   const events = all.filter(b => b.kind === 'EVENT');
   const functions = all.filter(b => b.kind.startsWith('FUNC'));
   const actual = { items: items.length, uses: uses.length, events: events.length, functions: functions.length };
-  const expected = { items: 79, uses: 116, events: 25, functions: 7 };
   const issues = parsedFiles.flatMap(p => p.issues);
   for (const [name, count] of Object.entries(expected)) {
     if (actual[name] !== count) issues.push({ code: 'COUNT_MISMATCH', kind: name, expected: count, actual: actual[name] });

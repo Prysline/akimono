@@ -3,7 +3,7 @@
  * Frozen plug/calc.cgi::GetItemUseTime and plug/use.cgi::UseItem EXP tail.
  * The Standard Street frozen _config.cgi sets LIMIT_EXP=3600.
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_CALCULATED_GOODS} from './platform/street-rule-profiles.mjs';
 const fail=label=>{throw new RangeError('R2 proficiency: '+label);};
 const safe=(value,label,min=0)=>{
   if(!Number.isSafeInteger(value)||value<min)fail(label);
@@ -30,7 +30,7 @@ export function originalUseExperience({records={},itemId,points,count,limit=3600
     fail('EXP record');
   const exp={};
   for(const [id,value] of Object.entries(records)){
-    if(!/^[1-9]\d*$/.test(id)||Number(id)>MAX_GOODS_ID)
+    if(!/^[1-9]\d*$/.test(id)||Number(id)>MAX_CALCULATED_GOODS)
       fail('EXP item key');
     safe(value,'EXP value');
     if(value>1000)fail('EXP exceeds item cap');
@@ -83,8 +83,9 @@ export function originalSourceUseClock({rule,job='',experience}){
   // then USE #0's function for the SAME job if the first is absent.
   const modifiers=[rule.jobTimeModifier,rule.fallbackJobTimeModifier].filter(Boolean);
   for(const modifier of modifiers){
-    if(!['peddle','book','weapon','armor','tool','material','drug','cow'].includes(modifier.job)||
-       modifier.numerator!==2||modifier.denominator!==3)
+    // A street names its own jobs; the reviewed rates are 1.5 and 2.
+    if(!/^[a-z]{1,10}$/.test(modifier.job)||
+       !(modifier.numerator===2&&modifier.denominator===3||modifier.numerator===1&&modifier.denominator===2))
       fail('unreviewed source job modifier');
   }
   const modifier=modifiers.find(m=>m.job===job);
