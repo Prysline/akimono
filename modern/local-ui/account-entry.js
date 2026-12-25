@@ -9,11 +9,16 @@ async function platformFetch(path,options){
  return response;
 }
 const api=platformStreet===null?createAccountEntryClient():createAccountEntryClient(platformFetch);
+// Another street brings its own name, goods, jobs and pictures with the page.
+const ownStreet=JSON.parse(globalThis.document?.documentElement?.dataset?.street??'null');
+const streetName=ownStreet?.name??'標準街';
+const streetArt=path=>/^(?:item-|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.
 const sourceItemNames=Object.freeze({"1":"藥草","2":"野獸皮革","3":"樹枝","4":"木材","5":"鐵塊","6":"秘銀塊","7":"奧利哈鋼塊","8":"魔石","9":"到附近礦山的地圖","10":"書本寫作工具","11":"抽獎卷","12":"到附近山區的地圖","13":"資金賺取方法","14":"到劍市的地圖","15":"藥劑調和入門","16":"皮革加工入門","17":"木工加工入門","18":"鐵匠的技術","19":"魔法的知識","20":"劍的鍛造方法","21":"盾的製作方法","22":"鎧的製作方法","23":"杖的製作方法","24":"行家的精隨","25":"米諾陶洛斯♀","26":"米諾牛乳","27":"整隻烤火雞","28":"挑剔的朗姆酒","29":"時髦的靴子","30":"治療劑","31":"高級治療劑","32":"乙太","33":"高級乙太","34":"艾利草","35":"米諾優格","36":"米諾起司","37":"修行套組","38":"解體屋之魂","39":"拆解/打包工具","40":"木刀","41":"鐵劍","42":"鋼鐵劍","43":"秘銀劍","44":"奧利哈鋼劍","45":"皮盾","46":"木盾","47":"鐵盾","48":"鋼鐵盾","49":"秘銀盾","50":"奧利哈鋼盾","51":"皮胸甲","52":"木胸甲","53":"鐵鎧","54":"鋼鐵鎧","55":"秘銀鎧","56":"奧利哈鋼鎧","57":"木杖","58":"鐵杖","59":"鋼鐵杖","60":"秘銀杖","61":"奧利哈鋼杖","62":"廣告包","63":"展示架擴建拆卸工具","64":"看門機器人","65":"禁斷之書","66":"裝飾品加工入門","67":"鐵耳環","68":"秘銀戒指","69":"奧利哈鋼手鐲","70":"那由多的項鍊","71":"皮製裝備一套","72":"木製裝備一套","73":"鐵製裝備一套","74":"鋼鐵製裝備一套","75":"秘銀製裝備一套","76":"奧利哈鋼製裝備一套","77":"慶祝用套組","78":"轉職指南","79":"禮物卷"});
-const sourceItemName=id=>sourceItemNames[id]??'未陳列';
+const sourceItemName=id=>(ownStreet?ownStreet.items[id]?.[0]:sourceItemNames[id])??'未陳列';
 // Static ITEM scale and info only, frozen Standard Street DSL 7a18185e98b32aee82ca1ce30d6f3c395157dbcb; no owner state.
-const sourceItemDetails=Object.freeze({"1":["份","可以做藥的草"],"2":["枚","鞣製野獸皮革"],"3":["根","跟手臂一樣粗的樹枝"],"4":["捆","木材"],"5":["kg","一整塊鐵"],"6":["kg","一整塊秘銀"],"7":["kg","一整塊奧利哈鋼"],"8":["個","蘊含魔力的礦石"],"9":["份","可以採集各種礦物"],"10":["組","寫書的基本工具包"],"11":["枚","夢想快速致富（抽獎日<B>機率</B>大概是2天抽1次）"],"12":["份","收集材料完美之選的山區。"],"13":["本","當需要錢的時候"],"14":["份","到劍市的地圖"],"15":["本","合成藥物的技術書籍"],"16":["本","對於那些想成為製皮匠的人"],"17":["本","對於那些立志成為木工的人"],"18":["技","鐵匠老爹直傳"],"19":["知識","魔法的基礎知識"],"20":["本","武器的代表「劍」的鍛造方法"],"21":["本","迴避型防禦裝備「盾牌」的製作方法"],"22":["本","抗打擊系防禦装備「鎧」的製作方法"],"23":["本","魔法攻擊裝備「法杖」的製作方法"],"24":["精隨","早點發現差異"],"25":["頭","有點可怕的家畜"],"26":["瓶","飲用對健康管理很有幫助"],"27":["隻","每次慶祝都不要錯過"],"28":["瓶","是傳說中的英雄喜歡的朗姆酒"],"29":["雙","這些是非常時尚的靴子"],"30":["個","恢復體力的藥"],"31":["個","一種藥"],"32":["個","恢復魔力的藥"],"33":["個","一種藥"],"34":["個","一種藥"],"35":["個","用米諾牛乳做的高檔優格，有點米諾味"],"36":["個","由米諾牛乳製成的高級起司，實在太米諾了"],"37":["組","各種修行套件"],"38":["魂","拼命分解"],"39":["組","拆解和打包工作所需的套件"],"40":["把","拿來當土產最好了"],"41":["把","鐵劍"],"42":["把","鋼鐵劍"],"43":["把","秘銀劍"],"44":["把","奧利哈鋼劍"],"45":["個","有總比沒有好"],"46":["個","給小孩子練習用的"],"47":["個","鐵盾"],"48":["個","鋼鐵盾"],"49":["個","秘銀盾"],"50":["個","奧利哈鋼盾"],"51":["個","沒有防寒效果"],"52":["個","幾乎沒什麼用的胸甲"],"53":["個","鐵鎧"],"54":["個","鋼鐵鎧"],"55":["個","秘銀鎧"],"56":["個","奧利哈鋼鎧"],"57":["把","玩具杖"],"58":["把","鐵杖"],"59":["把","鋼鐵杖"],"60":["把","秘銀杖"],"61":["把","奧利哈鋼杖"],"62":["包","可以變得受歡迎，但也會失敗…"],"63":["組","展架擴建或拆除所需的一套工具。"],"64":["架","他們會監視商店"],"65":["本","當不該做卻不得不做的時候…"],"66":["本","對於立志成為飾品匠的人"],"67":["個","非常有手工製作感的耳環"],"68":["個","秘銀戒指"],"69":["個","奧利哈鋼手鐲"],"70":["個","紀念傳奇英雄的項鍊"],"71":["組","皮製装備組合商品"],"72":["組","木製装備組合商品"],"73":["組","鐵製装備組合商品"],"74":["組","鋼鐵製装備組合商品"],"75":["組","秘銀製装備組合商品"],"76":["組","奧利哈鋼製装備組合商品"],"77":["組","突然想開派對的時候"],"78":["組","對於那些想換工作的人"],"79":["枚","得到你想要的！"]});
+const sourceItemDetails=ownStreet?Object.fromEntries(Object.entries(ownStreet.items).map(([id,i])=>[id,i.slice(1)])):Object.freeze({"1":["份","可以做藥的草"],"2":["枚","鞣製野獸皮革"],"3":["根","跟手臂一樣粗的樹枝"],"4":["捆","木材"],"5":["kg","一整塊鐵"],"6":["kg","一整塊秘銀"],"7":["kg","一整塊奧利哈鋼"],"8":["個","蘊含魔力的礦石"],"9":["份","可以採集各種礦物"],"10":["組","寫書的基本工具包"],"11":["枚","夢想快速致富（抽獎日<B>機率</B>大概是2天抽1次）"],"12":["份","收集材料完美之選的山區。"],"13":["本","當需要錢的時候"],"14":["份","到劍市的地圖"],"15":["本","合成藥物的技術書籍"],"16":["本","對於那些想成為製皮匠的人"],"17":["本","對於那些立志成為木工的人"],"18":["技","鐵匠老爹直傳"],"19":["知識","魔法的基礎知識"],"20":["本","武器的代表「劍」的鍛造方法"],"21":["本","迴避型防禦裝備「盾牌」的製作方法"],"22":["本","抗打擊系防禦装備「鎧」的製作方法"],"23":["本","魔法攻擊裝備「法杖」的製作方法"],"24":["精隨","早點發現差異"],"25":["頭","有點可怕的家畜"],"26":["瓶","飲用對健康管理很有幫助"],"27":["隻","每次慶祝都不要錯過"],"28":["瓶","是傳說中的英雄喜歡的朗姆酒"],"29":["雙","這些是非常時尚的靴子"],"30":["個","恢復體力的藥"],"31":["個","一種藥"],"32":["個","恢復魔力的藥"],"33":["個","一種藥"],"34":["個","一種藥"],"35":["個","用米諾牛乳做的高檔優格，有點米諾味"],"36":["個","由米諾牛乳製成的高級起司，實在太米諾了"],"37":["組","各種修行套件"],"38":["魂","拼命分解"],"39":["組","拆解和打包工作所需的套件"],"40":["把","拿來當土產最好了"],"41":["把","鐵劍"],"42":["把","鋼鐵劍"],"43":["把","秘銀劍"],"44":["把","奧利哈鋼劍"],"45":["個","有總比沒有好"],"46":["個","給小孩子練習用的"],"47":["個","鐵盾"],"48":["個","鋼鐵盾"],"49":["個","秘銀盾"],"50":["個","奧利哈鋼盾"],"51":["個","沒有防寒效果"],"52":["個","幾乎沒什麼用的胸甲"],"53":["個","鐵鎧"],"54":["個","鋼鐵鎧"],"55":["個","秘銀鎧"],"56":["個","奧利哈鋼鎧"],"57":["把","玩具杖"],"58":["把","鐵杖"],"59":["把","鋼鐵杖"],"60":["把","秘銀杖"],"61":["把","奧利哈鋼杖"],"62":["包","可以變得受歡迎，但也會失敗…"],"63":["組","展架擴建或拆除所需的一套工具。"],"64":["架","他們會監視商店"],"65":["本","當不該做卻不得不做的時候…"],"66":["本","對於立志成為飾品匠的人"],"67":["個","非常有手工製作感的耳環"],"68":["個","秘銀戒指"],"69":["個","奧利哈鋼手鐲"],"70":["個","紀念傳奇英雄的項鍊"],"71":["組","皮製装備組合商品"],"72":["組","木製装備組合商品"],"73":["組","鐵製装備組合商品"],"74":["組","鋼鐵製装備組合商品"],"75":["組","秘銀製装備組合商品"],"76":["組","奧利哈鋼製装備組合商品"],"77":["組","突然想開派對的時候"],"78":["組","對於那些想換工作的人"],"79":["枚","得到你想要的！"]});
 const $=id=>document.getElementById(id);
 const back=()=>{const a=document.createElement('a');a.className='text-link';a.href='/platform/streets';a.textContent='［選擇商店街］';return a;};
 if(platformStreet!==null){
@@ -99,7 +104,7 @@ function paintAccountNavigation(){
   button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-expanded',String(selected));button.setAttribute('aria-controls','account-submenu');button.disabled=pending;
  }
  const groupCaption=$('account-submenu-caption'),close=$('account-submenu-close');
- if(groupCaption){groupCaption.hidden=!approvedScene||mode!=='owner';groupCaption.textContent=accountGroup?('標準街 > '+accountGroupLabels[accountGroup]+' >'):('標準街 > '+accountPages[accountPage][1]);}
+ if(groupCaption){groupCaption.hidden=!approvedScene||mode!=='owner';groupCaption.textContent=accountGroup?(streetName+' > '+accountGroupLabels[accountGroup]+' >'):(streetName+' > '+accountPages[accountPage][1]);}
  if(close){close.hidden=!approvedScene||mode!=='owner'||accountGroup===null;close.disabled=pending;}
  for(const group of sub.querySelectorAll('[data-account-subgroup]')){
   group.hidden=group.dataset.accountSubgroup!==accountGroup;
@@ -219,7 +224,7 @@ function mountAccountItemArt(){
   const id=Number(parent.dataset.accountItemId);
   if(!Number.isSafeInteger(id)||id<1||id>83||parent.querySelector('.account-item-art'))continue;
   const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
-  icon.src='/assets/image/item-no-'+id+'.png';(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
+  icon.src=streetArt('item-no-'+id+'.png');(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
  }
 }
 // Frozen core-inc-main.cgi DevelopImage: visual count only, not a game effect.
@@ -254,14 +259,14 @@ function renderAccountIdentityArtwork(commerce){
  }
  const art=commerce?.ownerArtwork;
  const known=approvedScene&&mode==='owner'&&art&&Number.isSafeInteger(art.icon)&&art.icon>=1&&art.icon<=25&&
-  ['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(art.job);
+  knownJob(art.job);
  const header=$('account-header-job');if(header){header.replaceChildren();header.hidden=!known;}
  for(const id of ['account-owner-art','account-balance-art']){
   const host=$(id);if(!host)continue;
   host.replaceChildren();host.hidden=!known;
   if(!known)continue;
   const portrait=element('img');portrait.src='/assets/image/kao/kao'+art.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt='店主頭像';
-  const job=element('img');job.src='/assets/image/job/job'+art.job+'.gif';job.width=32;job.height=48;job.alt=commerce.balance?.jobName??'職業圖像';
+  const job=element('img');job.src=streetArt('job/job'+art.job+'.gif');job.width=32;job.height=48;job.alt=commerce.balance?.jobName??'職業圖像';
   host.append(portrait);if(id==='account-owner-art'&&header)header.append(job);else host.append(job);
  }
 }
@@ -308,7 +313,7 @@ function renderAccountScene(commerce){
   const stock=Number.isSafeInteger(row.stock)?row.stock:owned?.count;
   if(!Number.isSafeInteger(stock)||stock<0){unknownStock=true;continue;}
   if(stock===0)continue;
-  const img=element('img');img.src='/assets/image/item-no-'+row.itemId+'.png';img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';
+  const img=element('img');img.src=streetArt('item-no-'+row.itemId+'.png');img.alt=sourceItemName(row.itemId);img.title='架'+(row.shelf+1)+'：'+img.alt;img.className='shop-c-item-image';
   if(accountSceneDetail(commerce,row.itemId)){
    const button=element('button');button.type='button';button.className='account-scene-item-link';button.disabled=pending;button.setAttribute('aria-label','架'+(row.shelf+1)+'：'+img.alt+' 商品明細');
    button.append(img);button.addEventListener('click',()=>openAccountSceneDetail(commerce,row.itemId));items.append(button);
@@ -399,7 +404,7 @@ async function showPublicMarket(page=0){
  if(v.pageNumbers.length)panel.append(nav());
  const rows=[];
  for(const r of v.rows){
-  const name=element('span'),img=element('img');img.src='/assets/image/item-type'+r.typeId+'.png';img.width=16;img.height=16;img.alt='';name.append(img,element('span',r.name));
+  const name=element('span'),img=element('img');img.src=streetArt('item-type'+r.typeId+'.png');img.width=16;img.height=16;img.alt='';name.append(img,element('span',r.name));
   const action=element('div'),o=v.offers.find(x=>x.itemId===r.itemId);
   if(!v.guest&&currentCommerce(commerce)&&allowsCommerceMutation(commerce,'buy')&&o?.canBuy&&!o.formInvalid&&o.form?.available!==false)commerceForm(action,'進貨',(expectedRevision,requestedCount)=>api.buy({expectedRevision,itemId:o.itemId,requestedCount,marketShelf:o.shelf,expectedPrice:o.price}),{options:o.form?.options??[],commerce,action:'buy'});
   rows.push([name,r.priceText,r.stockText,r.ownedText??'',action]);
@@ -442,7 +447,7 @@ async function showStreetLists(byShop=false,filters={}){
   for(const c of v.typeChoices){
    const b=element('button');b.type='button';b.dataset.sourceType=String(c.id);
    b.setAttribute('aria-pressed',String(v.filters.tp===c.id));
-   if(c.id!==0){const icon=element('img');icon.src='/assets/image/item-type'+c.id+'.png';icon.width=16;icon.height=16;icon.alt='';b.append(icon);}
+   if(c.id!==0){const icon=element('img');icon.src=streetArt('item-type'+c.id+'.png');icon.width=16;icon.height=16;icon.alt='';b.append(icon);}
    b.append(element('span',c.name));
    b.addEventListener('click',()=>void showStreetLists(false,{...v.filters,tp:c.id,itn:0,productPage:0}));categories.append(b);
   }
@@ -451,7 +456,7 @@ async function showStreetLists(byShop=false,filters={}){
  const itemCell=r=>{
   if(!native)return r.name;
   const cell=element('span');cell.className='account-trade-item';
-  const icon=element('img');icon.src='/assets/image/item-no-'+r.itemId+'.png';icon.width=32;icon.height=32;icon.alt='';
+  const icon=element('img');icon.src=streetArt('item-no-'+r.itemId+'.png');icon.width=32;icon.height=32;icon.alt='';
   cell.append(icon,element('span',r.name));return cell;
  };
  const table=rows=>{
@@ -492,7 +497,7 @@ async function showPeerOffer(offer,back){
  if(v.kind==='denied'){panel.append(element('p',profileRefusals[v.code]));again();return;}
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商品狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const minutes=Math.floor(v.timeSeconds/60),seconds=v.timeSeconds%60,peerItem=element('span',v.name);
- if(!v.hired){const icon=element('img');icon.src='/assets/image/item-no-'+offer.itemId+'.png';icon.width=32;icon.height=32;icon.alt='';peerItem.className='account-trade-item';peerItem.prepend(icon);}
+ if(!v.hired){const icon=element('img');icon.src=streetArt('item-no-'+offer.itemId+'.png');icon.width=32;icon.height=32;icon.alt='';peerItem.className='account-trade-item';peerItem.prepend(icon);}
  tableRows(panel,[],[['店名',guildShop(v.guildName,v.shopname)],[v.hired?'名稱':'商品',peerItem],['價格','@'+moneyText(v.basePrice)],
   ...(v.guildType===1?[['商會內折扣價','@'+moneyText(v.price)]]:v.guildType===2?[['商會間加價後價格','@'+moneyText(v.price)]]:v.guildType===-1?[['商會資金不足','商會內沒有折扣輔助']]:[]),
   ['販售庫存數',v.stock+v.scale],['自店持有數',v.owned+v.scale]],true);
@@ -536,7 +541,7 @@ async function showMarketSurvey(filters={}){
  if(v.pageNumbers.length)panel.append(nav());
  const price=n=>n===null?' ':moneyText(n);
  const rows=v.rows.map(r=>{
-  const item=element('span'),icon=element('img');icon.src=separate?'/assets/image/item-no-'+r.itemId+'.png':'/assets/image/item-type'+r.typeId+'.png';icon.width=separate?32:16;icon.height=separate?32:16;icon.alt='';
+  const item=element('span'),icon=element('img');icon.src=separate?streetArt('item-no-'+r.itemId+'.png'):streetArt('item-type'+r.typeId+'.png');icon.width=separate?32:16;icon.height=separate?32:16;icon.alt='';
   if(separate)item.className='account-trade-item';
   item.append(icon);button(item,r.name,()=>void showStreetLists(false,{itn:r.itemId}));
   const graph=element('span');graph.setAttribute('aria-label',r.graphDisplay.text);
@@ -708,10 +713,9 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
    cell.append(badge,element('span',r.name));return [cell,r.shopNamesText];
   }));paint();return;
  }
- const jobs=['','armor','book','cow','drug','guest','material','peddle','tool','weapon'];
  tableRows(panel,a.headings,a.rows.map(r=>{
   const portrait=img('kao/kao'+r.icon+'.png',r.ownerName);portrait.width=48;portrait.height=48;
-  const job=element('span',r.job.name);if(jobs.includes(r.job.code))job.prepend(img('job/job'+r.job.code+'.gif',r.job.name));
+  const job=element('span',r.job.name);if((r.job.code==='guest'||knownJob(r.job.code)))job.prepend(img('job/job'+r.job.code+'.gif',r.job.name));
   const shop=element('div');
   if(r.guild)shop.append(guildShop(r.guild.name,''));
   if(r.shopLink?.kind==='shop-b')button(shop,r.shopName,()=>void showStreetLists(true,{ds:r.shopId,senditem:r.shopId}));else shop.append(element('span',r.shopName));
@@ -1107,7 +1111,7 @@ const arenaRefusals={ARENA_FUNDS:'資金不足。',ARENA_NAME:'這個名稱不�
 const arenaHosts={news:['kaoslime4','主編'],race:['kaoslime2','比賽接待員'],ranch:['kaoslime1','飼龍師'],stable:['kaoslime3','馴龍師'],jockey:['kaoslime5','騎師夥伴']};
 // gd-detail.cgi: points, portrait, job, title over the shop, goods over the comment.
 function guildMemberCells({cells:[rank,owner,job,shopTitle,comment],member:m}){
- const img=(path,alt,width,height)=>{const i=element('img');i.src='/assets/image/'+path;i.alt=i.title=alt;if(width){i.width=width;i.height=height;}return i;};
+ const img=(path,alt,width,height)=>{const i=element('img');i.src=streetArt(path);i.alt=i.title=alt;if(width){i.width=width;i.height=height;}return i;};
  const lines=text=>{const box=element('span');text.split('\n').forEach((t,i)=>{if(i)box.append(element('br'));box.append(i?t:element('strong',t));});return box;};
  const shop=element('span'),[title,name]=shopTitle.split('\n'),goods=element('span'),open=element('button',name);
  if(title)shop.append(title,element('br'));
@@ -1610,7 +1614,7 @@ function renderUseOffers(commerce){
  for(const o of commerce.useOffers??[]){
   if(approvedScene&&(o.info!==undefined||o.unknown)&&useItem!==o.itemId){
    const head=element('p',o.itemName),icon=element('img');head.className='account-use-item';
-   icon.src='/assets/image/item-no-'+o.itemId+'.png';icon.width=32;icon.height=32;icon.alt='';head.prepend(icon);uses.append(head);useItem=o.itemId;
+   icon.src=streetArt('item-no-'+o.itemId+'.png');icon.width=32;icon.height=32;icon.alt='';head.prepend(icon);uses.append(head);useItem=o.itemId;
   }
   const row=element('div');row.className=approvedScene?'postal-field account-use-offer':'postal-field';
   const label=element('p',o.itemName+'：'+o.useName+'　持有 '+o.owned+'　費用 '+moneyText(o.moneyPerUse)+'／次　時間 '+o.timePerUseSeconds+' 秒／次');
@@ -1636,7 +1640,7 @@ function renderUseOffers(commerce){
   const text=o.messageLimit?element('input'):null;
   if(text){text.type='text';text.size=30;text.maxLength=o.messageLimit;text.setAttribute('aria-label','輸入文字（最多 '+o.messageLimit+' 字）');}
   commerceForm(actions,'使用',(expectedRevision,requestedCount)=>
-    (o.itemId===79&&!native?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{}),...(text?{message:text.value.trim()}:{})}),
+    (o.itemId===79&&!native&&!ownStreet?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{}),...(text?{message:text.value.trim()}:{})}),
     {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:[...(target?[target,element('span','為目標')]:[]),...(text?[text]:[])]});
  }
 }
@@ -1683,8 +1687,8 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
  panel.replaceChildren();
  const itemName=row.name??sourceItemName(row.itemId);
  const heading=element('h3',itemName);heading.className='account-item-title';heading.setAttribute('tabindex','-1');heading.setAttribute('aria-label',itemName);
- const art=element('img');art.src='/assets/image/item-no-'+row.itemId+'.png';art.width=32;art.height=32;art.alt='';art.className='account-item-art';
- const type=element('img');type.src='/assets/image/item-type'+row.typeId+'.png';type.width=16;type.height=16;type.alt='';type.className='account-item-category';
+ const art=element('img');art.src=streetArt('item-no-'+row.itemId+'.png');art.width=32;art.height=32;art.alt='';art.className='account-item-art';
+ const type=element('img');type.src=streetArt('item-type'+row.typeId+'.png');type.width=16;type.height=16;type.alt='';type.className='account-item-category';
  heading.prepend(art);heading.append(type);
  const back=label=>{const button=element('button',label);button.type='button';button.className='text-link account-item-back';
   button.addEventListener('click',()=>{
@@ -1786,7 +1790,7 @@ function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
     for(const t of [{id:0,name:'全'},...warehouse.types]){
      const button=element('button',warehouseType===t.id?'［'+t.name+'］':t.name);button.type='button';button.className='text-link';
      button.setAttribute('aria-pressed',String(warehouseType===t.id));button.dataset.stockType=String(t.id);
-     if(native&&t.id){const icon=element('img');icon.src='/assets/image/item-type'+t.id+'.png';icon.alt='';icon.width=16;icon.height=16;button.prepend(icon);}
+     if(native&&t.id){const icon=element('img');icon.src=streetArt('item-type'+t.id+'.png');icon.alt='';icon.width=16;icon.height=16;button.prepend(icon);}
      button.addEventListener('click',()=>{
       if(mode!=='owner'||pending||revision===null)return;
       warehouseType=t.id;renderWarehouseRows(commerce,wh,shelfRows);paint();
@@ -2125,7 +2129,7 @@ async function mutate(call,label){
    for(const line of result.useResult.lines){
     // #78 callback uses literal source <br> separators; only split that
     // exact token, never parse HTML or execute any markup.
-    const parts=result.useResult.itemId===78&&line.kind==='message'?line.text.split('<br>'):[line.text];
+    const parts=(ownStreet||result.useResult.itemId===78)&&line.kind==='message'?line.text.split('<br>'):[line.text];
     for(const part of parts)panel.append(element('p',part));
    }
    panel.hidden=false;selectOwnerPage('use');

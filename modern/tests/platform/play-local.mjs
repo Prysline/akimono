@@ -44,7 +44,7 @@ test('local trial starts, resumes the same shop, recovers after a kill and advan
   async function enter(){
    cookies=[];
    assert.equal((await send('/api/platform/master/login',master)).status,200);
-   assert.deepEqual((await send('/api/platform/streets')).body.map(row=>row.operatingStreetId).sort(),['street-a','street-b']);
+   assert.deepEqual((await send('/api/platform/streets')).body.map(row=>row.operatingStreetId).sort(),['street-a','street-b','street-udon']);
   }
   await enter();
   const {expectedRevision}=(await send('/api/platform/shop/registration-revision',{operatingStreetId:'street-a'})).body;

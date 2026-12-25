@@ -41,7 +41,7 @@ test('E61 existing street page actual HTTPS shop registration, stopped denial an
   await page.goto(origin+'/platform/login');
   await page.locator('[name=loginName]').fill(playerCredentials.loginName);await page.locator('[name=password]').fill(playerCredentials.password);
   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
-  async function select(){await page.getByRole('button',{name:'street-a',exact:true}).click();await page.locator('#shop-registration').waitFor({state:'visible'})}
+  async function select(){await page.getByRole('button',{name:'street-a（標準街）',exact:true}).click();await page.locator('#shop-registration').waitFor({state:'visible'})}
   async function fill(confirmation='old_pw'){
    const f=page.locator('#shop-registration');
    for(const [name,value] of Object.entries({ownerName:'owner',shopName:'source shop',icon:'3',password:'old_pw',confirmation}))await f.locator('[name='+name+']').fill(value);

@@ -133,7 +133,7 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
    await view.locator('[name=loginName]').fill(one.credentials.loginName);await view.locator('[name=password]').fill(one.credentials.password);
    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');
    assert.equal(await view.locator('#enter-shop').isVisible(),false);
-   await view.getByRole('button',{name:'street-a',exact:true}).click();
+   await view.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
    await view.getByRole('link',{name:'進入店鋪',exact:true}).click();await view.waitForURL('**/street/street-a/');
    await view.locator('#account-login').getByRole('link',{name:'［選擇商店街］'}).waitFor();
    await view.locator('#account-login [name=ownerName]').fill('店主甲');await view.locator('#account-login input[type=password]').fill('pw_one');

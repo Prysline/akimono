@@ -228,7 +228,7 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);await page.getByRole('button',{name:/street-a/}).waitFor();
    await page.getByRole('button',{name:/street-a/}).click();
-   await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+   await page.getByText('street-a（標準街）：已確認店鋪歸屬',{exact:true}).waitFor();
   }
   const observed=[];
   for(const page of [a,b,c])page.on('request',req=>{
@@ -276,7 +276,7 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   assert.equal((await api('master')).accountId,secondId);
   t.diagnostic('E60_RESTORE: '+JSON.stringify({synchronousClear:true,actionsDisabled:true,restoredDirectoryFresh:true,stalePosts:0}));
   await a.reload();await a.getByRole('button',{name:/street-a/}).click();
-  await a.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await a.getByText('street-a（標準街）：尚無店鋪歸屬',{exact:true}).waitFor();
   await a.locator('#logout:enabled').click();await a.locator('#login-button:enabled').waitFor();
   assert.equal((await context.cookies()).some(c=>c.name==='__Host-akimono-master'),false);
   await api('master',undefined,401);assert.deepEqual(errors,[]);

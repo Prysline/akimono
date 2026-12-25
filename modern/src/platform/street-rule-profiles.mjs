@@ -12,7 +12,7 @@ export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.f
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
- ruleModuleId:'standard-street',
+ ruleModuleId:'standard-street',streetName:'標準街',
  settingsVersionId:'standard-street-source-v1',
  itemCount:79,palaceTaskCount:6,
  // @@FUNCNEW: the time a new shop starts with, and the news of its opening.
@@ -47,7 +47,7 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  },
 });
 export const URON_STREET_PROFILE=defineStreetRuleProfile({
- ruleModuleId:'uron-street',
+ ruleModuleId:'uron-street',streetName:'烏龍麵街',
  settingsVersionId:'uron-street-source-v1',
  itemCount:83,palaceTaskCount:7,
  peerGoods:61,openingMoney:200000,openingGoods:[[67,1]],openingSeconds:86400,openingNews:'拉著一輛拖車，出現在城鎮上了。',
