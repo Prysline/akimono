@@ -41,14 +41,15 @@ export const isStreetRulePair=(ruleModuleId,settingsVersionId)=>
  findStreetRuleProfile(ruleModuleId)?.settingsVersionId===settingsVersionId&&typeof settingsVersionId==='string';
 
 /** Shape checks for shared code that sees a goods list but not its street.
- * They accept the count of any known street; the world validator in
+ * They accept the count of any listed rule; the world validator in
  * game-core-contract.mjs pins each world to the count of its own street. */
-// The udon street (83 goods) is being built: its calculations may run, but it
-// is not listed above, so no world can carry this count yet.
-const GOODS_COUNTS_IN_PROGRESS=[83];
-const goodsCounts=new Set([...profiles.map(p=>p.itemCount),...GOODS_COUNTS_IN_PROGRESS]);
+const goodsCounts=new Set(profiles.map(p=>p.itemCount));
 export const isGoodsCount=n=>goodsCounts.has(n);
 export const MAX_GOODS_ID=Math.max(...goodsCounts);
+/** Bound for pure calculations only, which also run for a street that is still
+ * being built (udon street, 83 goods). Requests, saves and worlds must use
+ * MAX_GOODS_ID: a listed street never accepts goods it does not have. */
+export const MAX_CALCULATED_GOODS=Math.max(MAX_GOODS_ID,83);
 /** Length of a well-formed goods list; otherwise a count no such list has. */
 export const goodsLength=list=>Array.isArray(list)&&isGoodsCount(list.length)?list.length:MAX_GOODS_ID;
 /** Saved marker: the market line holds every goods slot, not only used ones. */

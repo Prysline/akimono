@@ -10,7 +10,7 @@
  * The original step order, repeated material checks, zero-probability
  * material rule, deferred UseTime cap and duplicate output logs are kept.
  */
-import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
+import {MAX_CALCULATED_GOODS} from './platform/street-rule-profiles.mjs';
 import {projectOriginalMultiItemUse} from './original-multi-item-use-model.mjs';
 
 function invalid(message){throw new RangeError(message);}
@@ -37,7 +37,7 @@ function sum(x,y,label){
 }
 function freezeMatrix(rows){return Object.freeze(rows.map(r=>Object.freeze([...r])));}
 function validateActions(actions,countItems,name){
-  if(!Array.isArray(actions)||actions.length>MAX_GOODS_ID)invalid('Invalid '+name+' list');
+  if(!Array.isArray(actions)||actions.length>MAX_CALCULATED_GOODS)invalid('Invalid '+name+' list');
   return actions.map((item,i)=>{
     if(!item||typeof item!=='object')invalid('Invalid '+name+' entry '+i);
     integer(item.itemId,name+' itemId',{min:1});
@@ -50,7 +50,7 @@ function validateActions(actions,countItems,name){
 function fixedInputs(o){
   if(!o||typeof o!=='object')invalid('Missing transaction fixture');
   const items=o.items;
-  if(!Array.isArray(items)||items.length<1||items.length>MAX_GOODS_ID)
+  if(!Array.isArray(items)||items.length<1||items.length>MAX_CALCULATED_GOODS)
     invalid('Items must have 1..79 slots');
   const shops=o.shops;
   if(!Array.isArray(shops)||shops.length<1||shops.length>12||
@@ -78,7 +78,7 @@ function fixedInputs(o){
      typeof o.needsEvent!=='boolean'||typeof o.eventActive!=='boolean'||
      typeof o.shopStatus!=='boolean')invalid('Invalid gate flags');
   const uses=validateActions(o.uses,items.length,'uses');
-  if(!Array.isArray(o.creates)||o.creates.length>MAX_GOODS_ID)
+  if(!Array.isArray(o.creates)||o.creates.length>MAX_CALCULATED_GOODS)
     invalid('Invalid creates list');
   // B-22 also validates create records, including zero countPerUse.
   const creates=o.creates;
