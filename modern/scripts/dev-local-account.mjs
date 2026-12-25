@@ -145,6 +145,7 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  ownerRequestSources:{handler:sources.originalBoardSubmitSource,reader:sources.originalBoardReaderSource,detail:sources.originalBoardDetailSource,list:sources.originalBoardListSource,
   form:sources.originalBoardFormSource,calc:sources.originalBuyCalcSource,config:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,action:sources.originalRequestActionSource,
   func:sources.originalDataReadSource,compiler:sources.originalCompilerSource,write:sources.originalDataWriteSource},
+ peerBuyFormSource:sources.originalRequestBuyViewSource,
  ownerGuildSources:{handler:sources.originalGuildCommandSource,guild:sources.originalGuildSource,calc:sources.originalBuyCalcSource,personnel:sources.originalGuildPersonnelSource,user:sources.originalMembershipSource},
  ownerHouseSources:{wrapper:sources.originalBrideSource,town:sources.originalHometownSource,edit:sources.originalBrideEditSource,form:sources.originalBrideFormSource,view:sources.originalBrideViewSource,
   map:sources.originalHometownMapSource,calc:sources.originalBuyCalcSource,config:sources.originalConfigSource,itemDsl:sources.itemDsl,rebelDsl:sources.rebelDsl,func:sources.originalDataReadSource,

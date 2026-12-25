@@ -36,7 +36,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/arena/command','submitArena'],['/guild/command','submitGuild'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/arena/command','submitArena'],['/guild/command','submitGuild'],['/peer/buy','buyFromPeer'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -50,6 +50,7 @@ const receiptFields=new Map([
  ['submitMail',['shopId','mail','count']],
  ['submitBoard',['shopId','number']],
  ['submitArena',['shopId','done']],
+ ['buyFromPeer',['shopId','sellerId','itemId','purchasedCount','unitPrice','totalPaid','timeConsumedSeconds','guildType','guildMargin']],
  ['submitGuild',['shopId','done','count','income']],
  ['submitOwnerDwarf',['shopId','parcel','count','tax']],
  ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
@@ -220,6 +221,12 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      if(guild){
        if(typeof publisher.readGuild!=='function')return deny(res,404,'NOT_FOUND');
        const result=publisher.readGuild({request,view:guild[1],arg:guild[2]});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
+     const peer=/^\/peer\/([1-9]\d{0,14})\/([0-7])\/([1-9]\d?)$/.exec(path);
+     if(peer){
+       if(typeof publisher.readPeerOffer!=='function')return deny(res,404,'NOT_FOUND');
+       const result=publisher.readPeerOffer({request,offer:{sellerId:Number(peer[1]),shelf:Number(peer[2]),itemId:Number(peer[3])}});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
      if(path==='/dwarf'||path==='/house'||path==='/mail'){

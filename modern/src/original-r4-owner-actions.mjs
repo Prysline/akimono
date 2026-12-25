@@ -9,6 +9,7 @@ import {OWNER_ARMY_KIND,OWNER_ARMY_SOURCE,isOwnerArmyCommand,projectOwnerArmyLog
 import {OWNER_DWARF_KIND,OWNER_DWARF_SOURCE,isOwnerDwarfCommand,projectOwnerDwarfFiles,keepsOwnerDwarfPeer} from './original-r4-owner-dwarf.mjs';
 import {OWNER_HOUSE_KIND,OWNER_HOUSE_SOURCE,isOwnerHouseCommand,projectOwnerHouseLogRows,projectOwnerHouseFiles,houseCommandSavesShop} from './original-r4-owner-house.mjs';
 import {OWNER_GUILD_KIND,OWNER_GUILD_SOURCE,isOwnerGuildCommand,projectOwnerGuildLogRows,keepsOwnerGuildPeer} from './original-r4-owner-guild.mjs';
+import {OWNER_PEER_BUY_KIND,OWNER_PEER_BUY_SOURCE,isOwnerPeerBuyCommand,projectOwnerPeerBuyLogRows,keepsOwnerPeerSeller} from './original-r4-owner-peer-buy.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
@@ -19,6 +20,7 @@ const actions=new Map([
  [OWNER_DWARF_KIND,{source:OWNER_DWARF_SOURCE,accepts:isOwnerDwarfCommand,logRows:()=>[],files:projectOwnerDwarfFiles,keepsPeer:keepsOwnerDwarfPeer,renewsLog:false}],
  [OWNER_HOUSE_KIND,{source:OWNER_HOUSE_SOURCE,accepts:isOwnerHouseCommand,logRows:projectOwnerHouseLogRows,files:projectOwnerHouseFiles,savesShop:houseCommandSavesShop}],
  [OWNER_GUILD_KIND,{source:OWNER_GUILD_SOURCE,accepts:isOwnerGuildCommand,logRows:projectOwnerGuildLogRows,keepsPeer:keepsOwnerGuildPeer}],
+ [OWNER_PEER_BUY_KIND,{source:OWNER_PEER_BUY_SOURCE,accepts:isOwnerPeerBuyCommand,logRows:projectOwnerPeerBuyLogRows,keepsPeer:keepsOwnerPeerSeller}],
 ]);
 export const isOwnerActionKind=kind=>actions.has(kind);
 export const ownerActionRenewsLog=kind=>actions.has(kind)&&actions.get(kind).renewsLog!==false;

@@ -52,7 +52,7 @@ export function parseAccountStreetListFilters(query){
  }
  return result;
 }
-export function projectAccountStreetLists({review,world,actor=null,guest=false,filters=parseAccountStreetListFilters()}){
+export function projectAccountStreetLists({review,world,actor=null,guest=false,filters=parseAccountStreetListFilters(),peerPurchase=false}){
  const r=reviews.get(review);
  if(!r||!Array.isArray(world?.shops)||world.shops.length>50||
     typeof guest!=='boolean'||!filters||Object.keys(filters).sort().join(',')!==[...filterKeys].sort().join(',')||
@@ -75,7 +75,7 @@ export function projectAccountStreetLists({review,world,actor=null,guest=false,f
  }),shopChoices:view.shopOptions.map(option=>({...option,name:world.shops.find(s=>s.id===option.id).shopname}))});
  const guildNames=streetGuildNames(world);
  return {ok:true,code:'STREET_LISTS',revision:world.revision,scope:'stable-independent-desktop',
-   guest,filters:{...filters},...(Object.keys(guildNames).length?{guildNames}:{}),typeChoices:r.typeChoices.map(x=>({...x})),peerPurchaseAvailable:false,
+   guest,filters:{...filters},...(Object.keys(guildNames).length?{guildNames}:{}),typeChoices:r.typeChoices.map(x=>({...x})),peerPurchaseAvailable:peerPurchase===true&&!guest,
    products:{...products,...choices(products),rows:products.rows.map(row)},
    shops:{...shops,...choices(shops),groups:shops.groups.map(g=>({...g,rows:g.rows.map(row)}))}};
 }

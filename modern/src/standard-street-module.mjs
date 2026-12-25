@@ -6,6 +6,7 @@ import {reviewStableShowcaseResizeUses} from './original-r4-stable-showcase-resi
 import {reviewStableCareerUses} from './original-r4-stable-career-use.mjs';
 import {reviewStableBookWorkUses} from './original-r4-stable-book-work-use.mjs';
 import {reviewOriginalSweep,describeOriginalSweep,projectOriginalSweep} from './original-r4-sweep.mjs';
+import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse} from './original-r4-owner-house.mjs';
 import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
@@ -210,7 +211,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   originalWholesalePageSource=null,originalWholesaleLocaleSource=null,
   originalBalanceViewSource=null,originalInfoViewSource=null,enableReviewedOwnerInformation=false,
   originalDiscardFormSource=null,originalDiscardSubmitSource=null,
-  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,
+  enableReviewedDiscard=false,enableReviewedSweep=false,enableReviewedOwnerProfile=false,ownerProfileSources=null,ownerPalaceSources=null,ownerRequestSources=null,ownerArmySources=null,ownerDwarfSources=null,ownerHouseSources=null,ownerGuildSources=null,peerBuyFormSource=null,
   enableReviewedAccountPasswordChange=false,originalMembershipSource=null,originalUserSource=null,originalErrorSource=null,originalGuildSource=null,originalGuildsubSource=null,
   enableReviewedOwnerLogin=false,originalLoginSource=null,originalIpSource=null,originalLoginMainSource=null,
   enableReviewedAccountRegistration=false,originalNameSource=null,enableReviewedStableGiftVariants=false,enableReviewedStableShowcaseResize=false,enableReviewedStableBookWork=false,enableReviewedStableCareerChange=false,
@@ -423,6 +424,9 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     reviewOriginalBuyForm({formSource:originalBuyFormSource,submitSource:originalBuySource,
       calcSource:originalBuyCalcSource,itemSource:originalBuyItemSource,configSource:originalConfigSource,
       marketListSource:originalMarketListSource,pageSource:originalMarketPageSource}):null;
+  if(peerBuyFormSource!==null&&(!registrationReview||originalBuySource===null||originalGuildSource===null))bad('purchases between shops require account registration, the buy command and the guild rule');
+  const ownerPeerReview=peerBuyFormSource===null?null:reviewOwnerPeerBuy({buyForm:peerBuyFormSource,buy:originalBuySource,calc:originalBuyCalcSource,item:originalBuyItemSource,detail:originalDetailSource,guild:originalGuildSource,itemDsl,rebelDsl,
+    readSource:originalDataReadSource,writeSource:originalDataWriteSource,customSource:originalCustomSource,configSource:originalConfigSource});
   const reviewedVoucher=enableReviewedMarketCommerce?reviewOriginalWholesaleVoucher({itemDsl,buySource:originalBuySource,helperSource:originalItemHelperSource}):null;
   if(reviewedVoucher&&(giftMap.limits[78]?.limit!==reviewedVoucher.limit||giftMap.limits[78]?.wslimit!==0))bad('reviewed #79 capacity');
   const marketBuy=Object.freeze({
@@ -802,6 +806,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       ...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),
       ...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),
       ...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),
+      ...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),
       ...(passwordChangeReview?['change-owner-password']:[]),
       ...(loginReview?['owner-login']:[]),
       ...(reviewedBootstrap?['initialize-source-market']:[]),
@@ -850,7 +855,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
-    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[])])}:{}),
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[])])}:{}),
+    ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
     ...(ownerGuildReview?{planOwnerGuild:input=>planOwnerGuild({...input,reviewed:ownerGuildReview})}:{}),
     ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview})}:{}),
     ...(ownerDwarfReview?{refuseOwnerDwarf:input=>refuseOwnerDwarf({...input,reviewed:ownerDwarfReview}),readOwnerDwarf:input=>readOwnerDwarf({...input,reviewed:ownerDwarfReview})}:{}),
@@ -1239,6 +1245,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           },
         };
       }
+      if(command.kind===OWNER_PEER_BUY_KIND&&ownerPeerReview)return projectOwnerPeerBuy({reviewed:ownerPeerReview,world,command});
       if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
       if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});
       if(command.kind===OWNER_DWARF_KIND&&ownerDwarfReview)return projectOwnerDwarf({reviewed:ownerDwarfReview,world,command});

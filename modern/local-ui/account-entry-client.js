@@ -323,6 +323,7 @@ const success=(path,v,payload)=>{
  if(path==='palace/mission')return palaceReceipt(v,payload);
  if(path==='request-board/mutate')return requestReceipt(v,payload);
  if(path==='board/command')return boardReceipt(v);
+ if(path==='peer/buy')return peerReceipt(v,payload);
  if(path==='guild/command')return guildReceipt(v,payload);
  if(path==='arena/command')return arenaReceipt(v,payload);
  if(path==='mail/command')return mailReceipt(v,payload);
@@ -367,7 +368,7 @@ function streetFilters(input){
 function streetListsView(v,guest,filters){
  const guilds=plain(v)&&Object.hasOwn(v,'guildNames')?v.guildNames:{};
  if(!plain(guilds)||!Object.entries(guilds).every(([code,name])=>guildCode(code)&&label(name)&&name))return null;
- if(!exact(v,'code,filters,guest,'+(Object.hasOwn(v,'guildNames')?'guildNames,':'')+'ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||v.peerPurchaseAvailable!==false||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
+ if(!exact(v,'code,filters,guest,'+(Object.hasOwn(v,'guildNames')?'guildNames,':'')+'ok,peerPurchaseAvailable,products,revision,scope,shops,typeChoices')||v.ok!==true||v.code!=='STREET_LISTS'||!integer(v.revision)||v.scope!=='stable-independent-desktop'||typeof v.peerPurchaseAvailable!=='boolean'||guest&&v.peerPurchaseAvailable||v.guest!==guest||!exact(v.filters,'ds,itn,productPage,senditem,shopPage,tp')||streetKeys.some(k=>v.filters[k]!==filters[k]))return null;
  if(!Array.isArray(v.typeChoices)||v.typeChoices.length!==11||!v.typeChoices.every((o,i)=>exact(o,'id,name')&&o.id===i&&label(o.name)))return null;
  const p=v.products,s=v.shops;
  // Original order: rank is the shop's place on the street; the lists page by 25
@@ -390,7 +391,7 @@ function streetListsView(v,guest,filters){
  if(filters.ds?s.groups[0]?.shopId!==filters.ds:s.pageInfo[5]!==Math.max(0,Math.trunc((total-1)/5))||s.groups.length!==Math.min(5,total-s.pageInfo[1]))return null;
  const row=(r,product)=>exact(r,product?'buy,guild,itemId,itemType,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock':'buy,guild,itemId,name,price,rank,scale,shopId,shopname,slot,sold,sourceBuyIntent,stock')&&r.buy===null&&known(r)&&itemId(r.itemId)&&label(r.name)&&label(r.scale)&&integer(r.slot)&&integer(r.stock)&&integer(r.sold)&&integer(r.price)&&(!product||integer(r.itemType)&&r.itemType<=10)&&((guest||r.stock===0)?r.sourceBuyIntent===null:exact(r.sourceBuyIntent,'bk,buy')&&r.sourceBuyIntent.buy===r.shopId+'!'+r.slot+'!'+r.itemId&&r.sourceBuyIntent.bk===(product?'p2!'+p.pageInfo[0]+'!'+filters.itn:'p!'+s.pageInfo[0]));
  if(!p.rows.every(r=>row(r,true))||!s.groups.every(g=>g.rows.every(r=>r.shopId===g.shopId&&row(r,false)))||p.rows.length!==p.pageInfo[2]-p.pageInfo[1]+1||s.groups.length!==s.pageInfo[2]-s.pageInfo[1]+1)return null;
- const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname,...(guilds[r.guild]?{guildName:guilds[r.guild]}:{})});
+ const copy=r=>({itemId:r.itemId,name:r.name,scale:r.scale,price:r.price,stock:r.stock,sold:r.sold,rank:r.rank,shopname:r.shopname,...(guilds[r.guild]?{guildName:guilds[r.guild]}:{}),...(v.peerPurchaseAvailable&&r.sourceBuyIntent&&s.shopChoices.some(o=>o.id===r.shopId)?{offer:{sellerId:r.shopId,shelf:r.slot,itemId:r.itemId}}:{})});
  const only=total===1?s.groups[0]:undefined;
  return {kind:'ok',revision:v.revision,guest,filters,shopId:only?.shopId??null,shopname:only?.shopname??'',rank:only?.rank??null,products:p.rows.map(copy),shops:s.groups.flatMap(g=>g.rows.map(copy)),groups:s.groups.map(g=>({shopId:g.shopId,shopname:g.shopname,rank:g.rank,...(guilds[g.guild]?{guildName:guilds[g.guild]}:{}),rows:g.rows.map(copy)})),typeChoices:v.typeChoices.map(o=>({...o})),productItemChoices:p.itemChoices.map(o=>({...o})),shopItemChoices:s.itemChoices.map(o=>({...o})),shopChoices:s.shopChoices.map(o=>({...o})),productPageInfo:[...p.pageInfo],shopPageInfo:[...s.pageInfo]};
 }
@@ -631,6 +632,23 @@ function guildView(v,view,arg){
    all(f.fields,x=>label(x.name)&&label(x.label)&&integer(x.max)&&label(x.value)&&(x.options===null||all(x.options,o=>label(o.value)&&label(o.label))))))return null;
  return {kind:'ok',...structuredClone(v)};
 }
+// buy.cgi and buy-s.cgi: one shelf of another shop on the same street.
+function peerOfferView(v,offer){
+ if(!exact(v,'basePrice,code,form,guildName,guildType,hired,itemId,name,ok,owned,price,revision,scale,sellerId,shelf,shopId,shopname,stock,timeSeconds')||v.ok!==true||v.code!=='PEER_OFFER'||
+    ![v.revision,v.basePrice,v.price,v.stock,v.owned,v.timeSeconds].every(integer)||!integer(v.shopId)||v.shopId<100||v.shopId===v.sellerId||v.sellerId!==offer.sellerId||v.shelf!==offer.shelf||v.itemId!==offer.itemId||
+    v.stock<1||typeof v.hired!=='boolean'||![v.name,v.scale,v.shopname].every(label)||v.guildName!==null&&!label(v.guildName)||![-1,0,1,2].includes(v.guildType)||
+    (v.guildType===1?v.price>v.basePrice:v.guildType===2?v.price<v.basePrice:v.price!==v.basePrice))return null;
+ const f=v.form;
+ if(!exact(f,'available,options,reason')||!Array.isArray(f.options)||(f.available===true?f.reason!==null||!f.options.length:f.available!==false||!label(f.reason)||f.options.length)||
+    !f.options.every((o,i)=>exact(o,'count,label')&&integer(o.count)&&o.count>(i?f.options[i-1].count:0)&&o.count<=v.stock&&label(o.label)))return null;
+ const {ok,code,...view}=v;return {kind:'ok',...view};
+}
+function peerReceipt(v,payload){
+ const d=v.details,p=payload.purchase;
+ return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'guildMargin,guildType,itemId,purchasedCount,sellerId,shopId,timeConsumedSeconds,totalPaid,unitPrice')&&
+  integer(d.shopId)&&d.shopId>=100&&d.sellerId===p.sellerId&&d.itemId===p.itemId&&integer(d.purchasedCount)&&d.purchasedCount>0&&d.purchasedCount<=p.count&&d.unitPrice===p.price&&
+  d.totalPaid===d.unitPrice*d.purchasedCount&&integer(d.timeConsumedSeconds)&&integer(d.guildMargin)&&[-1,0,1,2].includes(d.guildType)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function guildReceipt(v,payload){
  const d=v.details;
  return exact(v,'code,details,ok,revision')&&v.code==='GUILD_DONE'&&integer(v.revision)&&exact(d,'count,done,income,shopId')&&integer(d.shopId)&&d.shopId>=100&&integer(d.count)&&integer(d.income)&&d.done===payload.command.kind?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
@@ -757,6 +775,14 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?guildView(v,view,arg)??uncertain():uncertain();
     }catch{return uncertain();}
    },
+   peerOffer:async offer=>{
+    if(!plain(offer)||![offer.sellerId,offer.shelf,offer.itemId].every(integer))return uncertain();
+    try{const response=await fetcher('/api/account/peer/'+offer.sellerId+'/'+offer.shelf+'/'+offer.itemId,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();if(response.status===409&&exact(v,'code,ok')&&v.ok===false&&['PEER_GONE','PEER_STALE'].includes(v.code))return {kind:'denied',code:v.code};
+     return response.status===200?peerOfferView(v,offer)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   buyFromPeer:({expectedRevision,purchase})=>request('peer/buy',{expectedRevision,purchase:{...purchase}}),
    submitGuild:({expectedRevision,command})=>request('guild/command',{expectedRevision,command:structuredClone(command)}),
    submitArena:command=>request('arena/command',{command:structuredClone(command)}),
    submitBoard:command=>request('board/command',{command:structuredClone(command)}),

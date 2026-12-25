@@ -446,13 +446,16 @@ async function showStreetLists(byShop=false,filters={}){
   if(!native){tableRows(panel,[],rows);return;}
   const wrap=element('div');wrap.className='account-trade-scroll';tableRows(wrap,[],rows);wrap.querySelector('table').className='account-market-table account-trade-table';panel.append(wrap);
  };
+ // Only another shop's stocked shelf leads to buy.cgi.
+ const rows=byShop?v.groups.flatMap(g=>g.rows):v.products,buyable=rows.some(r=>r.offer);
+ const buyCell=r=>!buyable?[]:[r.offer?actionButton('購買',()=>void showPeerOffer(r.offer,()=>void showStreetLists(byShop,v.filters))):''];
  const stock=r=>r.stock?'剩下'+r.stock+r.scale:'已售完';
  if(byShop){
   for(const g of v.groups){
    panel.append(element('p','RANK '+g.rank+' '+guildMark(g.guildName)+g.shopname));
-   table(g.rows.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale]));
+   table(g.rows.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'已售'+r.sold+r.scale,...buyCell(r)]));
   }
- }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,guildMark(r.guildName)+r.shopname]));
+ }else table(v.products.map(r=>[itemCell(r),'@'+moneyText(r.price),stock(r),'RANK '+r.rank,guildMark(r.guildName)+r.shopname,...buyCell(r)]));
  const [page,,,,,pageMax]=byShop?v.shopPageInfo:v.productPageInfo;
  if(pageMax>0){
   const nav=element('div');
@@ -464,6 +467,35 @@ async function showStreetLists(byShop=false,filters={}){
   panel.append(nav);
  }
  paint();
+}
+// buy.cgi: the price this owner pays, how many, and how long the trip takes.
+async function showPeerOffer(offer,back){
+ if(pending||mode!=='owner')return;
+ const panel=$('account-street-lists-panel'),request=++streetListsRequest;
+ panel.replaceChildren(element('p','讀取商品…'));
+ const v=await api.peerOffer(offer);
+ if(request!==streetListsRequest||mode!=='owner')return;
+ panel.replaceChildren(element('h3','●購買'));
+ const again=()=>panel.append(actionButton('返回商店街',back));
+ if(v.kind==='denied'){panel.append(element('p',profileRefusals[v.code]));again();return;}
+ if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商品狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
+ const minutes=Math.floor(v.timeSeconds/60),seconds=v.timeSeconds%60;
+ tableRows(panel,[],[['店名',guildMark(v.guildName)+v.shopname],[v.hired?'名稱':'商品',v.name],['價格','@'+moneyText(v.basePrice)],
+  ...(v.guildType===1?[['商會內折扣價','@'+moneyText(v.price)]]:v.guildType===2?[['商會間加價後價格','@'+moneyText(v.price)]]:v.guildType===-1?[['商會資金不足','商會內沒有折扣輔助']]:[]),
+  ['販售庫存數',v.stock+v.scale],['自店持有數',v.owned+v.scale]]);
+ if(!v.form.available){panel.append(element('p',v.form.reason+'。'));again();return;}
+ const f=element('form'),count=element('select'),typed=element('input'),b=element('button',v.hired?'雇用':'購買');
+ f.className='inline-form';count.setAttribute('aria-label','數量');typed.setAttribute('aria-label','自訂數量');typed.type='text';typed.inputMode='numeric';typed.size=5;b.type='submit';
+ for(const o of v.form.options){const e=element('option',o.label);e.value=String(o.count);count.append(e);}
+ f.append(element('span','上述物品以 '),count,element('span',' '+v.scale+'、或者是 '),typed,element('span',' '+v.scale+' '),b,element('small','（消耗時間：'+[minutes?minutes+' 分':'',seconds?seconds+' 秒':''].join(' ').trim()+'）'));
+ f.addEventListener('submit',event=>{
+  event.preventDefault();
+  const n=typed.value.trim()===''?Number(count.value):positive(typed.value);
+  if(n===null){notice('請輸入數量。');return;}
+  if(pending||mode!=='owner'||v.revision!==revision)return;
+  void exclusive(()=>mutate(()=>api.buyFromPeer({expectedRevision:revision,purchase:{...offer,price:v.price,count:n}}),'購買'));
+ });
+ panel.append(f);again();
 }
 async function showMarketSurvey(filters={}){
  if(pending||mode==='unknown')return;
@@ -1840,7 +1872,7 @@ function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
-const profileRefusals={GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
+const profileRefusals={PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
  GUILD_FIELDS:'有項目尚未填寫。（「#」之後的文字不會保存。）',GUILD_RATE:'折扣增加率與會費費率請輸入 10～500 的整數。',GUILD_CHARACTERS:'內容包含無法使用的文字。商會首頁須以 http:// 或 https:// 開頭。',GUILD_UNINVITED:'沒有加入許可，或許可已經過期。',
  GUILD_NONE:'沒有加入商會。',GUILD_LEADER:'商會會長是無法退出商會的。',GUILD_STAFF:'只有商會會長或軍師可以使用。',GUILD_GONE:'這家店鋪已不存在或已離開商會。',GUILD_INVITED:'已經允許了。',GUILD_EMPTY:'沒有輸入訊息內容。',GUILD_LENGTH:'字數太多。',
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 100,000 G。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
@@ -1862,7 +1894,7 @@ async function mutate(call,label){
    notice(rejection(result.code),false,true);return;
  }
  const committedOwner=ownerId;
- await refresh(label+'已由伺服器確認。'+(label==='教會'&&result.details?{new:' 已送出求婚。',agree:' 恭喜兩位結婚！',end:' 已取消求婚並取回資金。',dis:' 已拒絕求婚。',con:' 房子蓋好了。',more:' 房子已擴建。',plus:' 已存放'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',minus:' 已取出'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',divorce:' 已離婚。'}[result.details.house]:label==='宅急便'&&result.details?{new:' 包裹已寄出。',receive:' 已付款並領取貨物。',reject:' 已拒絕接收。',delete:' 已刪除寄出的包裹，未被接收的貨物已退回。'}[result.details.parcel]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
+ await refresh(label+'已由伺服器確認。'+(label==='購買'&&result.details?' 已買進 '+result.details.purchasedCount+' 件，每件 '+moneyText(result.details.unitPrice)+'，合計 '+moneyText(result.details.totalPaid)+'。':label==='教會'&&result.details?{new:' 已送出求婚。',agree:' 恭喜兩位結婚！',end:' 已取消求婚並取回資金。',dis:' 已拒絕求婚。',con:' 房子蓋好了。',more:' 房子已擴建。',plus:' 已存放'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',minus:' 已取出'+(result.details.count?' '+result.details.count.toLocaleString('zh-TW'):'')+'。',divorce:' 已離婚。'}[result.details.house]:label==='宅急便'&&result.details?{new:' 包裹已寄出。',receive:' 已付款並領取貨物。',reject:' 已拒絕接收。',delete:' 已刪除寄出的包裹，未被接收的貨物已退回。'}[result.details.parcel]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='傭兵所'&&result.details?' '+(result.details.personnel==='hire-army'?'已雇用 '+result.details.count+' 名士兵，支付 '+moneyText(result.details.cost):'已解雇 '+result.details.count+' 名士兵')+'，目前 '+result.details.soldiers+' 名。':label==='委託'&&result.details?{new:' 已提出委託。',plus:' 委託已完成，報酬已收下。',end:' 委託已取消，報酬物品已退回。',thank:' 已領取委託物品。'}[result.details.request]+(result.details.tax?'稅金 '+moneyText(result.details.tax)+'。':''):label==='使命交付'&&result.details?' 國王收下了商品，爵位經驗值增加 1，目前 '+result.details.dignity+'。':label==='掃除'&&result.details?' 實際掃除時數：'+result.details.effectiveHours+'；耗時 '+result.details.timeSpentSeconds+' 秒。':label==='進貨'&&result.details?' 實際進貨 '+result.details.purchasedCount+' 件，支付 '+result.details.totalPaid+' G。':label==='使用'&&result.details?' 實際使用 '+result.details.effectiveCount+' 次。':(label==='丟棄'||label==='解雇')&&result.details?' 實際處理 '+result.details.discardedCount+'，剩餘 '+result.details.stockAfter+'。':label==='陳列'&&result.details?' 架 '+(result.details.shelf+1)+'：'+sourceItemName(result.details.displayedItemId)+'。':''));
  if(label==='密語'&&result.details?.suppressMenu===true&&mode==='owner'&&ownerId===committedOwner){selectOwnerPage('wis');wisSent=true;paint();}
  if(label==='進貨'&&result.details&&mode==='owner'&&ownerId===committedOwner)showAccountMarketReceipt(result);
  if(label==='使用'&&result.useResultStatus){
