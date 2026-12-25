@@ -45,8 +45,9 @@ test('owners use every item of their warehouse, alone and beside another shop',{
   await one.open();await advance(301);assert.equal(await one.enter(),200);await all(one,'alone ');
   await two.open();await advance(301);assert.equal(await two.enter(),200);await all(two,'shared ');
   const known=new Set([...used.keys()].map(k=>k.split(' ')[1]));
+  // #65 asks for more points than these shops have: e-owner-target-use has them.
   assert.ok(seen.size>=110,'offers seen '+seen.size);assert.ok(known.size>=75,'different uses '+known.size);
-  assert.deepEqual([...new Set([...seen.keys()].map(k=>k.split(':')[0]))].filter(id=>![...known].some(k=>k.startsWith(id+':'))),[],'every tool, map, book and ticket was used');
+  assert.deepEqual([...new Set([...seen.keys()].map(k=>k.split(':')[0]))].filter(id=>id!=='65'&&![...known].some(k=>k.startsWith(id+':'))),[],'every tool, map, book and ticket was used');
   await restart();assert.equal(await one.enter(),200);ok(await one.pages.commerce());await advance(3600);
  });
 });
