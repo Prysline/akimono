@@ -4,7 +4,7 @@
  * No WorldState write: prizes, world territory, events, callbacks, guilds,
  * ranking order, stale-shop closure, backup and sessions remain unimplemented.
  */
-import {isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {R4_DRAGON_BALANCE_SOURCE} from './original-r4-dragon-balance.mjs';
 import {R4_DIGNITY_SOURCE} from './original-r4-period-dignity-decay.mjs';
 import {R4_GUILD_FEE_SOURCE} from './original-r4-guild-period-fee.mjs';
@@ -17,11 +17,10 @@ const check=(n,key,min=0)=>{if(!Number.isSafeInteger(n)||n<min)fail(key);return 
 const guard=(s,frag,label)=>{if(typeof s!=='string'||!s.includes(frag))fail('source drift: '+label);};
 // Opt-in source review only; ordinary P3/R4 single-shelf runtime is unchanged.
 const multiShelfReviews=new WeakSet();
-const originalShelfCosts=Object.freeze([0,2000,4000,8000,16000,32000,64000,128000]);
 export function reviewOriginalPeriodShopLedger({
   periodSource,configSource,itemDsl,model,compilerSource,
   includeReviewedMultiShelf=false,
-}){
+},profile=STANDARD_STREET_PROFILE){
   if(typeof includeReviewedMultiShelf!=='boolean')fail('explicit multi-shelf opt-in');
   for(const [needle,label] of [
     ['$DT->{rankingyesterday}=$dtcount;','ranking index before daily ledger'],
@@ -56,13 +55,12 @@ export function reviewOriginalPeriodShopLedger({
      !/\$EXP_DOWN_POINT\s*=5\s*;/.test(configSource))
     fail('Standard Street 3/60/5 period configuration drift');
   if(typeof itemDsl!=='string'||!/^\s*CostShowcase1\s+0\s*(?:#.*)?$/mi.test(itemDsl)||
-     !/^\s*CostShowcase2\s+2000\s*(?:#.*)?$/mi.test(itemDsl))
+     Number(/^\s*CostShowcase2\s+(\d+)\s*(?:#.*)?$/mi.exec(itemDsl)?.[1])!==profile.shelfCosts[1])
     fail('Standard Street one-showcase source maintenance drift');
   guard(compilerSource,'GetDefineList("costshowcase"," ",1)','original showcase maintenance compiler');
   guard(compilerSource,'print OUT "\\@SHOWCASE_COST=qw($ary);\\n";','original showcase maintenance output');
-  if(!model||!isGoodsCount(model.maxItem)||
-     !Array.isArray(model.items)||!isGoodsCount(model.items.length))
-    fail('79-item Standard Street source catalog required');
+  if(model?.maxItem!==profile.itemCount||model.items?.length!==profile.itemCount)
+    fail('complete street source catalog required');
   // The source lists CostShowcase1 0; original compiler indexes it as [0].
   // Never treat unspecified other shelf counts as zero.
   if(model.showcaseMaintenanceSource!==undefined&&
@@ -72,7 +70,7 @@ export function reviewOriginalPeriodShopLedger({
   if(includeReviewedMultiShelf){
     const rows=[...itemDsl.matchAll(/^\s*CostShowcase(\d+)\s+(\d+)\s*(?:#.*)?$/gmi)];
     if(rows.length!==8||rows.some((row,i)=>Number(row[1])!==i+1||
-       Number(row[2])!==originalShelfCosts[i]))
+       Number(row[2])!==profile.shelfCosts[i]))
       fail('Standard Street 1-8 showcase maintenance drift');
     shelfCosts=Object.freeze(rows.map(row=>Number(row[2])));
   }
@@ -87,15 +85,15 @@ export function reviewOriginalPeriodShopLedger({
   if(shelfCosts)multiShelfReviews.add(reviewed);
   return reviewed;
 }
-function checkedItemToday(value,key){
+function checkedItemToday(value,key,maxItem){
   if(value===null||typeof value!=='object'||Array.isArray(value))fail(key);
   const keys=Object.keys(value);
-  if(keys.some(k=>!/^([1-9]|[1-6][0-9]|7[0-9])$/.test(k)))fail(key+' item id');
+  if(keys.some(k=>!/^[1-9]\d?$/.test(k)||Number(k)>maxItem))fail(key+' item id');
   return Object.fromEntries(keys.map(k=>[k,check(value[k],key+' qty')]));
 }
-function expMap(value){
+function expMap(value,maxItem){
   if(value===undefined)return {};
-  return checkedItemToday(value,'exp');
+  return checkedItemToday(value,'exp',maxItem);
 }
 /**
  * Project exactly the per-store ledger core subblock with guards for source
@@ -161,10 +159,9 @@ export function projectOriginalPeriodShopLedger({
        shop.dragon&&shop.dragon!==0||shop.drmoney&&shop.drmoney!==0))||
      (!dignityAuthorized&&shop.dignity&&shop.dignity!==0))
     fail('unreviewed guild, dragon, dignity or shop state');
-  if(!Array.isArray(shop.item)||!isGoodsCount(shop.item.length)||
-     !Array.isArray(limits)||!isGoodsCount(limits.length))
+  if(!Array.isArray(shop.item)||shop.item.length!==reviewed.maxItem||
+     !Array.isArray(limits)||limits.length!==reviewed.maxItem)
     fail('source shop stock and item limits');
-  if(limits.length!==shop.item.length)fail('source shop stock and item limits');
   for(let i=0;i<shop.item.length;i++){
     check(shop.item[i],'item['+i+']');
     check(limits[i],'limit['+i+']');
@@ -178,8 +175,8 @@ export function projectOriginalPeriodShopLedger({
   if(typeof cost!=='number'||!Number.isFinite(cost)||cost<0||
      !Number.isSafeInteger(Math.trunc(cost)))
     fail('source fractional costtoday');
-  const lastSales=checkedItemToday(shop.itemtoday,'itemtoday');
-  const exp=expMap(shop.exp);
+  const lastSales=checkedItemToday(shop.itemtoday,'itemtoday',reviewed.maxItem);
+  const exp=expMap(shop.exp,reviewed.maxItem);
   const profit=Math.trunc((previousProfit*3+sales-payment)/4);
   const upkeep=Math.trunc(cost)+(multiple?reviewed.showcaseMaintenanceCosts[shelves-1]:reviewed.showcaseDailyCost);
   if(!Number.isSafeInteger(previousProfit*3+sales-payment)||

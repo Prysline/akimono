@@ -45,7 +45,7 @@ test('events, prizes and the corrected lottery match the original blocks',()=>{
   if(q.code==='loto-original')return;
   let at=0;const input=structuredClone(q.shops),draw=()=>q.draws[at++],e=perl.runs[i],label=q.code+' '+i;
   const r=q.code==='prizes'?projectUronPrizes({reviewed:prizes,shops:q.shops,draw}):
-   q.code==='happy'?{shops:projectUronHappy({shops:q.shops,spanSeconds:q.span,draw}),logs:[]}:
+   q.code==='happy'?{shops:projectUronHappy({shops:q.shops,draw}),logs:[]}:
    projectUronEventStart({code:q.code,shops:q.shops,draw,drawLottery:range=>{assert.equal(range,URON_LOTTERY_RANGE);return draw();}});
   assert.equal(at,e.drawn,label);assert.deepEqual(r.logs,e.log,label);
   assert.deepEqual(r.shops.map(s=>({id:s.id,rank:s.rank,money:s.money,time:s.time,stock:0,black:Number(s.user?.black??0),item:s.item})),e.shops,label);

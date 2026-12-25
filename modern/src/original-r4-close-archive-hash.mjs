@@ -4,13 +4,13 @@
  * Reconstruct DataRead's canonical numeric maps, then apply the actual
  * natural-sale shelf mutations in order. Never accept an archive permutation.
  */
-import {MAX_GOODS_ID,isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE,streetSourcePins,isOwnerEntry} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {r4HashSeed,runPerl} from './original-r4-perl-hash-replay.mjs';
 
 export const R4_CLOSE_HASH_POLICY='akimono.r4.perl-close-archive-hash-replay.v1';
 const fail=m=>{throw new RangeError('R4 close archive hash: '+m)};
-const reviews=new WeakSet();
+const reviews=new WeakMap();
 const pins=Object.freeze({
   readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',
   turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50',
@@ -21,24 +21,24 @@ const maps=['itemyesterday','itemtoday','exp','user'];
 const numeric=maps.slice(0,3);
 const plain=v=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
 const safe=n=>Number.isSafeInteger(n)&&n>=0;
-const id=k=>/^[1-9]\d*$/.test(k)&&Number(k)<=MAX_GOODS_ID;
+const id=(k,profile)=>/^[1-9]\d*$/.test(k)&&Number(k)<=profile.itemCount;
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
-export function reviewR4CloseArchiveHash(sources){
-  for(const [key,sha] of Object.entries(pins)){
+export function reviewR4CloseArchiveHash(sources,profile=STANDARD_STREET_PROFILE){
+  for(const [key,sha] of Object.entries(streetSourcePins(pins,profile))){
     if(typeof sources?.[key]!=='string'||blob(sources[key])!==sha)fail('source drift '+key);
   }
   const review=Object.freeze({policy:R4_CLOSE_HASH_POLICY,committable:false});
-  reviews.add(review);return review;
+  reviews.set(review,profile);return review;
 }
-function wire(m,k,titled=false){
-  if(!plain(m)||Object.keys(m).length>MAX_GOODS_ID)fail('invalid map '+k);
+function wire(m,k,profile,titled=false){
+  if(!plain(m)||Object.keys(m).length>profile.itemCount)fail('invalid map '+k);
   if(k==='user'){
-    // On an account street a guild title is the one reviewed AutoVar user entry.
-    if(titled&&Object.entries(m).every(([key,v])=>key==='_so_e'&&typeof v==='string'&&v!==''&&!/[\r\n\t,:]/.test(v)))return Object.entries(m).flat().join(',');
+    // On an account street a guild title and the street's own entries are kept.
+    if(titled&&Object.entries(m).every(([key,v])=>isOwnerEntry(profile,key,v)))return Object.entries(m).flat().join(',');
     if(Object.keys(m).length)fail('nonempty original user map not reviewed');
     return '';
   }
-  if(Object.entries(m).some(([key,v])=>!id(key)||!safe(v)))fail('invalid numeric map '+k);
+  if(Object.entries(m).some(([key,v])=>!id(key,profile)||!safe(v)))fail('invalid numeric map '+k);
   return Object.entries(m).flat().join(',');
 }
 const perlProgram=[
@@ -50,30 +50,30 @@ const perlProgram=[
   'for my $row (@{$in->{sales}}){my ($itemno,$sale)=@$row;$DT->{itemtoday}{$itemno}+=$sale;}',
   'print encode_json({version=>"$^V",arch=>$Config{archname},wire=>{map {$_=>join(",",%{$DT->{$_}})} qw(itemyesterday itemtoday exp user)}});',
 ].join('\n');
-function shelfShape(s){
+function shelfShape(s,profile){
   return plain(s)&&Number.isSafeInteger(s.showcasecount)&&s.showcasecount>=1&&s.showcasecount<=8&&
-    Array.isArray(s.showcase)&&s.showcase.length===s.showcasecount&&s.showcase.every(n=>safe(n)&&n<=MAX_GOODS_ID)&&
+    Array.isArray(s.showcase)&&s.showcase.length===s.showcasecount&&s.showcase.every(n=>safe(n)&&n<=profile.itemCount)&&
     Array.isArray(s.price)&&s.price.length===s.showcasecount&&s.price.every(safe)&&
-    Array.isArray(s.item)&&isGoodsCount(s.item.length)&&s.item.every(safe);
+    Array.isArray(s.item)&&s.item.length===profile.itemCount&&s.item.every(safe);
 }
 export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfterSale,shelfSales,expectedInterpreter=null}){
-  if(!reviews.has(reviewed))fail('pinned source review required');
+  const profile=reviews.get(reviewed);if(!profile)fail('pinned source review required');
   const seed=r4HashSeed({world,minutes});
   if(!Array.isArray(world.shops)||world.shops.length!==1)fail('one command-start shop required');
   const before=world.shops[0],after=shopAfterSale;
-  if(!shelfShape(before)||!shelfShape(after)||before.id!==1||after.id!==before.id||
+  if(!shelfShape(before,profile)||!shelfShape(after,profile)||before.id!==1||after.id!==before.id||
      before.showcasecount!==after.showcasecount||before.showcase.join(',')!==after.showcase.join(',')||
      before.price.join(',')!==after.price.join(',')||
      !Array.isArray(shelfSales)||shelfSales.length>before.showcasecount)
     fail('exact source shelf state required');
-  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k],k)]));
-  const expected=Object.fromEntries(maps.map(k=>[k,wire(after[k],k)]));
+  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k],k,profile)]));
+  const expected=Object.fromEntries(maps.map(k=>[k,wire(after[k],k,profile)]));
   const stock=[...before.item],today={...before.itemtoday},sales=[];
   let prior=-1;
   for(const row of shelfSales){
     const {shelf,itemId,count,unitPrice,stockBefore,stockAfter}=row??{};
     if(!Number.isSafeInteger(shelf)||shelf<=prior||shelf>=before.showcasecount||
-       !safe(itemId)||itemId<1||itemId>MAX_GOODS_ID||before.showcase[shelf]!==itemId||
+       !safe(itemId)||itemId<1||itemId>profile.itemCount||before.showcase[shelf]!==itemId||
        unitPrice!==before.price[shelf]||!safe(unitPrice)||unitPrice<1||
        !safe(count)||count<1||stockBefore!==stock[itemId-1]||
        count>stockBefore||stockAfter!==stockBefore-count)
@@ -83,7 +83,7 @@ export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfte
     if(!safe(today[itemId]))fail('unsafe cumulative itemtoday');
     sales.push([itemId,count]);
   }
-  if(stock.some((n,i)=>n!==after.item[i])||wire(today,'itemtoday')!==expected.itemtoday||
+  if(stock.some((n,i)=>n!==after.item[i])||wire(today,'itemtoday',profile)!==expected.itemtoday||
      maps.filter(k=>k!=='itemtoday').some(k=>initial[k]!==expected[k]))
     fail('source sale mutations do not reconstruct archive maps');
   return resolveNativeArchiveOrders({seed,initial,after,sales,expectedInterpreter,policy:R4_CLOSE_HASH_POLICY});
@@ -93,13 +93,13 @@ export function resolveR4CloseArchiveHashOrders({reviewed,world,minutes,shopAfte
 // the archive. Rebuild those hash writes in shelf order; the native result
 // must still equal the projected shop exactly.
 export function resolveR4StableCloseArchiveHashOrders({reviewed,world,minutes,exactSeconds,shop,expectedInterpreter=null}){
-  if(!reviews.has(reviewed))fail('pinned source review required');
+  const profile=reviews.get(reviewed);if(!profile)fail('pinned source review required');
   const before=world?.shops?.find(s=>s.id===shop?.id);
-  if(!shelfShape(before)||!shelfShape(shop)||shop.id<100||before.showcase.join(',')!==shop.showcase.join(','))
+  if(!shelfShape(before,profile)||!shelfShape(shop,profile)||shop.id<100||before.showcase.join(',')!==shop.showcase.join(','))
     fail('exact command-start shop required');
-  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k]??{},k,true)]));
+  const initial=Object.fromEntries(maps.map(k=>[k,wire(before[k]??{},k,profile,true)]));
   const after=Object.fromEntries(maps.map(k=>[k,shop[k]??{}])),sales=[];
-  for(const k of maps)wire(after[k],k,true);
+  for(const k of maps)wire(after[k],k,profile,true);
   for(const itemId of new Set(before.showcase))if(Object.hasOwn(after.itemtoday,itemId))
     sales.push([itemId,after.itemtoday[itemId]-(before.itemtoday?.[itemId]??0)]);
   if(sales.some(([,n])=>!safe(n)))fail('source sale mutations do not reconstruct archive maps');
@@ -138,16 +138,16 @@ function resolveNativeArchiveOrders({seed,initial,after,sales,expectedInterprete
 // or sale mutations. Separate deterministic domain; not a historical CGI seed.
 export const R4_VOLUNTARY_CLOSE_HASH_POLICY='akimono.r4.perl-voluntary-close-archive-hash-replay.v1';
 export function resolveR4VoluntaryCloseArchiveHashOrders({reviewed,world,shopId,expectedInterpreter=null}){
-  if(!reviews.has(reviewed))fail('pinned source review required');
+  const profile=reviews.get(reviewed);if(!profile)fail('pinned source review required');
   if(typeof world?.worldId!=='string'||!world.worldId||world.worldId.length>100||
      typeof world.streetId!=='string'||!world.streetId||world.streetId.length>100||
      !safe(world.revision)||!safe(world.nowSeconds)||!safe(shopId)||shopId<1||
      !Array.isArray(world.shops)||world.shops.length!==1)
     fail('one current command-start shop and server identity required');
   const shop=world.shops[0];
-  if(!shelfShape(shop)||shop.id!==shopId||shop.status!==1)
+  if(!shelfShape(shop,profile)||shop.id!==shopId||shop.status!==1)
     fail('exact current active source shelf state required');
-  const initial=Object.fromEntries(maps.map(k=>[k,wire(shop[k],k)]));
+  const initial=Object.fromEntries(maps.map(k=>[k,wire(shop[k],k,profile)]));
   const seed='0x'+createHash('sha256').update(JSON.stringify([
     R4_VOLUNTARY_CLOSE_HASH_POLICY,world.worldId,world.streetId,world.revision,world.nowSeconds,shopId,
   ])).digest('hex').slice(0,32);

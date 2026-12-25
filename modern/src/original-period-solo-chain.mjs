@@ -8,7 +8,7 @@
  * AddItem, the original ledger and territory source regions on this SAME
  * state, not separate cherry-picked fixture answers.
  */
-import {isGoodsCount} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE,isGoodsCount} from './platform/street-rule-profiles.mjs';
 import {reviewOriginalSoloSort,projectOriginalSoloSort}
   from './original-period-solo-sort.mjs';
 import {reviewOriginalTopPrize,projectOriginalTopPrize}
@@ -55,19 +55,21 @@ export function reviewOriginalSoloPeriodPhaseChain({
   includeReviewedPostTech=false,includeReviewedShopExpiry=false,
   includeReviewedActualCloseShop=false,
   includeReviewedPeriodBackup=false,includeReviewedSaleTax=false,
-},{stableSingleSource=false}={}){
+},{stableSingleSource=false}={},profile=STANDARD_STREET_PROFILE){
+  const standard=profile===STANDARD_STREET_PROFILE;
   if(typeof stableSingleSource!=='boolean'||(stableSingleSource&&(includeReviewedDragon||includeReviewedGuild||includeReviewedPostTech||includeReviewedPeriodBackup||!includeReviewedDignity||!includeReviewedShopExpiry)))bad('stable independent source period requires ordinary dignity and expiry review without external writes');
-  if(!Array.isArray(compiledLimits)||!isGoodsCount(compiledLimits.length)||
+  if(!Array.isArray(compiledLimits)||compiledLimits.length!==profile.itemCount||
      compiledLimits.some(x=>!Number.isSafeInteger(x)||x<0))
     bad('exact original compiled 79 item limits required');
   const soloSort=reviewOriginalSoloSort({detailSource,readSource},{stableSingleSource});
-  const topPrize=reviewOriginalTopPrize({
+  // Another street brings its own prizes with its turn rules.
+  const topPrize=standard?reviewOriginalTopPrize({
     itemDsl,model,originalAddItemSource,periodSource,
-  },{stableSingleSource});
+  },{stableSingleSource}):null;
   const ledger=reviewOriginalPeriodShopLedger({
     periodSource,configSource,itemDsl,model,compilerSource,
     includeReviewedMultiShelf:stableSingleSource,
-  });
+  },profile);
   if(typeof includeReviewedDragon!=='boolean'||
      typeof includeReviewedDignity!=='boolean'||
      typeof includeReviewedGuild!=='boolean'||
@@ -91,7 +93,7 @@ export function reviewOriginalSoloPeriodPhaseChain({
   if(includeReviewedActualCloseShop&&!shopExpiry)
     bad('real CloseShop requires the source period owner-expiry gate');
   const actualClose=includeReviewedActualCloseShop?
-    reviewR4CloseShopEffects({writeSource,readSource,configSource},{fullCommerce:stableSingleSource}):null;
+    reviewR4CloseShopEffects({writeSource,readSource,configSource},{fullCommerce:stableSingleSource},profile):null;
   const closedPrune=actualClose?
     reviewR4ClosedShopPrune({
       detailSource,writeSource,reviewedClose:actualClose,
@@ -119,9 +121,9 @@ export function reviewOriginalSoloPeriodPhaseChain({
     if(index<=last)bad('original period phase order/source drift '+key);
     last=index;
   }
-  if(typeof itemDsl!=='string'||!itemDsl.includes('sub UpdateResetAfter')||
-     !itemDsl.includes('UpdateTodayEraseTech();')||
-     !itemDsl.includes('next if $expsum<=4000;'))
+  if(typeof itemDsl!=='string'||itemDsl.includes('sub UpdateResetAfter')!==standard||
+     standard&&(!itemDsl.includes('UpdateTodayEraseTech();')||
+     !itemDsl.includes('next if $expsum<=4000;')))
     bad('Standard Street after-period skill callback drift');
   if(!periodSource.includes('if ($NOW_TIME-$DT->{foundation} > 43200')||
      !periodSource.includes('if ($DT->{lastlogin}+$EXPIRE_TIME<$NOW_TIME)'))

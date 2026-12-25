@@ -3,14 +3,16 @@
  * Does not implement EVENT timing, callbacks, hash traversal or WorldState.
  */
 import {B53_EVENT_CATALOG_SOURCE} from './original-event-compiled-catalog.mjs';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 export const R4_EVENT_PARAM_SOURCE='r4-frozen-compiler-event-item-param-operator';
 const bad=m=>{throw new RangeError('R4 original EVENT PARAM: '+m);};
 const keys={pop:'popular',price:'price',base:'pricebase',
   harf:'pricehalf',half:'pricehalf',point:'point',plus:'plus'};
-export function reviewR4EventItemParams({catalog,compilerSource,model}){
+export function reviewR4EventItemParams({catalog,compilerSource,model},profile=STANDARD_STREET_PROFILE){
+  const counts=profile.turnCounts;
   if(catalog?.source!==B53_EVENT_CATALOG_SOURCE||
-    catalog.compiledCount!==17||catalog.compiled?.length!==17||
-    model?.items?.length!==79)bad('real 17 EVENT / 79 ITEM source catalog required');
+    catalog.compiledCount!==counts.events||catalog.compiled?.length!==counts.events||
+    model?.items?.length!==profile.itemCount)bad('complete EVENT and ITEM source catalog required');
   for(const needle of [
     'foreach my $param (@{$event->{param}})',
     '$key=~s/^pop$/popular/i;',
@@ -41,18 +43,18 @@ export function reviewR4EventItemParams({catalog,compilerSource,model}){
     }
     rules[e.code]=Object.freeze(parsed);
   }
-  if(Object.keys(rules).length!==17||
-     Object.values(rules).filter(v=>v.length>0).length!==9)
-    bad('expected nine compiled ITEM PARAM events');
+  if(Object.keys(rules).length!==counts.events||
+     Object.values(rules).filter(v=>v.length>0).length!==counts.goodsEvents)
+    bad('unexpected number of compiled ITEM PARAM events');
   return Object.freeze({source:R4_EVENT_PARAM_SOURCE,
-    rules:Object.freeze(rules),committable:false,
+    itemCount:profile.itemCount,rules:Object.freeze(rules),committable:false,
     scope:'original ITEM overlay operator only; no EVENT engine or commit'});
 }
 export function projectR4EventItemParams({reviewed,eventCode,items}){
   if(reviewed?.source!==R4_EVENT_PARAM_SOURCE||
      reviewed.committable!==false||
-     typeof eventCode!=='string'||!Array.isArray(items)||items.length!==79)
-    bad('reviewed source and 79 ITEMs required');
+     typeof eventCode!=='string'||!Array.isArray(items)||items.length!==reviewed.itemCount)
+    bad('reviewed source and all its ITEMs required');
   const rules=reviewed.rules?.[eventCode];
   if(!Array.isArray(rules)||!rules.length)bad('no ITEM overlay for EVENT '+eventCode);
   const next=items.map((item,index)=>{

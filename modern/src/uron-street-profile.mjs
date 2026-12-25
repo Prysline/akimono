@@ -10,6 +10,12 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  itemCount:83,
  typeCount:6,
  sourceCounts:{items:83,uses:154,events:19,functions:8},
+ turnCounts:{events:19,chancelessEvents:2,goodsEvents:4,refilledGoods:41},
+ shelfCosts:[0,1000,2000,4000,8000,16000,32000,64000],
+ currencyPrefix:'￥',
+ rumourEvents:[],
+ // Names of the shop's own noodles, how often they were made, and time tricks.
+ ownerTexts:['_so_e','udon','soba'],ownerCounters:['black','udoncnt','sobacnt'],
  jobs:['agri','fish','temp','udon','soba','man','black'],
  // These can be displayed, but the original gives them no buyers.
  zeroPopularityGoods:[63,66],
@@ -21,5 +27,6 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  contentPins:{
   'modern/streets/uron/custom/inc-item-data.cgi':'5623f8bebc2bd941cf8520d7b0f3d7cc7ceb278f',
   'modern/streets/uron/custom/inc-rebel-data.cgi':'923634e58a05beca9ab004515fc7669d53a1ba3a',
+  'modern/streets/uron/custom/inc-turn.cgi':'5da4a602dda254124c0ffb7eb2cffdba1ee2c72d',
  },
 });

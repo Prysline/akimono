@@ -42,7 +42,7 @@ $run{prizes}=\&main::UpdateResetBefore;
 my $req=JSON::PP->new->utf8->decode(do {local $/;<STDIN>});
 @ITEM=(undef,@{$req->{goods}});my @out;
 for my $q(@{$req->{runs}}){
-  @DT=@{$q->{shops}};@S=@{$q->{draws}};$U=0;@LOG=();$event::TIMESPAN=$event::TIMESPAN=$q->{span};
+  @DT=@{$q->{shops}};@S=@{$q->{draws}};$U=0;@LOG=();$main::TIMESPAN=$main::TIMESPAN=$q->{span};
   my ($ret,$msg)=($run{$q->{code}}//die $q->{code})->();
   push @LOG,[2,0,$msg] if $q->{code} ne 'prizes'&&$msg;
   push @out,{log=>[@LOG],drawn=>$U,shops=>[map {my $s=$_;+{(map {$_=>0+$s->{$_}} qw(id rank money time)),stock=>0+($s->{moneystock}//0),black=>0+($s->{user}{black}//0),item=>[map {0+$_} @{$s->{item}}]}} @DT]};

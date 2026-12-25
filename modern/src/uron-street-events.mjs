@@ -93,9 +93,9 @@ export function projectUronEventStart({code,shops,draw,drawLottery}){
  if(message!==null)logs.push([2,0,message]);
  return {shops:next,logs};
 }
-/** happy: every shop gains popularity while the sale lasts, at most for 10 h. */
-export function projectUronHappy({shops,spanSeconds,draw}){
- if(!Number.isSafeInteger(spanSeconds)||spanSeconds<1)fail('span');
- const range=int(Math.min(36000,spanSeconds)/36)||1;
- return shops.map(shop=>({...shop,rank:Math.min(MAX_RANK,shop.rank+int(draw()/1000000*range))}));
+/** happy: this street's file reads $TIMESPAN inside package event, where the
+ * turn never sets it (the standard street reads $main::TIMESPAN). The range is
+ * therefore always rand(0): each shop uses a sample and gains no popularity. */
+export function projectUronHappy({shops,draw}){
+ return shops.map(shop=>{draw();return shop;});
 }
