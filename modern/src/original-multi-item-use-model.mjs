@@ -14,9 +14,10 @@
  * game files and writes are explicitly OUT OF SCOPE. JS numeric bounds
  * are fixture representation limits, not changes to Core game rules.
  */
+import {MAX_GOODS_ID} from './platform/street-rule-profiles.mjs';
 import {projectOriginalMakeAmount} from './original-use-outcomes-model.mjs';
 
-const MAX_FIXTURE_ITEMS=79, MAX_FIXTURE_SHOPS=12;
+const MAX_FIXTURE_ITEMS=MAX_GOODS_ID, MAX_FIXTURE_SHOPS=12;
 function fail(message){throw new Error(message)}
 function number(v,label,{integer=false,min=-Number.MAX_SAFE_INTEGER}={}){
   if(typeof v!=='number'||!Number.isFinite(v)||
@@ -30,7 +31,7 @@ function frozenRows(rows){
   return Object.freeze(rows.map(row=>Object.freeze([...row])));
 }
 function actions(rows,label,itemCount){
-  if(!Array.isArray(rows)||rows.length>79)fail('Unreviewed '+label+' list');
+  if(!Array.isArray(rows)||rows.length>MAX_FIXTURE_ITEMS)fail('Unreviewed '+label+' list');
   return rows.map((v,i)=>{
     if(!v||typeof v!=='object')fail('Missing '+label+' record');
     number(v.itemId,label+' itemId',{integer:true,min:1});

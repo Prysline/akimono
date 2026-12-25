@@ -83,8 +83,9 @@ export function originalSourceUseClock({rule,job='',experience}){
   // then USE #0's function for the SAME job if the first is absent.
   const modifiers=[rule.jobTimeModifier,rule.fallbackJobTimeModifier].filter(Boolean);
   for(const modifier of modifiers){
-    if(!['peddle','book','weapon','armor','tool','material','drug','cow'].includes(modifier.job)||
-       modifier.numerator!==2||modifier.denominator!==3)
+    // A street names its own jobs; the reviewed rates are 1.5 and 2.
+    if(!/^[a-z]{1,10}$/.test(modifier.job)||
+       !(modifier.numerator===2&&modifier.denominator===3||modifier.numerator===1&&modifier.denominator===2))
       fail('unreviewed source job modifier');
   }
   const modifier=modifiers.find(m=>m.job===job);
