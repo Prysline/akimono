@@ -91,7 +91,7 @@ test('E3.3 actual D106 receipt recovers E pending after independent publication 
  assert.deepEqual(intentStore.listIntents(),[]);
  assert.equal(coordinator.authorizeIntent({context:{},intent:{}}),false);
  client={...client,ip:'192.0.2.5'};
- const denied=await coordinator.register(args);assert.equal(denied.code,'REGISTRATION_IP_DENIED');
+ const denied=await coordinator.register({...args,body:{...body,shopName:'xx'}});assert.equal(denied.code,'REGISTRATION_REJECTED');
  const pending=intentStore.listIntents()[0];assert.equal(pending.state,'pending');
  assert.deepEqual(publisher.status(),{generation:1,revision:1});
  assert.deepEqual(await coordinator.reconcile({request,selection}),{state:'pending',operationId:pending.operationId});

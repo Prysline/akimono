@@ -381,9 +381,9 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    assert.equal((await publisher.registerPlatformOwner({...args,context:{}})).code,'PLATFORM_REGISTRATION_DENIED');
    assert.throws(()=>publisher.inspectPlatformRegistration({...args,context:{}}),{code:'PLATFORM_REGISTRATION_DENIED'});
    assert.equal((await publisher.registerPlatformOwner({...args,intent:{...intent,worldId:'33333333-3333-4333-8333-333333333333'}})).code,'PLATFORM_REGISTRATION_DENIED');
+   // A retired shop's address in the login index keeps nobody waiting.
    client={...client,ip:'192.0.2.5'};
-   assert.equal((await publisher.registerPlatformOwner(args)).code,'REGISTRATION_IP_DENIED');
-   client={...client,ip:'192.0.2.6'};
+   assert.equal((await publisher.registerPlatformOwner({...args,body:{...body,shopName:'xx'}})).code,'REGISTRATION_REJECTED');
    assert.deepEqual(publisher.status(),{generation:1,revision:1});
    // Both begin from the same revision; only one credential/world CAS may win.
    // This simulates two trusted retries, not spoofed network clients.
@@ -744,8 +744,9 @@ for(const mode of ['registration','registration-clock','discard','sweep','buy','
    assert.equal(encodeMemorySnapshot(openStore().loadCommittedAccountState().world),encodeMemorySnapshot(publisher.read()));
    return;
  }
- assert.equal((await publisher.registerOwner({body:{...body,shopName:'reserved shop'}})).code,'SHOP_NAME_EXISTS');
- client={...client,ip:'192.0.2.5'};assert.equal((await publisher.registerOwner({body})).code,'REGISTRATION_IP_DENIED');client={...client,ip:'192.0.2.6'};
+ // The login index still lists a retired shop with this address. The original
+ // refuses it; the user chose that a closed shop keeps nobody waiting.
+ client={...client,ip:'192.0.2.5'};
  for(const bad of [{...body,password:'0',confirmation:'0'},{...body,ownerName:'0'},{...body,ownerName:'soldoutadmin'},{...body,shopId:100},{...body,shopName:'xx'}])assert.equal((await publisher.registerOwner({body:bad})).ok,false);
  assert.deepEqual(publisher.status(),{generation:1,revision:1});
  if(mode==='registration-clock'){
