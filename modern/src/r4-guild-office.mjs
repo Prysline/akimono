@@ -128,7 +128,7 @@ export function planGuildOffice({command:c,random,...input}){
 }
 
 // Pages. Words are the frozen zh_TW.po where it has them.
-const money=n=>n.toLocaleString('en-US')+' G';
+const money=n=>'￥'+n.toLocaleString('en-US');
 const blocked={'資金の余裕がありません':'資金不足。捐款後店裡至少要留下 100,000 G。','肩書きがつかないと実行できません':'沒有頭銜，無法執行。','時間が足りません':'所需時間不足','相手がいません':'沒有對象','増強の必要がありません':'沒有提高的必要性'};
 const pageOf=(rows,arg,size)=>{const last=Math.max(0,Math.ceil(rows/size)-1);return {page:Math.min(Number(arg),last),lastPage:last};};
 const form=(kind,title,submit,fields=[],extra={})=>({kind,title,submit,fields,fixed:{},hint:'',confirm:false,...extra});

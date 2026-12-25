@@ -25,7 +25,7 @@ import {reviewPeriodPlay,serializePeriodPlay} from '../src/original-r4-period-pl
 import {reviewTownFiles} from '../src/original-r4-town-files.mjs';
 import {projectR4StreetTurnCandidate,reviewR4StreetPrizes,reviewR4StreetArena} from '../src/original-r4-street-turn.mjs';
 import {reviewR4StreetGuild,writeGuildFile,writeGuildLedger,parseGuildLedger} from '../src/original-r4-street-guild.mjs';
-import {reviewPeriodLog,projectStreetTurnLogRows} from '../src/original-r4-period-log-disk.mjs';
+import {reviewPeriodLog,projectStreetTurnLogRows,localizeSettlementMessage} from '../src/original-r4-period-log-disk.mjs';
 import {reviewR4StreetLord,EMPTY_ARMY_FILE} from '../src/original-r4-street-lord.mjs';
 import {parseArmyFile} from '../src/original-r4-army-files.mjs';
 import {projectR4CrossPeriodCandidate} from '../src/original-r4-cross-period-candidate.mjs';
@@ -146,7 +146,7 @@ async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null,lord=nul
   const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>bare2(r.trimEnd().split('\t').slice(1)));
   // The harness logger reads a fourth argument that the lottery opening does
   // not pass, so its text is taken from the EVENT comparison above.
-  assert.deepEqual(rows.slice(0,local.length).map(r=>r.trimEnd().split('\t').slice(1)).map(r=>r.length===2?[...r,'抽獎卷的開獎開始了']:r),local,'log file rows');for(const c of result.closures)assert.ok(rows.some(r=>r.includes(w.shops.find(s=>s.id===c.shopId).shopname+'因為沒有上線')));
+  assert.deepEqual(rows.slice(0,local.length).map(r=>r.trimEnd().split('\t').slice(1)).map(r=>r.length===2?[...r,'抽獎卷的開獎開始了']:[...r.slice(0,-1),localizeSettlementMessage(r.at(-1))]),local,'log file rows');for(const c of result.closures)assert.ok(rows.some(r=>r.includes(w.shops.find(s=>s.id===c.shopId).shopname+'因為沒有上線')));
   return {result,native:n,slices};
 }
 const lively=()=>[

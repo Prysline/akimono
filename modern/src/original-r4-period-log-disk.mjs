@@ -161,10 +161,22 @@ export function projectReviewedEventLogRows({reviewed,logs,nowSeconds}){
   }).reverse();
 }
 // Rows of one several-shop Turn: each slice's settlement, then its EVENTs.
+// The settlement keeps the Perl message ids so that it can be compared with the
+// native run. Files that owners read carry the frozen zh_TW wording of them.
+const settlementWording=[
+  [/^「今期の優勝店は(.*)さんでした。(?:初優勝|\d+度目の優勝)おめでとうございます」$/,(_,shop)=>'「本次的優勝店鋪為'+shop+'。」'],
+  [/^「点数は(-?\d+)点(?:で、2位との差は(-?\d+)点)?でした」$/,(_,point,gap)=>'「點數為'+point+'點'+(gap===undefined?'':'與第2名差了'+gap+'點')+'」'],
+  [/^街の護衛軍が少ないため，治安が悪化しています。$/,()=>'由於街上幾乎沒有護衛軍，治安情況正在惡化。'],
+  [/^街資金が底をつき，街の護衛軍に給料を支払えないようです。$/,()=>'看來街道資金已經用完了，付不起街道護衛軍的薪水了。'],
+];
+export function localizeSettlementMessage(text){
+  for(const [pattern,words] of settlementWording)if(pattern.test(text))return text.replace(pattern,words);
+  return text;
+}
 export function projectStreetTurnLogRows({reviewed,candidate}){
   check(reviewed);
   if(candidate?.source!=='r4-reviewed-street-turn-candidate.v1'||candidate.committable!==false)fail('street turn candidate required');
-  return [...candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]),...s.eventLogs]),...(candidate.guild?.logs??[])]
+  return [...candidate.evidence.slices.flatMap(s=>[...(s.settlement?.logs??[]).map(([mode,id,text,...rest])=>[mode,id,localizeSettlementMessage(text),...rest]),...s.eventLogs]),...(candidate.guild?.logs??[])]
     .map(c=>row(candidate.nowSeconds,...c)).reverse();
 }
 export function projectCrossPeriodLogRows({reviewed,candidate}){
@@ -174,7 +186,8 @@ export function projectCrossPeriodLogRows({reviewed,candidate}){
   for(const slice of candidate.evidence.slices){
     if(slice.dateupdate===1&&slice.preEvent.settlement){
       const {periodLogInput,settlement}=slice.preEvent;
-      calls.push(...projectB50PeriodLogRows({reviewed,...periodLogInput,result:settlement,nowSeconds:candidate.nowSeconds,independentPeriod:true}));
+      calls.push(...projectB50PeriodLogRows({reviewed,...periodLogInput,result:settlement,nowSeconds:candidate.nowSeconds,independentPeriod:true})
+        .map(line=>{const [time,mode,id,text]=line.slice(0,-1).split('\t');return row(Number(time),Number(mode),Number(id),localizeSettlementMessage(text))}));
     }
     for(const call of slice.eventLogs){
       if(!Array.isArray(call)||![3,4,5].includes(call.length))fail('unreviewed EVENT log call');

@@ -21,7 +21,7 @@ function arena(){
 const japanese=/[ぁ-ゖァ-ヺ]/;
 test('three owners raise and race dragons; every fee and prize lands in a payment file',()=>{
  const a=arena();assert.deepEqual(a.step(),['dr-last']);assert.equal(a.step(),null);
- let v=a.view('ranch');assert.equal(v.forms[0].kind,'ranch-new');assert.match(v.forms[0].advice[0],/1,000,000 G/);
+ let v=a.view('ranch');assert.equal(v.forms[0].kind,'ranch-new');assert.match(v.forms[0].advice[0],/￥1,000,000/);
  assert.equal(a.act({kind:'dragon-new',name:'沒有牧場的龍',fm:0,dist:1}),'ranch');assert.equal(a.act({kind:'ranch-new',name:'太短'}),'name');assert.equal(a.act({kind:'ranch-new',name:'測試<b>牧場'}),'name');
  assert.equal(a.act({kind:'ranch-new',name:'甲店的大牧場'},'street_a',100,999999),'funds');
  const all=[['street_a',100,'甲'],['street_a',101,'乙'],['street_b',100,'丙']];

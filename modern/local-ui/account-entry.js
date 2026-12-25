@@ -123,6 +123,8 @@ function paintAccountNavigation(){
 }
 function goAccountTarget(id){
  const target=$(id);if(!target||pending||mode==='unknown'||target.hidden||target.disabled===true)return;
+ // A remark about the last page does not follow the owner to the next one.
+ if(!recoveryNeeded)notice('');
  if(mode==='owner')selectOwnerPage(ownerPageFor(target));
  if(target.tagName==='BUTTON')target.click();
  // The native page hides these buttons; its menu is the way in.
@@ -488,10 +490,12 @@ async function showPeerOffer(offer,back){
  const again=()=>panel.append(actionButton('返回商店街',back));
  if(v.kind==='denied'){panel.append(element('p',profileRefusals[v.code]));again();return;}
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','商品狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
- const minutes=Math.floor(v.timeSeconds/60),seconds=v.timeSeconds%60;
- tableRows(panel,[],[['店名',guildShop(v.guildName,v.shopname)],[v.hired?'名稱':'商品',v.name],['價格','@'+moneyText(v.basePrice)],
+ const minutes=Math.floor(v.timeSeconds/60),seconds=v.timeSeconds%60,peerItem=element('span',v.name);
+ if(!v.hired){const icon=element('img');icon.src='/assets/image/item-no-'+offer.itemId+'.png';icon.width=32;icon.height=32;icon.alt='';peerItem.className='account-trade-item';peerItem.prepend(icon);}
+ tableRows(panel,[],[['店名',guildShop(v.guildName,v.shopname)],[v.hired?'名稱':'商品',peerItem],['價格','@'+moneyText(v.basePrice)],
   ...(v.guildType===1?[['商會內折扣價','@'+moneyText(v.price)]]:v.guildType===2?[['商會間加價後價格','@'+moneyText(v.price)]]:v.guildType===-1?[['商會資金不足','商會內沒有折扣輔助']]:[]),
-  ['販售庫存數',v.stock+v.scale],['自店持有數',v.owned+v.scale]]);
+  ['販售庫存數',v.stock+v.scale],['自店持有數',v.owned+v.scale]],true);
+ panel.append(element('hr'));
  if(!v.form.available){panel.append(element('p',v.form.reason+'。'));again();return;}
  const f=element('form'),count=element('select'),typed=element('input'),b=element('button',v.hired?'雇用':'購買');
  f.className='inline-form';count.setAttribute('aria-label','數量');typed.setAttribute('aria-label','自訂數量');typed.type='text';typed.inputMode='numeric';typed.size=5;b.type='submit';
@@ -608,6 +612,13 @@ function resetGuestNews(){
 function enterGuestNews(){
  if(approvedScene&&mode==='guest'&&guestPage!=='news')selectGuestPage('news');
 }
+// The links over a page, as every CGI prints them between two rules.
+function pageTabs(rows,current){
+ const line=element('div');line.className='inline-form account-tabs';
+ for(const [key,text,run] of rows){const b=actionButton('['+text+']',run);b.className='text-link';if(key===current){const now=element('strong');now.append(b);line.append(now);}else line.append(b);}
+ return line;
+}
+const newsTabs=current=>pageTabs([['news','速報',()=>void showNews()],['awards','得獎',()=>void showNewsAwards()],['ranking','排名',()=>void showNewsRanking('ranking')],['dignity','爵位',()=>void showNewsRanking('dignity')]],current);
 async function showNews(topic=false,filters={}){
  if(pending||mode==='unknown'||(topic&&mode!=='owner'))return;
  enterGuestNews();
@@ -618,7 +629,7 @@ async function showNews(topic=false,filters={}){
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','新聞狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  panel.replaceChildren(element('h3',v.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
- if(!topic){button(panel,'入賞列表',()=>void showNewsAwards());button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
+ if(!topic)panel.prepend(newsTabs('news'));
  if(v.search){
   const s=v.search,form=element('form');form.className='inline-form';
   const target=element('select');target.setAttribute('aria-label','新聞店名');
@@ -644,6 +655,7 @@ async function showNews(topic=false,filters={}){
  }
  panel.append(rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
+const newsTitle=text=>{const h=element('h3'),dot=element('span','●');dot.setAttribute('aria-hidden','true');h.append(dot,text);return h;};
 async function showNewsAwards(){
  if(pending||mode==='unknown')return;
  enterGuestNews();
@@ -652,8 +664,8 @@ async function showNewsAwards(){
  const v=await api.newsAwards({guest});
  if(request!==newsRequest||mode!==(guest?'guest':'owner'))return;
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p','入賞榜未能確認，請重新讀取。'));requestAccountRecovery();return;}
- panel.replaceChildren(element('h3',v.title));
- const back=element('button','新聞');back.type='button';back.addEventListener('click',()=>void showNews());panel.append(back);
+ panel.replaceChildren(newsTitle(v.title));
+ panel.prepend(newsTabs('awards'));
  const rows=v.rows.map(r=>{
   const portrait=element('img');portrait.src='/assets/image/kao/kao'+r.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt=r.ownerName;
   const winner=element('div');winner.append(element('span',r.label),element('br'),element('strong',r.shopName));
@@ -674,10 +686,9 @@ async function showNewsRanking(kind='ranking',page=0,home=false){
  if(request!==(home?homeRankingRequest:newsRequest)||mode!==(guest?'guest':'owner'))return;
  if(v.kind!=='ok'||v.revision!==revision||(!guest&&v.ownerInfo.shopId!==ownerId)){panel.replaceChildren(element('p','榜單未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const a=v.ranking;
- panel.replaceChildren(element('h3',a.title));
+ panel.replaceChildren(home?element('h3',a.title):newsTitle(a.title));
  const button=(parent,name,fn)=>{const b=element('button',name);b.type='button';b.addEventListener('click',fn);parent.append(b);};
- if(!home){button(panel,'新聞',()=>void showNews());button(panel,'入賞列表',()=>void showNewsAwards());
- button(panel,'順位列表',()=>void showNewsRanking('ranking'));button(panel,'爵位列表',()=>void showNewsRanking('dignity'));button(panel,'首頁榜單',()=>void showNewsRanking('top'));}
+ if(!home)panel.prepend(newsTabs(kind));
  if(v.ownerInfo){
   // Frozen core-inc-html-ownerinfo.cgi: five distinct cells, owner only.
   const o=v.ownerInfo,summary=element('table'),tr=element('tr');summary.className='account-ranking-owner-info';
@@ -754,7 +765,8 @@ async function showLord(){
  // Frozen locale zh_TW and the reviewed source bar widths.
  const bar=(b,color,label=b.label)=>{const span=element('span');for(const [asset,width] of [[color,b.filled],['t',b.empty]]){if(width){const img=element('img');img.src='/assets/image/'+asset+'.gif';img.width=width;img.height=12;img.alt='';span.append(img);}}span.append(element('span',' '+label));return span;};
  panel.append(element('h3','●內政狀態'));
- tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針',f.purpose==='人民解放'?'無為而治':f.purpose],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget],['免稅店',f.freeShops.join('， '),'倍稅店',f.doubleShops.join('， ')]],true);
+ tableRows(panel,[],[['人口',String(f.people)+'人 '+f.trend.replace('発','發'),'方針',f.purpose==='人民解放'?'無為而治':f.purpose],['街道資金',f.money,'稅率',bar(f.taxBar,'r')],['上期稅收',f.income,'上期支出',f.expense],['開墾',bar(f.develop,'b'),'開墾經費',f.developmentBudget],['治安',bar(f.safety,'b'),'治安經費',f.safetyBudget]],true);
+ for(const [name,shops] of [['免稅店',f.freeShops],['倍稅店',f.doubleShops]]){const tr=element('tr'),th=element('th',name),td=element('td',shops.join('， '));th.scope='row';td.colSpan=3;tr.append(th,td);panel.querySelector('table').append(tr);}
  panel.append(element('h3','●軍事狀態'));
  tableRows(panel,[],[['護衛軍',bar(m.guard,'b'),'兵力維護費',m.upkeep],m.rebellion?['反叛軍',bar(m.rebel,'r'),'狀態',element('strong','叛亂')]:['反叛軍','不明','狀態','平均']],true);
  if(m.rebellion)lordFace(panel,m.rebelLeader,'叛軍首領');
@@ -768,10 +780,7 @@ async function showLordOffice(){
  panel.replaceChildren(element('p','讀取政務室…'));
  const v=await api.lordOffice();if(request!==lordRequest||mode!=='owner')return;
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.replaceChildren(element('p','政務室未能確認，請重新讀取。'));requestAccountRecovery();return;}
- const guide=element('p'),portrait=element('img');
- portrait.src='/assets/image/kao/kaominister.png';portrait.width=48;portrait.height=48;portrait.alt='大臣';
- guide.append(portrait,element('strong','大臣：'),element('span','這不是領主大人嘛。您有什麼事情嗎？'),element('br'),element('span','太努力了吧，可以的話請把政務什麼的事情都交給大臣我來處理就好了。唔。'));
- panel.replaceChildren(element('h3','●政務室'),guide,element('hr'));
+ panel.replaceChildren(element('h3','●政務室'),speaker('kaominister','大臣','這不是領主大人嘛。您有什麼事情嗎？','太努力了吧，可以的話請把政務什麼的事情都交給大臣我來處理就好了。唔。'),element('hr'));
  const send=command=>{if(!pending&&mode==='owner'&&v.revision===revision)void exclusive(()=>mutate(()=>api.govern({expectedRevision:revision,command}),'施政'));};
  const form=(parts,button,read)=>{
   const f=element('form'),b=element('button',button);f.className='inline-form';b.type='submit';b.disabled=!v.submissionAvailable;f.append(...parts,b);
@@ -781,7 +790,7 @@ async function showLordOffice(){
  const named=(text,control,after='')=>{const l=element('label',text+' ');l.append(control,element('span',after));return l;};
  const pick=rows=>{const x=element('select');for(const [value,text] of rows){const o=element('option',text);o.value=String(value);x.append(o);}return x;};
  panel.append(element('h3','●內政設定'));
- tableRows(panel,[],[['街道資金',moneyText(v.money),'預期稅收',moneyText(v.taxForecast)]]);
+ tableRows(panel,[],[['街道資金',moneyText(v.money),'預期稅收',moneyText(v.taxForecast)]],true);
  const rate=number(String(v.taxRate),5),devem=number(String(v.devem),10),safem=number(String(v.safem),10);
  form([named('稅率',rate,' %（標準 20%）'),named('開墾經費',devem,'（標準 ￥5,000,000）'),named('治安經費',safem,'（標準 ￥5,000,000）')],'根據上述內容進行',()=>{
   const [taxrate,d,s]=[rate,devem,safem].map(x=>x.value.trim());
@@ -796,7 +805,7 @@ async function showLordOffice(){
  if(v.canExpose){const target=pick(shops);form([named('鎮壓店鋪：以軍隊',target,'（費用 ￥1,000,000）')],'進行鎮壓',()=>({kind:'lord-expose',targetShopId:Number(target.value)}));}
  else panel.append(element('p','鎮壓店鋪：'+{rebellion:'叛亂期間無法執行',army:'沒有足夠的士兵進行鎮壓',funds:'費用不足'}[v.exposeReason]));
  panel.append(element('hr'),element('h3','●軍事設定'));
- tableRows(panel,[],[['目前兵力',v.army+'人（正規軍 '+v.regularArmy+'人，義勇軍 '+v.volunteerArmy+'人）'],['兵力維護費',moneyText(v.upkeep)+'（每個正規軍 '+moneyText(v.unitUpkeep)+'）']]);
+ tableRows(panel,[],[['目前兵力',v.army+'人（正規軍 '+v.regularArmy+'人，義勇軍 '+v.volunteerArmy+'人）'],['兵力維護費',moneyText(v.upkeep)+'（每個正規軍 '+moneyText(v.unitUpkeep)+'）']],true);
  const soldiers=(title,kind,button,open,options,cost)=>{
   if(!open)return;
   const most=options.at(-1)?.count,choice=pick([[0,''],...options.map((o,i)=>[o.count,o.count+(i===options.length-1&&o.count===most&&!/^\d+$/.test(o.label)?'（最多）':'')])]),count=number('',7);
@@ -865,9 +874,8 @@ async function showArmy(){
   panel.append(element('p','傭兵所狀態未能確認，請重新讀取。'));requestAccountRecovery();return;
  }
  const guide=speaker('kaoarmy','嚮導','矮人士兵聚集在這裡尋找雇主。','由雇主召集他們發動叛亂或保護領主。');
- panel.append(guide,element('hr'),element('h3',v.shopName+'的雇用狀態'));
- // The wire provides experience points, not a dignity title.
- tableRows(panel,[],[['爵位','經驗值 '+v.dignity+'pt'],['雇用最大值',v.maximum+'人'],['雇用費','@'+moneyText(v.unitPrice)],['雇用數',v.count+'人'],['狀態',v.riot?element('strong','叛亂'):'待機']],true);
+ panel.append(guide,element('hr'),element('h3','●'+v.shopName+'的雇用狀態'));
+ tableRows(panel,[],[['爵位',(v.dignityName||'')+'（經驗值 '+v.dignity+'pt）'],['雇用最大值',v.maximum+'人'],['雇用費','@'+moneyText(v.unitPrice)],['雇用數',v.count+'人'],['狀態',v.riot?element('strong','叛亂'):'待機']],true);
  const time='所需時間不足';
  const act=(title,verb,kind,reason,options,most,minutes)=>{
   panel.append(element('hr'),element('h3','●'+title));
@@ -942,19 +950,22 @@ const showRequests=()=>openRequests(false,(panel,v)=>{
 });
 function confirmRequest(panel,shown,r){
  panel.replaceChildren(speaker('kaoreq','委託所櫃台',r.owned?'這個委託尚未完成，您要撤回嗎？':'您想完成這個委託嗎？'));
- tableRows(panel,[],[[r.owned?'委託物品':'交出',requestSide(r.requested)],[r.owned?'退回':'收下',requestSide(r.reward)],['委託人',r.ownerName]]);
+ tableRows(panel,[r.owned?'委託物品':'交出',r.owned?'退回':'收下','委託人','期限'],[[requestSide(r.requested),requestSide(r.reward),r.ownerName==='なし'?'無':r.ownerName,'剩 '+remainingText(r.remainingSeconds)]]);
  panel.append(actionButton(r.owned?'取消委託':'完成委託',()=>submitRequest(shown,{kind:r.action,no:r.no})),actionButton('回到委託列表',()=>void showRequests()));
 }
 const showRequestForm=()=>openRequests(true,(panel,v)=>{
- panel.append(speaker('kaoreq','委託所櫃台','您一次只能提出 1 個委託。','委託完成後請來領取，48 小時以內沒有領取的委託會被刪除。','販賣與購買會向委託人收取總價 '+v.taxRate+'% 的稅。'));
+ panel.append(speaker('kaoreq','委託所櫃台','想提出新的委託書嗎？敬請閱讀以下注意事項。','・您一次只能提出 1 個委託。','・委託完成後請來領取，48 小時以內沒有領取的委託會被刪除。','・販賣與購買會向委託人收取總價 '+v.taxRate+'% 的稅。'));
  const draw=(title,rows,build)=>{
-  const f=element('form'),inputs={};f.className='inline-form';f.append(element('h4',title));
+  // Each kind is one sentence; a null name is a plain word of it.
+  const f=element('form'),inputs={};f.className='inline-form account-request-form';f.append(element('h4','●'+title+'：'));
   for(const [name,text,options] of rows){
-   const l=element('label',text+' '),i=element(options&&options!=='check'?'select':'input');
-   if(options==='check')i.type='checkbox';else if(options)for(const o of options){const e=element('option',o.label);e.value=String(o.value);i.append(e);}else{i.type='text';i.inputMode='numeric';i.size=9;i.required=true;}
-   inputs[name]=i;l.append(i);f.append(l);
+   if(!name){f.append(element('span',text));continue;}
+   const i=element(options&&options!=='check'?'select':'input');i.setAttribute('aria-label',text);inputs[name]=i;
+   if(options==='check'){const l=element('label');i.type='checkbox';l.append(i,text);f.append(l);continue;}
+   if(options)for(const o of options){const e=element('option',o.label);e.value=String(o.value);i.append(e);}else{i.type='text';i.inputMode='numeric';i.size=7;i.required=true;}
+   f.append(i);
   }
-  const b=element('button','提出委託');b.type='submit';f.append(b);
+  const b=element('button','進行委託');b.type='submit';f.append(b);
   f.addEventListener('submit',event=>{
    event.preventDefault();
    const pick=n=>inputs[n]?.type==='checkbox'?inputs[n].checked:positive(inputs[n]?.value??'');
@@ -966,10 +977,10 @@ const showRequestForm=()=>openRequests(true,(panel,v)=>{
   panel.append(f);
  };
  if(v.offered.length){
-  draw('交換類型',[['prn','想要',v.wanted],['pr','數量'],['it','回禮',v.offered],['num','數量']],p=>({itemno:p('it'),num:p('num'),prn:p('prn'),pr:p('pr'),unit:false}));
-  draw('販賣類型',[['it','販賣物品',v.offered],['num','數量'],['pr','價格（￥）'],['unit','價格是單價','check']],p=>({itemno:p('it'),num:p('num'),prn:-1,pr:p('pr'),unit:p('unit')}));
+  draw('交換類型',[[null,'委託物品'],['prn','委託物品',v.wanted],[null,'以數量'],['pr','委託數量'],[null,'帶來的話，回禮'],['it','回禮物品',v.offered],[null,'以數量'],['num','回禮數量'],[null,'給予。']],p=>({itemno:p('it'),num:p('num'),prn:p('prn'),pr:p('pr'),unit:false}));
+  draw('販賣類型',[[null,'販賣物品'],['it','販賣物品',v.offered],[null,'以數量'],['num','數量'],[null,'進行販售，價格'],['pr','價格'],[null,'円'],['unit','指定單價','check']],p=>({itemno:p('it'),num:p('num'),prn:-1,pr:p('pr'),unit:p('unit')}));
  }else panel.append(element('p','您沒有可以販賣或交換的商品，只能提出購買委託。'));
- draw('購買類型',[['prn','想要',v.wanted],['pr','數量'],['num','價格（￥）'],['unit','價格是單價','check']],p=>({itemno:-1,num:p('num'),prn:p('prn'),pr:p('pr'),unit:p('unit')}));
+ draw('購買類型',[[null,'委託物品'],['prn','委託物品',v.wanted],[null,'以數量'],['pr','數量'],[null,'帶來的話，價格'],['num','價格'],[null,'円'],['unit','指定單價','check']],p=>({itemno:-1,num:p('num'),prn:p('prn'),pr:p('pr'),unit:p('unit')}));
  panel.append(actionButton('回到委託列表',()=>void showRequests()));
 });
 // hometown.cgi and bride.cgi share one read: the map, the couples, the own store.
@@ -1001,8 +1012,7 @@ async function showHouses(page){
  }else{
   const talk=element('div');talk.className='account-church-hall';const words=speaker('kaofather','神父','你了解婚姻嗎？','當你結婚並建造房舍時，你可以把持有物品放在那裡。','在房屋蓋好之前，你可以使用這個教堂的儲藏區。','但真正重要的是兩人之間的強烈羈絆。');
   const church=element('img');church.src='/assets/image/map/church.png';church.width=96;church.height=192;church.style.width='96px';church.style.height='192px';church.alt='教堂';talk.append(church,words);panel.append(talk);
-  if(v.couples.length)tableRows(panel,['點數','狀態','詳細','天數','保管品'],v.couples.map(c=>['No.'+c.rank+'　'+c.point.toLocaleString('zh-TW'),['求婚','共用倉庫','','獨立住宅'][c.status]+(c.owned?'（自己）':''),c.status?c.couple.join(' ＆ '):c.couple[0]+' 對 '+c.couple[1],c.age,(c.fund||'—')+(c.items.some(Boolean)?'、商品 '+c.items.filter(Boolean).length+' 種':'')]));
-  else panel.append(element('p','目前還沒有夫妻。'));
+  tableRows(panel,['點數','狀態','詳細','天數','保管品'],v.couples.map(c=>['No.'+c.rank+'　'+c.point.toLocaleString('zh-TW'),['求婚','共用倉庫','','獨立住宅'][c.status]+(c.owned?'（自己）':''),c.status?c.couple.join(' ＆ '):c.couple[0]+' 對 '+c.couple[1],c.age,(c.fund||'—')+(c.items.some(Boolean)?'、商品 '+c.items.filter(Boolean).length+' 種':'')]));
  }
  const store=element('div');panel.append(area,store);
  if(!own){
@@ -1027,7 +1037,7 @@ async function showHouses(page){
  store.append(actionButton('離婚',()=>ask(['神父：真的要離婚嗎？','物品全部會被刪除。'],'確定離婚',{kind:'divorce',no:own.no})));
 }
 // inc-dwarf.cgi and inc-dwarf-form.cgi: received and sent parcels, one form.
-async function showDwarf(){
+async function showDwarf(sending=false){
  if(pending||mode!=='owner')return;
  const panel=$('account-dwarf-panel'),request=++dwarfRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取宅急便…'));
@@ -1037,26 +1047,30 @@ async function showDwarf(){
  if(v.kind!=='ok'||v.revision!==revision||v.shopId!==ownerId){panel.append(element('p','宅急便狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const submit=command=>{if(pending||mode!=='owner'||v.revision!==revision)return;void exclusive(()=>mutate(()=>api.submitDwarf({expectedRevision:revision,command}),'宅急便'));};
  const waiting=v.incoming.filter(r=>r.mode===1).length;
- panel.append(speaker('kaodwarf','住在這的矮人',...(waiting?['有 '+waiting+' 件宅急便送到了。','請決定接收還是拒絕接收。']:['矮人宅急便是一個歷史悠久的組織。','如果交給咱，可以隨時把貨物送到。'])));
+ panel.append(pageTabs([['list','宅急便列表',()=>void showDwarf()],['send','寄出宅急便',()=>void showDwarf(true)]],sending?'send':'list'));
+ panel.append(speaker('kaodwarf','住在這的矮人',...(sending&&v.remaining?['還可以透過宅急便再發送 '+v.remaining+' 個包裹。','不要對收件人沒禮貌。']:waiting?['有 '+waiting+' 件宅急便送到了。','請決定接收還是拒絕接收。']:['矮人宅急便是一個歷史悠久的組織。','如果交給咱，可以隨時把貨物送到。'])));
  const list=(title,rows,peer,states,actions)=>{
   if(!rows.length)return;
   panel.append(element('h4',title));
   tableRows(panel,['貨物','定價','金額',peer,'狀態','期限',''],rows.map(r=>{const cell=element('span');cell.append(...actions(r));return [r.itemLabel,r.reference,r.price,r.peer??'無',states[r.mode],'還有 '+r.remaining,cell];}));
  };
+ if(!sending){
  list('收到的宅急便',v.incoming,'來自',{1:'新的',2:'已接收',3:'拒絕接收'},r=>r.mode!==1?[]:[actionButton('付款並領取',()=>submit({kind:'receive',numbers:[r.no]})),actionButton('拒絕接收',()=>submit({kind:'reject',numbers:[r.no]}))]);
  list('寄出的宅急便',v.outgoing,'送達對象',{1:'等待接收',2:'已接收',3:'拒絕接收'},r=>[actionButton('刪除',()=>submit({kind:'delete',numbers:[r.no]}))]);
- panel.append(element('h4','寄出宅急便'));
+ return;}
  if(!v.remaining){panel.append(element('p','無法透過宅急便寄送更多的包裹了。請刪除不需要的宅急便。'));return;}
  if(!v.recipients.length){panel.append(element('p','這條街目前沒有其他店鋪。'));return;}
  if(!v.items.length){panel.append(element('p','您沒有可以寄送的商品。'));return;}
- panel.append(element('p','可以將商品發送給對方並收取貨款，還可以再寄 '+v.remaining+' 個包裹。將收取金額的 '+v.taxRate+'% 作為稅金。超過 48 小時未接收，包裹與貨物都會消失，請記得刪除以取回貨物。'));
- const f=element('form'),field=(text,input)=>{const l=element('label',text+' ');l.append(input);f.append(l);return input;};
+ const f=element('form');
  const select=options=>{const s=element('select');for(const o of options){const e=element('option',o.label);e.value=String(o.value);s.append(e);}return s;};
  const number=()=>{const i=element('input');i.type='text';i.inputMode='numeric';i.size=9;i.required=true;return i;};
- f.className='inline-form';
- const to=field('收件人',select(v.recipients)),item=field('商品',select(v.items)),count=field('數量',number()),price=field('金額（￥）',number()),unit=element('input'),notify=element('input');unit.type=notify.type='checkbox';field('指定單價',unit);
- notify.checked=true;field('寄信通知對方',notify);
- const b=element('button','送出');b.type='submit';f.append(b);
+ f.className='account-form-table';
+ const named=(text,input)=>{input.setAttribute('aria-label',text);return input;},line=(...parts)=>{const cell=element('span');cell.append(...parts);return cell;},check=text=>{const l=element('label'),i=element('input');i.type='checkbox';l.append(i,text);return [l,i];};
+ const to=named('收件人',select(v.recipients)),item=named('商品',select(v.items)),count=named('數量',number()),price=named('金額',number()),[unitLabel,unit]=check('指定單價'),[notifyLabel,notify]=check('郵件通知');
+ notify.checked=true;
+ const usage=element('span');for(const text of ['可以將商品發送給對方並收取貨款。','將收取金額的 '+v.taxRate+'% 作為稅金。','超過 48 小時未接收，包裹與貨物都會消失，請記得刪除以取回貨物。'])usage.append(element('div','・'+text));
+ tableRows(f,[],[['收件人',line(to,' ',notifyLabel)],['商品',line(item,' ',count,' 個')],['金額',line(price,' 円（',unitLabel,'）')],['使用法',usage]],true);
+ const b=element('button','確認發送');b.type='submit';f.append(b);
  f.addEventListener('submit',event=>{
   event.preventDefault();
   const command={kind:'new',toId:Number(to.value),itemId:Number(item.value),count:positive(count.value),price:positive(price.value),unit:unit.checked,notice:notify.checked};
@@ -1085,11 +1099,11 @@ async function showGuild(view='list',arg='0'){
  panel.replaceChildren();
  if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','商會狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
  const go=(text,to,n='0')=>{const b=actionButton(text,()=>void showGuild(to,n));b.className='text-link';return b;};
- const line=element('div');line.className='inline-form';for(const m of v.menu)line.append(m.view===view?element('strong','['+m.label+']'):go('['+m.label+']',m.view),' ');panel.append(line);
+ const line=element('div');line.className='inline-form account-tabs';for(const m of v.menu)line.append(m.view===view?element('strong','['+m.label+']'):go('['+m.label+']',m.view),' ');panel.append(line);
  panel.append(element('h4','● '+v.title));if(v.messages.length)panel.append(speaker('kaoguild','商會櫃台',...v.messages));
  if(v.facts.length)tableRows(panel,[],v.facts.map(f=>{
   if(f.label!=='商會首頁')return [f.label,f.value];
-  const a=element('a',f.value);if(/^https?:\/\//.test(f.value)){a.href=f.value;a.target='_blank';a.rel='noopener noreferrer nofollow';}return [f.label,a];}));
+  const a=element('a',f.value);if(/^https?:\/\//.test(f.value)){a.href=f.value;a.target='_blank';a.rel='noopener noreferrer nofollow';}return [f.label,a];}),true);
  const bar=n=>{const box=element('span'),part=element('i');box.className='arena-bar guild-bar';part.style.width=n+'%';box.title=n+'%';box.append(part);return box;};
  for(const t of v.tables){
   if(t.title)panel.append(element('h4','● '+t.title));const box=element('div');box.className='arena-table';
@@ -1138,30 +1152,32 @@ async function showArena(view='news',number=0){
  if(request!==arenaRequest||mode!=='owner')return;
  panel.replaceChildren();
  const go=(text,to,n=0)=>{const b=actionButton(text,()=>void showArena(to,n));b.className='text-link';return b;},image=key=>{const i=element('img');i.src='/assets/image/'+key+'.png';i.alt='';return i;};
- for(const row of [arenaTabs,arenaLists]){const line=element('div');line.className='inline-form';for(const [to,text,n=0] of row){const b=go('['+text+']',to,n);if(to===view&&(arenaPaged.includes(to)||n===number)){const now=element('strong');now.append(b);line.append(now,' ');}else line.append(b,' ');}panel.append(line);}
+ for(const row of view==='news'||arenaLists.some(([to])=>to===view)?[arenaTabs,arenaLists]:[arenaTabs]){const line=element('div');line.className='inline-form'+(row===arenaTabs?' account-tabs':'');for(const [to,text,n=0] of row){const b=go('['+text+']',to,n);if(to===view&&(arenaPaged.includes(to)||n===number)){const now=element('strong');now.append(b);line.append(now,' ');}else line.append(b,' ');}panel.append(line);}
  if(v.kind==='gone'){panel.append(element('p','這頭龍已經不在了。'));return;}
  if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','競技場狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
- const title=element('h4','● '+v.title);if(v.weather)title.append(' ',image(v.weather));panel.append(title);
- if(v.messages.length)panel.append(speaker(...(arenaHosts[view]??arenaHosts.news),...v.messages));
- if(view==='race')panel.append(go('參賽龍詳細','entries',number));
+ const main=arenaTabs.some(([to])=>to===view),title=element('h4','●'+(main?'賽龍：':'')+v.title);if(v.weather)title.append(' ',image(v.weather));
+ const lists=panel.children.length>1?panel.lastChild:null,above=x=>lists?lists.before(x):panel.append(x);above(title);
+ const words=v.messages.length?v.messages:view==='news'?['商物運動報為賽龍提供有用的訊息。']:[];
+ const said=view==='race'?words.slice(0,2):words;if(said.length)above(speaker(...(arenaHosts[view]??arenaHosts.news),...said));
+ if(view==='race'){const facts=element('p',words.slice(2).join('　')+' ');facts.append(actionButton('參賽龍詳細',()=>void showArena('entries',number)));panel.append(facts);}
  for(const t of v.tables){
   if(t.title)panel.append(element('h4','● '+t.title));
   const box=element('div');box.className='arena-table';
   if(t.rows.length)tableRows(box,t.columns,t.rows.map(r=>r.cells.map((c,i)=>{
    const at=t.columns[0]==='龍卷編號'?1:0;if(i!==at||!r.image&&!r.link)return c;
    const cell=element('span');if(r.image)cell.append(image(r.image),' ');cell.append(r.link?go(c,r.link.view,r.link.number):c);return cell;
-  })));else box.append(element('p','目前沒有資料。'));
+  })));else if(t.columns.length){tableRows(box,t.columns,[]);box.append(element('p','目前沒有資料。'));}else box.append(element('p','目前沒有資料。'));
   panel.append(box);
  }
  if(v.bars.length)tableRows(panel,[],v.bars.map(b=>{const bar=element('span');bar.className='arena-bar';b.parts.forEach((n,i)=>{const part=element('i');part.style.width=n+'%';if(i)part.className='grown';bar.append(part);});return [b.label,bar,b.text];}));
  for(const text of v.notices)panel.append(element('p',text));
  for(const f of v.forms){
-  const form=element('form'),inputs=[],b=element('button',f.submit);form.append(element('h4','● '+f.title));
+  const form=element('form'),inputs=[],b=element('button',f.submit);form.className='inline-form arena-form';form.append(element('h4','●'+f.title+'：'));
   for(const x of f.fields){
    const input=element(x.options?'select':'input');if(x.options)x.options.forEach((o,i)=>{const c=element('option',o.label);c.value=String(i);input.append(c);});else{input.type='text';input.size=20;input.maxLength=20;}
-   const l=element('label',(arenaFields[x.name]??x.name)+' ');l.append(input);form.append(l,' ');if(x.name==='check'&&f.hint)form.append(f.hint,' ');inputs.push([x,input]);
+   const l=element('label',x.name==='name'?'':(arenaFields[x.name]??x.name)+' ');if(x.name==='name')input.setAttribute('aria-label','名稱');l.append(input);form.append(l,x.name==='name'?'以此為名':' ');if(x.name==='check'&&f.hint)form.append(f.hint,' ');inputs.push([x,input]);
   }
-  b.type='submit';form.append(f.fields.some(x=>x.options&&!x.options.length)?'目前沒有可選的對象。':b);for(const text of f.advice)form.append(element('p','・'+text));
+  b.type='submit';form.append(f.fields.some(x=>x.options&&!x.options.length)?'目前沒有可選的對象。':b);if(f.advice.length){const advice=element('div');advice.className='account-note';for(const text of f.advice)advice.append(element('p','・'+text));form.append(advice);}
   form.addEventListener('submit',event=>{
    event.preventDefault();if(pending)return;
    const command={kind:f.kind,...f.fixed};for(const [x,input] of inputs)command[x.name]=x.options?x.options[Number(input.value)].value:input.value.trim();
@@ -1171,7 +1187,7 @@ async function showArena(view='news',number=0){
   });
   panel.append(form);
  }
- if(view==='news'){if(!v.news.length)panel.append(element('p','沒有資訊。'));for(const n of v.news){const p=element('p');p.append(element('small',n.time),' ',n.category?element('strong','['+n.category+'] '+n.text):n.text);panel.append(p);}}
+ if(view==='news'){if(!v.news.length)panel.append(element('p','--/-- 沒有資料'));for(const n of v.news){const p=element('p');p.append(element('small',n.time),' ',n.category?element('strong','['+n.category+'] '+n.text):n.text);panel.append(p);}}
  if(v.commentary.length){const box=element('div');box.className='arena-commentary';box.append(element('strong','實況播報員'));for(const line of v.commentary){const p=element('p');for(const part of line)p.append(part.image?image(part.image):part.text);box.append(p);}panel.append(box);}
  if(arenaPaged.includes(view)&&v.lastPage>0){const pages=element('div');pages.className='inline-form';for(let n=0;n<=v.lastPage;n++)pages.append(n===v.page?element('strong','['+(n+1)+']'):go('['+(n+1)+']',view,n),' ');panel.append(pages);}
 }
@@ -1186,8 +1202,7 @@ async function showBoard(where={}){
  panel.replaceChildren();
  if(v.kind==='gone'){panel.append(element('p','這篇文章已經不在了。'),actionButton('文章列表',()=>void showBoard({page})));return;}
  if(v.kind!=='ok'||v.shopId!==ownerId){panel.append(element('p','留言板狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
- const tabs=element('div');tabs.className='inline-form';
- tabs.append(actionButton('[文章列表]',()=>void showBoard({page})),' ',actionButton('[發新文章]',()=>void showBoard({page,write:true})));panel.append(tabs);
+ panel.append(pageTabs([['list','文章列表',()=>void showBoard({page})],['write','發新文章',()=>void showBoard({page,write:true})]],where.write?'write':where.number?'':'list'),element('h4','●留言板'));
  const link=(text,to)=>{const b=actionButton(text,()=>void showBoard({page,...to}));b.className='text-link';return b;};
  const title=r=>link(r.subjectText||'（無標題）',{rootNo:r.rootNo,number:r.number});
  const form=(kind,subject,fixed)=>{
@@ -1218,7 +1233,6 @@ async function showBoard(where={}){
   panel.append(element('h4','● 回覆表單'));form('reply',v.replyDraft.subjectText,{parentNo:v.replyDraft.parentNo,rootNo:v.replyDraft.rootNo});return;
  }
  if(where.rootNo){tree('全部回覆',v.summary);panel.append(element('hr'),...v.rows.map(article));return;}
- if(!v.rows.length){panel.append(element('p','目前還沒有文章。'));return;}
  tableRows(panel,['No.','標題','店名','街道','日期','種類'],v.rows.map(r=>{
   const cell=element('span');cell.append(r.depth===0?link('◆',{rootNo:r.rootNo}):r.depth===1?'├◇':'│　└◇',title(r));if(r.isNew){const mark=element('strong',' <-');mark.title='24 小時內的新文章';cell.append(mark);}
   return [String(r.number),cell,r.shopName,r.town,r.timeLabel,r.category&&r.category<10?boardKinds[r.category]:''];
@@ -1245,7 +1259,7 @@ async function showMail(view='inbox',draft=null){
    notice(sent?done:r.kind==='denied'&&profileRefusals[r.code]?profileRefusals[r.code]:r.kind==='denied'?rejection(r.code):'郵局結果未能確認，勿重送。請先重新開啟郵局查看。');
   }).then(()=>{if(sent)void showMail(next);});};
  const link=(text,key)=>{const b=actionButton(text,()=>void showMail(key));b.className='text-link';return b;};
- const tabs=element('div');tabs.className='inline-form';
+ const tabs=element('div');tabs.className='inline-form account-tabs';
  for(const [key,text] of [['inbox','收件箱'],['sent','寄件箱'],['write','寫信']])tabs.append(key===view?element('strong','['+text+']'):link('['+text+']',key),' ');
  panel.append(tabs);
  const name=peer=>peer.name+'（'+peer.streetLabel+'）';
@@ -1271,11 +1285,11 @@ async function showMail(view='inbox',draft=null){
  if(!v.remaining){panel.append(element('p','無法再傳送更多的信件了。請刪除已發送的信件。'));return;}
  panel.append(speaker('kaohelp','小幫手','您最多還可發送 '+v.remaining+' 封信。','對於發送的信件內容請注意禮貌。'));
  const f=element('form'),to=element('select'),title=element('input'),msg=element('input'),b=element('button','確認發送');
- const field=(text,input)=>{const l=element('label',text+' '),row=element('p');l.append(input);row.append(l);f.append(row);return input;};
+ const rows=[],field=(name,note,input)=>{input.setAttribute('aria-label',name);const th=element('span');th.append(element('strong',name),note);rows.push([th,input]);};
  to.append(element('option','選擇收件人'));to.options[0].value='';
  for(const t of v.streets){const g=document.createElement('optgroup');g.label=t.label;for(const s of t.shops){const o=element('option',s.name);o.value=t.code+':'+s.id;g.append(o);}if(t.shops.length)to.append(g);}
  title.type=msg.type='text';title.maxLength=40;title.size=40;msg.maxLength=400;msg.size=60;
- field('收件人',to);field('標題（40 字以內）',title);field('內容（400 字以內）',msg);
+ field('收件人','（任意 1 人）',to);field('標題','（40 字以內）',title);field('內容','（400 字以內）',msg);f.className='account-form-table';tableRows(f,[],rows,true);
  if(draft){to.value=draft.to;title.value=draft.title;msg.value=draft.msg;}
  b.type='submit';f.append(b);panel.append(f);
  f.addEventListener('submit',event=>{
@@ -1294,8 +1308,10 @@ async function showPalace(){
  if(request!==palaceRequest||mode!=='owner')return;
  panel.replaceChildren(element('h3','●皇宮'));
  if(v.kind!=='ok'||v.revision!==revision){panel.append(element('p','皇宮狀態未能確認，請重新讀取。'));requestAccountRecovery();return;}
- if(!v.canMeet){panel.append(speaker('kaominister','大臣','來皇宮有什麼事嗎？'+v.shopName+'的'+v.ownerName+'。','然而國王陛下卻說現在不想會見'+v.ownerName+'。','再提升點經營手段後再來吧。'));return;}
- panel.append(speaker('kaoking','國王',v.mission.message),element('p',v.mission.item.name+' '+v.mission.count+v.mission.item.scale),element('p','持有：'+v.mission.owned+v.mission.item.scale));
+ const hall=(...words)=>{const box=element('div');box.className='account-palace-hall';box.append(speaker(...words));panel.append(box);};
+ if(!v.canMeet){hall('kaominister','大臣','來皇宮有什麼事嗎？'+v.shopName+'的'+v.ownerName+'。','然而國王陛下卻說現在不想會見'+v.ownerName+'。','再提升點經營手段後再來吧。');return;}
+ hall('kaoking','國王',v.mission.message);
+ panel.append(element('p',v.mission.item.name+' '+v.mission.count+v.mission.item.scale),element('p','持有：'+v.mission.owned+v.mission.item.scale));
  if(!v.submissionAvailable){panel.append(element('p','目前無法交付使命，請稍後重新讀取。'));return;}
  if(!v.canComplete){panel.append(element('p','商品還沒有湊齊。'));return;}
  const give=element('button','交付使命');give.type='button';
@@ -1338,20 +1354,20 @@ function guildNamed(name,text){
  const cell=element('span'),emblem=guildEmblemOf.get(name);if(emblem)cell.append(guildEmblem(emblem),' ');cell.append(text);return cell;
 }
 const guildShop=(name,shopname)=>guildNamed(name,guildMark(name)+shopname);
-function commerceForm(row,label,submit,{options=[],single=false,max=null,buttonText=label,commerce,action,offer,before=null}={}){
+function commerceForm(row,label,submit,{options=[],single=false,max=null,buttonText=label,commerce,action,offer,before=null,scale='',lead='',note=''}={}){
  const f=element('form');f.method='post';f.className='inline-form';
  const select=element('select'),input=element('input'),button=element('button',buttonText);
- if(before)f.append(...before);
+ if(before)f.append(...before);if(lead)f.append(element('span',lead));
  if(options.length){
-  for(const o of [{count:0,label:'請選擇'},...options]){
+  for(const o of [...(lead?[]:[{count:0,label:'請選擇'}]),...options]){
    const opt=element('option',o.label);opt.value=String(o.count);select.append(opt);
   }
-  select.setAttribute('aria-label','數量選擇');f.append(select);
+  select.setAttribute('aria-label','數量選擇');f.append(select);if(scale)f.append(element('span',scale+'、或者'));
  }
  if(!single){
-  input.inputMode='numeric';input.size=7;input.setAttribute('aria-label','自訂數量');f.append(input);
+  input.inputMode='numeric';input.size=7;input.setAttribute('aria-label','自訂數量');f.append(input);if(scale)f.append(element('span',scale));
  }
- button.type='submit';f.append(button);row.append(f);
+ button.type='submit';f.append(button);if(note)f.append(element('small',note));row.append(f);
  f.addEventListener('submit',e=>{
   e.preventDefault();if(mode!=='owner'||pending||revision===null||!currentCommerce(commerce)||!allowsCommerceMutation(commerce,action,offer)||!f.isConnected)return;
   const count=single?1:positive(input.value.trim()||select.value||'');
@@ -1392,10 +1408,10 @@ function marketBuyForm(row,o,native=false,commerce){
  if(!o.canBuy||o.price===null||o.shelf===null||o.form?.available===false){
   row.append(element('p',o.form?.reason??o.reason??'目前無法購買'));return;
  }
- if(!o.form)row.append(element('small','數量預設選項尚無來源介面，請使用自訂數量。'));
  commerceForm(row,'進貨',(expectedRevision,requestedCount)=>api.buy({expectedRevision,itemId:o.itemId,requestedCount,marketShelf:o.shelf,expectedPrice:o.price}),
-  {options:o.form?.options??[],...(native?{buttonText:'購買'}:{}),commerce,action:'buy'});
+  {options:o.form?.options??[],...(native?{buttonText:'購買',scale:sourceItemDetails[o.itemId]?.[0]??'',lead:'上述物品以',note:o.timeSeconds?'（消耗時間：'+durationText(o.timeSeconds)+'）':''}:{}),commerce,action:'buy'});
 }
+const durationText=n=>[Math.floor(n/60)?Math.floor(n/60)+' 分':'',n%60?n%60+' 秒':''].filter(Boolean).join(' ');
 const marketCountText=(o,n)=>String(n)+(sourceItemDetails[o.itemId]?.[0]??'');
 function nativeMarketBuyDetail(o,open,commerce){
  const detail=element('section');detail.className='account-market-detail';detail.hidden=true;
@@ -1465,7 +1481,7 @@ function showAccountMarketReceipt(result){
  const top=element('nav');top.className='account-market-return';top.append(back());
  const actions=element('nav');actions.className='account-market-return';actions.append(marketReturn('去倉庫',()=>goAccountTarget('account-warehouse')),marketReturn('繼續備貨',()=>goAccountTarget('account-market')));
  const name=sourceItemName(d.itemId),count=marketCountText(d,d.purchasedCount);
- const message=element('p','購買市場的'+name+count+' @'+moneyText(d.unitPrice)+'（合計 '+moneyText(d.totalPaid)+'）；消費時間 '+d.timeConsumedSeconds+' 秒。');
+ const message=element('p','購買市場的'+name+count+' @'+moneyText(d.unitPrice)+'（合計 '+moneyText(d.totalPaid)+'）；消費時間 '+durationText(d.timeConsumedSeconds)+'。');
  const bottom=element('nav');bottom.className='account-market-return';bottom.append(back());
  panel.append(top,actions,message,element('small','本次已提交版本：'+result.revision),bottom);
  host.append(panel);accountMarketReceipt=panel;paint();
@@ -1612,7 +1628,7 @@ function shelfForm(row,offer,shelves,commerce){
  for(const n of [50,60,70,80,90,100,110,120]){const opt=element('option',n+'%');opt.value=String(n);per.append(opt);}
  per.value='100';price.inputMode='numeric';price.size=6;price.setAttribute('aria-label','自訂售價（留空使用百分比）');
  shelf.setAttribute('aria-label','展示架');per.setAttribute('aria-label','標準價格百分比');
- button.type='submit';f.append(shelf,per,price,button);row.append(f);
+ button.type='submit';f.append(shelf,element('span','標準售價的'),per,element('span','或者'),price,element('span','円'),button,element('small','（消耗時間 10 分）'));row.append(f);
  f.addEventListener('submit',e=>{
   e.preventDefault();if(mode!=='owner'||pending||revision===null||!currentCommerce(commerce)||!allowsCommerceMutation(commerce,'showcase')||!f.isConnected)return;
   const raw=price.value.trim(),priceOverride=raw===''||raw==='0'?0:positive(raw);
@@ -1756,7 +1772,7 @@ function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
     const name=r.name??sourceItemName(r.itemId),actions=element('div');
     const renderActions=target=>{
      const discard=commerce.discardOffers?.find(o=>o.itemId===r.itemId&&o.owned===r.count);
-     if(r.count>0&&discard&&allowsCommerceMutation(commerce,'discard'))commerceForm(target,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options,commerce,action:'discard'});
+     if(r.count>0&&discard&&allowsCommerceMutation(commerce,'discard'))commerceForm(target,discard.human?'解雇':'丟棄',(expectedRevision,count)=>api.discard({expectedRevision,itemId:r.itemId,count}),{options:discard.options,scale:sourceItemDetails[r.itemId]?.[0]??'',note:'（不會消耗時間）',commerce,action:'discard'});
      if(!storage&&r.count>0&&shelfRows.length&&allowsCommerceMutation(commerce,'showcase'))shelfForm(target,r,shelfRows,commerce);
     };
     if(!native)renderActions(actions);

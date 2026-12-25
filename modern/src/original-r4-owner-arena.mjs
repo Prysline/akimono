@@ -136,7 +136,7 @@ export function readOwnerArena({review,world,actor,read,street,streets,now,view,
   const r=reviews.get(review),{say,cell,news,commentary}=r.words,file=n=>bytes(read(n)),drTime=read(CLOCK).status==='present'?timesOf(read(CLOCK)):null;
   const activeShopIds=world.shops.filter(s=>s.status===1).map(s=>s.id),owner={now,street,activeShopIds,actorId:actor.shopId};
   const out={ok:true,code:'OWNER_ARENA',shopId:actor.shopId,view,number,title:'',messages:[],tables:[],notices:[],forms:[],bars:[],news:[],commentary:[],weather:null,page:0,lastPage:0};
-  const amount=n=>Number(n).toLocaleString('en-US')+' G',arg=a=>typeof a==='number'?a>=1000?amount(a):String(a):cell(a);
+  const amount=n=>'￥'+Number(n).toLocaleString('en-US'),arg=a=>typeof a==='number'?a>=1000?amount(a):String(a):cell(a);
   const phrase=m=>say(m.key,...m.args.map(arg)).replace(/<\/?b>/g,'');
   // The first cell is a name a player chose, except in the race calendar.
   const table=(title,heads,rows,names=[0],moneyAt=-1)=>out.tables.push({title,columns:heads.map(h=>say(h)),rows:rows.map(x=>({

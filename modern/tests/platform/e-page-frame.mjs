@@ -36,7 +36,7 @@ test('two owners see the complete page frame on a desktop and on a phone',{timeo
    // The whisper was handed over once; the next page shows who is about.
    await p.locator('#account-wis-menu-output').filter({hasText:'活動中'}).waitFor();
    assert.equal(await p.locator('#account-status-rank').innerText(),String(seen[0]));
-   for(const [group,target,title] of [['self','account-shop-scene'],['trade','account-requests-open','委託所'],['trade','account-palace-open','皇宮'],['facility','account-owner-lord-open','領主情報'],['facility','account-army-open','傭兵所'],['social','account-dwarf-open','宅急便']]){
+   for(const [group,target,title] of [['self','account-shop-scene'],['trade','account-requests-open','委託所'],['trade','account-palace-open','皇宮'],['facility','account-owner-lord-open','領主情報'],['facility','account-army-open','傭兵所']]){
     await p.locator('[data-account-group='+group+']').click();await p.locator('[data-account-owner-target='+target+']').click();
     if(!title){await p.locator('#account-shop-scene').waitFor();continue}
     const page=p.locator('[data-account-page]:visible'),heading=page.locator(':is(h3,h4):visible').filter({hasText:new RegExp('^●\\s*'+title+'$')});
@@ -45,6 +45,17 @@ test('two owners see the complete page frame on a desktop and on a phone',{timeo
     assert.equal(await page.locator('>button:visible').count(),0,title+' has no second way in');
     assert.equal(await heading.count(),1,title);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),title+' fits '+width);
+   }
+   // buy.cgi: the sentence with its choice of amounts, 1 first, and the time.
+   await p.locator('[data-account-group=trade]').click();await p.locator('[data-account-owner-target=account-market]').click();
+   await p.locator('.account-market-item-link').first().click();const buy=p.locator('.account-market-detail:visible form');
+   assert.equal(await buy.getByLabel('數量選擇').inputValue(),'1');assert.match(await buy.innerText(),/上述物品以[\s\S]*或者[\s\S]*購買[\s\S]*消耗時間：/);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'buy form fits '+width);
+   // The links over a page stand in place of its title: letters, parcels, news.
+   for(const [group,target,panel,tabs] of [['social','account-dwarf-open','account-dwarf-panel',['[宅急便列表]','[寄出宅急便]']],['social','account-mail-open','account-mail-panel',['[收件箱]','[寄件箱]','[寫信]']],['info','account-owner-news-open','account-owner-news-panel',['[速報]','[得獎]','[排名]','[爵位]']]]){
+    await p.locator('[data-account-group='+group+']').click();await p.locator('[data-account-owner-target='+target+']').click();
+    const line=p.locator('#'+panel+' .account-tabs');await line.waitFor();assert.deepEqual((await line.innerText()).split(/\s+/).filter(Boolean),tabs);
+    assert.equal(await p.locator('[data-account-page]:visible .section-title:visible').count(),0);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),target+' fits '+width);
    }
    // shop-a.cgi: two searches and the survey, nothing in Japanese. other.cgi: the portraits.
    await p.locator('[data-account-group=trade]').click();await p.locator('[data-account-owner-target=account-street-lists-open]').click();

@@ -24,7 +24,7 @@ test('owners trade through the request board',{timeout:300000},()=>withStreet(as
  const cash=(prn,pr,num)=>({kind:'new',itemno:-1,num,prn,pr,unit:false}),sell=(itemno,num,pr)=>({kind:'new',itemno,num,prn:-1,pr,unit:false});
  await one.open();await advance(301);assert.equal(await one.enter(),200);
  // A street with one shop can already use the board, and withdraw again.
- assert.equal(stocked,1);const goods={itemId:31},list=(await one.pages.requestBoard({form:true})),listed=id=>Number(list.wanted.find(o=>o.value===id).label.match(/@([\d,]+)/)[1].replaceAll(',',''));
+ assert.equal(stocked,1);const goods={itemId:31},list=(await one.pages.requestBoard({form:true})),listed=id=>Number(list.wanted.find(o=>o.value===id).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
  assert.deepEqual([list.kind,list.wanted.length>50,list.offered.some(o=>o.value===goods.itemId)],['ok',true,true]);
  const price=listed(goods.itemId);let before=await shop(one);
  await submit(one,cash(goods.itemId,2,price*2));assert.equal((await shop(one)).money,before.money-price*2);
