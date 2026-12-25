@@ -1,0 +1,739 @@
+{
+ "released": false,
+ "parts": {
+  "bindings/shop-bindings.json": {
+   "ids": [
+    "akimono.platform.shop-bindings.v1"
+   ],
+   "paths": {
+    "$": [
+     "object"
+    ],
+    "$.checksum": [
+     "string"
+    ],
+    "$.format": [
+     "string"
+    ],
+    "$.revision": [
+     "number"
+    ],
+    "$.rows": [
+     "array"
+    ],
+    "$.rows[]": [
+     "object"
+    ],
+    "$.rows[].accountId": [
+     "string"
+    ],
+    "$.rows[].operatingStreetId": [
+     "string"
+    ],
+    "$.rows[].operationId": [
+     "string"
+    ],
+    "$.rows[].receipt": [
+     "object"
+    ],
+    "$.rows[].receipt.generation": [
+     "number"
+    ],
+    "$.rows[].receipt.operationId": [
+     "string"
+    ],
+    "$.rows[].receipt.revision": [
+     "number"
+    ],
+    "$.rows[].receipt.shopId": [
+     "number"
+    ],
+    "$.rows[].receipt.worldId": [
+     "string"
+    ],
+    "$.rows[].state": [
+     "string"
+    ],
+    "$.rows[].worldId": [
+     "string"
+    ]
+   }
+  },
+  "common/common-files.json": {
+   "ids": [
+    "akimono.platform.common-files.v1"
+   ],
+   "paths": {
+    "$": [
+     "object"
+    ],
+    "$.checksum": [
+     "string"
+    ],
+    "$.files": [
+     "object"
+    ],
+    "$.format": [
+     "string"
+    ],
+    "$.revision": [
+     "number"
+    ]
+   }
+  },
+  "masters/master-accounts.json": {
+   "ids": [
+    "akimono.platform.master-accounts.v1"
+   ],
+   "paths": {
+    "$": [
+     "object"
+    ],
+    "$.checksum": [
+     "string"
+    ],
+    "$.format": [
+     "string"
+    ],
+    "$.revision": [
+     "number"
+    ],
+    "$.rows": [
+     "array"
+    ],
+    "$.rows[]": [
+     "object"
+    ],
+    "$.rows[].accountId": [
+     "string"
+    ],
+    "$.rows[].loginName": [
+     "string"
+    ],
+    "$.rows[].salt": [
+     "string"
+    ],
+    "$.rows[].verifier": [
+     "string"
+    ]
+   }
+  },
+  "streets/street-intents.json": {
+   "ids": [
+    "akimono.platform.street-intents.v2"
+   ],
+   "paths": {
+    "$": [
+     "object"
+    ],
+    "$.checksum": [
+     "string"
+    ],
+    "$.format": [
+     "string"
+    ],
+    "$.revision": [
+     "number"
+    ],
+    "$.rows": [
+     "array"
+    ],
+    "$.rows[]": [
+     "object"
+    ],
+    "$.rows[].activationReceipt": [
+     "object"
+    ],
+    "$.rows[].activationReceipt.generation": [
+     "number"
+    ],
+    "$.rows[].activationReceipt.operatingStreetId": [
+     "string"
+    ],
+    "$.rows[].activationReceipt.revision": [
+     "number"
+    ],
+    "$.rows[].activationReceipt.ruleModuleId": [
+     "string"
+    ],
+    "$.rows[].activationReceipt.settingsVersionId": [
+     "string"
+    ],
+    "$.rows[].activationReceipt.worldId": [
+     "string"
+    ],
+    "$.rows[].lifecycleRevision": [
+     "number"
+    ],
+    "$.rows[].operatingStreetId": [
+     "string"
+    ],
+    "$.rows[].receipt": [
+     "object"
+    ],
+    "$.rows[].receipt.generation": [
+     "number"
+    ],
+    "$.rows[].receipt.operatingStreetId": [
+     "string"
+    ],
+    "$.rows[].receipt.revision": [
+     "number"
+    ],
+    "$.rows[].receipt.ruleModuleId": [
+     "string"
+    ],
+    "$.rows[].receipt.settingsVersionId": [
+     "string"
+    ],
+    "$.rows[].receipt.worldId": [
+     "string"
+    ],
+    "$.rows[].ruleModuleId": [
+     "string"
+    ],
+    "$.rows[].settingsVersionId": [
+     "string"
+    ],
+    "$.rows[].state": [
+     "string"
+    ],
+    "$.rows[].worldId": [
+     "string"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-history-v1/key": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/backup/guildbal.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/backup/log0.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/backup/log1.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/backup/log2.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/backup/play.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/guild.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/guildbal.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/lasttime.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/log0.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/log1.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/log2.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/reviewed-period-files-v1/<digest>/play.cgi": {
+   "ids": [],
+   "paths": {
+    "$": [
+     "text"
+    ]
+   }
+  },
+  "worlds/<street>/world-*.json": {
+   "ids": [
+    "akimono.local-world-save.v2",
+    "akimono.memory-world.v2"
+   ],
+   "paths": {
+    "$": [
+     "object"
+    ],
+    "$.careerProof(json)": [
+     "object"
+    ],
+    "$.careerProof(json).anchorKind": [
+     "string"
+    ],
+    "$.careerProof(json).commands": [
+     "array"
+    ],
+    "$.checkpointAuth": [
+     "string"
+    ],
+    "$.format": [
+     "string"
+    ],
+    "$.generation": [
+     "number"
+    ],
+    "$.ownerCredentials(json)": [
+     "array"
+    ],
+    "$.ownerCredentials(json)[]": [
+     "object"
+    ],
+    "$.ownerCredentials(json)[].binding": [
+     "object"
+    ],
+    "$.ownerCredentials(json)[].binding.ownerName": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].binding.shopId": [
+     "number"
+    ],
+    "$.ownerCredentials(json)[].binding.streetId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].binding.worldId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].hash": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding": [
+     "object"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.accountId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.createdGeneration": [
+     "number"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.createdRevision": [
+     "number"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.initialIcon": [
+     "number"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.initialOwnerName": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.initialShopName": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.operatingStreetId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.operationId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.ruleModuleId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.settingsVersionId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].platformBinding.worldId": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].salt": [
+     "string"
+    ],
+    "$.ownerCredentials(json)[].schema": [
+     "string"
+    ],
+    "$.ownerDirectory(json)": [
+     "array"
+    ],
+    "$.ownerDirectory(json)[]": [
+     "object"
+    ],
+    "$.ownerDirectory(json)[].ip": [
+     "string"
+    ],
+    "$.ownerDirectory(json)[].ownerName": [
+     "string"
+    ],
+    "$.ownerDirectory(json)[].shopId": [
+     "number"
+    ],
+    "$.ownerDirectory(json)[].shopName": [
+     "string"
+    ],
+    "$.ownerDirectory(json)[].userAgent": [
+     "string"
+    ],
+    "$.sha256": [
+     "string"
+    ],
+    "$.world(json)": [
+     "object"
+    ],
+    "$.world(json).events": [
+     "null"
+    ],
+    "$.world(json).market": [
+     "object"
+    ],
+    "$.world(json).market.numericProjection": [
+     "string"
+    ],
+    "$.world(json).market.originalBootstrapMeta": [
+     "string"
+    ],
+    "$.world(json).market.originalWholesaleCsv": [
+     "string"
+    ],
+    "$.world(json).market.source": [
+     "string"
+    ],
+    "$.world(json).market.sourceWriteShape": [
+     "string"
+    ],
+    "$.world(json).market.sparseWrittenSlots": [
+     "array"
+    ],
+    "$.world(json).market.sparseWrittenSlots[]": [
+     "number"
+    ],
+    "$.world(json).market.wholesale": [
+     "array"
+    ],
+    "$.world(json).market.wholesale[]": [
+     "number"
+    ],
+    "$.world(json).nowSeconds": [
+     "number"
+    ],
+    "$.world(json).period": [
+     "object"
+    ],
+    "$.world(json).period.clockShiftSeconds": [
+     "number"
+    ],
+    "$.world(json).period.disk": [
+     "object"
+    ],
+    "$.world(json).period.disk.backup": [
+     "object"
+    ],
+    "$.world(json).period.disk.backup.<name>": [
+     "object"
+    ],
+    "$.world(json).period.disk.backup.<name>.bytes": [
+     "string"
+    ],
+    "$.world(json).period.disk.backup.<name>.mtime": [
+     "number"
+    ],
+    "$.world(json).period.disk.generations": [
+     "array"
+    ],
+    "$.world(json).period.disk.generations[]": [
+     "null"
+    ],
+    "$.world(json).period.disk.live": [
+     "object"
+    ],
+    "$.world(json).period.disk.live.<name>": [
+     "object"
+    ],
+    "$.world(json).period.disk.live.<name>.bytes": [
+     "string"
+    ],
+    "$.world(json).period.disk.live.<name>.mtime": [
+     "number"
+    ],
+    "$.world(json).period.disk.source": [
+     "string"
+    ],
+    "$.world(json).period.disk.streetLocalFiles": [
+     "object"
+    ],
+    "$.world(json).period.disk.streetLocalFiles.<name>": [
+     "object"
+    ],
+    "$.world(json).period.disk.streetLocalFiles.<name>.status": [
+     "string"
+    ],
+    "$.world(json).period.dtPeople": [
+     "number"
+    ],
+    "$.world(json).period.eventState": [
+     "object"
+    ],
+    "$.world(json).period.lastSettledBoundarySeconds": [
+     "null"
+    ],
+    "$.world(json).period.periodSeconds": [
+     "number"
+    ],
+    "$.world(json).period.settledCount": [
+     "number"
+    ],
+    "$.world(json).period.source": [
+     "string"
+    ],
+    "$.world(json).period.state": [
+     "string"
+    ],
+    "$.world(json).period.town": [
+     "object"
+    ],
+    "$.world(json).period.town.army": [
+     "number"
+    ],
+    "$.world(json).period.town.develop": [
+     "number"
+    ],
+    "$.world(json).period.town.devem": [
+     "number"
+    ],
+    "$.world(json).period.town.in": [
+     "number"
+    ],
+    "$.world(json).period.town.leader": [
+     "number"
+    ],
+    "$.world(json).period.town.money": [
+     "number"
+    ],
+    "$.world(json).period.town.out": [
+     "number"
+    ],
+    "$.world(json).period.town.robina": [
+     "number"
+    ],
+    "$.world(json).period.town.robinb": [
+     "number"
+    ],
+    "$.world(json).period.town.safem": [
+     "number"
+    ],
+    "$.world(json).period.town.safety": [
+     "number"
+    ],
+    "$.world(json).revision": [
+     "number"
+    ],
+    "$.world(json).schema": [
+     "string"
+    ],
+    "$.world(json).shops": [
+     "array"
+    ],
+    "$.world(json).shops[]": [
+     "object"
+    ],
+    "$.world(json).shops[].blocklogin": [
+     "string"
+    ],
+    "$.world(json).shops[].comment": [
+     "string"
+    ],
+    "$.world(json).shops[].costtoday": [
+     "number"
+    ],
+    "$.world(json).shops[].costyesterday": [
+     "number"
+    ],
+    "$.world(json).shops[].dignity": [
+     "number"
+    ],
+    "$.world(json).shops[].drmoney": [
+     "number"
+    ],
+    "$.world(json).shops[].exp": [
+     "object"
+    ],
+    "$.world(json).shops[].foundation": [
+     "number"
+    ],
+    "$.world(json).shops[].guild": [
+     "string"
+    ],
+    "$.world(json).shops[].icon": [
+     "number"
+    ],
+    "$.world(json).shops[].id": [
+     "number"
+    ],
+    "$.world(json).shops[].item": [
+     "array"
+    ],
+    "$.world(json).shops[].item[]": [
+     "number"
+    ],
+    "$.world(json).shops[].itemtoday": [
+     "object"
+    ],
+    "$.world(json).shops[].itemyesterday": [
+     "object"
+    ],
+    "$.world(json).shops[].job": [
+     "string"
+    ],
+    "$.world(json).shops[].lastlogin": [
+     "number"
+    ],
+    "$.world(json).shops[].money": [
+     "number"
+    ],
+    "$.world(json).shops[].name": [
+     "string"
+    ],
+    "$.world(json).shops[].nocheckip": [
+     "string"
+    ],
+    "$.world(json).shops[].pass": [
+     "string"
+    ],
+    "$.world(json).shops[].paytoday": [
+     "number"
+    ],
+    "$.world(json).shops[].payyesterday": [
+     "number"
+    ],
+    "$.world(json).shops[].point": [
+     "number"
+    ],
+    "$.world(json).shops[].price": [
+     "array"
+    ],
+    "$.world(json).shops[].price[]": [
+     "number"
+    ],
+    "$.world(json).shops[].profitstock": [
+     "number"
+    ],
+    "$.world(json).shops[].rank": [
+     "number"
+    ],
+    "$.world(json).shops[].rankingcount": [
+     "number"
+    ],
+    "$.world(json).shops[].rankingyesterday": [
+     "string"
+    ],
+    "$.world(json).shops[].remoteaddr": [
+     "string"
+    ],
+    "$.world(json).shops[].saletoday": [
+     "number"
+    ],
+    "$.world(json).shops[].saleyesterday": [
+     "number"
+    ],
+    "$.world(json).shops[].shopname": [
+     "string"
+    ],
+    "$.world(json).shops[].showcase": [
+     "array"
+    ],
+    "$.world(json).shops[].showcase[]": [
+     "number"
+    ],
+    "$.world(json).shops[].showcasecount": [
+     "number"
+    ],
+    "$.world(json).shops[].status": [
+     "number"
+    ],
+    "$.world(json).shops[].taxmode": [
+     "number"
+    ],
+    "$.world(json).shops[].taxtoday": [
+     "number"
+    ],
+    "$.world(json).shops[].taxyesterday": [
+     "number"
+    ],
+    "$.world(json).shops[].temprank": [
+     "number"
+    ],
+    "$.world(json).shops[].time": [
+     "number"
+    ],
+    "$.world(json).shops[].trush": [
+     "number"
+    ],
+    "$.world(json).shops[].user": [
+     "object"
+    ],
+    "$.world(json).streetId": [
+     "string"
+    ],
+    "$.world(json).worldId": [
+     "string"
+    ],
+    "$.writer": [
+     "object"
+    ],
+    "$.writer.interpreter": [
+     "string"
+    ],
+    "$.writer.sourceFingerprint": [
+     "string"
+    ]
+   }
+  }
+ }
+}

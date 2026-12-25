@@ -195,5 +195,8 @@ export function createReviewedHistoryCheckpointStore({directory:saveDirectory,so
     if([worldId,streetId,ip].some(s=>typeof s!=='string'||!s||s.length>256||/[\t\r\n\0]/.test(s)))fail('trusted address context');
     return 'ip-'+hmac(key(false),FORMAT+'/account-address.v1',[worldId,streetId,ip]);
   }
-  const store=Object.freeze({sealVerified,openPrefix,verifyChain,recordAuth,verifyRecord,accountRecordAuth,verifyAccountRecord,accountAddressToken});authenticatedStores.add(store);return store;
+  // Which build signs here. Account saves name it, so that a later converter
+  // knows whose signature it has to verify.
+  const writer=Object.freeze({sourceFingerprint,interpreter});
+  const store=Object.freeze({writer,sealVerified,openPrefix,verifyChain,recordAuth,verifyRecord,accountRecordAuth,verifyAccountRecord,accountAddressToken});authenticatedStores.add(store);return store;
 }
