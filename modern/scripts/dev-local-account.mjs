@@ -160,6 +160,7 @@ const streetModule=createStandardStreetModule({...sources,expectedNativeInterpre
  ownerPalaceSources:{viewSource:sources.originalPalaceViewSource,handlerSource:sources.originalPalaceSubmitSource,palaceConfigSource:sources.originalPalaceConfigSource},
  enableReviewedOwnerProfile:true,ownerProfileSources:{formSource:sources.originalSettingsFormSource,ownerMainSource:sources.originalOwnerMainViewSource,
   listSource:sources.originalIconListSource,imagePluginSource:sources.originalImagePluginSource,newFormSource:sources.originalNewFormSource,turnSource:sources.originalTurnSource},
+ enableReviewedOwnerUse:true,
  enableReviewedDiscard:true,enableReviewedSweep:true,enableReviewedStableGiftVariants:true,enableReviewedStableShowcaseResize:true,enableReviewedStableBookWork:true,
  wisSources:{wis:sources.originalWisSource,menu:sources.originalWisMenuSource,query:sources.originalDataReadSource}});
 if(streetModule.capabilities.includes('open-shop')||
@@ -473,7 +474,7 @@ export async function startManagedReservedAccountServerV3({directory,worldId,run
  const platform=requireManagedRegistration(platformRegistration),time=requireManagedTime(platformTime);
  checkReservedNamespace({directory,worldId,initialize:false});
  return startAccountServer({directory,worldId,runtimePin,initialize:false,port,platformRegistration:platform,platformTime:time,platformCommon,
-  enableReviewedMultiOwnerLifecycle:true,enableReviewedOwnerInformation:true});
+  enableReviewedMultiOwnerLifecycle:true,enableReviewedOwnerInformation:true,enableReviewedUseResult:true});
 }
 async function runAccountServer(){
  const env=process.env;

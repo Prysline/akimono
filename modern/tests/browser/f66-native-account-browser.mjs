@@ -716,7 +716,7 @@ try{
   const streetRead=()=>page.evaluate(async()=>await(await fetch('/api/account/street-lists')).json());
   await ownerNav(page,'trade','account-street-lists-open');
   await streetPanel.getByRole('heading',{name:'●商店街：依商品顯示'}).waitFor();
-  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
+  await streetPanel.getByRole('button',{name:'搜尋店名',exact:true}).waitFor();
   assert.equal(await streetPanel.locator('tr').count(),0);
   assert.equal(await status(origin),state.revision);
   stage='source legal shelf listing and removal';
@@ -830,7 +830,7 @@ try{
   await streetPanel.locator('[data-source-type="'+listed.itemType+'"][aria-pressed="true"]').waitFor();
   await streetPanel.locator('tr').getByText(listed.name,{exact:true}).waitFor();
   await marketVisual('street-products');
-  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).click();
+  await streetPanel.getByRole('button',{name:'搜尋店名',exact:true}).click();
   await streetPanel.getByRole('heading',{name:'●商店街：依店名顯示'}).waitFor();
   await streetPanel.locator('tr').getByText(listed.name,{exact:true}).waitFor();
   const grouped=listing.shops.groups[0].rows[0];
@@ -853,10 +853,10 @@ try{
    await vp.getByRole('button',{name:'商品分類篩選',exact:true}).click();
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    await vp.getByLabel('商品搜尋',{exact:true}).selectOption('79');
-   await vp.getByRole('button',{name:'依商品搜尋',exact:true}).click();
+   await vp.getByRole('button',{name:'搜尋商品',exact:true}).click();
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    await vp.getByLabel('店名搜尋',{exact:true}).selectOption(String(listed.shopId));
-   await vp.getByRole('button',{name:'依店名搜尋',exact:true}).click();
+   await vp.getByRole('button',{name:'搜尋店名',exact:true}).click();
    await vp.getByRole('heading',{name:'●商店街：依店名顯示'}).waitFor();
    await vp.locator('tr').getByText(listed.name,{exact:true}).waitFor();
    assert.equal(await vp.locator('a,form').count(),0);
@@ -1047,7 +1047,7 @@ try{
   assert.equal(await page.locator('#account-scene-items img').count(),0,'removed listing must clear scene art');
   assert.equal(await streetPanel.isVisible(),false);
   await ownerNav(page,'trade','account-street-lists-open');
-  await streetPanel.getByRole('button',{name:'依店名顯示',exact:true}).waitFor();
+  await streetPanel.getByRole('button',{name:'搜尋店名',exact:true}).waitFor();
   assert.equal(await streetPanel.locator('tr').count(),0);
   assert.equal(await status(origin),state.revision);
   stage='reviewed #63 expansion';

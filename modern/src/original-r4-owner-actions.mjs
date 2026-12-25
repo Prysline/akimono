@@ -1,5 +1,5 @@
 /** Commands an owner gives for the own shop that share one shape: no market
- * change, no simulated time, and on a shared street the request clock. The
+ * change (except goods a use throws away), no simulated time, and on a shared street the request clock. The
  * street, history, save and publisher layers ask this list, so another such
  * command needs its rule module and one entry here. */
 import {OWNER_PROFILE_KIND,OWNER_PROFILE_SOURCE,isOwnerProfileCommand,projectOwnerProfileLogRows,closesOwnerShop} from './original-r4-owner-profile.mjs';
@@ -12,6 +12,7 @@ import {OWNER_GUILD_KIND,OWNER_GUILD_SOURCE,isOwnerGuildCommand,projectOwnerGuil
 import {OWNER_PEER_BUY_KIND,OWNER_PEER_BUY_SOURCE,isOwnerPeerBuyCommand,projectOwnerPeerBuyLogRows,keepsOwnerPeerSeller} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_REBELLION_KIND,OWNER_REBELLION_SOURCE,isOwnerRebellionCommand,projectOwnerRebellionLogRows,projectOwnerRebellionFiles,keepsOwnerRebellionPeriod,
  OWNER_LORD_KIND,OWNER_LORD_SOURCE,isOwnerLordCommand,projectOwnerLordLogRows,keepsOwnerLordPeriod,keepsOwnerLordPeer} from './original-r4-owner-lord.mjs';
+import {OWNER_USE_KIND,OWNER_USE_SOURCE,isOwnerUseCommand,projectOwnerUseLogRows,keepsOwnerUsePeer,keepsOwnerUsePeriod} from './original-r4-owner-use.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
@@ -23,6 +24,7 @@ const actions=new Map([
  [OWNER_HOUSE_KIND,{source:OWNER_HOUSE_SOURCE,accepts:isOwnerHouseCommand,logRows:projectOwnerHouseLogRows,files:projectOwnerHouseFiles,savesShop:houseCommandSavesShop}],
  [OWNER_GUILD_KIND,{source:OWNER_GUILD_SOURCE,accepts:isOwnerGuildCommand,logRows:projectOwnerGuildLogRows,keepsPeer:keepsOwnerGuildPeer}],
  [OWNER_PEER_BUY_KIND,{source:OWNER_PEER_BUY_SOURCE,accepts:isOwnerPeerBuyCommand,logRows:projectOwnerPeerBuyLogRows,keepsPeer:keepsOwnerPeerSeller}],
+ [OWNER_USE_KIND,{source:OWNER_USE_SOURCE,accepts:isOwnerUseCommand,logRows:projectOwnerUseLogRows,changesMarket:true,keepsPeer:keepsOwnerUsePeer,keepsPeriod:keepsOwnerUsePeriod}],
  [OWNER_REBELLION_KIND,{source:OWNER_REBELLION_SOURCE,accepts:isOwnerRebellionCommand,logRows:projectOwnerRebellionLogRows,files:projectOwnerRebellionFiles,keepsPeriod:keepsOwnerRebellionPeriod}],
  [OWNER_LORD_KIND,{source:OWNER_LORD_SOURCE,accepts:isOwnerLordCommand,logRows:projectOwnerLordLogRows,keepsPeer:keepsOwnerLordPeer,keepsPeriod:keepsOwnerLordPeriod,setsTax:true}],
 ]);
@@ -48,7 +50,9 @@ export const ownerActionCloses=command=>closesOwnerShop(command);
 export const ownerActionRemaining=({command,shops})=>ownerActionCloses(command)?shops.filter(s=>s.id!==command.shopId):shops;
 /** The street's period, except where a rebellion or the lord changes the town. */
 export const ownerActionKeepsPeriod=({command,before,after})=>after===undefined||JSON.stringify(before)===JSON.stringify(after)||
- actions.get(command?.kind)?.keepsPeriod?.({before,after})===true;
+ actions.get(command?.kind)?.keepsPeriod?.({command,before,after})===true;
+/** What does not fit into the warehouse of the owner falls to the market. */
+export const ownerActionChangesMarket=kind=>actions.get(kind)?.changesMarket===true;
 /** The committed tax rate after the command; only the lord sets it. */
 export const ownerActionTaxRate=({command,taxRate,receipt})=>actions.get(command.kind).setsTax?receipt.taxRate:taxRate;
 /** Another shop stays as it was, except where the original changes it too. */

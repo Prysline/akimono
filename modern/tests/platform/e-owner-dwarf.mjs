@@ -27,11 +27,11 @@ test('two owners send each other parcels',{timeout:300000},()=>{
   let v=await view(one);assert.deepEqual([v.recipients,v.remaining,v.incoming,v.outgoing],[[],5,[],[]]);
   await submit(one,parcel(101,1,200),'DWARF_GOODS');
   await two.open();assert.equal(await one.enter(),200);v=await view(one);
-  assert.deepEqual(v.recipients,[{value:101,label:'第二小店'}]);const price=Number(v.items.find(o=>o.value===31).label.match(/@([\d,]+) G/)[1].replaceAll(',',''));
+  assert.deepEqual(v.recipients,[{value:101,label:'第二小店'}]);const price=Number(v.items.find(o=>o.value===31).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
   // Goods leave the sender at once; the receiver pays the sender directly.
   await submit(one,parcel(101,2,price*9),'DWARF_VALUE');await submit(one,parcel(100,2,price*2),'DWARF_GOODS');
   let a=await shop(one);await submit(one,parcel(101,3,price,true));assert.equal((await shop(one)).item[30],a.item[30]-3);
-  assert.equal(await two.enter(),200);v=await view(two);assert.deepEqual([v.incoming[0].mode,v.incoming[0].peer,v.incoming[0].price],[1,'第一小店',(price*3).toLocaleString('en-US')+' G']);
+  assert.equal(await two.enter(),200);v=await view(two);assert.deepEqual([v.incoming[0].mode,v.incoming[0].peer,v.incoming[0].price],[1,'第一小店','￥'+(price*3).toLocaleString('en-US')]);
   a=await shop(one);let b=await shop(two);const first=await no(two,'incoming');await submit(two,{kind:'receive',numbers:[first]});
   let a2=await shop(one),b2=await shop(two);
   assert.deepEqual([b2.money,b2.paytoday,b2.item[30]],[b.money-price*3,b.paytoday+price*3,b.item[30]+3]);

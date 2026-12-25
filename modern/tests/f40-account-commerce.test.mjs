@@ -36,6 +36,6 @@ test('F40 USE projection preserves authoritative count and denies malformed DTOs
 test('F40 actual entry mounts source view and gates empty market and USE by server flags',()=>{
  const ui=readFileSync(new URL('../local-ui/account-entry.js',import.meta.url),'utf8');
  assert.ok(ui.includes('o.marketStock>0'));assert.ok(ui.includes('expectedPrice:o.price'));assert.ok(ui.includes('marketShelf:o.shelf'));
- assert.ok(ui.includes('o.itemId===79?api.gift:api.use'));assert.ok(ui.includes('!o.canUse||o.maxUseCount<1'));
+ assert.ok(ui.includes('o.itemId===79&&!native?api.gift:api.use'));assert.ok(ui.includes('!o.canUse||o.maxUseCount<1'));
  assert.ok(ui.includes('result.details.shopId!==ownerId'));assert.ok(ui.includes('renderCommerce(commerce)'));
 });

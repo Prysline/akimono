@@ -118,8 +118,10 @@ test('D81 stable account source #63 expands showcase through HTTP and replays du
  const body={expectedRevision:before.revision,itemId:63,useId:1,requestedCount:1};
  const outsider=client(await first.ready);
  assert.equal((await outsider.call(a+'/use',body)).status,401);
- for(const invalid of [{...body,shopId:100},{...body,requestedCount:2},{...body,useId:8},{...body,itemId:14}])
+ for(const invalid of [{...body,shopId:100},{...body,requestedCount:0},{...body,useId:100},{...body,itemId:80}])
   assert.equal((await c.call(a+'/use',invalid)).status,400);
+ for(const refused of [{...body,requestedCount:2},{...body,useId:8},{...body,itemId:14}])
+  assert.equal((await c.call(a+'/use',refused)).status,409);
  assert.equal((await c.call(a+'/gift',body)).status,400);
  assert.deepEqual((await c.call(a+'/commerce')).json,before);
  const result=await c.call(a+'/use',body);
@@ -136,7 +138,7 @@ test('D81 stable account source #63 expands showcase through HTTP and replays du
  assert.equal(after.shop.showcaseCount,2);
  assert.deepEqual(after.shop.showcase,[...before.shop.showcase,0]);
  assert.deepEqual(after.shop.prices,[...before.shop.prices,0]);
- assert.equal(after.useOffers.find(x=>x.itemId===63&&x.useId===1).owned,0);
+ assert.equal(after.useOffers.some(x=>x.itemId===63),false);
  assert.equal((await c.call(a+'/use',body)).status,409);
  assert.equal((await c.call(a+'/use',{...body,expectedRevision:after.revision})).status,409);
  assert.deepEqual((await c.call(a+'/commerce')).json,after);
@@ -166,12 +168,12 @@ test('D82 stable account HTTP refuses unowned work book and empty source market 
  assert.equal((await c.call(a+'/register',{expectedRevision:1,ownerName:'owner',shopName:'source shop',icon:3,password:'old_pw',confirmation:'old_pw'})).status,200);
  assert.equal((await c.call(a+'/login',{ownerName:'owner',password:'old_pw'})).status,200);
  const before=(await c.call(a+'/commerce')).json;
- assert.deepEqual(before.useOffers.filter(x=>x.itemId===13).map(x=>[x.useId,x.owned,x.timePerUseSeconds,x.randomSampleRequired,x.canUse]),[[0,0,7200,false,false],[1,0,14400,false,false]]);
+ assert.deepEqual(before.useOffers.filter(x=>x.itemId===13),[],'the page of an item needs the item');
  assert.equal(before.marketOffers.some(x=>x.itemId===13),false,'empty original wholesale slots are absent from visible offers');
  const body={expectedRevision:before.revision,itemId:13,useId:0,requestedCount:2};
  const outsider=client(await first.ready);
  assert.equal((await outsider.call(a+'/use',body)).status,401);
- for(const invalid of [{...body,shopId:100},{...body,randomDraws:[0]},{...body,requestedCount:0},{...body,useId:2},{...body,moneyEarned:99999}])
+ for(const invalid of [{...body,shopId:100},{...body,randomDraws:[0]},{...body,requestedCount:0},{...body,moneyEarned:99999}])
   assert.equal((await c.call(a+'/use',invalid)).status,400);
  assert.equal((await c.call(a+'/gift',body)).status,400);
  assert.equal((await c.call(a+'/use',body)).status,409);
@@ -308,7 +310,7 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.equal((await client(origin).call('/api/account/commerce')).status,401);
  assert.deepEqual(await Promise.all(slots.map(p=>readFile(p,'utf8'))),beforeWarehouse);
  assert.equal(v.marketOffers.some(o=>o.itemId===13),false);
- assert.equal(v.useOffers.find(o=>o.itemId===13&&o.useId===0).canUse,false);
+ assert.equal(v.useOffers.some(o=>o.itemId===13),false);
  const denied=await api.use({expectedRevision:v.revision,itemId:13,useId:0,requestedCount:1});assert.equal(denied.kind,'denied');
  assert.deepEqual(await api.commerce(),v);
  const gift=await api.gift({expectedRevision:v.revision,itemId:79,useId:0,requestedCount:1});assert.equal(gift.kind,'ok');assert.equal(gift.details.shopId,100);
@@ -323,7 +325,7 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.deepEqual(await api.commerce(),v);
  const resize=await api.use({expectedRevision:v.revision,itemId:63,useId:1,requestedCount:1});
  assert.equal(resize.kind,'ok');assert.equal(resize.details.moneySpent,20000);
- v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.find(o=>o.itemId===63&&o.useId===1).owned,0);
+ v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.some(o=>o.itemId===63),false);
  assert.equal((await api.logout()).kind,'ok');assert.equal((await api.commerce()).kind,'denied');
 });
 

@@ -1,0 +1,154 @@
+/** item-s.cgi for the owner of a shop: every reviewed use of an
+ * item, on a street of one or several players.
+ *
+ * The rules, the accounting and the callbacks are the shared reviewed USE
+ * core. This file binds them to one owner command: the request clock, the
+ * drawn numbers and the log rows of the callbacks. The advertisements for
+ * another shop and for a guild, and the forbidden book, change other shops:
+ * the core takes their price, the reviewed callback does the rest. The
+ * rumour about a trade (#65/2) starts an event and is not open yet. */
+import {createHash} from 'node:crypto';
+import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
+import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
+import {projectSharedUseItem,USE_ITEM_COMMAND} from './shared-use-item-core.mjs';
+export const OWNER_USE_KIND='owner-use-item';
+export const OWNER_USE_SOURCE='r4-frozen-item-s-owner.v1';
+import {streetGuildNames} from './original-r4-street-guild.mjs';
+import {projectOriginalTargetAdvertisement} from './reviewed-target-advertise-use.mjs';
+import {reviewTargetCommerceCallbacks,projectTargetCommerceCallback} from './original-r4-target-commerce-callbacks.mjs';
+import {parseDsl} from './parse-dsl.mjs';
+const reviews=new WeakMap(),pins={submitSource:'bf895cb9c4672fe984cc9be352d52a856d3ac4e3',useSource:'1bf4537cc41e344c144d840d43175c4c232765bb',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'};
+const DRAW_SPACE=2**40;
+const int=(n,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+const fail=m=>{throw new RangeError('R4 owner use: '+m)};
+export function reviewOwnerUse(sources){
+ for(const [k,pin] of Object.entries(pins)){
+  const s=sources[k];if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==pin)fail('source drift '+k);
+ }
+ const field=(b,k)=>b.fields[k]?.at(-1)?.value,blocks=parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks,facts=new Map();
+ for(const item of blocks.filter(b=>b.kind==='ITEM')){
+  // The compiler carries scale and action on to the next use of the same
+  // item, but starts every use with empty messages.
+  let scale=field(item,'scale')??'回',action='使用';
+  for(const [useId,u] of blocks.filter(b=>b.kind==='USE'&&b.ownerItemLine===item.startLine).entries()){
+   scale=field(u,'scale')??scale;action=field(u,'action')??action;
+   facts.set(field(item,'no')+':'+useId,Object.freeze({info:field(u,'info')??'',scale,action,ngmsg:field(u,'ngmsg')??null}));
+  }
+ }
+ if(facts.size!==116)fail('source uses');
+ const r=Object.freeze({source:OWNER_USE_SOURCE});reviews.set(r,facts);return r;
+}
+/** item.cgi names a use only while its materials are in the warehouse. */
+export const UNKNOWN_USE='？？？？？？？？';
+export function describeOwnerUse({reviewed,rule,item}){
+ const facts=reviews.get(reviewed)?.get(rule.itemId+':'+rule.useId);if(!facts)fail('source review required');
+ const needs=[...rule.uses,...(rule.requiresOwnedItem?[{itemId:rule.itemId,countPerUse:1}]:[])];
+ return {known:needs.every(x=>item[x.itemId-1]>=x.countPerUse),info:facts.info,scale:facts.scale,action:facts.action};
+}
+/** The uses of the shared registry; those of reviewTargetUses replace #62/1. */
+export const isOwnUseRule=rule=>rule?.supported===true&&rule.inlineCallback?.kind!=='advertise-other';
+const TARGETS=new Set(['62:1','65:0','65:1']),OTHERS=new Set([...TARGETS,'62:2']);
+const key=c=>c.itemId+':'+c.useId;
+export const needsTargetShop=c=>TARGETS.has(key(c));
+/** The price of these uses for the core, from their reviewed declarations. */
+export function reviewTargetUses({sources,advertisement,limits}){
+ const callbacks=reviewTargetCommerceCallbacks(sources),names=new Map();
+ for(const item of parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.filter(b=>['62','65'].includes(b.fields.no?.at(-1)?.value)&&b.kind==='ITEM'))
+  for(const [useId,u] of parseDsl(sources.itemDsl,'custom/inc-item-data.cgi').blocks.filter(b=>b.kind==='USE'&&b.ownerItemLine===item.startLine).entries())
+   names.set(item.fields.no.at(-1).value+':'+useId,u.fields.name.at(-1).value);
+ const {inlineCallback,scope,fallbackJobTimeModifier,...base}=advertisement;
+ if(inlineCallback?.kind!=='advertise-other'||limits[64]?.limit!==1)fail('target use declarations');
+ const rules=[...OTHERS].map(k=>{
+  const [itemId,useId]=k.split(':').map(Number),r=callbacks.rules[k];
+  if(k!=='62:1'&&(!r||!names.has(k)))fail('target use '+k);
+  return Object.freeze({...base,scope:'price by the core, effect by the reviewed target callback',itemId,useId,name:names.get(k),limits,
+   // Every use of #62 is faster for the job its first use names; #65 names none.
+   ...(itemId===62&&fallbackJobTimeModifier?{fallbackJobTimeModifier}:{}),uses:Object.freeze([Object.freeze({itemId,countPerUse:1,probabilityPermille:1000})]),
+   ...(r?{source:callbacks.source,sourceLine:r.sourceLine,time:r.time,exptime:r.exptime,money:r.money,needPoint:r.needPoint}:{}),
+   ...(r?.exp?{experienceCallback:Object.freeze({kind:'gain-fixed-exp',points:r.exp})}:{})});
+ });
+ return Object.freeze({callbacks,rules:Object.freeze(rules)});
+}
+/** What the callback of these uses does after the core has taken their price. */
+function applyTargetUse({targets,world,command,applied,now,sample}){
+ const actorIndex=applied.shops.findIndex(s=>s.id===command.shopId),targetIndex=needsTargetShop(command)?applied.shops.findIndex(s=>s.id===command.targetShopId):null;
+ if(targetIndex===-1)fail('target shop');
+ let shops=applied.shops,town=world.period.town,returned,logs;
+ if(key(command)==='62:1'){
+  const shop=shops[actorIndex],target=shops[targetIndex];
+  if(shop===target){returned='沒辦法指定自己的商店';logs=[];}
+  else{
+   const x=projectOriginalTargetAdvertisement({rule:{itemId:62,useId:1,inlineCallback:{kind:'advertise-other'}},shop,target,count:1});
+   shops=shops.map(s=>s===target?{...s,rank:x.rank}:s);returned=x.returned;logs=x.logCalls;
+  }
+ }else{
+  // The callback names exactly the numbers it draws: none or one.
+  const plain=shops.map(s=>({...s,guild:s.guild||'',point:s.point??0,saletoday:s.saletoday??0,paytoday:s.paytoday??0})),input={reviewed:targets.callbacks,itemId:command.itemId,useId:command.useId,
+   shops:plain,actorIndex,targetIndex,town,events:world.period.eventState,nowSeconds:now,
+   // A guild still being founded is not in %GUILD: its name prints as nothing.
+   guildNames:{...Object.fromEntries(shops.filter(s=>s.guild).map(s=>[s.guild,''])),...streetGuildNames(world)}};
+  let x;
+  try{x=projectTargetCommerceCallback({...input,randomDraws:[]});}
+  catch(error){if(!/missing exact source draw/.test(error.message))throw error;x=projectTargetCommerceCallback({...input,randomDraws:[sample()]});}
+  ({returned,logs}=x);town=x.town;
+  shops=shops.map((s,i)=>{const changed={};for(const k of ['rank','exp','item','money','saletoday','paytoday'])if(JSON.stringify(plain[i][k])!==JSON.stringify(x.shops[i][k]))changed[k]=x.shops[i][k];return Object.keys(changed).length?{...s,...changed}:s;});
+ }
+ return {shops,returned,logs,...(town===world.period.town?{}:{period:{...world.period,town}})};
+}
+/** Another shop of the street changes only as these four uses change it. */
+export function keepsOwnerUsePeer({command,before,after}){
+ const k=key(command),target=before.id===command.targetShopId,rest=(s,fields)=>JSON.stringify(Object.fromEntries(Object.entries(s).filter(([f])=>!fields.includes(f)).sort(([a],[b])=>a<b?-1:1)));
+ const same=(...fields)=>rest(before,['point',...fields])===rest(after,['point',...fields]);
+ if(k==='62:2')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
+ if(!target)return false;
+ if(k==='62:1')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
+ if(k==='65:0')return same('rank','exp')&&after.rank<=before.rank;
+ return k==='65:1'&&same('item','money','saletoday')&&after.item.every((n,i)=>n>=0&&n<=before.item[i])&&
+  [0,500000].includes(after.money-before.money)&&after.saletoday-(before.saletoday??0)===after.money-before.money;
+}
+/** Only a theft that succeeds touches the town, and only its safety. */
+export const keepsOwnerUsePeriod=({command,before,after})=>key(command)==='65:1'&&
+ JSON.stringify({...before,town:{...before.town,safety:0}})===JSON.stringify({...after,town:{...after.town,safety:0}})&&after.town.safety===Math.trunc(before.town.safety*18/19);
+export function isOwnerUseCommand(c){
+ if(!c||typeof c!=='object'||Object.getPrototypeOf(c)!==Object.prototype)return false;
+ const {observedAtSeconds,targetShopId,...rest}=c;
+ return Object.keys(rest).sort().join()==='draw,expectedRevision,itemId,kind,requestedCount,shopId,useId'&&c.kind===OWNER_USE_KIND&&
+  (!Object.hasOwn(c,'observedAtSeconds')||int(observedAtSeconds,0))&&int(c.expectedRevision,0)&&int(c.shopId,100)&&int(c.itemId,1,79)&&int(c.useId,0,99)&&
+  needsTargetShop(c)===Object.hasOwn(c,'targetShopId')&&(!needsTargetShop(c)||int(targetShopId,100))&&int(c.requestedCount,1)&&int(c.draw,0,DRAW_SPACE-1);
+}
+/** rand(), from the one number the server drew for this command: a replay of
+ * the history meets the same luck, and no player can know it beforehand. */
+function sampler(draw){
+ let i=0;
+ return ()=>createHash('sha256').update('akimono.owner-use.v1|'+draw+'|'+i++).digest().readUIntBE(0,6)%1000000;
+}
+/** UseItem sorts the proficiencies by value; equal ones come in the order of
+ * a Perl hash, which is different in every process. Any order is original. */
+const tieOrder=draw=>({exp})=>{
+ const place=id=>createHash('sha256').update('akimono.owner-use-tie.v1|'+draw+'|'+id).digest('hex');
+ return Object.keys(exp).sort((a,b)=>exp[a]-exp[b]||(place(a)<place(b)?-1:1));
+};
+export function projectOwnerUse({reviewed,useItem,targets=null,world,command}){
+ if(!reviews.has(reviewed)||!isOwnerUseCommand(command)||command.expectedRevision!==world?.revision)fail('exact command');
+ const shop=selectOriginalOwnerReadShop({world,ownerId:command.shopId}),multi=world.shops.length>1;
+ if(!shop||shop.status!==1||world.events!==null||!isOrdinaryEventState(world.period?.eventState??null)||multi!==Object.hasOwn(command,'observedAtSeconds')||
+    multi&&command.observedAtSeconds<shop.lastlogin)fail('trusted actor or clock');
+ const now=multi?originalOwnerReadNow({world,shop,observedAtSeconds:command.observedAtSeconds}):world.nowSeconds;
+ const {itemId,useId,requestedCount,shopId,expectedRevision}=command,other=targets?.rules.find(r=>r.itemId===itemId&&r.useId===useId)??null,rule=other??useItem.getRule(itemId,useId);
+ if(!isOwnUseRule(rule))fail('use not reviewed');
+ // Debts are carried as they are: a use without a price never reads them.
+ const registry={...useItem,...(other?{getRule:()=>other}:{}),validateWorld:({world,rule})=>useItem.validateWorld({world:{...world,shops:[shop]},rule}),
+  validateEventState:()=>true,reviewRequestClock:()=>true,resolveExperienceOrder:tieOrder(command.draw)};
+ const sample=sampler(command.draw),applied=projectSharedUseItem({world,useItem:registry,sample,
+  command:{kind:USE_ITEM_COMMAND,expectedRevision,shopId,itemId,useId,requestedCount,observedAtSeconds:now}});
+ const effect=other?applyTargetUse({targets,world,command,applied,now,sample}):null;
+ return {shops:effect?.shops??applied.shops,market:applied.market,...(effect?.period?{period:effect.period}:{}),receipt:{action:OWNER_USE_KIND,source:OWNER_USE_SOURCE,shopId,use:{...applied.receipt,...(effect?{originalFunctionReturn:effect.returned,originalInlineLogCalls:effect.logs}:{}),originalResultNg:reviews.get(reviewed).get(itemId+':'+useId).ngmsg}}};
+}
+/** Only the callbacks write to the log; making goods is nobody else's news. */
+export function projectOwnerUseLogRows({command,receipt,nowSeconds}){
+ if(!isOwnerUseCommand(command)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
+ return (receipt.use.originalInlineLogCalls??[]).map(row=>{
+  if(!Array.isArray(row)||row.length!==3||!int(row[0],0,3)||row[1]!==(row[0]===0?command.shopId:0)||typeof row[2]!=='string'||/[\r\n\t]/.test(row[2]))fail('callback log');
+  return [nowSeconds,...row].join('\t')+'\n';
+ }).reverse();
+}

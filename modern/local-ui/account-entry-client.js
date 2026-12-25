@@ -104,6 +104,11 @@ function useView(rows){
  return rows.map(o=>({itemId:o.itemId,useId:o.useId,itemName:o.itemName,useName:o.useName,owned:o.owned,
    maxUseCount:o.maxUseCount,moneyPerUse:o.moneyPerUse,timePerUseSeconds:o.timePerUseSeconds,
    canUse:o.canUse,singleUseOnly:o.singleUseOnly,reason:label(o.reason)?o.reason:null,
+   ...(o.unknown===true?{unknown:true}:{}),
+   ...(Array.isArray(o.targets)?{targets:o.targets.filter(t=>exact(t,'id,shopName')&&integer(t.id)&&label(t.shopName)).map(t=>({...t}))}:{}),
+   ...(label(o.info)&&label(o.scale)&&label(o.action)?{info:o.info,scale:o.scale,action:o.action}:{}),
+   ...(Array.isArray(o.consumption)&&Array.isArray(o.materials)&&o.consumption.length===o.materials.length&&
+     o.consumption.every(n=>integer(n)&&n<=1000)?{consumption:[...o.consumption]}:{}),
    ...(Object.hasOwn(o,'materials')?{materials:materialView(o)}:{}),
    ...(integer(o.proficiency)&&integer(o.requiredProficiency)?{proficiency:o.proficiency,requiredProficiency:o.requiredProficiency}:{}),
    ...(label(o.maxUseCountReason)?{maxUseCountReason:o.maxUseCountReason}:{})}));
@@ -262,7 +267,7 @@ function warehouseReceipt(path,v,payload){
 }
 // Legacy single-owner DTO has no multi-owner markers. Any malformed multi-owner
 // contract fails closed; absent individual capabilities stay false.
-const commerceFlags=['discardMutationReviewed','buyMutationReviewed','sweepMutationReviewed','profileMutationReviewed','showcaseMutationReviewed','giftMapMutationReviewed','giftVariantsMutationReviewed'];
+const commerceFlags=['useMutationReviewed','discardMutationReviewed','buyMutationReviewed','sweepMutationReviewed','profileMutationReviewed','showcaseMutationReviewed','giftMapMutationReviewed','giftVariantsMutationReviewed'];
 function commerceScope(v){
  const multi=['observedAtSeconds','mutationsReviewed',...commerceFlags].some(k=>Object.hasOwn(v,k));
  if(!integer(v.nowSeconds))return null;
@@ -277,7 +282,11 @@ export function allowsCommerceMutation(view,action,offer){
  const caps=view.capabilities;
  if(action==='use'){
   if(!itemId(offer?.itemId)||!integer(offer?.useId))return false;
+  if(offer.unknown===true)return false;
+  if(caps?.useMutationReviewed===true)return true;
   if(caps)return offer.itemId===79&&(offer.useId===0?caps.giftMapMutationReviewed===true:offer.useId<=4&&caps.giftVariantsMutationReviewed===true);
+  // The use page of the owner carries its own texts: every listed use is open.
+  if(label(offer.info))return true;
   return offer.itemId===79&&offer.useId<=4||offer.itemId===63&&offer.useId<=7||offer.itemId===13&&offer.useId<=1||offer.itemId===78&&offer.useId<=13;
  }
  const keys={discard:'discardMutationReviewed',buy:'buyMutationReviewed',sweep:'sweepMutationReviewed',profile:'profileMutationReviewed',showcase:'showcaseMutationReviewed'};
@@ -907,7 +916,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    buy:({expectedRevision,itemId,requestedCount,marketShelf,expectedPrice})=>
      request('buy',{expectedRevision,itemId,requestedCount,marketShelf,expectedPrice}),
    gift:({expectedRevision,itemId,useId,requestedCount})=>request('gift',{expectedRevision,itemId,useId,requestedCount}),
-   use:({expectedRevision,itemId,useId,requestedCount})=>request('use',{expectedRevision,itemId,useId,requestedCount}),
+   use:({expectedRevision,itemId,useId,requestedCount,targetShopId})=>request('use',{expectedRevision,itemId,useId,requestedCount,...(targetShopId===undefined?{}:{targetShopId})}),
    discard:({expectedRevision,itemId,count})=>request('discard',{expectedRevision,itemId,count}),
    showcase:({expectedRevision,shelf,itemId,per,priceOverride})=>request('showcase',{expectedRevision,shelf,itemId,per,priceOverride}),
    sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),

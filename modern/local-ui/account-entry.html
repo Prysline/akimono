@@ -180,10 +180,11 @@
 <div id="account-wis-result" hidden aria-live="polite"><p>密語已送出。</p><button id="account-wis-return" type="button">返回密語</button></div></div>
 <div data-account-page="procedures"><h3 class="section-title">● 各種手續</h3>
 <div id="account-profile" class="account-procedure-native" hidden>
-<form data-profile-mode="comment" method="post" class="inline-form"><label>評論 <input name="value" type="text" size="36" disabled></label><button type="submit" disabled>變更</button></form>
-<form data-profile-mode="icon" method="post" class="inline-form"><label>店長頭像 <select name="value" disabled></select></label><img id="account-profile-icon" width="48" height="48" alt="" hidden><button type="submit" disabled>變更</button></form>
-<form data-profile-mode="shopname" method="post" class="inline-form"><label>店鋪名稱（改名費 ￥50,000） <input name="value" type="text" size="30" required disabled></label><button type="submit" disabled>改名</button></form>
-<form data-profile-mode="owname" method="post" class="inline-form"><label>店長名稱（改名費 ￥50,000，變更後須重新登入） <input name="value" type="text" size="20" autocomplete="off" required disabled></label><button type="submit" disabled>改名</button></form>
+<form data-profile-mode="comment" method="post" class="inline-form"><label>評論 <input name="value" type="text" size="36" disabled></label><button type="submit" disabled>修改</button></form>
+<form data-profile-mode="icon" method="post" class="inline-form"><span>店長頭像修改：</span><button type="button" id="account-profile-icons" aria-controls="account-profile-icon-grid" aria-expanded="false">頭像一覽</button><select name="value" aria-label="店長頭像" disabled></select><img id="account-profile-icon" width="48" height="48" alt="" hidden><button type="submit" disabled>修改</button></form>
+<div id="account-profile-icon-grid" class="account-icon-grid" role="list" aria-label="原版25個頭像" hidden></div>
+<form data-profile-mode="shopname" method="post" class="inline-form"><label>店鋪名稱修改（改名費用￥50,000） <input name="value" type="text" size="30" required disabled></label><button type="submit" disabled>修改名稱</button></form>
+<form data-profile-mode="owname" method="post" class="inline-form"><label>店長名稱修改（改名費用￥50,000） <input name="value" type="text" size="20" autocomplete="off" required disabled></label><button type="submit" disabled>修改名稱</button></form>
 <form data-profile-mode="restart" method="post" class="inline-form"><p class="muted">重新開店：店鋪資料全部重設，資金回到 ￥100,000，無法復原。<br>創業滿 3 小時才能使用，請輸入 restart。</p><label>重新開店 <input name="value" type="text" size="10" autocomplete="off" required disabled></label><button type="submit" disabled>重新開店</button></form>
 <form data-profile-mode="close" method="post" class="inline-form"><p class="muted">關閉店鋪：立即結束這家店，資金、商品與紀錄全部失去，無法復原。<br>關店後可以馬上在這條街或其他街道重新開店。確定要關店，請輸入 closeshop。</p><label>關閉店鋪 <input name="value" type="text" size="10" maxlength="12" autocomplete="off" required disabled></label><button type="submit" disabled>關店</button></form></div>
 <div class="account-procedure-native"><h4>密碼修改</h4>

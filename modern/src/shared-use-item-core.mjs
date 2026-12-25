@@ -38,7 +38,8 @@ const noGuild=shop=>isAbsentGuild(shop.guild)||shop.id>=100&&isGuildCode(shop.gu
  * CheckWholeStore. Reviewed callbacks wrap its result in original order.
  * No product-ID branches live in GameCore.
  */
-export function projectSharedUseItem({world,command,useItem}){
+/** sample, when given, supplies each rand() in turn instead of a fixed list. */
+export function projectSharedUseItem({world,command,useItem,sample=null}){
   exact(command,['kind','expectedRevision','shopId','itemId','useId',
     'requestedCount'],['randomDraws','targetShopId','observedAtSeconds']);
   if(command.kind!==USE_ITEM_COMMAND)fail('command kind');
@@ -102,7 +103,8 @@ export function projectSharedUseItem({world,command,useItem}){
      world.market.wholesale.length!==rule.limits.length)
     fail('missing explicit 79-slot source wholesale or marked test fixture');
   world.market.wholesale.forEach((n,i)=>int(n,'wholesale '+i));
-  for(const key of ['money','paytoday','time','rank'])int(shop[key],key);
+  int(shop.money,'money',typeof sample==='function'?-Number.MAX_SAFE_INTEGER:0);
+  for(const key of ['paytoday','time','rank'])int(shop[key],key);
   if(rule.singleUseOnly&&command.requestedCount!==1)
     fail('unreviewed original multiple USE');
   const expRecord=shop.exp??{};
@@ -135,8 +137,15 @@ export function projectSharedUseItem({world,command,useItem}){
   if(!Array.isArray(draws)||draws.some(n=>
      !Number.isSafeInteger(n)||n<0||n>=1000000))
     fail('invalid explicit random samples');
+  if(sample!==null&&(typeof sample!=='function'||Object.hasOwn(command,'randomDraws')))
+    fail('one source of random samples');
   let pointer=0;
   const random=()=>{
+    if(sample!==null){
+      pointer++;const n=int(sample(),'random sample');
+      if(n>=1000000)fail('random sample');
+      return n/1000000;
+    }
     if(pointer>=draws.length)fail('missing exact original random sample');
     return draws[pointer++]/1000000;
   };
@@ -295,7 +304,7 @@ export function projectSharedUseItem({world,command,useItem}){
       rule,shop:nextShop,count:original.count,random,
     });
     if(!inlineWork||!Number.isSafeInteger(inlineWork.moneyAfter)||
-       inlineWork.moneyAfter<0||
+       (sample===null&&inlineWork.moneyAfter<0)||
        inlineWork.moneyBefore!==nextShop.money||
        inlineWork.earned!==(rule.useId===0?3000:10000)*original.count||
        !Array.isArray(inlineWork.logCalls))
@@ -344,7 +353,7 @@ export function projectSharedUseItem({world,command,useItem}){
     nextShop.price=[...inlineShowcase.prices];
     functionReturn=inlineShowcase.returned;
   }
-  if(pointer!==draws.length)
+  if(sample===null&&pointer!==draws.length)
     fail('extra random samples beyond original call sequence');
   let experienceGain=0,experienceReductions=[];
   if(rule.experienceCallback){

@@ -35,7 +35,7 @@ test('owners of two streets write to each other',{timeout:300000},()=>withStreet
  v=await view(one);await submit(one,{kind:'delete',mailbox:'sent',numbers:v.sent.map(r=>r.no)});v=await view(one);assert.deepEqual([v.sent,v.remaining],[[],5]);
  // A parcel can announce itself; the notice disappears once it was read.
  await two.open();assert.equal(await one.enter(),200);
- const {revision}=(await one.game('commerce')).body,price=Number((await one.pages.dwarf()).items.find(o=>o.value===31).label.match(/@([\d,]+) G/)[1].replaceAll(',',''));
+ const {revision}=(await one.game('commerce')).body,price=Number((await one.pages.dwarf()).items.find(o=>o.value===31).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
  const parcel={kind:'new',toId:101,itemId:31,count:1,price,unit:false,notice:true};
  const posted=await one.pages.submitDwarf({expectedRevision:revision,command:parcel});assert.equal(posted.kind,'ok',JSON.stringify(posted));
  assert.equal(await two.enter(),200);v=await view(two);assert.deepEqual([v.unread,v.inbox[0].title,v.inbox[0].peer.name,v.inbox[0].msg],[1,'宅急便通知到貨通知','(宅急便通知)','這是矮人宅急便。來自第一小店的包裹已送達，請查收。']);
