@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {reviewOriginalLibrary,describeOriginalLibrary} from '../src/original-library-view.mjs';
+import {reviewOriginalLibrary,describeOriginalLibrary,libraryFileOf} from '../src/original-library-view.mjs';
 import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {genuinePlayer} from './support/p3-genuine-v2-player.mjs';
 
-const load=async()=>normalizeLocalSourceText(await readFile(new URL('../../custom/library.cgi',import.meta.url),'utf8'));
-test('all original library titles, order and full bodies match executed frozen CGI',async()=>{
-  const source=await load(),reviewed=reviewOriginalLibrary(source);
+const load=async(rule='standard-street')=>normalizeLocalSourceText(await readFile(new URL('../../'+libraryFileOf(rule),import.meta.url),'utf8'));
+for(const rule of ['standard-street','uron-street'])test('all original library titles, order and full bodies match executed frozen CGI: '+rule,async()=>{
+  const source=await load(rule),reviewed=reviewOriginalLibrary(source);
   const perl=[
     'use utf8;use JSON::PP;no strict;no warnings;',
     'local $/;my $source=decode_json(<STDIN>);',
@@ -19,7 +19,7 @@ test('all original library titles, order and full bodies match executed frozen C
   const expected=JSON.parse(execFileSync('perl',['-e',perl],{input:JSON.stringify(source),encoding:'utf8'}));
   const list=describeOriginalLibrary(reviewed);
   assert.deepEqual(list.chapters,expected.titles.map((title,id)=>({id,title})));
-  assert.equal(list.chapters.length,8);
+  assert.equal(list.chapters.length,8);assert.equal(list.source,rule==='uron-street'?'frozen-uron-library.v1':'frozen-standard-library.v1');
   assert.deepEqual(expected.menu,expected.titles.map((title,id)=>['library','●'+title,'t='+id]));
   for(const {id,title} of list.chapters){
     const {chapter}=describeOriginalLibrary(reviewed,id);

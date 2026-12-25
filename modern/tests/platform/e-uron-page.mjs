@@ -16,16 +16,23 @@ test('an owner of an udon street opens every page',{timeout:400000},()=>withStre
    await p.locator('#account-login [name=ownerName]').fill(one.owner.ownerName);await p.locator('#account-login input[type=password]').fill(one.owner.password);await p.locator('#account-login button[type=submit]').click();
    await p.locator('#account-shop-scene').waitFor();
    const targets=await p.locator('[data-account-subgroup] [data-account-owner-target]').evaluateAll(all=>all.map(b=>[b.closest('[data-account-subgroup]').dataset.accountSubgroup,b.dataset.accountOwnerTarget]));
-   assert.ok(targets.length>=20,String(targets.length));
+   assert.ok(targets.length>=20,String(targets.length));assert.ok(targets.some(([,t])=>t==='account-hall-open'));
    for(const [group,target] of targets){
     await p.locator('[data-account-group='+group+']').click();
     await p.locator('[data-account-subgroup='+group+'] [data-account-owner-target='+target+']').click();await p.waitForLoadState('networkidle');await p.waitForTimeout(150);
     const seen=await p.evaluate(()=>({text:document.body.innerText,notice:document.querySelector('#account-notice')?.innerText,wide:document.documentElement.scrollWidth>innerWidth,
      broken:[...document.images].filter(i=>i.src&&i.checkVisibility()&&i.complete&&!i.naturalWidth).map(i=>i.getAttribute('src'))}));
-    const bad=/未能確認|無法確認|無法讀取|標準街|undefined|NaN|\bnull\b/.exec(seen.text);
+    const bad=/未能確認|無法確認|無法讀取|標準街|undefined|NaN|\bnull\b|\\\d/.exec(seen.text);
     if(bad||seen.wide||seen.broken.length)problems.push([width,target,bad&&seen.text.slice(Math.max(0,bad.index-60),bad.index+60),seen.wide,seen.broken]);
     if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/'+width+'-'+target+'.png',fullPage:true});
    }
+   // Money carries the street's own sign in the awards and the ranking too.
+   await p.locator('[data-account-group=info]').click();await p.locator('[data-account-owner-target=account-owner-news-open]').click();
+   for(const tab of ['[得獎]','[排名]']){await p.getByRole('button',{name:tab}).click();const panel=p.locator('#account-owner-news-panel');await panel.filter({hasText:/￥\d/}).waitFor();const text=await panel.innerText();assert.match(text,/￥\d/,tab);assert.doesNotMatch(text,/\\\d/,tab)}
+   // The guide, the credits and the hall are the street's own.
+   await p.locator('[data-account-group=info]').click();await p.locator('[data-account-owner-target=account-hall-open]').click();await p.getByText('●原創烏龍麵店').waitFor();
+   await p.locator('#account-hall-panel').getByRole('button',{name:'[蕎麥麵]'}).click();await p.getByText('●原創蕎麥麵店').waitFor();
+   assert.match(await p.locator('#account-staff-panel').textContent(),/烏龍麵蕎麥麵版本原作ルミコ/);
    // The warehouse names the street's goods and its use page shows a use.
    await p.locator('[data-account-group=self]').click();await p.locator('[data-account-owner-target=account-warehouse]').click();
    const guide=p.locator('#account-warehouse a:visible, #account-warehouse button:visible').filter({hasText:'攻略本'}).first();await guide.waitFor();

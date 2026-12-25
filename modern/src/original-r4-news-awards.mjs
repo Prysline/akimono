@@ -3,6 +3,7 @@
  * No SortDT, point recomputation, auth, HTML, mutation or world publication.
  */
 import {createHash} from 'node:crypto';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 
 const pins=Object.freeze({
  newsSource:'d499068d1e8df00abbab71e7bcdbb0b1290daaf2',
@@ -26,7 +27,7 @@ const rules=Object.freeze([
 const cleanLabels=['綺麗','清潔','普通','不潔','汚屋敷'];
 const reviews=new WeakSet();
 const fail=m=>{throw new RangeError('R4 original news awards: '+m)};
-export function reviewOriginalNewsAwards(sources){
+export function reviewOriginalNewsAwards(sources,profile=STANDARD_STREET_PROFILE){
  for(const [key,sha] of Object.entries(pins)){
   const s=sources?.[key];
   if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
@@ -40,8 +41,8 @@ export function reviewOriginalNewsAwards(sources){
   labels[key]=JSON.parse(value);
   if(!labels[key])fail('empty source locale '+key);
  }
- // Exact reviewed Standard Street _config.cgi @term: backslash prefix, empty suffix.
- const reviewed=Object.freeze({labels:Object.freeze(labels),moneyPrefix:'\\',moneySuffix:''});
+ // _config.cgi @term: the street's own sign in front, nothing behind.
+ const reviewed=Object.freeze({labels:Object.freeze(labels),moneyPrefix:profile.currencyPrefix,moneySuffix:''});
  reviews.add(reviewed);
  return reviewed;
 }

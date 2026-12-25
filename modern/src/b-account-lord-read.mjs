@@ -5,6 +5,7 @@ import {reviewLordViews,projectLordPublicView} from './original-r4-lord-views.mj
 import {reviewPeriodPlay,parsePeriodPlay} from './original-r4-period-play-file.mjs';
 import {reviewTownFiles} from './original-r4-town-files.mjs';
 import {selectOriginalOwnerReadShop,sameCommittedShops} from './original-r4-owner-read-scope.mjs';
+import {findStreetRuleProfile,STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 const reviews=new WeakMap();
 const fail=()=>{throw new RangeError('Account lord: trusted committed play wire required');};
 export function reviewAccountLord(sources){
@@ -41,7 +42,8 @@ export function projectAccountLord({review,world,actor=null,guest=false,armyFile
     decoded.events.rebel||decoded.taxRate!==0))return unsupported();
  const view=projectLordPublicView({review:r.lord,shops:world.shops,town:decoded.state,
    actorId:guest?null:actor.shopId,guest,taxRate:decoded.taxRate,people:decoded.people,
-   userCount:decoded.shops.length,armyBytes:armyFile?.status==='present'?armyFile.bytes:'\n\n',rebellion:Boolean(decoded.events.rebel),mobile:false});
+   userCount:decoded.shops.length,armyBytes:armyFile?.status==='present'?armyFile.bytes:'\n\n',rebellion:Boolean(decoded.events.rebel),mobile:false,
+   terms:[(findStreetRuleProfile(world.streetId)??STANDARD_STREET_PROFILE).currencyPrefix,'','円','サラ金生活']});
  return {ok:true,code:'LORD_PUBLIC_VIEW',revision:world.revision,scope:armyFile===null?'stable-independent-unled-desktop':'stable-street-desktop',
    guest,officeAvailable:false,militaryMutationAvailable:false,...view};
 }
