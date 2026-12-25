@@ -1632,9 +1632,12 @@ function renderUseOffers(commerce){
   // <SELECT NAME=tg>: every shop of the street, as the original lists them.
   const target=o.targets?.length?element('select'):null;
   if(target){target.setAttribute('aria-label','對象店鋪');for(const s of o.targets){const x=element('option',s.shopName);x.value=String(s.id);target.append(x);}}
+  // <INPUT NAME=msg>: a name for the shop's own noodles, or an advertisement.
+  const text=o.messageLimit?element('input'):null;
+  if(text){text.type='text';text.size=30;text.maxLength=o.messageLimit;text.setAttribute('aria-label','輸入文字（最多 '+o.messageLimit+' 字）');}
   commerceForm(actions,'使用',(expectedRevision,requestedCount)=>
-    (o.itemId===79&&!native?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{})}),
-    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:target?[target,element('span','為目標')]:null});
+    (o.itemId===79&&!native?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{}),...(text?{message:text.value.trim()}:{})}),
+    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:[...(target?[target,element('span','為目標')]:[]),...(text?[text]:[])]});
  }
 }
 
@@ -2087,6 +2090,8 @@ const profileRefusals={PEER_GONE:'商店可能已經關門了。',PEER_STALE:'�
  GUILD_FIELDS:'有項目尚未填寫。（「#」之後的文字不會保存。）',GUILD_RATE:'折扣增加率與會費費率請輸入 10～500 的整數。',GUILD_CHARACTERS:'內容包含無法使用的文字。商會首頁須以 http:// 或 https:// 開頭。',GUILD_UNINVITED:'沒有加入許可，或許可已經過期。',
  GUILD_NONE:'沒有加入商會。',GUILD_LEADER:'商會會長是無法退出商會的。',GUILD_STAFF:'只有商會會長或軍師可以使用。',GUILD_GONE:'這家店鋪已不存在或已離開商會。',GUILD_INVITED:'已經允許了。',GUILD_EMPTY:'沒有輸入訊息內容。',GUILD_LENGTH:'字數太多。',
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 ￥100,000。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
+ USE_SAME_JOB:'目前已經是這個職業了。',USE_TEXT_REQUIRED:'請輸入文字。',USE_NOODLES_REQUIRED:'請先開發自己的原創麵。',USE_NO_JOB:'目前沒有專門職業的招牌可以卸下。',
+ USE_POWER_REQUIRED:'店力沒有 100 以上，無法解放。',USE_TEXT_CHARACTERS:'文字不能包含半形逗號或換行。',USE_TEXT_TOO_LONG:'輸入的文字太多了。',
  PROFILE_FUNDS:'資金不足，改名需要 ￥50,000。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
  REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',BOARD_MESSAGE:'沒有輸入訊息內容。',BOARD_SUBJECT:'請輸入標題。',BOARD_GONE:'要回覆的文章已經不在了，請重新開啟留言板。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
  DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',REBELLION_SOLDIERS:'士兵數量不足。',REBELLION_TIME:'所需時間不足。',REBELLION_UNAVAILABLE:'叛亂的狀況已經改變，請重新開啟傭兵所。',

@@ -32,11 +32,17 @@ function field(v,k,crossPeriod=false,signedCash=false){
   if(k==='costtoday')return decimal(v,crossPeriod);
   return String(integer(v,k,fieldMin(k,signedCash)));
 }
+// The udon street counts its own noodles and names them. The owner's record is
+// the last of the seven parts, so a name may hold a colon (split(/:/,...,7)).
+const ownerCounters=new Set(URON_STREET_PROFILE.ownerCounters),ownerNames=new Set(URON_STREET_PROFILE.ownerTexts.filter(k=>k!=='_so_e'));
+const segments=row=>{const a=row.split(':');return a.length>7?[...a.slice(0,6),a.slice(6).join(':')]:a;};
 const plain=o=>o&&Object.getPrototypeOf(o)===Object.prototype;
 function wireMap(m,k,crossPeriod=false){
   if(!plain(m)||Object.keys(m).length>(crossPeriod?MAX_GOODS_ID:1))fail('one-key item/user map '+k);
   return Object.entries(m).flatMap(([id,v])=>{
     if(k==='user'){
+      if(crossPeriod&&ownerCounters.has(id)&&Number.isSafeInteger(v)&&v>=0)return [id,String(v)];
+      if(crossPeriod&&ownerNames.has(id)&&typeof v==='string'&&v!==''&&!/[\r\n,\t]/.test(v))return [id,v];
       if(crossPeriod&&(!id||!v||['__proto__','constructor','prototype'].includes(id)))fail('invalid user map');
       return [safeText(id,k),safeText(v,k)];
     }
@@ -151,7 +157,7 @@ export function parsePeriodPlay({reviewed,townReview,bytes,itemCount=null}){
   for(let row=6;row<rows.length;row+=2){
     const cols=rows[row].split(',');if(cols.length!==32)fail('shop fields');
     const s=Object.fromEntries(reviewed.shopFields.map((k,i)=>[k,textFields.has(k)||reviewed.crossPeriod&&k==='job'||k==='rankingyesterday'&&cols[i]===''?cols[i]:k==='costtoday'?Number(decimal(cols[i],reviewed.crossPeriod)):integer(cols[i],k,fieldMin(k,reviewed.signedCash))]));
-    const parts=rows[row+1].split(':');if(parts.length!==7)fail('shop segments');
+    const parts=segments(rows[row+1]);if(parts.length!==7)fail('shop segments');
     s.status=1;
     for(const [i,k] of ['showcase','price','item'].entries())s[k]=parts[i].split(',').map(v=>integer(v,k));
     for(const [i,k] of ['itemyesterday','itemtoday','exp','user'].entries())s[k]=readMap(parts[i+3],k,reviewed.crossPeriod);
@@ -168,7 +174,7 @@ export function parsePeriodPlay({reviewed,townReview,bytes,itemCount=null}){
     const cols=canonical[row].split(','),sourceCols=raw[row].split(',');
     cols[reviewed.shopFields.indexOf('costtoday')]=sourceCols[reviewed.shopFields.indexOf('costtoday')];canonical[row]=cols.join(',');
     if(canonical[row]!==raw[row])fail('noncanonical play wire');
-    const seg=canonical[row+1].split(':'),original=raw[row+1].split(':');
+    const seg=segments(canonical[row+1]),original=segments(raw[row+1]);
     for(let i=3;i<7;i++)seg[i]=original[i];canonical[row+1]=seg.join(':');
     }
   }

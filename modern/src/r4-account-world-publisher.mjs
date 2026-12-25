@@ -1,3 +1,4 @@
+import {useRefusalCode} from './uron-street-use-callbacks.mjs';
 import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 import {isStreetRulePair} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SECONDS} from './r4-source-time-duration.mjs';
@@ -46,7 +47,7 @@ import {parseAccountLordOfficeCommand} from './b-account-lord-office-effect.mjs'
 import {projectAccountLordOfficeHttpResult} from './b-account-external-office-http.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind,ownerActionCloses} from './original-r4-owner-actions.mjs';
-import {OWNER_USE_KIND,isOwnerUseCommand,needsTargetShop} from './original-r4-owner-use.mjs';
+import {OWNER_USE_KIND,isOwnerUseCommand,needsTargetShop,useMessageLimit} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,isPeerOffer,isPeerPurchase} from './original-r4-owner-peer-buy.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
@@ -1167,7 +1168,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(s.job)?
         {ownerArtwork:Object.freeze({shopId:s.id,icon:s.icon,job:s.job})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
-      useOffers:(streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],
+      useOffers:(ownerUseEnabled||streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world,scope):[],
       ...(streetModule.reviewedOwnerProfile===true?{ownerProfile:Object.freeze({comment:s.comment??'',commentLength:streetModule.ownerProfileRules.commentLength,renameCost:streetModule.ownerProfileRules.renameCost})}:{}),
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world,scope):null,
@@ -1180,12 +1181,16 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   function useOwnerItem(input){return ownerUseEnabled?useOwnItem(input):exchangeGiftInternal(input,true,true);}
   // item-s.cgi: every reviewed use that needs no other shop.
   function useOwnItem({request,body}={}){
-    const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount',...(needsTargetShop(body??{})?['targetShopId']:[])],
-      valid:b=>isOwnerUseCommand({kind:OWNER_USE_KIND,shopId:100,draw:0,...b})});
+    // Some uses name another shop, some take a text of the owner.
+    const profile=streetModule.profile??STANDARD_STREET_PROFILE,extra=[...(needsTargetShop(body??{},profile)?['targetShopId']:[]),...(useMessageLimit(body??{},profile)?['message']:[])];
+    const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount',...extra],
+      valid:b=>isOwnerUseCommand({kind:OWNER_USE_KIND,shopId:100,draw:0,...b},profile)});
     if(denied)return denied;
-    const result=commitInternal({...command,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount,...(needsTargetShop(body)?{targetShopId:body.targetShopId}:{}),draw:randomInt(2**40)},{});
+    const result=commitInternal({...command,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount,...Object.fromEntries(extra.map(k=>[k,body[k]])),draw:randomInt(2**40)},{});
     // The page shows the receipt of the use itself.
-    return result.ok?Object.freeze({...result,details:result.details.use}):result;
+    if(result.ok)return Object.freeze({...result,details:result.details.use});
+    const refusal=result.code==='SOURCE_BOUNDARY_REJECTED'?useRefusalCode(result.details?.reason):null;
+    return refusal?deny(refusal):result;
   }
   function exchangeGiftInternal({request,body}={},variants=false,allReviewed=false){
     assertAvailable();

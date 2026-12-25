@@ -174,8 +174,8 @@ export function projectOwnerUse({reviewed,useItem,targets=null,world,command,pro
  return {shops:effect?.shops??applied.shops,market:applied.market,...(effect?.period?{period:effect.period}:{}),receipt:{action:OWNER_USE_KIND,source:OWNER_USE_SOURCE,shopId,use:{...applied.receipt,...(effect?{originalFunctionReturn:effect.returned,originalInlineLogCalls:effect.logs}:{}),originalResultNg:reviews.get(reviewed).get(itemId+':'+useId).ngmsg}}};
 }
 /** Only the callbacks write to the log; making goods is nobody else's news. */
-export function projectOwnerUseLogRows({command,receipt,nowSeconds}){
- if(!isOwnerUseCommand(command)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
+export function projectOwnerUseLogRows({command,receipt,nowSeconds,profile=null}){
+ if(!isOwnerUseCommand(command,profile)||receipt?.source!==OWNER_USE_SOURCE||receipt.shopId!==command.shopId||receipt.use?.itemId!==command.itemId||!int(nowSeconds,0))fail('committed use required');
  return (receipt.use.originalInlineLogCalls??[]).map(row=>{
   if(!Array.isArray(row)||row.length!==3||!int(row[0],0,3)||row[1]!==(row[0]===0?command.shopId:0)||typeof row[2]!=='string'||/[\r\n\t]/.test(row[2]))fail('callback log');
   return [nowSeconds,...row].join('\t')+'\n';
