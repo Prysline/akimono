@@ -6,7 +6,8 @@
  * data: never rename or reuse a released one.
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
- sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),jobs:Object.freeze([...o.jobs]),
+ sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
+ rumourEvents:Object.freeze([...o.rumourEvents]),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
@@ -21,6 +22,10 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  // CostShowcase1 to 8: upkeep of one to eight shelves at each settlement.
  shelfCosts:[0,2000,4000,8000,16000,32000,64000,128000],
  currencyPrefix:'\\',
+ // Events a player starts by using goods; the event list does not hold them.
+ rumourEvents:['kill-ken','kill-yoroi','kill-tate','kill-tue'],
+ // Entries a shop may keep in its own record ($DT->{user}).
+ ownerTexts:['_so_e'],ownerCounters:[],
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
  // #65 can be displayed but the original natural sale gives it no buyers.
  zeroPopularityGoods:[65],
@@ -36,6 +41,19 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
   'custom/inc-rebel-data.cgi':'923634e58a05beca9ab004515fc7669d53a1ba3a',
  },
 });
+/** True when a shop of this street may keep this entry in its own record.
+ * A noodle name may hold a colon; the record is joined with commas only. */
+export const isOwnerEntry=(profile,key,value)=>profile.ownerCounters.includes(key)?
+ Number.isSafeInteger(Number(value))&&/^\d{1,15}$/.test(String(value)):
+ profile.ownerTexts.includes(key)&&typeof value==='string'&&value!==''&&
+ !(key==='_so_e'?/[\r\n\t,:]/:/[\r\n,]/).test(value);
+/** Pins for reading a street's sources: the shared ones, with the files this
+ * street has of its own in their place. */
+export function streetSourcePins(shared,profile){
+ const own=name=>Object.entries(profile.contentPins).find(([file])=>file.endsWith('/'+name))?.[1];
+ return Object.fromEntries(Object.entries(shared).map(([key,pin])=>[key,
+  own({itemDsl:'inc-item-data.cgi',rebelDsl:'inc-rebel-data.cgi',turnSource:'inc-turn.cgi'}[key])??pin]));
+}
 const profiles=Object.freeze([STANDARD_STREET_PROFILE]);
 export const listStreetRuleProfiles=()=>profiles;
 export const findStreetRuleProfile=ruleModuleId=>profiles.find(p=>p.ruleModuleId===ruleModuleId)??null;

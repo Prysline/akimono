@@ -4,6 +4,7 @@
  * fingerprint; NOT a claim that historical native CGI processes used these seeds.
  */
 import {MAX_SOURCE_TURN_SLICES,sourceTimeDuration} from './r4-source-time-duration.mjs';
+import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {reviewOriginalCompiledEventCatalog} from './original-event-compiled-catalog.mjs';
@@ -11,14 +12,14 @@ export const R4_HASH_POLICY='akimono.r4.perl-event-hash-replay.v1';
 const fail=s=>{throw new RangeError('R4 hash replay: '+s)};
 const reviewedPolicies=new WeakSet();
 const pins={itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb',rebelDsl:'923634e58a05beca9ab004515fc7669d53a1ba3a',compilerSource:'1da8cce1e76ad6159325a37faec68efaa82c7f69',turnSource:'b8a4980275f475a952846a8d6072fad45f8dff50',readSource:'e7a8add7b0291901e71fe797783b664dff1568a0',writeSource:'203f33b37511e838800a45b84183af98fcf46e4c'};
-export function reviewR4HashPolicy(sources){
-  for(const [key,sha] of Object.entries(pins)){
+export function reviewR4HashPolicy(sources,profile=STANDARD_STREET_PROFILE){
+  for(const [key,sha] of Object.entries(streetSourcePins(pins,profile))){
     const s=sources[key];
     if(typeof s!=='string'||createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')!==sha)fail('source drift '+key);
   }
-  const catalog=reviewOriginalCompiledEventCatalog(sources);
+  const catalog=reviewOriginalCompiledEventCatalog(sources,profile);
   const order=catalog.compiled.map(e=>e.code);
-  const p=Object.freeze({policy:R4_HASH_POLICY,declarationOrder:Object.freeze(order),catalog,committable:false});
+  const p=Object.freeze({policy:R4_HASH_POLICY,declarationOrder:Object.freeze(order),rumours:profile.rumourEvents,catalog,committable:false});
   reviewedPolicies.add(p);return p;
 }
 // Static bridge: only native hash assignment, traversal, deletion and insertion.
@@ -34,8 +35,7 @@ const perlProgram=[
   'print encode_json({version=>"$^V",arch=>$Config{archname},prior=>[@prior],all=>[@all],now=>[keys(%DTevent)]});'
 ].join('\n');
 // A rumour about a trade is active without being one of %EVENT.
-const rumours=['kill-ken','kill-yoroi','kill-tate','kill-tue'];
-const knownCode=(reviewed,k)=>reviewed.declarationOrder.includes(k)||rumours.includes(k);
+const knownCode=(reviewed,k)=>reviewed.declarationOrder.includes(k)||reviewed.rumours.includes(k);
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const keysEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&new Set(a).size===b.length&&a.every(k=>b.includes(k));
 export function r4HashSeed({world,minutes,exactSeconds}){
@@ -64,10 +64,10 @@ export function resolveR4HashOrders({reviewed,world,minutes,exactSeconds,expired
   const map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
-  if(active.some(([k,v])=>!knownCode(reviewed,k)||!integer(v))||keys.length>21)fail('invalid active EVENT wire');
+  if(active.some(([k,v])=>!knownCode(reviewed,k)||!integer(v))||keys.length>reviewed.declarationOrder.length+reviewed.rumours.length)fail('invalid active EVENT wire');
   if(!Array.isArray(expired)||new Set(expired).size!==expired.length||expired.some(k=>!keys.includes(k)))fail('invalid expired operations');
   const survivors=keys.filter(k=>!expired.includes(k));
-  if(!Array.isArray(started)||started.length>17||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
+  if(!Array.isArray(started)||started.length>reviewed.declarationOrder.length||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
   let value;
   try{
     // PATH is the trusted host's environment; remove Perl injection knobs.
@@ -119,7 +119,7 @@ export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,
     known=[...new Set([...known,...before.map(row=>row[0])])];
     if(!Array.isArray(expired)||new Set(expired).size!==expired.length||expired.some(k=>!known.includes(k)))fail('invalid expired operations');
     const survivors=known.filter(k=>!expired.includes(k));
-    if(!Array.isArray(started)||started.length>17||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
+    if(!Array.isArray(started)||started.length>reviewed.declarationOrder.length||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
     const next=[...survivors,...started.map(row=>row[0])];
     if(after.some(k=>!next.includes(k)))fail('invalid ended rebellion');
     expected.push({prior:known,now:next,plain:!before.length});known=next.filter(k=>!after.includes(k));expected.at(-1).left=known;
