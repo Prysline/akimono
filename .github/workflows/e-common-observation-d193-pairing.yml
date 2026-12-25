@@ -48,7 +48,7 @@ jobs:
           test ! -e d-core/modern/src/platform
           test ! -e d-core/modern/tests/platform
           mkdir d-core/modern/src/platform d-core/modern/tests/platform
-          cp e-candidate/modern/src/platform/common-namespace-observation.mjs e-candidate/modern/src/platform/source-street-identity.mjs d-core/modern/src/platform/
+          cp e-candidate/modern/src/platform/common-namespace-observation.mjs e-candidate/modern/src/platform/source-street-identity.mjs e-candidate/modern/src/platform/street-rule-profiles.mjs d-core/modern/src/platform/
           cp e-candidate/modern/tests/platform/e-common-observation-d193.mjs d-core/modern/tests/platform/
           git -C d-core diff --exit-code HEAD --
       - name: Native D193 and actual E reader controlled pairing

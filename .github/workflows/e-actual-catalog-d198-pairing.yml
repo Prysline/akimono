@@ -62,7 +62,7 @@ jobs:
           test "$(git -C common-core hash-object modern/tests/d196-signed-owner-directory.test.mjs)" = 86708ab50b1205761c48aac6b0822d0c3ba8ce9f
           test "$(git -C common-core hash-object modern/tests/d196-signed-postal-directory.test.mjs)" = d506771b5b94dbaa6ef9752a239ff060b79bf890
           test "$(git -C common-core hash-object modern/tests/d197-source-configuration-fence.test.mjs)" = 67d428586aad0179f1d61d92d2e1a51390e65041
-          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = de50e6f6fb23a6b857900af82aee0e0792478616
+          test "$(git -C e-candidate hash-object modern/src/platform/source-street-identity.mjs)" = f81129fd8e7d66ca3558a112cef4b23528fddd37
           test ! -e street-core/modern/src/platform
           test ! -e street-core/modern/tests/platform
           cp -a e-candidate/modern/src/platform street-core/modern/src/
