@@ -45,7 +45,7 @@ const common={street,reviewedDataRead,reviewedHash:reviewR4HashPolicy(src),revie
   reviewedEvents:reviewOriginalR4MultiEventFixture({...src,reviewedSeven:reviewOriginalR4DeclarativeEventCycle({...src,reviewedParams:reviewedDataRead.params}),
     reviewedSupportCallbacks:support,reviewedInstantCallbacks:reviewOriginalInstantEventCallbacks(src,stable),
     reviewedLotoCallbacks:reviewOriginalLotoStartfunc({...src,reviewedMarket11:street.reviewedMarketBuy11,reviewedSupportCallbacks:support},stable),
-    reviewedHappyEvent:reviewOriginalB60HappyEvent(src,stable),reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword},stable),
+    reviewedHappyEvent:reviewOriginalB60HappyEvent(src,stable),reviewedIronEvent:street.reviewedB59Iron,reviewedSwordEvent:street.reviewedB61Sword,reviewedManualEvents:reviewedDataRead.manual},stable),
   reviewedPeriod:reviewOriginalSoloPeriodPhaseChain({periodSource,configSource,itemDsl,model:loadStandardStreetModel(itemDsl,rebelDsl),compilerSource,
     originalAddItemSource:useSource,detailSource,readSource,writeSource,adminSource,bootstrapMeta:'500000,100,,0,0:0:0:0:5001:0:5001:0:0:2000:0',
     compiledLimits:street.reviewedGiftMapUse.limits.map(x=>x.limit),includeReviewedDignity:true,includeReviewedShopExpiry:true,includeReviewedSaleTax:true,includeReviewedActualCloseShop:true},stable),
@@ -107,6 +107,8 @@ async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null,lord=nul
   const extra={...(lord?{...lordReview,lord}:{}),...(arena?{...arenaReview,arena}:w.shops.some(s=>s.drmoney)?arenaReview:{}),...(guild?{...guildReview,guildFiles:guild.files,guild:guild.input}:{})};
   const before=JSON.stringify(w),result=projectR4StreetTurnCandidate({world:w,exactSeconds,...common,...extra,sessionFileNames:subdata}),slices=result.evidence.slices;
   const translations={'%1%2が不穏な動きを見せています。':'%1%2已經開始出現不穩定的跡象了。','%1%2が街に攻め込み，反乱を起こしました！':'%1%2入侵了街道，叛亂發生了！','%1%2が攻める時機をうかがっているようです。':'%1%2似乎在等待合適的攻擊時機。','ドラゴンレースの収支':'賽龍收支','経営者不在':'沒有上線','%1が経営者不在のため閉店しました。':'%1因為沒有上線所以店鋪被關閉了。','ギルド「%1」は滅びました。':'商會「%1」已被消滅。','ギルド「%1」が結成されました。':'商會「%1」被建立了。'};
+  // The street says when a rumour about a trade is over; the original forgets to.
+  const rumour=new Set(Object.values(reviewedDataRead.manual.endMessages)),spoken=logs=>logs.filter(l=>!rumour.has(l[2]));
   const samples=slices.flatMap(s=>s.draws.map((n,i)=>s.ranges[i]===LOTO_RANGE?{range:LOTO_RANGE,result:n}:n));
   const initialPlay=serializePeriodPlay({...codec,world:{lasttime:w.nowSeconds,people:w.period.dtPeople,nextid:200,blockip:'',taxRate:0,state:w.period.town,town:{},
     events:w.period.eventState,wholesale:w.market.wholesale,wholesaleCsv:w.market.originalWholesaleCsv,shops:w.shops}});
@@ -122,7 +124,7 @@ async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null,lord=nul
       assert.deepEqual(p.preEvent.town,s.settlement.town);assert.equal(p.preEvent.dtPeople,s.settlement.dtPeople);
       assert.deepEqual(p.preEvent.preEventLogs.map(l=>[l[0],l[1],l.length===3||l[3]===1?l[2]:l[3]]),s.settlement.logs.map(([a,b,m])=>[a,b,bare(m)]),'settlement logs '+i);
     }
-    assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),s.eventLogs.map(([a,b,m])=>[a,b,bare(m)]),'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
+    assert.deepEqual(p.logs.map(l=>[l[0],l[1],l.length===3?l[2]:l[2]]),spoken(s.eventLogs).map(([a,b,m])=>[a,b,bare(m)]),'event logs '+i);assert.deepEqual(p.eventState,s.eventState);
     sameShops(s.shops,p.shops,'end '+i);
     if(lord)for(const [k,v] of Object.entries(s.town))assert.equal(Number(p.town[k]??0),v,'town '+k+' '+i);
   }
@@ -143,7 +145,7 @@ async function compare(w,exactSeconds,{subdata=[],arena=null,guild=null,lord=nul
     for(const s of result.shops)assert.deepEqual(n.disk.members[s.id],[s.guild,s.user._so_e??null]);
   }
   const {rows}=n.disk;
-  const local=projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>bare2(r.trimEnd().split('\t').slice(1)));
+  const local=spoken(projectStreetTurnLogRows({reviewed:logReview,candidate:result}).map(r=>bare2(r.trimEnd().split('\t').slice(1))));
   // The harness logger reads a fourth argument that the lottery opening does
   // not pass, so its text is taken from the EVENT comparison above.
   assert.deepEqual(rows.slice(0,local.length).map(r=>r.trimEnd().split('\t').slice(1)).map(r=>r.length===2?[...r,'抽獎卷的開獎開始了']:[...r.slice(0,-1),localizeSettlementMessage(r.at(-1))]),local,'log file rows');for(const c of result.closures)assert.ok(rows.some(r=>r.includes(w.shops.find(s=>s.id===c.shopId).shopname+'因為沒有上線')));
@@ -162,6 +164,16 @@ test('several shops share demand, market caps and one original EVENT loop like n
     const {slices}=await compare(world(lively(),span===301?{}:{'plusup-tetu':start+900000,happy:start+1000}),span);
     assert.equal(slices.length,1);
   }));
+});
+test('a rumour about a trade costs its sellers popularity for its time like native Perl',async()=>{
+  const {rules:points,endMessages}=reviewedDataRead.manual,sellers=()=>Object.values(points).map((rows,i)=>
+    shop(i,rows.slice(0,3).map((r,n)=>[r.itemId,1,40+n*20]),{rank:3000+i*2000,rankingyesterday:i+1}));
+  const all=Object.fromEntries(Object.keys(points).map((code,i)=>[code,start+1000+i*3000]));
+  const [quiet,loud,ended]=await Promise.all([compare(world(sellers()),3600),compare(world(sellers(),{...all,happy:start+90000,'ken-sale':start+80000}),3600),compare(world(sellers(),all),200000)]);
+  const ranks=r=>r.result.shops.reduce((n,s)=>n+s.rank,0);assert.ok(ranks(loud)<ranks(quiet));
+  assert.deepEqual(loud.slices[0].eventLogs.map(l=>l[2]).filter(m=>Object.values(endMessages).includes(m)),[endMessages['kill-ken']]);
+  assert.deepEqual(Object.keys(all).filter(code=>Object.hasOwn(loud.result.period.eventState,code)).sort(),['kill-tate','kill-tue','kill-yoroi']);
+  assert.ok(Object.keys(all).every(code=>!Object.hasOwn(ended.result.period.eventState,code)));
 });
 test('a street settlement ranks, awards, taxes and decays every shop like native Perl',async()=>{
   const lots=Array.from({length:23},(_,i)=>shop(i,i%3?[[i%2?10:40,1,i%2?i%20:5+i]]:[],{rank:100*i,rankingyesterday:i%5?23-i:0,dignity:i%4*9,profitstock:i*30000}));
@@ -273,4 +285,9 @@ test('one shop gives the same street result as the reviewed single-shop projecto
   const a=projectR4StreetTurnCandidate({world:w,exactSeconds:26000,...common});
   assert.throws(()=>projectR4StreetTurnCandidate({world:{...w,shops:[{...w.shops[0],id:1}]},exactSeconds:301,...common}),/stable street/);
   assert.equal(projectR4CrossPeriodCandidate({world:w,exactSeconds:26000,...single}).shops[0].id,a.shops[0].id);
+  // A rumour runs in a street of one shop as well, and ends there.
+  const {rules,endMessages}=reviewedDataRead.manual,sword=rules['kill-ken'][2].itemId,lone=world([shop(0,[[sword,1,90]],{rank:5000})],{'kill-ken':start+9000});
+  const calm=projectR4CrossPeriodCandidate({world:world(lone.shops),exactSeconds:26000,...single}),loud=projectR4CrossPeriodCandidate({world:lone,exactSeconds:26000,...single});
+  assert.equal(Object.hasOwn(loud.period.eventState,'kill-ken'),false);assert.ok(loud.shops[0].rank<=calm.shops[0].rank);
+  assert.ok(JSON.stringify(loud.evidence??loud).includes(endMessages['kill-ken']));
 });

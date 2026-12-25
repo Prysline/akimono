@@ -63,8 +63,10 @@ local $/;my $catalogText=<$fh>;close $fh or die 'B53 original compiler failed';
 my $catalog=JSON::PP->new->utf8->decode($catalogText);
 my @compiled=grep {$_->{compiled}} @{$catalog->{declared}};
 die '17 original runtime EVENTs required' unless @compiled==17;
+# A rumour about a trade is an EVENT outside %EVENT, compiled the same way.
+my @manual=@ARGV&&$ARGV[0] eq 'manual'?map{{code=>$_}}qw(kill-ken kill-yoroi kill-tate kill-tue):();
 my @cases;
-for my $e (@compiled){
+for my $e (@compiled,@manual){
  my $code=$e->{code};
  my $params=$eventParams{$code};
  die 'Original EVENT not found in actual DSL' unless defined $params;
@@ -86,7 +88,7 @@ for my $e (@compiled){
  push @cases,{eventCode=>$code,sourceParamCount=>scalar(@$params),
    generatedSource=>$generated,items=>[map {{%{$_}}} @ITEM[1..79]]};
 }
-die 'expected 9 source ITEM-param events' unless @cases==9;
+die 'expected 9 source ITEM-param events' unless @cases==9+@manual;
 print JSON::PP->new->utf8->canonical->encode({
  source=>'frozen OutEventData PARAM code compiles original Perl expressions',
  compiledCount=>scalar(@compiled),overlayCount=>scalar(@cases),

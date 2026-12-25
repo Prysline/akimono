@@ -91,15 +91,21 @@ export function projectOwnerRebellion({reviewed,world,command}){
   receipt:{action:OWNER_REBELLION_KIND,source:OWNER_REBELLION_SOURCE,shopId:s.id,conflict:kind,soldiers:e.receipt.armyAfter,timeSeconds:e.receipt.timeSeconds,
    news:e.logCalls.length?[conflictNews[kind](s)]:[],armyBytes:e.armyWrite.bytes}};
 }
+// The four sentences of taxside, by the word that tells them apart.
+const taxSide=[[/税を免除しました/,n=>'已免除'+n+'的稅金。'],[/税率を倍にしました/,n=>'已將'+n+'的稅率加倍。'],
+ [/免税を取りやめました/,n=>'已取消'+n+'的免稅，稅率回到一般狀態。'],[/倍税を取りやめました/,n=>'已取消'+n+'的倍稅，稅率回到一般狀態。']];
 export function projectOwnerLord({reviewed,world,command,taxRate}){
  const r=reviews.get(reviewed);if(!r)fail('source review required');
  const {s,now,actor}=scene({world,command,accepted:isOwnerLordCommand(command)}),c=command.office;
  const refusal=refuseOwnerLord({reviewed,world,actor,taxRate,office:c});
  if(refusal)fail('refused '+refusal);
  const e=materializeAccountLordOfficeEffect({review:r.office,world,actor,taxRate,body:{expectedRevision:world.revision,command:c}});
- // taxside hands its text to PushLog without l(): the original really shows
- // the untranslated sentence with its place holders.
- const news=e.logCalls.map(([mode,,text])=>[mode,typeof text==='string'?text:c.kind==='lord-inside'?
+ // taxside hands its text to PushLog without l(), so the original shows the
+ // untranslated sentence with its place holders. A deliberate difference: the
+ // street prints what the sentence was meant to say.
+ const target=world.shops.find(x=>x.id===c.targetShopId)?.shopname;
+ const side=text=>{const said=taxSide.find(([pattern])=>pattern.test(text));if(!said)fail('tax announcement');return '領主'+s.name+said[1](target)};
+ const news=e.logCalls.map(([mode,,text])=>[mode,typeof text==='string'?side(text):c.kind==='lord-inside'?
   '領主'+s.name+'已經將稅率'+(taxRate>e.taxRate?'降低':'提高')+'為'+e.taxRate+'%了。':c.kind==='lord-tax-reset'?
   '領主'+s.name+'已取消所有加倍稅收和免稅。':'領主'+s.name+'已經將'+world.shops.find(x=>x.id===c.targetShopId).shopname+'鎮壓了。']);
  // This save writes an ordinary shop as 0, where the original removes the key.

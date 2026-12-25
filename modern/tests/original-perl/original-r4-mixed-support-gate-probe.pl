@@ -25,7 +25,7 @@ BEGIN {
       defined($sample)&&$sample=~/^\d+$/&&$sample<1000000;
     my $range=0+($_[0]//1);
     push @main::R4_MULTI_RANGES,$range;
-    return $sample*$range/1000000;
+    return $sample*($range||1)/1000000; # rand(0) is rand(1)
   };
 }
 binmode STDOUT,':raw';
@@ -49,7 +49,7 @@ sub GetPath {
       ($kind eq 'event-s'&&
         ($code eq 'getmoney'||$code eq 'getpop'||
          $code eq 'manbiki'||$code eq 'goutou'||$code eq 'loto'))||
-      ($kind eq 'event-n'&&exists($EVENT{$code}))||
+      ($kind eq 'event-n'&&(exists($EVENT{$code})||$code=~/^kill-/))||
       ($kind eq 'event-e'&&$code eq 'guildbattle')
     );
   push @R4_NOW_KEYS,$code if $kind eq 'event-n';

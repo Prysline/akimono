@@ -157,8 +157,9 @@ export function projectSharedNaturalSale({
       const take=Math.min(amount,int(item[id-1],'stock'));
       const rankUpMulti=((10-rankBefore/1000)**2)/5;
       const priceRate=Math.min(2,status.marketprice/listed);
-      const contribution=Math.min(rand()*(rankUpMulti/status.uppoint*
-        r.point/10*take*priceRate),spanSeconds/3);
+      // Perl's rand(0) is rand(1): an ITEM without POINT still gains a little.
+      const contribution=Math.min(rand()*((rankUpMulti/status.uppoint*
+        r.point/10*take*priceRate)||1),spanSeconds/3);
       rankUp+=contribution;
       const proceeds=int(take*listed,'proceeds');
       // Frozen item.cgi::GetSaleTax; UserTaxRate is zero without a lord's tax.

@@ -202,6 +202,12 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readRequestBoard({request,guest,view:board[2]?'detail':board[1]==='new'?'new':'list',no:board[2]?Number(board[2]):null});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
+     if(path==='/house/public'){
+       if(typeof publisher.readChurchCouples!=='function')return deny(res,404,'NOT_FOUND');
+       if(typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+       const result=publisher.readChurchCouples({request});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(path==='/scenery'||path==='/scenery/public'){
        if(typeof publisher.readScenery!=='function')return deny(res,404,'NOT_FOUND');
        const guest=path==='/scenery/public';

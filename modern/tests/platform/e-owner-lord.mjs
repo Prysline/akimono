@@ -59,9 +59,9 @@ test('a rebellion crowns a lord who then governs',{timeout:300000},()=>{
   now=await last();assert.deepEqual([now.period.town.devem,now.period.town.safem],[5000000,4000000]);
   const balance=async p=>(await p.game('commerce')).body.balance;assert.equal((await balance(two)).baseTaxRate,20);
   await govern(one,{kind:'lord-tax-side',targetShopId:101,mode:'double'});assert.equal((await balance(two)).baseTaxRate,40);assert.equal((await balance(two)).taxModeLabel,'（倍稅）');
-  // The original forgets to translate this one sentence.
-  assert.match(await log(),/^\d+\t2\t0\t領主%1は%2の税率を倍にしました。\n/);
-  await govern(one,{kind:'lord-tax-side',targetShopId:101,mode:'free'});assert.equal((await balance(two)).baseTaxRate,0);
+  // The original forgets to translate this sentence and to fill in the names.
+  assert.match(await log(),/^\d+\t2\t0\t領主第一店主已將第二小店的稅率加倍。\n/);
+  await govern(one,{kind:'lord-tax-side',targetShopId:101,mode:'free'});assert.equal((await balance(two)).baseTaxRate,0);assert.match(await log(),/^\d+\t2\t0\t領主第一店主已免除第二小店的稅金。\n/);
   await govern(one,{kind:'lord-tax-side',targetShopId:999,mode:'free'},'LORD_TARGET');
   await govern(one,{kind:'lord-tax-reset'});assert.equal((await balance(two)).baseTaxRate,20);
   assert.equal(Object.hasOwn((await period()).town,'people'),true);

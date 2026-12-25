@@ -192,11 +192,11 @@ function events({shops,reviewed,startSeconds,spanSeconds,eventState,activeOrder,
   const next={...eventState},logs=[],started=[],expired=[],groups=new Set(),end=startSeconds+spanSeconds;
   shops=[...shops];
   const meta=code=>R4_DECLARATIVE_EVENT_CODES.includes(code)?reviewed.seven.events[code]:
-    code==='rebel'&&rebellion?{endMessage:null}:code==='happy'?reviewed.happy:code==='plusup-tetu'?reviewed.iron:code==='ken-sale'?reviewed.sword:null;
+    code==='rebel'&&rebellion?{endMessage:null}:reviewed.manual&&Object.hasOwn(reviewed.manual.rules,code)?{endMessage:reviewed.manual.endMessages[code],manual:true}:code==='happy'?reviewed.happy:code==='plusup-tetu'?reviewed.iron:code==='ken-sale'?reviewed.sword:null;
   for(const code of activeOrder){
     if(!meta(code))fail('unreviewed active EVENT '+code);
     if(next[code]<end){delete next[code];expired.push(code);if(meta(code).endMessage!==null)logs.push([2,0,meta(code).endMessage]);}
-    else groups.add(reviewed.catalog.find(e=>e.code===code).group);
+    else if(!meta(code).manual)groups.add(reviewed.catalog.find(e=>e.code===code).group);
   }
   const unit=range=>draw(1000000)/1000000*range;
   // Each STARTFUNC below returns at the first shop it hits.

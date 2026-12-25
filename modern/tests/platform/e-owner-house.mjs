@@ -47,6 +47,9 @@ test('two owners marry, share a store, build and part',{timeout:300000},()=>{
   await submit(two,{kind:'con',no:1,place:104},'HOUSE_PLACE');await submit(two,{kind:'more',no:1},'HOUSE_EXPAND');
   await submit(two,{kind:'plus',no:1,item:-1,count:40000000});await submit(two,{kind:'more',no:1});v=await view(two);assert.deepEqual([v.own.mode,v.own.money,v.own.slots.length],[5,15000000,5]);
   assert.deepEqual((await news(two)).slice(0,2),['第二店主＆第一店主夫妻將房子擴建了。','第二店主＆第一店主夫妻蓋了房子。']);
+  // A visitor without a shop sees the same couples, and an owner does not ask as one.
+  {await one.visit();const guest=await one.pages.church(),rows=(await view(two)).couples;assert.equal(guest.kind,'ok');assert.ok(rows.length);assert.deepEqual(guest.couples,rows.map(c=>({...c,owned:false})));
+   assert.equal((await two.game('house/public')).status,401);assert.equal((await one.game('house')).status,401);assert.equal(await one.enter(),200);}
   // Bad requests and visitors, then the end of it: the store is lost.
   const {revision}=(await two.game('commerce')).body;
   assert.equal((await two.game('house/command',{expectedRevision:revision-1,command:{kind:'divorce',no:1}})).status,409);

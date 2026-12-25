@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/style.css"><script type="module" src="/account-entry.js"></script>
 </head>
 <body><main class="shell">
-<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><div id="account-guest-heading" hidden><img width="32" height="48" alt="" data-account-guest-job><div><strong>商人物語・標準街</strong> <button type="button" class="text-link" id="account-guest-top">［首頁］</button><span id="account-guest-settlement" class="account-settlement"></span><nav aria-label="街道導覽"><button type="button" class="text-link" id="account-guest-directory-open">街道</button> &gt; <button type="button" class="text-link" data-guest-shortcut="account-guest-scenery-open">［風景］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-news-open">［新聞］</button><button type="button" class="text-link" data-guest-shortcut="account-library-open">［圖書館］</button><button type="button" class="text-link" id="account-register-open">【開設新店舖】</button></nav></div></div><h1 id="account-default-heading">商人物語 <span class="town-name">標準街</span></h1>
+<header class="site-heading"><div id="account-header-job" class="header-job-art" hidden></div><div id="account-guest-heading" hidden><img width="32" height="48" alt="" data-account-guest-job><div><strong>商人物語・標準街</strong> <button type="button" class="text-link" id="account-guest-top">［首頁］</button><span id="account-guest-settlement" class="account-settlement"></span><nav aria-label="街道導覽"><button type="button" class="text-link" id="account-guest-directory-open">街道</button> &gt; <button type="button" class="text-link" data-guest-shortcut="account-guest-scenery-open">［風景］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-church-open">［教堂］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-news-open">［新聞］</button><button type="button" class="text-link" data-guest-shortcut="account-library-open">［圖書館］</button><button type="button" class="text-link" id="account-register-open">【開設新店舖】</button></nav></div></div><h1 id="account-default-heading">商人物語 <span class="town-name">標準街</span></h1>
 <nav id="account-menu" class="menu-main" aria-label="原版主選單" hidden>
 <button type="button" data-account-group="self">【自店】</button><button type="button" data-account-group="trade">【交易】</button><button type="button" data-account-group="info">【情報】</button><button type="button" data-account-group="facility">【設施】</button><button type="button" data-account-group="social">【交流】</button><span id="account-settlement" class="account-settlement"></span>
 </nav>
@@ -23,7 +23,7 @@
 <button type="button" data-account-owner-target="account-owner-scenery-open" data-account-guest-target="account-guest-scenery-open">［風景］</button><button type="button" data-account-owner-target="account-owner-news-open" data-account-guest-target="account-guest-news-open">［新聞］</button><button type="button" data-account-owner-target="account-library-open" data-account-guest-target="account-library-open">［圖書館］</button>
 </span>
 <span class="subgroup" data-account-subgroup="facility" hidden>
-<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" data-account-owner-target="account-guild-open">［商會］</button><button type="button" data-account-owner-target="account-arena-open">［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" data-account-owner-target="account-homes-open">［住宅區］</button><button type="button" data-account-owner-target="account-church-open">［教堂］</button>
+<button type="button" data-account-owner-target="account-owner-lord-open" data-account-guest-target="account-guest-lord-open">［領主邸］</button><button type="button" data-account-owner-target="account-guild-open">［商會］</button><button type="button" data-account-owner-target="account-arena-open">［競技場］</button><button type="button" data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" data-account-owner-target="account-homes-open">［住宅區］</button><button type="button" data-account-owner-target="account-church-open" data-account-guest-target="account-guest-church-open">［教堂］</button>
 </span>
 <span class="subgroup" data-account-subgroup="social" hidden><button type="button" data-account-owner-target="account-mail-open">［郵局］</button><button type="button" data-account-owner-target="account-dwarf-open">［宅急便］</button><button type="button" data-account-owner-target="account-board-open">［留言板］</button><button type="button" data-account-owner-target="account-wis-open">［密語］</button></span>
 <button id="account-submenu-close" type="button" aria-label="收合次選單" hidden>【×】</button>
@@ -77,9 +77,11 @@
 <button id="account-guest-survey-open" type="button" disabled>行情調查</button>
 <button id="account-guest-lord-open" type="button" disabled>領主情報</button>
 <button id="account-guest-scenery-open" type="button" disabled>風景</button>
+<button id="account-guest-church-open" type="button" disabled>教堂</button>
 </div></div>
 <div id="account-guest-street-page" hidden><section id="account-guest-street-lists-panel" hidden aria-live="polite"></section></div>
 <div id="account-guest-scenery-page" hidden><h3 class="section-title">● 風景</h3><section id="account-guest-scenery-panel" hidden aria-live="polite"></section></div>
+<div id="account-guest-church-page" hidden><h3 class="section-title">● 教堂</h3><section id="account-guest-church-panel" hidden aria-live="polite"></section></div>
 <div id="account-guest-lord-page" hidden><section id="account-guest-lord-panel" hidden aria-live="polite"></section></div>
 <div id="account-guest-news-page" hidden><section id="account-guest-news-panel" hidden aria-live="polite"></section></div>
 <div id="account-guest-register" hidden>

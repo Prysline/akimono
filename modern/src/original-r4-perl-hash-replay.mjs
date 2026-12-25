@@ -33,6 +33,9 @@ const perlProgram=[
   'for my $row (@{$in->{started}}){$DTevent{$row->[0]}=$row->[1];}',
   'print encode_json({version=>"$^V",arch=>$Config{archname},prior=>[@prior],all=>[@all],now=>[keys(%DTevent)]});'
 ].join('\n');
+// A rumour about a trade is active without being one of %EVENT.
+const rumours=['kill-ken','kill-yoroi','kill-tate','kill-tue'];
+const knownCode=(reviewed,k)=>reviewed.declarationOrder.includes(k)||rumours.includes(k);
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const keysEqual=(a,b)=>Array.isArray(a)&&a.length===b.length&&new Set(a).size===b.length&&a.every(k=>b.includes(k));
 export function r4HashSeed({world,minutes,exactSeconds}){
@@ -61,7 +64,7 @@ export function resolveR4HashOrders({reviewed,world,minutes,exactSeconds,expired
   const map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
-  if(active.some(([k,v])=>!reviewed.declarationOrder.includes(k)||!integer(v))||keys.length>17)fail('invalid active EVENT wire');
+  if(active.some(([k,v])=>!knownCode(reviewed,k)||!integer(v))||keys.length>21)fail('invalid active EVENT wire');
   if(!Array.isArray(expired)||new Set(expired).size!==expired.length||expired.some(k=>!keys.includes(k)))fail('invalid expired operations');
   const survivors=keys.filter(k=>!expired.includes(k));
   if(!Array.isArray(started)||started.length>17||started.some(row=>!Array.isArray(row)||row.length!==2||!reviewed.declarationOrder.includes(row[0])||survivors.includes(row[0])||!integer(row[1]))||new Set(started.map(row=>row[0])).size!==started.length)fail('invalid started operations');
@@ -104,7 +107,7 @@ export function resolveR4CommandHashOrders({reviewed,world,minutes,exactSeconds,
   const seed=r4HashSeed({world,minutes,exactSeconds}),map=world?.period?.eventState;
   if(!map||typeof map!=='object'||Array.isArray(map))fail('known source EVENT map required');
   const active=Object.entries(map),keys=active.map(([k])=>k);
-  if(active.some(([k,v])=>!reviewed.declarationOrder.includes(k)||!integer(v)))fail('invalid active EVENT wire');
+  if(active.some(([k,v])=>!knownCode(reviewed,k)||!integer(v)))fail('invalid active EVENT wire');
   let known=keys;const expected=[];
   for(const step of steps){
     // before: period.cgi assigns the rebellion ahead of the EVENT stage.

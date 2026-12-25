@@ -101,6 +101,15 @@ export function validateHouseFileBytes(bytes){
 }
 const money=label=>label.replace(/\\(-?[\d,]+)/g,'￥$1');
 /** The street of houses, the couples and what the owner may do next. */
+const coupleRows=church=>church.rows.map(({rank,no,point,status,couple,owned,ageLabel,moneyBand,storedItemIds})=>({rank,no,point,status,couple,owned,age:ageLabel,fund:moneyBand,items:storedItemIds}));
+/** What the church shows to somebody without a shop: the couples, no steps. */
+export function readChurchCouples({reviewed,world,nowSeconds}){
+ const r=reviews.get(reviewed);if(!r)fail('source review required');
+ const scope={worldId:world.worldId,streetId:world.streetId,revision:world.revision,generation:1,observedAtSeconds:Math.max(world.nowSeconds,nowSeconds),sourceName:HOUSE_FILE};
+ const v=projectAccountSharedHouseRead({review:r.view,world,guest:true,...scope,bride:{...scope,file:houseFile(world)},view:'church'});
+ if(v.ok!==true)fail('committed church view');
+ return {ok:true,code:'CHURCH_COUPLES',revision:world.revision,couples:coupleRows(v.sharedHouse)};
+}
 export function readOwnerHouse({reviewed,world,actor,nowSeconds}){
  const r=reviews.get(reviewed);if(!r)fail('source review required');
  const observedAtSeconds=Math.max(world.nowSeconds,nowSeconds),own=live(world).find(x=>member(x,actor.shopId))??null;
@@ -110,7 +119,7 @@ export function readOwnerHouse({reviewed,world,actor,nowSeconds}){
  const options=mode=>detail.forms.find(f=>f.fields.some(x=>x.name==='mode'&&x.value===mode)).fields.find(x=>x.type==='select').options.map(({value,label})=>({value,label:money(label)}));
  return {ok:true,code:'SHARED_HOUSES',revision:world.revision,shopId:actor.shopId,
   town:{road:town.road,tiles:town.tiles.map(({code,label,asset})=>({code,label,asset})),people:town.characters.map(({slot,id})=>({slot,id}))},
-  couples:church.rows.map(({rank,no,point,status,couple,owned,ageLabel,moneyBand,storedItemIds})=>({rank,no,point,status,couple,owned,age:ageLabel,fund:moneyBand,items:storedItemIds})),
+  couples:coupleRows(church),
   partners:own?[]:world.shops.filter(s=>s.id!==actor.shopId).map(s=>({value:s.id,label:s.name+' ('+s.shopname+')'})),
   own:!own?null:!own.mode?{no:own.no,role:own.ida===actor.shopId?'proposer':'asked'}:
    {no:own.no,role:'married',mode:own.mode,place:own.place,money:own.money,moneyLimit:detail.house.moneyLimit,

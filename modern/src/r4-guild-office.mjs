@@ -15,6 +15,7 @@ import {reviewGuildCommandForms,projectGuildCommandForms} from './original-r4-gu
 import {reviewGuildDetail,projectGuildDetail} from './original-r4-guild-detail-view.mjs';
 import {reviewGuildIntelligence,projectGuildIntelligence} from './original-r4-guild-intelligence.mjs';
 import {reviewBulletinBoards,projectGuildBoardPost} from './original-r4-bulletin-boards.mjs';
+import {parseDsl} from './parse-dsl.mjs';
 import {reviewExchangeViews,projectGuildBoardView} from './original-r4-exchange-views.mjs';
 export const GUILD_ENTRY_FILE='guildentry';
 export const GUILD_FOUNDER_DIGNITY=16;
@@ -42,8 +43,11 @@ export function isGuildView(view,arg){
  return view==='detail'?isGuildCode(arg):['list','info','room'].includes(view)?/^(?:0|[1-9]\d{0,3})$/.test(arg):['join','found','office','staff','permit','leave'].includes(view)&&arg==='0';
 }
 export function reviewGuildOffice(s){
- const token=Object.freeze({committable:false});
- reviews.set(token,{found:reviewGuildEstablishment({handler:s.establish,sub:s.sub,config:s.config}),entry:reviewGuildEntry({reader:s.permit,entry:s.entry}),
+ const token=Object.freeze({committable:false}),dsl=parseDsl(s.itemDsl,'custom/inc-item-data.cgi').blocks,define=dsl.find(b=>b.kind==='DEFINE').fields;
+ const typeOf=new Map(Array.from({length:11},(_,i)=>[define['type'+i][0].value,i]));
+ const catalog=[{no:0,type:0},...dsl.filter(b=>b.kind==='ITEM').map(b=>({no:Number(b.fields.no[0].value),type:typeOf.get(b.fields.type[0].value)}))];
+ if(catalog.length!==80||catalog.some(x=>x.type===undefined))fail('item types');
+ reviews.set(token,{catalog,jobs:new Map(define.job.map(r=>r.value.trim().split(/\s+/))),found:reviewGuildEstablishment({handler:s.establish,sub:s.sub,config:s.config}),entry:reviewGuildEntry({reader:s.permit,entry:s.entry}),
   hall:reviewGuildHall({hall:s.hall,menu:s.menu,page:s.page,time:s.time}),forms:reviewGuildCommandForms(s.commandForms),detail:reviewGuildDetail({detail:s.detail,page:s.page,time:s.time,letter:s.letter}),
   info:reviewGuildIntelligence({handler:s.intelligence,page:s.page,time:s.time}),room:reviewBulletinBoards(s.board),roomView:reviewExchangeViews({...s.board,board:s.board})});
  return token;
@@ -180,14 +184,16 @@ export function readGuildOffice({view,arg,...input}){
  if(view==='detail'){
   const d=o.defs.get(arg);page.title='商會詳細';
   if(!d)return denied('這個商會已經不在了。');
-  const v=projectGuildDetail({review:o.r.detail,street:here,guest:false,guild:arg,catalog:[{no:0,type:0}],leaderDirectory:streets.find(t=>t.code===d.leadt)?.shops??[],townName:where(d.leadt),now,page:0,
+  const read=at=>projectGuildDetail({review:o.r.detail,street:here,guest:false,guild:arg,catalog:o.r.catalog,leaderDirectory:streets.find(t=>t.code===d.leadt)?.shops??[],townName:where(d.leadt),now,page:at,
    detail:{name:d.name,url:d.url,appeal:d.appeal,needed:d.needed,leadt:d.leadt,leader:d.leader,representative:d.officers[here]??0},
-   // Members sell on the shop pages; the shelf pictures of the original stay out.
    shops:world.shops.map(s=>({id:s.id,guild:s.guild,shopname:s.shopname,name:s.name,icon:String(s.icon),title:s.user._so_e??'',comment:s.comment??'',job:0,rankingyesterday:Number(s.rankingyesterday)||0,
-    rankingcount:s.rankingcount,foundation:Math.min(s.foundation,now),dignity:s.dignity,point:s.point,showcasecount:0,showcase:[]}))});
+    rankingcount:s.rankingcount,foundation:Math.min(s.foundation,now),dignity:s.dignity,point:s.point,showcasecount:s.showcasecount,showcase:s.showcase}))}),v=read(0);
+  // One table instead of pages of ten.
+  const rows=[...v.rows];for(let at=1;at<=v.pageInfo[5];at++)rows.push(...read(at).rows);
   page.facts=[['正式名稱',d.name],['商會會長',v.leader.name+'（'+v.leader.townName+'）'],['這條街的軍師',v.representative==='不在'?'沒有':v.representative],['商會介紹',d.appeal],['加入條件',d.needed],...(d.url?[['商會首頁',d.url]]:[])].map(([label,value])=>({label,value}));
-  const all=world.shops.map((s,i)=>({s,rank:i+1})).filter(x=>x.s.guild===arg);
-  page.tables.push({title:'這條街的會員',columns:['順位','店長','頭銜','店名','評論'],rows:all.map(({s,rank})=>({link:null,bars:{},cells:['No.'+rank,s.name,s.user._so_e??'',s.shopname,s.comment&&s.comment!=='0'?s.comment:'']}))});
+  page.tables.push({title:'這條街的會員',columns:['點數','店長','職業','頭銜　店名','商品【創業】評論'],rows:rows.map(m=>{const job=world.shops.find(s=>s.id===m.shopId).job||'';
+   return {link:null,bars:{},cells:['No.'+m.rank+m.rankLabel+'\n'+m.point,m.ownerName,job?o.r.jobs.get(job)??job:'自由業',m.title+'\n'+m.shopName,'【'+m.foundedLabel.replace('時間',' 小時').replace('日',' 天')+'】'+m.comment],
+    member:{shopId:m.shopId,icon:Number(m.icon),job,specialty:Math.max(0,m.itemType??0),goods:m.shelves.filter(Boolean).map(id=>({itemId:id,typeId:o.r.catalog.find(x=>x.no===id).type}))}};})});
   return page;
  }
  if(view==='join'||view==='found'){

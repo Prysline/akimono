@@ -6,7 +6,7 @@
  * drawn numbers and the log rows of the callbacks. The advertisements for
  * another shop and for a guild, and the forbidden book, change other shops:
  * the core takes their price, the reviewed callback does the rest. The
- * rumour about a trade (#65/2) starts an event and is not open yet. */
+ * rumour about a trade (#65/2) starts an event of eight hours. */
 import {createHash} from 'node:crypto';
 import {isOrdinaryEventState} from './original-r4-pre-event-item-overlay.mjs';
 import {selectOriginalOwnerReadShop,originalOwnerReadNow} from './original-r4-owner-read-scope.mjs';
@@ -17,6 +17,7 @@ import {streetGuildNames} from './original-r4-street-guild.mjs';
 import {projectOriginalTargetAdvertisement} from './reviewed-target-advertise-use.mjs';
 import {reviewTargetCommerceCallbacks,projectTargetCommerceCallback} from './original-r4-target-commerce-callbacks.mjs';
 import {parseDsl} from './parse-dsl.mjs';
+import {reviewManualCommerceEvents,orderManualCommerceActivation,R4_MANUAL_COMMERCE_EVENT_CODES} from './original-r4-manual-commerce-events.mjs';
 const reviews=new WeakMap(),pins={submitSource:'bf895cb9c4672fe984cc9be352d52a856d3ac4e3',useSource:'1bf4537cc41e344c144d840d43175c4c232765bb',itemDsl:'7a18185e98b32aee82ca1ce30d6f3c395157dbcb'};
 const DRAW_SPACE=2**40;
 const int=(n,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -47,7 +48,7 @@ export function describeOwnerUse({reviewed,rule,item}){
 }
 /** The uses of the shared registry; those of reviewTargetUses replace #62/1. */
 export const isOwnUseRule=rule=>rule?.supported===true&&rule.inlineCallback?.kind!=='advertise-other';
-const TARGETS=new Set(['62:1','65:0','65:1']),OTHERS=new Set([...TARGETS,'62:2']);
+const TARGETS=new Set(['62:1','65:0','65:1','65:2']),OTHERS=new Set([...TARGETS,'62:2']);
 const key=c=>c.itemId+':'+c.useId;
 export const needsTargetShop=c=>TARGETS.has(key(c));
 /** The price of these uses for the core, from their reviewed declarations. */
@@ -67,13 +68,14 @@ export function reviewTargetUses({sources,advertisement,limits}){
    ...(r?{source:callbacks.source,sourceLine:r.sourceLine,time:r.time,exptime:r.exptime,money:r.money,needPoint:r.needPoint}:{}),
    ...(r?.exp?{experienceCallback:Object.freeze({kind:'gain-fixed-exp',points:r.exp})}:{})});
  });
- return Object.freeze({callbacks,rules:Object.freeze(rules)});
+ const {itemDsl,rebelDsl,compilerSource,turnSource,readSource}=sources;
+ return Object.freeze({callbacks,events:reviewManualCommerceEvents({itemDsl,rebelDsl,compilerSource,turnSource,readSource}),rules:Object.freeze(rules)});
 }
 /** What the callback of these uses does after the core has taken their price. */
 function applyTargetUse({targets,world,command,applied,now,sample}){
  const actorIndex=applied.shops.findIndex(s=>s.id===command.shopId),targetIndex=needsTargetShop(command)?applied.shops.findIndex(s=>s.id===command.targetShopId):null;
  if(targetIndex===-1)fail('target shop');
- let shops=applied.shops,town=world.period.town,returned,logs;
+ let shops=applied.shops,town=world.period.town,eventState=world.period.eventState,returned,logs;
  if(key(command)==='62:1'){
   const shop=shops[actorIndex],target=shops[targetIndex];
   if(shop===target){returned='沒辦法指定自己的商店';logs=[];}
@@ -91,9 +93,12 @@ function applyTargetUse({targets,world,command,applied,now,sample}){
   try{x=projectTargetCommerceCallback({...input,randomDraws:[]});}
   catch(error){if(!/missing exact source draw/.test(error.message))throw error;x=projectTargetCommerceCallback({...input,randomDraws:[sample()]});}
   ({returned,logs}=x);town=x.town;
+  // %DTevent is a hash: the new EVENT takes its place in the order Perl gives.
+  const code=Object.keys(x.events).find(k=>!Object.hasOwn(eventState,k));
+  if(code)eventState=orderManualCommerceActivation({reviewed:targets.events,world,code,expiresAtSeconds:x.events[code],nowSeconds:now});
   shops=shops.map((s,i)=>{const changed={};for(const k of ['rank','exp','item','money','saletoday','paytoday'])if(JSON.stringify(plain[i][k])!==JSON.stringify(x.shops[i][k]))changed[k]=x.shops[i][k];return Object.keys(changed).length?{...s,...changed}:s;});
  }
- return {shops,returned,logs,...(town===world.period.town?{}:{period:{...world.period,town}})};
+ return {shops,returned,logs,...(town===world.period.town&&eventState===world.period.eventState?{}:{period:{...world.period,town,eventState}})};
 }
 /** Another shop of the street changes only as these four uses change it. */
 export function keepsOwnerUsePeer({command,before,after}){
@@ -103,12 +108,20 @@ export function keepsOwnerUsePeer({command,before,after}){
  if(!target)return false;
  if(k==='62:1')return same('rank')&&after.rank>=before.rank&&after.rank<=10000;
  if(k==='65:0')return same('rank','exp')&&after.rank<=before.rank;
+ if(k==='65:2')return same();
  return k==='65:1'&&same('item','money','saletoday')&&after.item.every((n,i)=>n>=0&&n<=before.item[i])&&
   [0,500000].includes(after.money-before.money)&&after.saletoday-(before.saletoday??0)===after.money-before.money;
 }
-/** Only a theft that succeeds touches the town, and only its safety. */
-export const keepsOwnerUsePeriod=({command,before,after})=>key(command)==='65:1'&&
+/** A theft that succeeds touches the safety of the town, a rumour about a
+ * trade adds its one EVENT. Nothing else of the period moves. */
+export const keepsOwnerUsePeriod=({command,before,after})=>key(command)==='65:2'?keepsRumourPeriod(before,after):key(command)==='65:1'&&
  JSON.stringify({...before,town:{...before.town,safety:0}})===JSON.stringify({...after,town:{...after.town,safety:0}})&&after.town.safety===Math.trunc(before.town.safety*18/19);
+function keepsRumourPeriod(before,after){
+ const added=Object.keys(after.eventState).filter(k=>!Object.hasOwn(before.eventState,k)),old=Object.entries(before.eventState);
+ return added.length===1&&R4_MANUAL_COMMERCE_EVENT_CODES.includes(added[0])&&int(after.eventState[added[0]],1)&&
+  Object.keys(after.eventState).length===old.length+1&&old.every(([k,v])=>after.eventState[k]===v)&&
+  JSON.stringify({...before,eventState:0})===JSON.stringify({...after,eventState:0});
+}
 export function isOwnerUseCommand(c){
  if(!c||typeof c!=='object'||Object.getPrototypeOf(c)!==Object.prototype)return false;
  const {observedAtSeconds,targetShopId,...rest}=c;

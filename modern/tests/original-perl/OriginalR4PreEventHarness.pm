@@ -102,7 +102,7 @@ if(exists $input->{settlement}){
 }
 my $ok=eval "package main;no strict;no warnings;use utf8;sub ActualPreEvent {my(\$timespan,\$dateupdate)=\@_; \$TIMESPAN=\$timespan;\$item::TIMESPAN=\$timespan;\n$natural\n$funct\n$functail\n$periodCall\nB35SourceStep(\$timespan);1;}\n1;";
 die "original pre-EVENT source compile failed $@" unless $ok;
-open my $p,'-|',$^X,"$FindBin::Bin/original-r4-event-item-param-probe.pl" or die $!;
+open my $p,'-|',$^X,"$FindBin::Bin/original-r4-event-item-param-probe.pl",(grep{/^kill-/}($input->{eventWire}?split(/,/,$input->{eventWire}):keys %{$input->{events}//{}}))?'manual':() or die $!;
 my $raw=<$p>;close $p or die 'original overlay compiler failed';
 my $compiled=JSON::PP->new->utf8->decode($raw);
 my %generated=map {$_->{eventCode}=>$_->{generatedSource}} @{$compiled->{cases}};
