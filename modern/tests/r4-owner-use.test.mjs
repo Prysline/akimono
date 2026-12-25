@@ -1,4 +1,4 @@
-/** item-s.cgi for an owner: every use that needs no other shop, on a street
+/** item-s.cgi for an owner: the command, the texts and the log, on a street
  * of one and of two players. What each rule does is compared with the frozen
  * Perl elsewhere; here all of them pass the one command of the owner. */
 import test from 'node:test';
@@ -13,8 +13,9 @@ const reviewed=reviewOwnerUse({submitSource:s.originalUseSubmitSource,useSource:
 const rules=createStandardStreetModule({itemDsl:s.itemDsl,rebelDsl:s.rebelDsl}).useItem;
 test('the command names a use and one number of the server, nothing it produced',()=>{
  assert.equal(isOwnerUseCommand(command),true);assert.equal(isOwnerUseCommand({...command,observedAtSeconds:150}),true);
- for(const bad of [null,{...command,shopId:1},{...command,itemId:80},{...command,requestedCount:0},{...command,draw:2**40},{...command,draw:undefined},{...command,randomDraws:[0]},{...command,targetShopId:101}])
+ for(const bad of [null,{...command,shopId:1},{...command,itemId:80},{...command,requestedCount:0},{...command,draw:2**40},{...command,draw:undefined},{...command,randomDraws:[0]},{...command,targetShopId:101},{...command,itemId:65},{...command,itemId:62,useId:2,targetShopId:101},{...command,itemId:65,targetShopId:1}])
   assert.equal(isOwnerUseCommand(bad),false);
+ for(const good of [{...command,itemId:65,targetShopId:101},{...command,itemId:62,useId:1,targetShopId:100},{...command,itemId:62,useId:2}])assert.equal(isOwnerUseCommand(good),true);
  assert.equal(isOwnerActionKind(kind),true);assert.equal(ownerActionChangesMarket(kind),true);assert.equal(ownerActionChangesMarket('edit-owner-profile'),false);
  const street={reviewedOwnerActions:[kind]};assert.equal(isReviewedMultiOwnerActionCommand({...command,observedAtSeconds:150},street),true);assert.equal(isReviewedMultiOwnerActionCommand(command,street),false);
  assert.throws(()=>reviewOwnerUse({}),RangeError);

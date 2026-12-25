@@ -75,7 +75,7 @@ export function projectTargetCommerceCallback({reviewed,itemId,useId,shops,actor
   if(itemId===62){
     if(!actor.guild)returned='沒有加入商會無法進行商會廣告';
     else{
-      if(typeof guildNames[actor.guild]!=='string'||!guildNames[actor.guild])fail('explicit reviewed guild name context');
+      if(typeof guildNames[actor.guild]!=='string')fail('explicit reviewed guild name context');
       log(3,0,actor.shopname+'的商會「'+guildNames[actor.guild]+'」進行了廣告宣傳');
       for(const member of next){
         if(member.guild!==actor.guild)continue;

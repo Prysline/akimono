@@ -44,7 +44,7 @@ import {parseAccountLordOfficeCommand} from './b-account-lord-office-effect.mjs'
 import {projectAccountLordOfficeHttpResult} from './b-account-external-office-http.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind,ownerActionCloses} from './original-r4-owner-actions.mjs';
-import {OWNER_USE_KIND,isOwnerUseCommand} from './original-r4-owner-use.mjs';
+import {OWNER_USE_KIND,isOwnerUseCommand,needsTargetShop} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,isPeerOffer,isPeerPurchase} from './original-r4-owner-peer-buy.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
@@ -1167,10 +1167,10 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   function useOwnerItem(input){return ownerUseEnabled?useOwnItem(input):exchangeGiftInternal(input,true,true);}
   // item-s.cgi: every reviewed use that needs no other shop.
   function useOwnItem({request,body}={}){
-    const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount'],
+    const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount',...(needsTargetShop(body??{})?['targetShopId']:[])],
       valid:b=>isOwnerUseCommand({kind:OWNER_USE_KIND,shopId:100,draw:0,...b})});
     if(denied)return denied;
-    const result=commitInternal({...command,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount,draw:randomInt(2**40)},{});
+    const result=commitInternal({...command,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount,...(needsTargetShop(body)?{targetShopId:body.targetShopId}:{}),draw:randomInt(2**40)},{});
     // The page shows the receipt of the use itself.
     return result.ok?Object.freeze({...result,details:result.details.use}):result;
   }

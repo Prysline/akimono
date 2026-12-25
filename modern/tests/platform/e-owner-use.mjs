@@ -22,7 +22,7 @@ test('owners use every item of their warehouse, alone and beside another shop',{
   // Uses one offer once: the receipt, the page of the result and the save agree.
   const use=async(p,pick)=>{
    const c=ok(await p.pages.commerce()),o=pick(c.useOffers);if(!o)return null;
-   const before=(await last()).shops.find(s=>s.id===c.shop.id),r=ok(await p.pages.use({expectedRevision:c.revision,itemId:o.itemId,useId:o.useId,requestedCount:1}));
+   const before=(await last()).shops.find(s=>s.id===c.shop.id),r=ok(await p.pages.use({expectedRevision:c.revision,itemId:o.itemId,useId:o.useId,requestedCount:1,...(o.targets?{targetShopId:o.targets[0].id}:{})}));
    assert.equal(r.useResultStatus,'available',o.useName);assert.equal(r.useResult.title,'結果');
    const after=(await last()).shops.find(s=>s.id===c.shop.id);assert.equal(after.time-before.time,r.details.timeSpentSeconds,o.useName);
    for(const s of (await last()).shops)if(s.id!==c.shop.id)assert.equal(s.item.length,79);

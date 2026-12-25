@@ -325,7 +325,7 @@ test('D93 served F40/F41 client uses real account market, USE, warehouse and sho
  assert.deepEqual(await api.commerce(),v);
  const resize=await api.use({expectedRevision:v.revision,itemId:63,useId:1,requestedCount:1});
  assert.equal(resize.kind,'ok');assert.equal(resize.details.moneySpent,20000);
- v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.find(o=>o.itemId===63&&o.useId===1).owned,0);
+ v=await api.commerce();assert.equal(v.showcase.rows.length,2);assert.equal(v.useOffers.some(o=>o.itemId===63),false);
  assert.equal((await api.logout()).kind,'ok');assert.equal((await api.commerce()).kind,'denied');
 });
 

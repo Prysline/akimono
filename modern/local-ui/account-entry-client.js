@@ -105,6 +105,7 @@ function useView(rows){
    maxUseCount:o.maxUseCount,moneyPerUse:o.moneyPerUse,timePerUseSeconds:o.timePerUseSeconds,
    canUse:o.canUse,singleUseOnly:o.singleUseOnly,reason:label(o.reason)?o.reason:null,
    ...(o.unknown===true?{unknown:true}:{}),
+   ...(Array.isArray(o.targets)?{targets:o.targets.filter(t=>exact(t,'id,shopName')&&integer(t.id)&&label(t.shopName)).map(t=>({...t}))}:{}),
    ...(label(o.info)&&label(o.scale)&&label(o.action)?{info:o.info,scale:o.scale,action:o.action}:{}),
    ...(Array.isArray(o.consumption)&&Array.isArray(o.materials)&&o.consumption.length===o.materials.length&&
      o.consumption.every(n=>integer(n)&&n<=1000)?{consumption:[...o.consumption]}:{}),
@@ -915,7 +916,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    buy:({expectedRevision,itemId,requestedCount,marketShelf,expectedPrice})=>
      request('buy',{expectedRevision,itemId,requestedCount,marketShelf,expectedPrice}),
    gift:({expectedRevision,itemId,useId,requestedCount})=>request('gift',{expectedRevision,itemId,useId,requestedCount}),
-   use:({expectedRevision,itemId,useId,requestedCount})=>request('use',{expectedRevision,itemId,useId,requestedCount}),
+   use:({expectedRevision,itemId,useId,requestedCount,targetShopId})=>request('use',{expectedRevision,itemId,useId,requestedCount,...(targetShopId===undefined?{}:{targetShopId})}),
    discard:({expectedRevision,itemId,count})=>request('discard',{expectedRevision,itemId,count}),
    showcase:({expectedRevision,shelf,itemId,per,priceOverride})=>request('showcase',{expectedRevision,shelf,itemId,per,priceOverride}),
    sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),

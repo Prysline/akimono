@@ -1338,9 +1338,10 @@ function guildNamed(name,text){
  const cell=element('span'),emblem=guildEmblemOf.get(name);if(emblem)cell.append(guildEmblem(emblem),' ');cell.append(text);return cell;
 }
 const guildShop=(name,shopname)=>guildNamed(name,guildMark(name)+shopname);
-function commerceForm(row,label,submit,{options=[],single=false,max=null,buttonText=label,commerce,action,offer}={}){
+function commerceForm(row,label,submit,{options=[],single=false,max=null,buttonText=label,commerce,action,offer,before=null}={}){
  const f=element('form');f.method='post';f.className='inline-form';
  const select=element('select'),input=element('input'),button=element('button',buttonText);
+ if(before)f.append(...before);
  if(options.length){
   for(const o of [{count:0,label:'請選擇'},...options]){
    const opt=element('option',o.label);opt.value=String(o.count);select.append(opt);
@@ -1584,9 +1585,12 @@ function renderUseOffers(commerce){
   if(o.unknown&&approvedScene)continue;
   if(!reviewed||!o.canUse||o.maxUseCount<1){actions.append(element('p',o.reason??'目前無法使用'));continue;}
   if(!native)actions.append(element('p','最大回數：'+o.maxUseCount+(o.maxUseCountReason?'（'+o.maxUseCountReason+'）':'')));
+  // <SELECT NAME=tg>: every shop of the street, as the original lists them.
+  const target=o.targets?.length?element('select'):null;
+  if(target){target.setAttribute('aria-label','對象店鋪');for(const s of o.targets){const x=element('option',s.shopName);x.value=String(s.id);target.append(x);}}
   commerceForm(actions,'使用',(expectedRevision,requestedCount)=>
-    (o.itemId===79&&!native?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount}),
-    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o});
+    (o.itemId===79&&!native?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{})}),
+    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:target?[target,element('span','為目標')]:null});
  }
 }
 
