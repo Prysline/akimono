@@ -8,6 +8,7 @@
  */
 import {parseDsl} from './parse-dsl.mjs';
 import {parseSourceNumber} from './standard-street-model.mjs';
+import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 export const B53_EVENT_CATALOG_SOURCE='standard-street-source-compiled-event-declarations';
 const fail=x=>{throw new RangeError('B-53 original compiled EVENT definitions: '+x);};
 const first=(b,k)=>b.fields[k]?.[0]?.value;
@@ -35,7 +36,8 @@ function time(raw,label){
 }
 export function reviewOriginalCompiledEventCatalog({
   itemDsl,rebelDsl,compilerSource,turnSource,
-}){
+},profile=STANDARD_STREET_PROFILE){
+  const counts=profile.turnCounts;
   for(const [value,marker]of [
     [compilerSource,'$g_event->{startproba}=GetNumber($1);'],
     [compilerSource,"if($2 eq '%'){$num*=10;}"],
@@ -54,7 +56,7 @@ export function reviewOriginalCompiledEventCatalog({
   ];
   if(parsed.some(p=>p.issues.length))fail('original DSL parse issue');
   const blocks=parsed.flatMap(p=>p.blocks.filter(x=>x.kind==='EVENT'));
-  if(blocks.length!==25)fail('Standard Street source must declare exactly 25 EVENTs');
+  if(blocks.length!==profile.sourceCounts.events)fail('street source must declare exactly '+profile.sourceCounts.events+' EVENTs');
   const names=new Set();
   const declared=blocks.map((b,ordinal)=>{
     const code=first(b,'code');
@@ -87,12 +89,12 @@ export function reviewOriginalCompiledEventCatalog({
     });
   });
   const compiled=declared.filter(x=>x.compiled);
-  if(compiled.length!==17||
-     compiled.filter(x=>x.startProba===0).length!==2||
-     compiled.filter(x=>x.startProba>0).length!==15||
+  if(compiled.length!==counts.events||
+     compiled.filter(x=>x.startProba===0).length!==counts.chancelessEvents||
+     compiled.filter(x=>x.startProba>0).length!==counts.events-counts.chancelessEvents||
      !compiled.some(x=>x.code==='rebel'&&x.startProba===0&&x.callbacks.now==='_local_')||
      !compiled.some(x=>x.code==='guildbattle'&&x.startProba===0&&x.callbacks.end==='_local_')||
-     !declared.some(x=>x.code==='priceup-yakusou'&&
+     profile===STANDARD_STREET_PROFILE&&!declared.some(x=>x.code==='priceup-yakusou'&&
        x.startRaw.join(',')==='50%,-1'&&!x.compiled))
     fail('original compiled EVENT set changed; review all callbacks before runtime');
   return freeze({
@@ -100,7 +102,7 @@ export function reviewOriginalCompiledEventCatalog({
     declared,compiled,
     declaredCount:declared.length,compiledCount:compiled.length,
     manuallyDisabledCount:declared.length-compiled.length,
-    zeroStartCount:2,positiveStartCount:15,
+    zeroStartCount:counts.chancelessEvents,positiveStartCount:counts.events-counts.chancelessEvents,
     runtimeSupported:false,
     scope:'source-reviewed EVENT declarations and compiler percent/disable semantics only, not EVENT execution or hash traversal order',
   });

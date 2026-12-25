@@ -60,6 +60,49 @@ export function reviewOriginalSparseAllPlus({
   });
 }
 
+/** The original PLUS loop and CheckWholeStore for the goods list of any street.
+ * plusSeconds holds one entry per goods, 0 when the market leaves it alone;
+ * rand() gives a fraction below 1. Checks no world: callers do. */
+export function refillMarket({wholesale,writtenSlots,shops,limits,timespanSeconds,population,maxUsers,plusSeconds,rand}){
+  if(plusSeconds?.length!==wholesale.length||limits?.length!==wholesale.length)bad('one PLUS and cap per ITEM');
+  const next=[...wholesale],slots=new Set(writtenSlots),changes=[];
+  const coeff=(maxUsers+shops.length-2)*0.2+1;
+  for(let i=0;i<next.length;i++){
+    const plus=plusSeconds[i];
+    if(plus===0)continue;
+    let drawn=0;const sample=()=>{drawn++;return rand();};
+    let add=timespanSeconds/Math.abs(plus)*population/
+      (100000/coeff);
+    if(!Number.isFinite(add)||add<0)bad('unsafe original PLUS arithmetic');
+    if(add>0){
+      add=add/2+sample()*(add/2);
+      if(add<1&&add>0&&sample()*(1/add)<1)add=1;
+    }else add=0;
+    const amount=safe(Math.trunc(add),'original int(add)');
+    const signed=plus>0?amount:-amount;
+    const updated=next[i]+signed;
+    if(!Number.isSafeInteger(updated))bad('unrepresentable pre-cap wholesale');
+    next[i]=updated;
+    slots.add(i); // Perl += writes a previously undefined slot, even for 0.
+    changes.push({itemId:i+1,plusSeconds:plus,drawsUsed:drawn,
+      units:amount,signedDelta:signed});
+  }
+  for(let i=0;i<next.length;i++){
+    const limit=limits[i];if(!limit.code)continue;
+    const cap=limit.wslimit<0?-limit.wslimit:
+      Math.trunc(limit.wslimit*(shops.length||1)+0.99);
+    safe(cap,'compiled source CheckWholeStore cap');
+    const held=shops.reduce((n,shop)=>n+shop.item[i],0);
+    if(held+next[i]>cap){
+      next[i]=cap-Math.min(held,cap);
+      slots.add(i);
+    }
+    if(next[i]<0){next[i]=0;slots.add(i);}
+    safe(next[i],'final wholesale');
+  }
+  return {next,slots,changes};
+}
+
 export function projectOriginalSparseAllPlus({
   world,reviewed,compiled,timespanSeconds,randomDraws,
   reviewedB39Span8640=false,
@@ -133,50 +176,17 @@ export function projectOriginalSparseAllPlus({
   if(world.shops.some(shop=>!Array.isArray(shop?.item)||!isGoodsCount(shop.item.length)||
     shop.item.some(v=>!Number.isSafeInteger(v)||v<0)))
     bad('79 safe shop inventories required');
-  const next=[...world.market.wholesale];
-  const slots=new Set(world.market.sparseWrittenSlots);
-  const changes=[];let used=0;
+  let used=0;
   function rand(){
     if(used===randomDraws.length)bad('missing original random draw');
     return randomDraws[used++]/1000000;
   }
-  const coeff=(reviewed.maxUsers+world.shops.length-2)*0.2+1;
-  for(let i=0;i<next.length;i++){
+  const {next,slots,changes}=refillMarket({wholesale:world.market.wholesale,writtenSlots:world.market.sparseWrittenSlots,
+    shops:world.shops,limits:compiled.limits,timespanSeconds,population:sourcePopulation,maxUsers:reviewed.maxUsers,rand,
     // Original DataRead loads the active plusup-tetu EVENT file before
     // inc-turn. Its generated ITEM #5 plus=720 overrides the compiled
     // -20m for this entire timespan, even if the EVENT expires later.
-    const plus=derivedPlus!==null?derivedPlus[i]:ironEventActive&&i===4?720:reviewed.plusSeconds[i];
-    if(plus===0)continue;
-    const start=used;
-    let add=timespanSeconds/Math.abs(plus)*sourcePopulation/
-      (100000/coeff);
-    if(!Number.isFinite(add)||add<0)bad('unsafe original PLUS arithmetic');
-    if(add>0){
-      add=add/2+rand()*(add/2);
-      if(add<1&&add>0&&rand()*(1/add)<1)add=1;
-    }else add=0;
-    const amount=safe(Math.trunc(add),'original int(add)');
-    const signed=plus>0?amount:-amount;
-    const updated=next[i]+signed;
-    if(!Number.isSafeInteger(updated))bad('unrepresentable pre-cap wholesale');
-    next[i]=updated;
-    slots.add(i); // Perl += writes a previously undefined slot, even for 0.
-    changes.push({itemId:i+1,plusSeconds:plus,drawsUsed:used-start,
-      units:amount,signedDelta:signed});
-  }
-  for(let i=0;i<next.length;i++){
-    const limit=compiled.limits[i];if(!limit.code)continue;
-    const cap=limit.wslimit<0?-limit.wslimit:
-      Math.trunc(limit.wslimit*(world.shops.length||1)+0.99);
-    safe(cap,'compiled source CheckWholeStore cap');
-    const held=world.shops.reduce((n,shop)=>n+shop.item[i],0);
-    if(held+next[i]>cap){
-      next[i]=cap-Math.min(held,cap);
-      slots.add(i);
-    }
-    if(next[i]<0){next[i]=0;slots.add(i);}
-    safe(next[i],'final wholesale');
-  }
+    plusSeconds:derivedPlus??reviewed.plusSeconds.map((plus,i)=>ironEventActive&&i===4?720:plus)});
   if(used!==randomDraws.length)bad('unused source random samples');
   const defined=[...slots].sort((a,b)=>a-b),present=new Set(defined);
   // Once original SetWholeStore has expanded the Perl wholesale array to

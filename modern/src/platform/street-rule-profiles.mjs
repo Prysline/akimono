@@ -6,7 +6,7 @@
  * data: never rename or reuse a released one.
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),
- sourceCounts:Object.freeze({...o.sourceCounts}),jobs:Object.freeze([...o.jobs]),
+ sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
@@ -15,6 +15,9 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  itemCount:79,
  typeCount:10,
  sourceCounts:{items:79,uses:116,events:25,functions:7},
+ // Events the original compiler keeps, those without a chance of their own,
+ // those that change goods, and goods the market refills or uses up.
+ turnCounts:{events:17,chancelessEvents:2,goodsEvents:9,refilledGoods:59},
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
  // #65 can be displayed but the original natural sale gives it no buyers.
  zeroPopularityGoods:[65],

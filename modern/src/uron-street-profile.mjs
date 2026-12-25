@@ -10,6 +10,7 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  itemCount:83,
  typeCount:6,
  sourceCounts:{items:83,uses:154,events:19,functions:8},
+ turnCounts:{events:19,chancelessEvents:2,goodsEvents:4,refilledGoods:41},
  jobs:['agri','fish','temp','udon','soba','man','black'],
  // These can be displayed, but the original gives them no buyers.
  zeroPopularityGoods:[63,66],
