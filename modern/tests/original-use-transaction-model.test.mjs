@@ -224,3 +224,8 @@ test('B-23 review boundary: no unauthorized callback, exp redistribution, files 
   assert.equal('experienceAfter' in r,false);
   assert.match(r.scope,/no callback, CGI or durable transaction/);
 });
+test('a street holds up to the fifty shops of the original MAX_USER',()=>{
+  const shops=n=>Array.from({length:n},()=>[8,4,3]);
+  for(const n of [13,50])assert.deepEqual(run({shops:shops(n)}).shops.slice(1),shops(n-1));
+  assert.throws(()=>run({shops:shops(51)}),/Invalid shops fixture/);
+});

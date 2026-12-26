@@ -1,4 +1,4 @@
-import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE,MAX_STREET_SHOPS} from './platform/street-rule-profiles.mjs';
 import {wholeStoreShape} from './platform/street-rule-profiles.mjs';
 import {ownerActionKeepsPeriod} from './original-r4-owner-actions.mjs';
 import {isAbsentGuild,isGuildCode,readStreetGuildFiles} from './original-r4-street-guild.mjs';
@@ -619,7 +619,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(stableGiftUse&&enableReviewedCrossPeriod?{reviewRequestClock({world,command,rule,shop}){
       return Boolean(isReviewedMultiGiftCommand(command,{reviewedStableGiftUse:stableGiftUse,reviewedStableGiftVariants:enableReviewedStableGiftVariants})&&
         (rule===giftUseRule||(enableReviewedStableGiftVariants&&giftUseVariants.includes(rule)&&rule.useId===command.useId))&&
-        world.shops.length>1&&world.shops.length<=12&&command.expectedRevision===world.revision&&world.events===null&&
+        world.shops.length>1&&world.shops.length<=MAX_STREET_SHOPS&&command.expectedRevision===world.revision&&world.events===null&&
         isOrdinaryEventState(world.period?.eventState??null)&&validateSourceSparseMarket(world.market)&&
         selectOriginalOwnerReadShop({world,ownerId:command.shopId})===shop&&Number.isSafeInteger(shop.lastlogin)&&
         command.observedAtSeconds>=shop.lastlogin&&originalOwnerReadNow({world,shop,observedAtSeconds:command.observedAtSeconds})===command.observedAtSeconds);

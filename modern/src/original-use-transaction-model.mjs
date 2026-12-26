@@ -10,7 +10,7 @@
  * The original step order, repeated material checks, zero-probability
  * material rule, deferred UseTime cap and duplicate output logs are kept.
  */
-import {MAX_CALCULATED_GOODS} from './platform/street-rule-profiles.mjs';
+import {MAX_CALCULATED_GOODS,MAX_STREET_SHOPS} from './platform/street-rule-profiles.mjs';
 import {projectOriginalMultiItemUse} from './original-multi-item-use-model.mjs';
 
 function invalid(message){throw new RangeError(message);}
@@ -53,7 +53,7 @@ function fixedInputs(o){
   if(!Array.isArray(items)||items.length<1||items.length>MAX_CALCULATED_GOODS)
     invalid('Items must have 1..79 slots');
   const shops=o.shops;
-  if(!Array.isArray(shops)||shops.length<1||shops.length>12||
+  if(!Array.isArray(shops)||shops.length<1||shops.length>MAX_STREET_SHOPS||
      shops.some(row=>!Array.isArray(row)||row.length!==items.length))
     invalid('Invalid shops fixture');
   const normalizedShops=shops.map((row,i)=>row.map((v,j)=>

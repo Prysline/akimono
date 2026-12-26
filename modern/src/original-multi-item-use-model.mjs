@@ -14,10 +14,10 @@
  * game files and writes are explicitly OUT OF SCOPE. JS numeric bounds
  * are fixture representation limits, not changes to Core game rules.
  */
-import {MAX_CALCULATED_GOODS} from './platform/street-rule-profiles.mjs';
+import {MAX_CALCULATED_GOODS,MAX_STREET_SHOPS} from './platform/street-rule-profiles.mjs';
 import {projectOriginalMakeAmount} from './original-use-outcomes-model.mjs';
 
-const MAX_FIXTURE_ITEMS=MAX_CALCULATED_GOODS, MAX_FIXTURE_SHOPS=12;
+const MAX_FIXTURE_ITEMS=MAX_CALCULATED_GOODS;
 function fail(message){throw new Error(message)}
 function number(v,label,{integer=false,min=-Number.MAX_SAFE_INTEGER}={}){
   if(typeof v!=='number'||!Number.isFinite(v)||
@@ -56,7 +56,7 @@ export function projectOriginalMultiItemUse({
      items.length>MAX_FIXTURE_ITEMS)fail('Items must be 1..79 source slots');
   const n=items.length;
   if(!Array.isArray(shops)||shops.length===0||
-     shops.length>MAX_FIXTURE_SHOPS)fail('Shops require 1..12 fixture entries');
+     shops.length>MAX_STREET_SHOPS)fail('Shops require 1..50 fixture entries');
   const shopStocks=shops.map((row,i)=>{
     if(!Array.isArray(row)||row.length!==n)fail('Wrong shop row length');
     return row.map((v,j)=>number(v,'shop '+i+' item '+j));

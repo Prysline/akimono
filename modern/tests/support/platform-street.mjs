@@ -36,7 +36,7 @@ export async function withStreet(run,{streets=['street-a'],rule=process.env.E_ST
   };
   function player(n,operatingStreetId=streets[0]){
    let cookies={};
-   const name=['第一','第二','第三'][n-1],master={loginName:['firstplayer','secondplayer','thirdplayer'][n-1],password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
+   const name=['第一','第二','第三'][n-1]??'甲乙丙丁戊己庚辛壬癸'[n-4]+'家',master={loginName:['firstplayer','secondplayer','thirdplayer'][n-1]??'player'+n,password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
    const send=(path,body)=>new Promise((resolve,reject)=>{
     const bytes=body===undefined?null:JSON.stringify(body);
     const req=request({host:'127.0.0.1',localAddress:'127.0.0.'+n,port,path,ca:cert,agent:false,method:bytes===null?'GET':'POST',headers:{Origin:origin,'User-Agent':'street-time '+n,Cookie:Object.values(cookies).join('; '),
