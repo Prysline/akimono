@@ -62,7 +62,7 @@ test('an owner of a sea street opens every page and sends a fleet out',{timeout:
    await p.route('**/api/account/use',async route=>{const r=await route.fetch(),v=await r.json(),line=v.details?.useResult?.lines?.find(l=>l.kind==='message');if(line)line.text+=(round?'<br><br>已經是艦隊返回的時間了。<br>建立了商館。':'<br><br>提督：平安歸來。<br><br>米諾陶洛斯之斧<br><br>');await route.fulfill({response:r,json:v})});
    await offer.locator('button[type=submit]').click();await p.waitForLoadState('networkidle');await p.waitForTimeout(300);await p.locator('#account-use-result .account-result-art').first().waitFor();
    assert.deepEqual(await p.locator('.account-result-art').evaluateAll(all=>all.map(i=>i.getAttribute('src').split('/watlas-street/')[1]+(i.classList.contains('account-lost-ship')?' lost':''))),
-    round?['ship.png','harbor.png','ship.png lost','trade.png']:['ship.png','harbor.png','ship.png','discover.png','disc/1-2.png']);await look('departed');
+    round?['ship.png','harbor.png','lost-ship.png lost','trade.png']:['ship.png','harbor.png','ship.png','discover.png','disc/1-2.png']);await look('departed');
    // The street's own art keeps its own size.
    assert.deepEqual(await p.locator('#account-header-job img').evaluate(i=>[i.width,i.height,i.naturalWidth,i.naturalHeight]),[48,64,48,64]);
    await go('self','account-warehouse');await p.getByText(fleet+'貿易艦隊（出航中）').waitFor();await look('away');

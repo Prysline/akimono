@@ -18,9 +18,9 @@ if(ownStreet?.art)document.documentElement.classList.add('own-street-art');
 // The pictures of custom/inc-item-data.cgi beside the reports of a voyage: a
 // fleet leaving, home again or lost, and a new trade house.
 const voyagePicture=line=>/^向.+派遣了(?:冒險艦隊。|貿易艦隊。|海軍|海盜船)$/.test(line)||line.startsWith('提督：')?['ship.png',112,150,'']:
- line==='已經是艦隊返回的時間了。'?['ship.png',112,150,'account-lost-ship']:line==='建立了商館。'?['trade.png',255,153,'']:null;
+ line==='已經是艦隊返回的時間了。'?['lost-ship.png',112,150,'account-lost-ship']:line==='建立了商館。'?['trade.png',255,153,'']:null;
 const atHarbor=line=>line.startsWith('提督：')||line.startsWith('去了港口，')||line==='已經是艦隊返回的時間了。';
-const streetArt=path=>/^(?:item-|disc\/|(?:ship|trade|harbor|discover)\.png$|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+const streetArt=path=>/^(?:item-|disc\/|(?:ship|lost-ship|trade|harbor|discover)\.png$|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
 const goodsCount=ownStreet?Object.keys(ownStreet.items).length:79;
 const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.

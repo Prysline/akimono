@@ -815,6 +815,11 @@
    "sha256": "5fee6ae00fba08174a53482d51de4a644d66c6ec304e2b3a60aba561629500ce",
    "width": 150,
    "height": 36
+  },
+  "lost-ship.png": {
+   "sha256": "8190ce8ec2adaded60ef24494eca898c0d25c688ddc90ed864925cc4f3d5007f",
+   "width": 112,
+   "height": 150
   }
  }
 }
