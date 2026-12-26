@@ -23,9 +23,9 @@ test('sea street source files are the recorded originals',()=>{
   assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex'),pin,file);
  }
 });
-test('the sea street is not open yet',()=>{
- assert.equal(isStreetRule(profile.ruleModuleId),false);
- assert.equal(isStreetSettingsVersion(profile.settingsVersionId),false);
+test('the sea street is a listed street',()=>{
+ assert.equal(isStreetRule(profile.ruleModuleId),true);
+ assert.equal(isStreetSettingsVersion(profile.settingsVersionId),true);
 });
 test('sea street model has 88 goods and its own opening stock',()=>{
  const model=loadStandardStreetModel(itemDsl,rebelDsl,profile);
