@@ -37,7 +37,7 @@ function send(res,status,payload,cookie){
  res.writeHead(status,headers);res.end(JSON.stringify(payload));
 }
 const deny=(res,status,code,cookie)=>send(res,status,{ok:false,code},cookie);
-const methods=new Map([['/arena/command','submitArena'],['/guild/command','submitGuild'],['/peer/buy','buyFromPeer'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/army/conflict','changeOwnerRebellion'],['/lord/command','submitOwnerLord'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
+const methods=new Map([['/arena/command','submitArena'],['/guild/command','submitGuild'],['/peer/buy','buyFromPeer'],['/board/command','submitBoard'],['/mail/command','submitMail'],['/register','registerOwner'],['/password','changePassword'],['/buy','buyOwnerMarket'],['/discard','discardOwnerItem'],['/sweep','sweepOwnerShop'],['/profile','editOwnerProfile'],['/palace/mission','completeOwnerPalace'],['/request-board/mutate','submitOwnerRequest'],['/army/personnel','changeOwnerArmy'],['/army/conflict','changeOwnerRebellion'],['/dock/command','changeOwnerDock'],['/lord/command','submitOwnerLord'],['/dwarf/command','submitOwnerDwarf'],['/house/command','submitOwnerHouse'],['/showcase','editOwnerShowcase'],['/gift','exchangeOwnerGift'],['/use','useOwnerItem'],['/wis/send','sendOwnerWis'],['/wis/menu','consumeOwnerWis']]);
 const receiptFields=new Map([
  ['sendOwnerWis',['shopId','recipientId','sourceMessage','suppressMenu']],
  ['consumeOwnerWis',['shopId','mailboxPresent','display']],
@@ -56,6 +56,7 @@ const receiptFields=new Map([
  ['submitOwnerDwarf',['shopId','parcel','count','tax']],
  ['changeOwnerRebellion',['shopId','conflict','soldiers','timeSeconds']],
  ['submitOwnerLord',['shopId','office','taxRate']],
+ ['changeOwnerDock',['shopId','fleetItemId','ships']],
  ['changeOwnerArmy',['shopId','personnel','count','cost','soldiers']],
  ['editOwnerShowcase',['shopId','shelf','displayedItemId','unitPrice','timeAfterSeconds']],
  ['exchangeOwnerGift',['shopId','itemId','useId','effectiveCount','moneySpent','timeSpentSeconds','originalAddItem','originalUseItem']],
@@ -203,6 +204,13 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readRequestBoard({request,guest,view:board[2]?'detail':board[1]==='new'?'new':'list',no:board[2]?Number(board[2]):null});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
+     // Sea street tradehouse.cgi is open to visitors as well.
+     if(path==='/tradehouse/public'){
+       if(typeof publisher.readTradeHouse!=='function')return deny(res,404,'NOT_FOUND');
+       if(typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
+       const result=publisher.readTradeHouse({request,guest:true});
+       return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
+     }
      if(path==='/house/public'){
        if(typeof publisher.readChurchCouples!=='function')return deny(res,404,'NOT_FOUND');
        if(typeof req.headers.cookie==='string'&&req.headers.cookie.split(';').some(c=>/^\s*akimono_owner(?:\s*=|\s*$)/.test(c)))return deny(res,401,'OWNER_SESSION_DENIED');
@@ -246,8 +254,8 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
        const result=publisher.readPeerOffer({request,offer:{sellerId:Number(peer[1]),shelf:Number(peer[2]),itemId:Number(peer[3])}});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);
      }
-     if(path==='/dwarf'||path==='/house'||path==='/mail'||path==='/lord/office'){
-       const name={'/dwarf':'readOwnerDwarf','/house':'readOwnerHouse','/mail':'readMail','/lord/office':'readLordOffice'}[path];
+     if(path==='/dwarf'||path==='/house'||path==='/mail'||path==='/lord/office'||path==='/dock'||path==='/tradehouse'){
+       const name={'/dwarf':'readOwnerDwarf','/house':'readOwnerHouse','/mail':'readMail','/lord/office':'readLordOffice','/dock':'readDock','/tradehouse':'readTradeHouse'}[path];
        if(typeof publisher[name]!=='function')return deny(res,404,'NOT_FOUND');
        const result=publisher[name]({request});
        return result.ok?send(res,200,result):deny(res,resultStatus(result.code),result.code);

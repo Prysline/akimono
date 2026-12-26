@@ -42,7 +42,9 @@ export function reviewGuildPeerPurchase(sources){
   // Source time starts at 20m and applies the buyer's two transport modifiers
   // in original order; unlike wholesale, peer buy does not halve it again.
   const appraiser=model.items.find(x=>x.id===24),{transport}=profile;
-  if(!standard){
+  if(!standard&&transport.kind==='explorer'){
+    if(!sources.itemDsl.includes("$TIME_SEND_ITEM=int($TIME_SEND_ITEM/2) if $DT->{job} eq 'explore';"))fail('frozen peer FUNCINIT transport');
+  }else if(!standard){
     if(transport.kind!=='bicycle-and-car'||!sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4*3) if (($DT->{item}[@@ITEMNO"腳踏車"-1])&&(!$DT->{item}[@@ITEMNO"汽車"-1]));')||
        !sources.itemDsl.includes('$TIME_SEND_ITEM=int($TIME_SEND_ITEM/4) if $DT->{item}[@@ITEMNO"汽車"-1];')||
        model.items[transport.bicycleIndex]?.name!=='腳踏車'||model.items[transport.carIndex]?.name!=='汽車')fail('frozen peer FUNCINIT transport');
@@ -74,6 +76,7 @@ function peerTransport(review,buyer,sendItemTime){
   let effectiveSendItemTime=sendItemTime;
   const {transport}=review;
   if(transport.kind==='bicycle-and-car')return buyer.item[transport.carIndex]?Math.trunc(sendItemTime/4):buyer.item[transport.bicycleIndex]?Math.trunc(sendItemTime/4*3):sendItemTime;
+  if(transport.kind==='explorer')return buyer.job===transport.job?Math.trunc(sendItemTime/2):sendItemTime;
   if(buyer.item[transport.appraiserIndex])effectiveSendItemTime=Math.trunc(effectiveSendItemTime/4*3);
   if(buyer.job==='peddle')effectiveSendItemTime=Math.trunc(effectiveSendItemTime/2);
   return effectiveSendItemTime;

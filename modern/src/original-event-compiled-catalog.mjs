@@ -66,7 +66,7 @@ export function reviewOriginalCompiledEventCatalog({
     const starts=b.fields.start??[];
     if(!starts.length)fail('missing EVENT START '+code);
     const startProba=number(last(b,'start'),'START '+code);
-    if(startProba>1000)fail('unsupported source EVENT chance '+code);
+    if(startProba>(counts.greatestChance??1000))fail('unsupported source EVENT chance '+code);
     const group=first(b,'group')??String(ordinal+1);
     if(typeof group!=='string'||!group||group.length>100)
       fail('unknown source EVENT group '+code);

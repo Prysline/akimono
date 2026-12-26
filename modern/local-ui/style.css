@@ -612,6 +612,8 @@ footer [data-tab="staff"]{font-size:inherit;text-decoration:underline}
  * same authenticated shelf renderer and topic event read. No preview fixture state. */
 body[data-account-native="1"]:has(#account-owner:not([hidden])) .shell{width:min(100%,800px);min-width:0;max-width:none}
 body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:8px;max-width:640px;margin:0 auto;padding:4px 0 8px;text-align:left}
+/* Only the job picture stands in the first column, also when there is none. */
+body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading>:not(#account-header-job){grid-column:2;min-width:0}
 body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading h1{grid-column:2;padding:0;font-size:13px;font-weight:400;text-align:left}
 body[data-account-native="1"] #account-header-job:not([hidden]){grid-column:1;grid-row:1/5;float:none;margin:0;align-self:start}
 body[data-account-native="1"] #account-header-job img{display:block;width:32px;height:48px;image-rendering:pixelated;object-fit:contain}
@@ -797,6 +799,7 @@ body[data-account-native="1"] #account-market.account-market-focused>.section-ti
 .account-trade-table th{background:#414b30;color:#fff;white-space:nowrap}
 .account-trade-table td{white-space:nowrap}
 .account-trade-item{display:inline-flex;align-items:center;gap:4px}
+.account-goods-mark{display:inline-flex;align-items:center;gap:4px;margin-inline-end:6px}
 .account-trade-item img,.account-trade-categories img{flex:none;object-fit:contain;image-rendering:pixelated}
 @media(max-width:600px){.account-trade-controls button,.account-trade-controls select,.account-trade-categories button,.account-trade-item button{min-height:44px}}
 

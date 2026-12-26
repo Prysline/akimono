@@ -21,9 +21,14 @@ test('an owner of an udon street opens every page',{timeout:400000},()=>withStre
     await p.locator('[data-account-group='+group+']').click();
     await p.locator('[data-account-subgroup='+group+'] [data-account-owner-target='+target+']').click();await p.waitForLoadState('networkidle');await p.waitForTimeout(150);
     const seen=await p.evaluate(()=>({text:document.body.innerText,notice:document.querySelector('#account-notice')?.innerText,wide:document.documentElement.scrollWidth>innerWidth,
+     // The menu stands beside the job picture, and every goods row has its own picture.
+     layout:(()=>{const art=document.querySelector('#account-header-job'),box=e=>e?.checkVisibility()?e.getBoundingClientRect():null,a=box(art);
+      const row=box(document.querySelector('#account-wis-menu')),menu=box(document.querySelector('#account-menu'));
+      return [menu&&!a&&'no job picture',menu&&a&&row&&(row.left<a.right||Math.abs(row.left-menu.left)>1)&&'header squeezed',
+       ...[...document.querySelectorAll('#account-owner [data-account-item-id]')].filter(e=>e.checkVisibility()&&!e.querySelector('img')).map(e=>'no picture '+e.dataset.accountItemId)].filter(Boolean)})(),
      broken:[...document.images].filter(i=>i.src&&i.checkVisibility()&&i.complete&&!i.naturalWidth).map(i=>i.getAttribute('src'))}));
     const bad=/未能確認|無法確認|無法讀取|標準街|undefined|NaN|\bnull\b|\\\d/.exec(seen.text);
-    if(bad||seen.wide||seen.broken.length)problems.push([width,target,bad&&seen.text.slice(Math.max(0,bad.index-60),bad.index+60),seen.wide,seen.broken]);
+    if(bad||seen.wide||seen.broken.length||seen.layout.length)problems.push([width,target,bad&&seen.text.slice(Math.max(0,bad.index-60),bad.index+60),seen.wide,seen.broken,seen.layout]);
     if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'/'+width+'-'+target+'.png',fullPage:true});
    }
    // Money carries the street's own sign in the awards and the ranking too.

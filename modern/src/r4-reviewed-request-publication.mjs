@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {reviewRequestBoard,parseRequestBoard} from './original-r4-request-board.mjs';
 import {validateHouseFileBytes} from './original-r4-owner-house.mjs';
 import {validateDwarfFileBytes} from './original-r4-owner-dwarf.mjs';
+import {isStreetFile,isStreetFileName} from './street-local-files.mjs';
 import {parseArmyFile} from './original-r4-army-files.mjs';
 import {parseAccountRequestCommand,materializeAccountRequestEffect} from './b-account-request-effect.mjs';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
@@ -36,8 +37,8 @@ const optionalFiles={'army.cgi':validArmy,'dwarf.cgi':f=>validateDwarfFileBytes(
 /** The clock of the latest write, for the layers that compare it. */
 export const latestStreetLocalFileTime=files=>Math.max(0,...Object.values(files).map(f=>f.mtime??0));
 export function validateStreetLocalFileState(files,completion=false){
- const extra=completion==='board'&&files!==null&&typeof files==='object'?Object.keys(optionalFiles).filter(n=>Object.hasOwn(files,n)):[];
- if(extra.some(n=>{const f=files[n];return !exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||!nat(f.mtime)||!optionalFiles[n](f)}))fail();
+ const extra=completion==='board'&&files!==null&&typeof files==='object'?[...Object.keys(optionalFiles).filter(n=>Object.hasOwn(files,n)),...Object.keys(files).filter(isStreetFileName)]:[];
+ if(extra.some(n=>{const f=files[n];return !exact(f,['status','bytes','mtime'])||f.status!=='present'||typeof f.bytes!=='string'||!nat(f.mtime)||!(optionalFiles[n]?.(f)??isStreetFile(n,f))}))fail();
  if(!exact(files,['bride.cgi','request.cgi',...extra]))fail();
  const b=files['bride.cgi'];
  if(!(exact(b,['status'])&&b.status==='absent')&&!(completion==='board'&&exact(b,['status','bytes','mtime'])&&b.status==='present'&&nat(b.mtime)&&validateHouseFileBytes(b.bytes)))fail();

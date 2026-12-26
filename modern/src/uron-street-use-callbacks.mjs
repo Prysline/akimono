@@ -15,7 +15,8 @@ const fail=m=>{throw new RangeError('udon street use: '+m);};
 export class StreetUseRefusal extends Error{}
 /** The page knows a refusal by its code; the words stay those of the original. */
 const REFUSALS=[[/^目前已經是/,'USE_SAME_JOB'],[/^請輸入/,'USE_TEXT_REQUIRED'],[/^請先開發原創/,'USE_NOODLES_REQUIRED'],
- [/^無法卸下專門職業/,'USE_NO_JOB'],[/^店力沒有100/,'USE_POWER_REQUIRED'],[/^文字不能包含/,'USE_TEXT_CHARACTERS'],[/^輸入的文字太多/,'USE_TEXT_TOO_LONG']];
+ [/^無法卸下專門職業/,'USE_NO_JOB'],[/^店力沒有100/,'USE_POWER_REQUIRED'],[/^文字不能包含/,'USE_TEXT_CHARACTERS'],[/^輸入的文字太多/,'USE_TEXT_TOO_LONG'],
+ [/產品已經快沒有庫存/,'USE_TOWN_EMPTY'],[/^城市名稱使用了/,'USE_TOWN_CHARACTERS'],[/^已經有一座同名/,'USE_TOWN_EXISTS']];
 export const useRefusalCode=reason=>typeof reason==='string'?REFUSALS.find(([words])=>words.test(reason))?.[1]??null:null;
 const refuse=message=>{throw new StreetUseRefusal(message);};
 const int=Math.trunc;

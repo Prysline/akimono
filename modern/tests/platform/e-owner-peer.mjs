@@ -7,12 +7,12 @@ import {registerHooks} from 'node:module';
 
 // New shops start with a title and money: both take days of play to earn.
 const udon=process.env.E_STREET_RULE==='uron-street';
-// What the seller offers; the udon market is too small to buy it on the first day.
-const GOODS=udon?16:10,COUNT=udon?83:79;
+// What the seller offers; the udon and sea markets are too small to buy it on the first day.
+const sea=process.env.E_STREET_RULE==='watlas-street',GOODS=udon?16:sea?66:10,COUNT=udon?83:sea?88:79;
 let raised=0;
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
- return {...loaded,source:String(loaded.source).replace(/  return \{\n    id, status: 1,[\s\S]*?\n  \};/,text=>{raised++;return (udon?'  if(id===101)item[GOODS-1]=20;\n'.replace('GOODS',GOODS):'')+text.replace('  return {','  const shop={').concat('\n  return {...shop,dignity:20,money:30000000};')})};
+ return {...loaded,source:String(loaded.source).replace(/  return \{\n    id, status: 1,[\s\S]*?\n  \};/,text=>{raised++;return (udon||sea?'  if(id===101)item[GOODS-1]=20;\n'.replace('GOODS',GOODS):'')+text.replace('  return {','  const shop={').concat('\n  return {...shop,dignity:20,money:30000000};')})};
 }});
 const {withStreet}=await import('../support/platform-street.mjs');
 
@@ -33,8 +33,8 @@ test('owners buy from the shelves of other shops',{timeout:600000},()=>{
   await advance(301);assert.equal(await one.enter(),200);assert.equal((await one.game('peer/101/0/'+GOODS)).status,404);assert.equal((await one.pages.streetLists()).products.some(r=>r.offer),false);
   await two.open();await advance(301);assert.equal(await two.enter(),200);assert.equal(await one.enter(),200);
   // The seller stocks up at the market and fills a shelf.
-  const market=(await two.game('commerce')).body,good=market.marketOffers.find(o=>o.itemId===GOODS);assert.ok(udon||good.canBuy);
-  if(!udon)ok(await two.pages.buy({expectedRevision:market.revision,itemId:GOODS,requestedCount:9,marketShelf:good.shelf,expectedPrice:good.price}));
+  const market=(await two.game('commerce')).body,good=market.marketOffers.find(o=>o.itemId===GOODS);assert.ok(udon||sea||good.canBuy);
+  if(!udon&&!sea)ok(await two.pages.buy({expectedRevision:market.revision,itemId:GOODS,requestedCount:9,marketShelf:good.shelf,expectedPrice:good.price}));
   const stocked=(await shop(two)).item[GOODS-1];assert.ok(stocked>=9);
   ok(await two.pages.showcase({expectedRevision:await revision(two),shelf:0,itemId:GOODS,per:100,priceOverride:0}));
   const list=ok(await one.pages.streetLists()),row=list.products.find(r=>r.itemId===GOODS);assert.deepEqual(row.offer,{sellerId:101,shelf:0,itemId:GOODS});

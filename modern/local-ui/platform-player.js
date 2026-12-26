@@ -3,7 +3,7 @@ import {createShopRegistrationForm} from './shop-registration.js';
 const notice=document.querySelector('#notice');
 const say=message=>{notice.textContent=message};
 // The goods and rules a street runs, by its settings version.
-const streetLabel=row=>{const name={'standard-street-source-v1':'標準街','uron-street-source-v1':'烏龍麵街'}[row.settingsVersionId];return row.operatingStreetId+(name?'（'+name+'）':'')};
+const streetLabel=row=>{const name={'standard-street-source-v1':'標準街','uron-street-source-v1':'烏龍麵街','watlas-street-source-v1':'海商街'}[row.settingsVersionId];return row.operatingStreetId+(name?'（'+name+'）':'')};
 async function wire(path,body){
  const response=await fetch('/api/platform/'+path,{
   method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',

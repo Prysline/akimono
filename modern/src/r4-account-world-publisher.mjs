@@ -39,6 +39,7 @@ import {PALACE_COMMAND} from './original-r4-palace-mission.mjs';
 import {OWNER_REQUEST_KIND} from './original-r4-owner-requests.mjs';
 import {reviewAccountScenery,projectAccountScenery} from './b-account-scenery-read.mjs';
 import {OWNER_HOUSE_KIND,isHouseCommand} from './original-r4-owner-house.mjs';
+import {OWNER_DOCK_KIND,isDockOrder} from './original-r4-owner-dock.mjs';
 import {OWNER_DWARF_KIND,isDwarfParcelCommand} from './original-r4-owner-dwarf.mjs';
 import {OWNER_ARMY_KIND} from './original-r4-owner-army.mjs';
 import {OWNER_REBELLION_KIND,OWNER_LORD_KIND} from './original-r4-owner-lord.mjs';
@@ -47,7 +48,7 @@ import {parseAccountLordOfficeCommand} from './b-account-lord-office-effect.mjs'
 import {projectAccountLordOfficeHttpResult} from './b-account-external-office-http.mjs';
 import {parseAccountArmyPersonnelCommand} from './original-r4-army-personnel.mjs';
 import {isOwnerActionKind,ownerActionCloses} from './original-r4-owner-actions.mjs';
-import {OWNER_USE_KIND,isOwnerUseCommand,needsTargetShop,useMessageLimit} from './original-r4-owner-use.mjs';
+import {OWNER_USE_KIND,isOwnerUseCommand,needsTargetShop,needsUseChoice,useMessageLimit} from './original-r4-owner-use.mjs';
 import {OWNER_PEER_BUY_KIND,isPeerOffer,isPeerPurchase} from './original-r4-owner-peer-buy.mjs';
 import {createArenaPayoutTransfer} from './r4-arena-payout-transfer.mjs';
 import {hasPlainGuildField,streetGuildNames} from './original-r4-street-guild.mjs';
@@ -838,6 +839,22 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     return streetModule[name]({world,actor,nowSeconds:world.shops.length>1?registrationClock():world.nowSeconds});
   }
   const readOwnerDwarf=({request}={})=>readStreetFilePage(OWNER_DWARF_KIND,'readOwnerDwarf',request);
+  // dock.cgi and tradehouse.cgi of the sea street.
+  function readSeaPage(name,request,guest=false){
+    assertAvailable();
+    if(!streetModule.reviewedOwnerActions?.includes(OWNER_DOCK_KIND))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const world=read(),actor=guest?null:resolveWisActor(request,world);
+    if(guest?request?.token!==null:!actor)return deny('OWNER_SESSION_DENIED');
+    return Object.freeze({ok:true,code:'SEA_PAGE',revision:world.revision,page:streetModule[name]({world,shopId:actor?.shopId??null,
+      nowSeconds:guest?Math.max(world.nowSeconds,registrationClock?.()??0):world.shops.length>1?registrationClock():world.nowSeconds})});
+  }
+  const readDock=({request}={})=>readSeaPage('readOwnerDock',request),readTradeHouse=({request,guest=false}={})=>readSeaPage('readTradeHouse',request,guest);
+  function changeOwnerDock({request,body}={}){
+    const {denied,world,actor,command}=beginOwnerAction({request,body,kind:OWNER_DOCK_KIND,fields:['expectedRevision','command'],valid:b=>isDockOrder(b.command)});
+    if(denied)return denied;
+    const refusal=streetModule.refuseOwnerDock({world,shopId:actor.shopId,order:body.command});
+    return refusal?deny(refusal):commitInternal({...command,dock:body.command},{});
+  }
   const readOwnerHouse=({request}={})=>readStreetFilePage(OWNER_HOUSE_KIND,'readOwnerHouse',request);
   // bride.cgi lists the couples for visitors without a shop as well.
   function readChurchCouples({request}={}){
@@ -890,7 +907,8 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(actor.revision!==world.revision||actor.worldId!==world.worldId||actor.streetId!==world.streetId||actor.shopId<100||
        !ownerCredentials.some(r=>r.binding.shopId===actor.shopId&&r.binding.ownerName===actor.ownerName))return deny('OWNER_SESSION_DENIED');
     const command={kind:'market-buy',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,
-      requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice};
+      requestedCount:body.requestedCount,marketShelf:body.marketShelf,expectedPrice:body.expectedPrice,
+      ...(streetModule.marketBuy?.reviewedVoucher?.drawn===true?{draw:randomInt(1000000)}:{})};
     if(world.shops.length>1){
       if(!multiBuyEnabled||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
@@ -1166,13 +1184,14 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
-      ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(s.job)?
+      ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&(s.job===''||(streetModule.profile??STANDARD_STREET_PROFILE).jobs.includes(s.job))?
         {ownerArtwork:Object.freeze({shopId:s.id,icon:s.icon,job:s.job})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
       useOffers:(ownerUseEnabled||streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],
       discardOffers:streetModule.reviewedDiscard===true?streetModule.listDiscardOffers(world,scope):[],
       ...(streetModule.reviewedOwnerProfile===true?{ownerProfile:Object.freeze({comment:s.comment??'',commentLength:streetModule.ownerProfileRules.commentLength,renameCost:streetModule.ownerProfileRules.renameCost})}:{}),
       sweep:streetModule.reviewedSweep===true?streetModule.describeSweep(world,scope):null,
+      ...(streetModule.fleetsAtSea?{fleetsAtSea:streetModule.fleetsAtSea(world,actor.shopId)}:{}),
       warehouse:streetModule.describeWarehouse?.(world,{ownerId:actor.shopId})??null,
       balance:information?.balance??streetModule.describeBalance?.(world,{ownerId:actor.shopId,observedAtSeconds})??null,
       showcase:information?.showcase??streetModule.describeShowcase?.(world,{ownerId:actor.shopId})??null});
@@ -1183,7 +1202,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   // item-s.cgi: every reviewed use that needs no other shop.
   function useOwnItem({request,body}={}){
     // Some uses name another shop, some take a text of the owner.
-    const profile=streetModule.profile??STANDARD_STREET_PROFILE,extra=[...(needsTargetShop(body??{},profile)?['targetShopId']:[]),...(useMessageLimit(body??{},profile)?['message']:[])];
+    const profile=streetModule.profile??STANDARD_STREET_PROFILE,extra=[...(needsTargetShop(body??{},profile)?['targetShopId']:[]),...(useMessageLimit(body??{},profile)?['message']:[]),...(needsUseChoice(body??{},profile)?['select']:[])];
     const {denied,command}=beginOwnerAction({request,body,kind:OWNER_USE_KIND,fields:['expectedRevision','itemId','useId','requestedCount',...extra],
       valid:b=>isOwnerUseCommand({kind:OWNER_USE_KIND,shopId:100,draw:0,...b},profile)});
     if(denied)return denied;
@@ -1329,5 +1348,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({goodsCount,read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,...(settlementReview?{readMenu}:{}),commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(commonPort?{readMail,submitMail,readBoard,submitBoard,readArena,submitArena,readGuild,readGuildMarks,submitGuild,readShopNames}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_PEER_BUY_KIND)?{readPeerOffer,buyFromPeer}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,readChurchCouples,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(lordEnabled?{changeOwnerRebellion,submitOwnerLord,readLordOffice}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((ownerUseEnabled||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({goodsCount,read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,...(settlementReview?{readMenu}:{}),commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(commonPort?{readMail,submitMail,readBoard,submitBoard,readArena,submitArena,readGuild,readGuildMarks,submitGuild,readShopNames}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_PEER_BUY_KIND)?{readPeerOffer,buyFromPeer}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,readChurchCouples,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_DOCK_KIND)?{readDock,readTradeHouse,changeOwnerDock}:{}),...(lordEnabled?{changeOwnerRebellion,submitOwnerLord,readLordOffice}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((ownerUseEnabled||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

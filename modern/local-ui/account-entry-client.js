@@ -69,7 +69,7 @@ function palaceReceipt(v,payload){
 }
 const profileView=p=>exact(p,'comment,commentLength,renameCost')&&typeof p.comment==='string'&&p.commentLength===36&&p.renameCost===50000?{...p}:null;
 // Goods and kinds of goods of the streets: the standard and the udon street.
-const goodsCounts=[79,83],kindCounts=[10,6],mostGoods=83;
+const goodsCounts=[79,83,88],kindCounts=[10,6,9],mostGoods=88;
 const itemId=n=>integer(n)&&n>=1&&n<=mostGoods;
 const label=v=>typeof v==='string';
 // A missing form denotes D94's bounded custom-quantity contract. A supplied
@@ -107,6 +107,7 @@ function useView(rows){
    canUse:o.canUse,singleUseOnly:o.singleUseOnly,reason:label(o.reason)?o.reason:null,
    ...(o.unknown===true?{unknown:true}:{}),...(integer(o.messageLimit)&&o.messageLimit>0?{messageLimit:o.messageLimit}:{}),
    ...(Array.isArray(o.targets)?{targets:o.targets.filter(t=>exact(t,'id,shopName')&&integer(t.id)&&label(t.shopName)).map(t=>({...t}))}:{}),
+   ...(Array.isArray(o.choices)?{choices:o.choices.map(c=>({...c}))}:{}),
    ...(label(o.info)&&label(o.scale)&&label(o.action)?{info:o.info,scale:o.scale,action:o.action}:{}),
    ...(Array.isArray(o.consumption)&&Array.isArray(o.materials)&&o.consumption.length===o.materials.length&&
      o.consumption.every(n=>integer(n)&&n<=1000)?{consumption:[...o.consumption]}:{}),
@@ -341,6 +342,7 @@ const success=(path,v,payload)=>{
  if(path==='house/command')return houseReceipt(v,payload);
  if(path==='dwarf/command')return dwarfReceipt(v,payload);
  if(path==='army/personnel')return armyReceipt(v,payload);
+ if(path==='dock/command')return dockReceipt(v,payload);
  if(path==='army/conflict')return conflictReceipt(v,payload);
  if(path==='lord/command')return lordReceipt(v,payload);
  if(path==='status'){
@@ -354,15 +356,16 @@ const success=(path,v,payload)=>{
    const s=v.shop,scope=commerceScope(v),clock=scope&&ownerClockView(v.ownerClock,scope.now,s?.time);
    return v.code==='OWNER_COMMERCE'&&integer(v.revision)&&plain(s)&&integer(s.id)&&s.id>=100&&
      typeof s.shopName==='string'&&typeof s.ownerName==='string'&&Number.isSafeInteger(s.money)&&integer(s.time)&&clock?
-     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(scope.capabilities?{observedAtSeconds:scope.now,capabilities:scope.capabilities}:{}),...(Object.hasOwn(v,'ownerArtwork')?{ownerArtwork:ownerArtworkView(v.ownerArtwork,s)}:{}),...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'ownerProfile')?{ownerProfile:profileView(v.ownerProfile)}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,scope.now,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
+     {kind:'ok',revision:v.revision,shop:{id:s.id,shopName:s.shopName,ownerName:s.ownerName,money:s.money,time:s.time},ownerClock:clock,...(scope.capabilities?{observedAtSeconds:scope.now,capabilities:scope.capabilities}:{}),...(Object.hasOwn(v,'ownerArtwork')?{ownerArtwork:ownerArtworkView(v.ownerArtwork,s)}:{}),...(integer(s.garbage)?{sceneGarbage:s.garbage}:{}),...(Object.hasOwn(v,'ownerProfile')?{ownerProfile:profileView(v.ownerProfile)}:{}),...(Array.isArray(v.fleetsAtSea)?{fleetsAtSea:v.fleetsAtSea.filter(itemId)}:{}),...(Object.hasOwn(v,'sweep')?{sweep:sweepView(v.sweep)}:{}),...(Object.hasOwn(v,'marketOffers')?{marketOffers:marketView(v.marketOffers)}:{}),...(Object.hasOwn(v,'useOffers')?{useOffers:useView(v.useOffers)}:{}),...(Object.hasOwn(v,'warehouse')?{warehouse:warehouseView(v.warehouse,s)}:{}),...(Object.hasOwn(v,'discardOffers')?{discardOffers:discardView(v.discardOffers)}:{}),...(Object.hasOwn(v,'balance')?{balance:balanceView(v.balance,s,scope.now,clock)}:{}),...(Object.hasOwn(v,'showcase')?{showcase:shelfView(s,v.showcase)}:{})}:uncertain();
  }
  if(path==='logout')return exact(v,'code,ok')&&v.code==='OWNER_LOGOUT'?{kind:'ok'}:uncertain();
  return exact(v,'code,ok,revision')&&v.code===(path==='login'?'OWNER_LOGIN':'COMMITTED')&&integer(v.revision)?
    {kind:'ok',revision:v.revision}:uncertain();
 };
+const libraryChapters={'frozen-standard-library.v1':8,'frozen-uron-library.v1':8,'frozen-watlas-library.v1':12};
 function libraryView(v,id){
- if(!['frozen-standard-library.v1','frozen-uron-library.v1'].includes(v?.source))return null;
- if(id===null)return exact(v,'chapters,source')&&Array.isArray(v.chapters)&&v.chapters.length===8&&
+ if(!Object.hasOwn(libraryChapters,v?.source))return null;
+ if(id===null)return exact(v,'chapters,source')&&Array.isArray(v.chapters)&&v.chapters.length===libraryChapters[v.source]&&
   v.chapters.every((c,i)=>exact(c,'id,title')&&c.id===i&&label(c.title)&&c.title.length>0)?{chapters:v.chapters.map(c=>({id:c.id,title:c.title}))}:null;
  const c=v.chapter;
  return exact(v,'chapter,source')&&exact(c,'id,parts,title')&&c.id===id&&label(c.title)&&Array.isArray(c.parts)&&c.parts.length>0&&
@@ -760,6 +763,28 @@ function dwarfReceipt(v,payload){
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'count,parcel,shopId,tax')&&
   integer(d.shopId)&&d.shopId>=100&&integer(d.tax)&&d.parcel===c.kind&&d.count===(c.kind==='new'?1:c.numbers.length)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
 }
+// Sea street: dock.cgi and tradehouse.cgi.
+const percent=n=>integer(n)&&n<=100,each=(rows,check)=>Array.isArray(rows)&&rows.every(check);
+function dockView(v){
+ const p=v?.page;
+ return exact(v,'code,ok,page,revision')&&v.ok===true&&v.code==='SEA_PAGE'&&integer(v.revision)&&exact(p,'fleets,seas,source')&&p.source==='r4-frozen-dock.v1'&&
+  each(p.seas,label)&&p.seas.length===6&&(p.fleets.length===0||p.fleets.length===4)&&
+  each(p.fleets,(f,i)=>exact(f,'ability,atSea,bread,choices,itemId,name,rum,seamen,ships,slot')&&f.slot===i&&itemId(f.itemId)&&label(f.name)&&typeof f.atSea==='boolean'&&
+   each(f.ability,integer)&&f.ability.length===6&&[f.bread,f.rum,f.seamen].every(integer)&&each(f.ships,s=>exact(s,'itemId,name')&&itemId(s.itemId)&&label(s.name))&&f.ships.length<=5&&
+   each(f.choices,c=>exact(c,'itemId,maximum,name')&&c.itemId>=5&&c.itemId<=11&&label(c.name)&&integer(c.maximum)&&c.maximum>=1&&c.maximum<=5))?{kind:'ok',revision:v.revision,...p}:null;
+}
+function tradeHouseView(v){
+ const p=v?.page;
+ return exact(v,'code,ok,page,revision')&&v.ok===true&&v.code==='SEA_PAGE'&&integer(v.revision)&&exact(p,'seas,source')&&p.source==='r4-frozen-tradehouse.v1'&&p.seas?.length===6&&
+  each(p.seas,s=>exact(s,'name,navy,pirates,towns,unknown')&&label(s.name)&&[s.unknown,s.pirates,s.navy].every(percent)&&
+   each(s.towns,t=>exact(t,'amount,amountPercent,finder,fleets,itemId,itemName,listPrice,name,price,pricePercent')&&[t.amount,t.itemName,t.name].every(label)&&
+    percent(t.amountPercent)&&(t.finder===null||label(t.finder))&&itemId(t.itemId)&&[t.fleets,t.listPrice,t.price,t.pricePercent].every(integer)))?{kind:'ok',revision:v.revision,...p}:null;
+}
+function dockReceipt(v,payload){
+ const d=v.details;
+ return committed(v,payload)&&exact(d,'fleetItemId,ships,shopId')&&integer(d.shopId)&&d.shopId>=100&&itemId(d.fleetItemId)&&
+  d.ships===payload.command.picks.reduce((a,b)=>a+b,0)?{kind:'ok',revision:v.revision,details:{...d}}:uncertain();
+}
 function armyReceipt(v,payload){
  const d=v.details,c=payload.command;
  return exact(v,'code,details,ok,revision')&&v.code==='COMMITTED'&&v.revision===payload.expectedRevision+1&&exact(d,'cost,count,personnel,shopId,soldiers')&&
@@ -897,6 +922,17 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
     }catch{return uncertain();}
    },
    submitDwarf:({expectedRevision,command})=>request('dwarf/command',{expectedRevision,command:structuredClone(command)}),
+   dock:async()=>{
+    try{const response=await fetcher('/api/account/dock',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?dockView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   tradeHouse:async({guest=false}={})=>{
+    try{const response=await fetcher('/api/account/tradehouse'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+     const v=await response.json();return response.status===200?tradeHouseView(v)??uncertain():uncertain();
+    }catch{return uncertain();}
+   },
+   changeDock:({expectedRevision,command})=>request('dock/command',{expectedRevision,command:structuredClone(command)}),
    changeArmy:({expectedRevision,command})=>request('army/personnel',{expectedRevision,command:{...command}}),
    changeConflict:({expectedRevision,command})=>request('army/conflict',{expectedRevision,command:{...command}}),
    govern:({expectedRevision,command})=>request('lord/command',{expectedRevision,command:{...command}}),
@@ -937,7 +973,7 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
    buy:({expectedRevision,itemId,requestedCount,marketShelf,expectedPrice})=>
      request('buy',{expectedRevision,itemId,requestedCount,marketShelf,expectedPrice}),
    gift:({expectedRevision,itemId,useId,requestedCount})=>request('gift',{expectedRevision,itemId,useId,requestedCount}),
-   use:({expectedRevision,itemId,useId,requestedCount,targetShopId,message})=>request('use',{expectedRevision,itemId,useId,requestedCount,...(targetShopId===undefined?{}:{targetShopId}),...(message===undefined?{}:{message})}),
+   use:({expectedRevision,itemId,useId,requestedCount,targetShopId,message,select})=>request('use',{expectedRevision,itemId,useId,requestedCount,...(select===undefined?{}:{select}),...(targetShopId===undefined?{}:{targetShopId}),...(message===undefined?{}:{message})}),
    discard:({expectedRevision,itemId,count})=>request('discard',{expectedRevision,itemId,count}),
    showcase:({expectedRevision,shelf,itemId,per,priceOverride})=>request('showcase',{expectedRevision,shelf,itemId,per,priceOverride}),
    sweep:({expectedRevision,requestedHours})=>request('sweep',{expectedRevision,requestedHours}),

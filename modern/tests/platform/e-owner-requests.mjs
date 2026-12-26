@@ -4,13 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
+// Ordinary goods of the street: the sea street stocks bread by the hundred.
+const GOODS=process.env.E_STREET_RULE==='watlas-street'?18:31;
+
 // New shops start with goods to trade: the market of a new street is random.
 const udon=process.env.E_STREET_RULE==='uron-street';
-const OTHER=udon?33:57;
+const OTHER=udon?33:process.env.E_STREET_RULE==='watlas-street'?54:57;
 let stocked=0;
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
- return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>{stocked++;return '  item[30]=40;item['+(OTHER-1)+']=4;\n'+text})};
+ return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>{stocked++;return '  item['+(GOODS-1)+']=40;item['+(OTHER-1)+']=4;\n'+text})};
 }});
 const {withStreet}=await import('../support/platform-street.mjs');
 
@@ -26,7 +29,7 @@ test('owners trade through the request board',{timeout:300000},()=>withStreet(as
  const cash=(prn,pr,num)=>({kind:'new',itemno:-1,num,prn,pr,unit:false}),sell=(itemno,num,pr)=>({kind:'new',itemno,num,prn:-1,pr,unit:false});
  await one.open();await advance(301);assert.equal(await one.enter(),200);
  // A street with one shop can already use the board, and withdraw again.
- assert.equal(stocked,1);const goods={itemId:31},list=(await one.pages.requestBoard({form:true})),listed=id=>Number(list.wanted.find(o=>o.value===id).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
+ assert.equal(stocked,1);const goods={itemId:GOODS},list=(await one.pages.requestBoard({form:true})),listed=id=>Number(list.wanted.find(o=>o.value===id).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
  assert.deepEqual([list.kind,list.wanted.length>50,list.offered.some(o=>o.value===goods.itemId)],['ok',true,true]);
  const price=listed(goods.itemId);let before=await shop(one);
  await submit(one,cash(goods.itemId,2,price*2));assert.equal((await shop(one)).money,before.money-price*2);

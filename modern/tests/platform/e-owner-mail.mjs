@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {registerHooks} from 'node:module';
 
+// Ordinary goods of the street: the sea street stocks bread by the hundred.
+const GOODS=process.env.E_STREET_RULE==='watlas-street'?18:31;
+
 // Something to post: new shops start with forty of item 31.
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
- return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>'  item[30]=40;\n'+text)};
+ return {...loaded,source:String(loaded.source).replace('  return {\n    id, status: 1,',text=>'  item['+(GOODS-1)+']=40;\n'+text)};
 }});
 const {withStreet}=await import('../support/platform-street.mjs');
 
@@ -35,8 +38,8 @@ test('owners of two streets write to each other',{timeout:300000},()=>withStreet
  v=await view(one);await submit(one,{kind:'delete',mailbox:'sent',numbers:v.sent.map(r=>r.no)});v=await view(one);assert.deepEqual([v.sent,v.remaining],[[],5]);
  // A parcel can announce itself; the notice disappears once it was read.
  await two.open();assert.equal(await one.enter(),200);
- const {revision}=(await one.game('commerce')).body,price=Number((await one.pages.dwarf()).items.find(o=>o.value===31).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
- const parcel={kind:'new',toId:101,itemId:31,count:1,price,unit:false,notice:true};
+ const {revision}=(await one.game('commerce')).body,price=Number((await one.pages.dwarf()).items.find(o=>o.value===GOODS).label.match(/@￥([\d,]+)/)[1].replaceAll(',',''));
+ const parcel={kind:'new',toId:101,itemId:GOODS,count:1,price,unit:false,notice:true};
  const posted=await one.pages.submitDwarf({expectedRevision:revision,command:parcel});assert.equal(posted.kind,'ok',JSON.stringify(posted));
  assert.equal(await two.enter(),200);v=await view(two);assert.deepEqual([v.unread,v.inbox[0].title,v.inbox[0].peer.name,v.inbox[0].msg],[1,'宅急便通知到貨通知','(宅急便通知)','這是矮人宅急便。來自第一小店的包裹已送達，請查收。']);
  assert.equal((await two.pages.dwarf()).incoming.length,1);await submit(two,{kind:'inbox'});assert.deepEqual((await view(two)).inbox,[]);

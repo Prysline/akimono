@@ -13,6 +13,7 @@ const api=platformStreet===null?createAccountEntryClient():createAccountEntryCli
 const ownStreet=JSON.parse(globalThis.document?.documentElement?.dataset?.street??'null');
 const streetName=ownStreet?.name??'標準街';
 const streetArt=path=>/^(?:item-|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+const goodsCount=ownStreet?Object.keys(ownStreet.items).length:79;
 const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.
 const sourceItemNames=Object.freeze({"1":"藥草","2":"野獸皮革","3":"樹枝","4":"木材","5":"鐵塊","6":"秘銀塊","7":"奧利哈鋼塊","8":"魔石","9":"到附近礦山的地圖","10":"書本寫作工具","11":"抽獎卷","12":"到附近山區的地圖","13":"資金賺取方法","14":"到劍市的地圖","15":"藥劑調和入門","16":"皮革加工入門","17":"木工加工入門","18":"鐵匠的技術","19":"魔法的知識","20":"劍的鍛造方法","21":"盾的製作方法","22":"鎧的製作方法","23":"杖的製作方法","24":"行家的精隨","25":"米諾陶洛斯♀","26":"米諾牛乳","27":"整隻烤火雞","28":"挑剔的朗姆酒","29":"時髦的靴子","30":"治療劑","31":"高級治療劑","32":"乙太","33":"高級乙太","34":"艾利草","35":"米諾優格","36":"米諾起司","37":"修行套組","38":"解體屋之魂","39":"拆解/打包工具","40":"木刀","41":"鐵劍","42":"鋼鐵劍","43":"秘銀劍","44":"奧利哈鋼劍","45":"皮盾","46":"木盾","47":"鐵盾","48":"鋼鐵盾","49":"秘銀盾","50":"奧利哈鋼盾","51":"皮胸甲","52":"木胸甲","53":"鐵鎧","54":"鋼鐵鎧","55":"秘銀鎧","56":"奧利哈鋼鎧","57":"木杖","58":"鐵杖","59":"鋼鐵杖","60":"秘銀杖","61":"奧利哈鋼杖","62":"廣告包","63":"展示架擴建拆卸工具","64":"看門機器人","65":"禁斷之書","66":"裝飾品加工入門","67":"鐵耳環","68":"秘銀戒指","69":"奧利哈鋼手鐲","70":"那由多的項鍊","71":"皮製裝備一套","72":"木製裝備一套","73":"鐵製裝備一套","74":"鋼鐵製裝備一套","75":"秘銀製裝備一套","76":"奧利哈鋼製裝備一套","77":"慶祝用套組","78":"轉職指南","79":"禮物卷"});
@@ -42,7 +43,7 @@ const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情�
 let accountGroup='self',accountPage='shop',guestPage='home',accountUseSelection=null,accountMarketSelection=null,accountMarketReceipt=null,accountMarketDetails=new WeakMap();
 const accountPages=Object.freeze({
  shop:['self','店鋪'],stock:['self','倉庫'],use:['self','物品使用'],item:['self','商品詳細'],shelves:['self','展示架'],sweep:['self','打掃'],balance:['self','收支'],procedures:['self','手續'],
- market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','皇宮'],scenery:['info','風景'],news:['info','新聞'],hall:['info','殿堂'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],guild:['facility','商會'],arena:['facility','競技場'],dwarf:['social','宅急便'],mail:['social','郵局'],board:['social','留言板'],homes:['facility','住宅區'],church:['facility','教堂'],wis:['social','密語']
+ market:['trade','市場'],streets:['trade','商店街'],survey:['trade','行情調查'],requests:['trade','委託所'],palace:['trade','皇宮'],tradehouse:['trade','商館'],scenery:['info','風景'],news:['info','新聞'],hall:['info','殿堂'],library:['info','圖書館'],staff:['info','製作名單'],lord:['facility','領主邸'],army:['facility','傭兵所'],dock:['facility','碼頭'],guild:['facility','商會'],arena:['facility','競技場'],dwarf:['social','宅急便'],mail:['social','郵局'],board:['social','留言板'],homes:['facility','住宅區'],church:['facility','教堂'],wis:['social','密語']
 });
 function ownerPageFor(target){
  return target?.closest('[data-account-page]')?.dataset.accountPage??target?.closest('[data-account-shared-page]')?.dataset.accountSharedPage;
@@ -77,22 +78,23 @@ function paintGuestPage(){
  if(staffOpen)staffOpen.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
  if(staffBack)staffBack.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
  if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
- for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord'],['account-guest-scenery-page','scenery'],['account-guest-church-page','church']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
+ for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord'],['account-guest-scenery-page','scenery'],['account-guest-church-page','church'],['account-guest-tradehouse-page','tradehouse']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
  const streetMenu=$('account-guest-directory-open');if(streetMenu)streetMenu.disabled=!native||pending;
  const marketLink=$('account-guest-market-open');if(marketLink){marketLink.hidden=!native;marketLink.disabled=!native||pending||$('account-public-market-open').disabled;}
  for(const id of ['account-guest-top','account-register-open','account-register-back','account-new-library']){const button=$(id);if(button)button.disabled=pending||mode!=='guest';}
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','scenery','church','market','staff'].includes(page))return;
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','scenery','church','tradehouse','market','staff'].includes(page))return;
  clearSecrets();if(page!=='register')closeAccountIconGallery();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
  if(page!=='streets'){streetListsRequest++;const p=$('account-guest-street-lists-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='lord'){lordRequest++;const p=$('account-guest-lord-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='scenery'){sceneryRequest++;const p=$('account-guest-scenery-panel');if(p){p.hidden=true;p.replaceChildren();}}
  if(page!=='church'){houseRequest++;const p=$('account-guest-church-panel');if(p){p.hidden=true;p.replaceChildren();}}
+ if(page!=='tradehouse'){seaRequest++;const p=$('account-guest-tradehouse-panel');if(p){p.hidden=true;p.replaceChildren();}}
  if(page!=='market'){publicMarketRequest++;const p=$('account-public-market-panel');p.hidden=true;p.replaceChildren();}
  guestPage=page;paintAccountNavigation();
- const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',scenery:'account-guest-scenery-page',church:'account-guest-church-page',market:'account-public-market-panel',staff:'account-staff-panel'})[page]);
+ const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',scenery:'account-guest-scenery-page',church:'account-guest-church-page',tradehouse:'account-guest-tradehouse-page',market:'account-public-market-panel',staff:'account-staff-panel'})[page]);
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -222,7 +224,7 @@ function mountAccountItemArt(){
  if(!approvedScene||mode!=='owner')return;
  for(const parent of $('account-owner').querySelectorAll('[data-account-item-id]')){
   const id=Number(parent.dataset.accountItemId);
-  if(!Number.isSafeInteger(id)||id<1||id>83||parent.querySelector('.account-item-art'))continue;
+  if(!Number.isSafeInteger(id)||id<1||id>goodsCount||parent.querySelector('.account-item-art'))continue;
   const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
   icon.src=streetArt('item-no-'+id+'.png');(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
  }
@@ -304,7 +306,7 @@ function renderAccountScene(commerce){
  // Same stock-positive source condition as the earlier C scene; no simulated customer.
  let unknownStock=false;
  for(const row of commerce.showcase?.rows??[]){
-  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>83)continue;
+  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>goodsCount)continue;
   // The compact shelf DTO lacks stock. A filtered warehouse row can be absent
   // for a known zero-stock listing. Reuse the same-response owner projection,
   // never infer stock from absence or from a blocked warehouse.
@@ -343,7 +345,7 @@ function paint(){
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-guild','owner'],['account-arena','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-hall','owner'],['account-guest-scenery','guest'],['account-guest-church','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-guild','owner'],['account-arena','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-hall','owner'],['account-dock','owner'],['account-tradehouse','owner'],['account-guest-scenery','guest'],['account-guest-church','guest'],['account-guest-tradehouse','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -412,7 +414,7 @@ async function showPublicMarket(page=0){
  tableRows(panel,[],rows);if(v.pageNumbers.length)panel.append(nav());paint();
 }
 // F85: original shop-a/shop-b reads, explicit public/owner paths and server selectors.
-let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,talkRequest=0,arenaRequest=0,guildRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0,hallRequest=0;
+let streetListsRequest=0,palaceRequest=0,boardRequest=0,dwarfRequest=0,houseRequest=0,mailRequest=0,talkRequest=0,arenaRequest=0,guildRequest=0,sceneryRequest=0,armyRequest=0,newsRequest=0,topicRequest=0,lordRequest=0,homeRankingRequest=0,hallRequest=0,seaRequest=0;
 async function showStreetLists(byShop=false,filters={}){
  if(pending||mode==='unknown')return;
  if(mode==='owner'&&approvedScene)selectOwnerPage('streets');
@@ -773,6 +775,62 @@ async function showNoodleHall(kind='udon',page=0){
  }));
  if(a.pageNumbers.length){const nav=element('div');for(const n of a.pageNumbers)nav.append(n===a.page?element('span','['+(n+1)+']'):actionButton(String(n+1),()=>void showNoodleHall(kind,n)));panel.append(nav);}
  paint();
+}
+// Sea street custom/dock.cgi: fleets are made of the ships in stock.
+async function readSea(page,call,guest=false){
+ const panel=$('account-'+(guest?'guest-':'')+page+'-panel'),request=++seaRequest;
+ panel.hidden=false;panel.replaceChildren(element('p','讀取'+accountPages[page][1]+'…'));
+ const v=await call();
+ if(request!==seaRequest||mode!==(guest?'guest':'owner'))return {panel,v:null};
+ if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p',accountPages[page][1]+'未能確認，請重新讀取。'));requestAccountRecovery();return {panel,v:null};}
+ return {panel,v};
+}
+const goodsMark=(id,text)=>{const box=element('span');box.className='account-goods-mark';const img=element('img');img.src=streetArt('item-no-'+id+'.png');img.width=32;img.height=32;img.alt='';box.append(img,element('span',text));return box;};
+async function showDock(){
+ if(pending||mode!=='owner')return;
+ const {panel,v}=await readSea('dock',()=>api.dock());if(!v)return;
+ if(!v.fleets.length){panel.replaceChildren(element('p','需要從事相關的職業才能使用碼頭。'));return;}
+ const draw=slot=>{
+  const f=v.fleets[slot];
+  panel.replaceChildren(pageTabs(['第一艦隊','第二艦隊','第三艦隊','第四艦隊'].map((name,i)=>[i,name,()=>draw(i)]),slot),element('h4','●碼頭'),goodsMark(f.itemId,f.name+(f.atSea?'（出航中）':'')));
+  const ships=element('span');if(f.ships.length)for(const s of f.ships)ships.append(goodsMark(s.itemId,s.name),' ');else ships.append('無');
+  tableRows(panel,[],[['組織',ships],...v.seas.map((sea,i)=>[sea+'海域適性',f.ability[i]+' %']),['派遣條件','麵包 '+f.bread+'份、蘭姆酒 '+f.rum+'桶、水手 '+f.seamen+'人']],true);
+  panel.append(element('hr'),element('h4','●組織艦隊'));
+  if(f.atSea){panel.append(element('p','無法修改出航中的船隊編制。'));return;}
+  if(!f.choices.length){panel.append(element('p','由於沒有船，因此無法組織艦隊。'));return;}
+  const form=element('form'),picks=f.choices.map(c=>{const s=element('select');s.setAttribute('aria-label',c.name);for(let n=0;n<=c.maximum;n++){const o=element('option',String(n));o.value=String(n);s.append(o);}
+   s.value=String(f.ships.filter(x=>x.itemId===c.itemId).length);return [c,s];});
+  tableRows(form,['船','艘數'],picks.map(([c,s])=>[goodsMark(c.itemId,c.name),s]));
+  const send=element('button','組織艦隊');send.type='submit';form.append(element('p','最多可以選擇 5個。如果沒有選擇的話，船隊將會被解散。'),send);
+  form.addEventListener('submit',event=>{
+   event.preventDefault();if(pending||mode!=='owner'||v.revision!==revision)return;
+   const chosen=Array(7).fill(0);for(const [c,s] of picks)chosen[c.itemId-5]=Number(s.value);
+   if(chosen.reduce((a,b)=>a+b,0)>5){notice('最多可以選擇 5個。');return;}
+   void exclusive(()=>mutate(()=>api.changeDock({expectedRevision:revision,command:{slot,picks:chosen}}),'碼頭'));
+  });
+  panel.append(form);
+ };
+ draw(0);
+}
+// Sea street custom/tradehouse.cgi: what is known of each sea.
+async function showTradeHouse(){
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest';if(approvedScene&&guest&&guestPage!=='tradehouse')selectGuestPage('tradehouse');
+ const {panel,v}=await readSea('tradehouse',()=>api.tradeHouse({guest}),guest);if(!v)return;
+ const draw=n=>{
+  const s=v.seas[n];
+  panel.replaceChildren(pageTabs(v.seas.map((x,i)=>[i,x.name,()=>draw(i)]),n),element('h4','●商館'));
+  tableRows(panel,[],[[s.name,'未開拓的區域：'+s.unknown+' %'],['海盜出現率',s.pirates+' %'],['海軍偵察率',s.navy+' %']],true);
+  if(!s.towns.length){panel.append(element('p','這個海域還沒有貿易城市。'));return;}
+  const scroll=element('div');scroll.className='account-sea-towns';
+  tableRows(scroll,['城市名稱','發現者','產品','收購價','出口量','航路'],s.towns.map(t=>{
+   const goods=element('div'),price=element('div'),amount=element('div'),bar=element('meter');
+   goods.append(goodsMark(t.itemId,t.itemName),element('br'),element('small','(定價 '+moneyText(t.listPrice)+')'));price.append(moneyText(t.price),element('br'),element('small','(定價的'+t.pricePercent+'%)'));
+   bar.min=0;bar.max=100;bar.value=t.amountPercent;bar.setAttribute('aria-label','出口量 '+t.amountPercent+'%');amount.append(bar,' '+t.amount);
+   return [t.name,t.finder??'無',goods,price,amount,'('+t.fleets+'個)'];
+  }));panel.append(scroll);
+ };
+ draw(0);
 }
 const lordSay={'この街はオレの物だ。ぐわっはっは！':'這個城鎮是俺的啦。哇哈哈哈！'};
 function lordFace(parent,l,title){
@@ -1658,11 +1716,14 @@ function renderUseOffers(commerce){
   const target=o.targets?.length?element('select'):null;
   if(target){target.setAttribute('aria-label','對象店鋪');for(const s of o.targets){const x=element('option',s.shopName);x.value=String(s.id);target.append(x);}}
   // <INPUT NAME=msg>: a name for the shop's own noodles, or an advertisement.
+  // The towns a trade fleet can be sent to.
+  const choice=o.choices?.length?element('select'):null;
+  if(choice){choice.setAttribute('aria-label','目的地');for(const c of o.choices){const x=element('option',c.name);x.value=c.value;choice.append(x);}}
   const text=o.messageLimit?element('input'):null;
   if(text){text.type='text';text.size=30;text.maxLength=o.messageLimit;text.setAttribute('aria-label','輸入文字（最多 '+o.messageLimit+' 字）');}
   commerceForm(actions,'使用',(expectedRevision,requestedCount)=>
-    (o.itemId===79&&!native&&!ownStreet?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{}),...(text?{message:text.value.trim()}:{})}),
-    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:[...(target?[target,element('span','為目標')]:[]),...(text?[text]:[])]});
+    (o.itemId===79&&!native&&!ownStreet?api.gift:api.use)({expectedRevision,itemId:o.itemId,useId:o.useId,requestedCount,...(target?{targetShopId:Number(target.value)}:{}),...(choice?{select:choice.value}:{}),...(text?{message:text.value.trim()}:{})}),
+    {single:o.singleUseOnly,max:o.maxUseCount,...(native?{buttonText:o.action,options:o.singleUseOnly?[]:useCountOptions(o)}:{}),commerce,action:'use',offer:o,before:[...(choice?[choice]:[]),...(target?[target,element('span','為目標')]:[]),...(text?[text]:[])]});
  }
 }
 
@@ -1871,6 +1932,8 @@ function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
      if(actions.childElementCount){const fallback=element('details');fallback.append(element('summary','操作'),actions);nameCell.append(fallback);}
     }
     const xp=Object.hasOwn(r,'experiencePercent')?r.experiencePercent:(r.experience?Math.trunc(r.experience/10):null);
+    // stock.cgi: goods whose fleet is away.
+    if(r.count>0&&commerce.fleetsAtSea?.includes(r.itemId))nameCell.append('（出航中）');
     const result=[nameCell,moneyText(r.standardPrice),moneyText(r.compiledCost),r.count+'／'+r.stockLimit,xp===null?'':xp+'%'];
     if(!storage){
      const listings=(r.shelfListings??shelfRows.filter(s=>s.itemId===r.itemId)).map(s=>'架'+(s.shelf+1)+' '+moneyText(s.price)).join('、')||'—';
@@ -2075,8 +2138,8 @@ function hideOwner(){
  for(const id of ['account-status-shop','account-status-money','account-status-time','account-status-rank','account-status-point'])if($(id))$(id).textContent='';
  for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
- streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;arenaRequest++;guildRequest++;sceneryRequest++;hallRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-guild-panel','account-arena-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-hall-panel','account-guest-scenery-panel','account-guest-church-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;arenaRequest++;guildRequest++;sceneryRequest++;hallRequest++;seaRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-guild-panel','account-arena-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-hall-panel','account-dock-panel','account-tradehouse-panel','account-guest-scenery-panel','account-guest-church-panel','account-guest-tradehouse-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;accountUseSelection=null;accountMarketSelection=null;accountMarketReceipt=null;accountMarketDetails=new WeakMap();
@@ -2111,12 +2174,12 @@ function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
-const profileRefusals={PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
+const profileRefusals={DOCK_JOB_REQUIRED:'需要從事相關的職業才能使用碼頭。',DOCK_FLEET_AT_SEA:'無法修改出航中的船隊編制。',DOCK_TOO_MANY_SHIPS:'最多可以選擇 5個。',DOCK_SHIPS_NOT_OWNED:'選擇的船超過持有數量。',PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
  GUILD_FIELDS:'有項目尚未填寫。（「#」之後的文字不會保存。）',GUILD_RATE:'折扣增加率與會費費率請輸入 10～500 的整數。',GUILD_CHARACTERS:'內容包含無法使用的文字。商會首頁須以 http:// 或 https:// 開頭。',GUILD_UNINVITED:'沒有加入許可，或許可已經過期。',
  GUILD_NONE:'沒有加入商會。',GUILD_LEADER:'商會會長是無法退出商會的。',GUILD_STAFF:'只有商會會長或軍師可以使用。',GUILD_GONE:'這家店鋪已不存在或已離開商會。',GUILD_INVITED:'已經允許了。',GUILD_EMPTY:'沒有輸入訊息內容。',GUILD_LENGTH:'字數太多。',
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 ￥100,000。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
  USE_SAME_JOB:'目前已經是這個職業了。',USE_TEXT_REQUIRED:'請輸入文字。',USE_NOODLES_REQUIRED:'請先開發自己的原創麵。',USE_NO_JOB:'目前沒有專門職業的招牌可以卸下。',
- USE_POWER_REQUIRED:'店力沒有 100 以上，無法解放。',USE_TEXT_CHARACTERS:'文字不能包含半形逗號或換行。',USE_TEXT_TOO_LONG:'輸入的文字太多了。',
+ USE_POWER_REQUIRED:'店力沒有 100 以上，無法解放。',USE_TEXT_CHARACTERS:'文字不能包含半形逗號或換行。',USE_TEXT_TOO_LONG:'輸入的文字太多了。',USE_TOWN_EMPTY:'那座城市的產品已經快沒有庫存了，無法進行派遣。請變更派遣目的地。',USE_TOWN_CHARACTERS:'城市名稱使用了無法使用的文字。',USE_TOWN_EXISTS:'已經有一座同名的城市。請使用其他名稱。',
  PROFILE_FUNDS:'資金不足，改名需要 ￥50,000。',PROFILE_CHARACTERS:'內容包含無法使用的文字。',PROFILE_TOO_LONG:'字數太多：評論最多 36 字，店鋪名稱最多 20 字，店長名稱最多 12 字。',PROFILE_TOO_SHORT:'名稱太短：店鋪名稱至少 4 個字，店長名稱至少 2 個字。',PROFILE_DUPLICATE:'已經有相同的名稱。',PROFILE_CONFIRMATION:'要重新開店，請輸入 restart。',REQUEST_FUNDS:'資金不足，無法支付報酬或稅金。',REQUEST_STOCK:'您持有的商品數量不足。',REQUEST_CAPACITY:'一次只能提出一個委託。',REQUEST_VALUE:'委託與報酬的價值相差太多，任一方都不能超過另一方的兩倍。',
  REQUEST_GOODS:'這個物品無法委託或販售，或委託的數量超過持有上限。',REQUEST_GONE:'這個委託已經完成、取消或過期，請重新開啟委託所。',REQUEST_CEILING:'收下後的資金會超過上限，無法完成。',HOUSE_MARRIED:'偷吃是禁止的。',HOUSE_FUNDS:'沒有足夠的資金結婚。',HOUSE_SELF:'不能跟自己結婚啊。',HOUSE_TAKEN:'不能再選這位店主了。',HOUSE_GONE:'對象或求婚狀態已經改變，請重新開啟頁面。',HOUSE_BUILDING:'共用倉庫沒有足夠的資金興建房舍。',HOUSE_PLACE:'看來房子已經蓋好了。',HOUSE_EXPAND:'無法擴建，或擴建房屋所需資金不足。',HOUSE_SPACE:'沒有可存取的數量，或已經沒有存放空間了。',HOUSE_GOODS:'這個物品無法存放。',HOUSE_CEILING:'資金會超過上限，無法完成。',BOARD_MESSAGE:'沒有輸入訊息內容。',BOARD_SUBJECT:'請輸入標題。',BOARD_GONE:'要回覆的文章已經不在了，請重新開啟留言板。',MAIL_CAPACITY:'無法再傳送更多的信件了。請刪除已發送的信件。',MAIL_RECIPIENT:'不存在的店舖。',MAIL_EMPTY:'請輸入訊息內容。',MAIL_LENGTH:'標題最多 40 字，內容最多 400 字。',MAIL_GONE:'這封信已經刪除或過期，請重新開啟郵局。',DWARF_CAPACITY:'無法再寄送更多包裹。請先刪除不需要的宅急便。',DWARF_STOCK:'指定的商品已無庫存。',DWARF_VALUE:'商品的價值與金額相差太多，任一方都不能超過另一方的兩倍。',DWARF_FUNDS:'資金不足，無法支付貨款或稅金。',
  DWARF_GOODS:'這個物品無法寄送，或收件店鋪已不存在。',DWARF_GONE:'這個包裹已經處理過或過期，請重新開啟宅急便。',DWARF_SENDER:'寄件店鋪已不存在，無法接收，只能拒絕。',DWARF_CEILING:'對方的資金會超過上限，無法完成。',ARMY_CAPACITY:'你需要提高你的爵位才能僱傭士兵。',ARMY_FUNDS:'資金不足。',ARMY_TIME:'所需時間不足。',ARMY_NONE:'您沒有士兵可以解雇。',REBELLION_SOLDIERS:'士兵數量不足。',REBELLION_TIME:'所需時間不足。',REBELLION_UNAVAILABLE:'叛亂的狀況已經改變，請重新開啟傭兵所。',
@@ -2288,7 +2351,7 @@ for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addE
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
-const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());$('account-hall-open')?.addEventListener('click',()=>void showNoodleHall());$('account-guest-church-open')?.addEventListener('click',()=>void showGuestChurch());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-guild-open')?.addEventListener('click',()=>void showGuild());$('account-arena-open')?.addEventListener('click',()=>void showArena());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
+const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());$('account-dock-open')?.addEventListener('click',()=>void showDock());for(const id of ['account-tradehouse-open','account-guest-tradehouse-open'])$(id)?.addEventListener('click',()=>void showTradeHouse());$('account-hall-open')?.addEventListener('click',()=>void showNoodleHall());$('account-guest-church-open')?.addEventListener('click',()=>void showGuestChurch());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-guild-open')?.addEventListener('click',()=>void showGuild());$('account-arena-open')?.addEventListener('click',()=>void showArena());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){

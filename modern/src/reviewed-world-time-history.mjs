@@ -161,7 +161,7 @@ function ordinaryHistoryClock({before,command,after,streetModule}){
        command.observedAtSeconds<before.nowSeconds||
        !ownerActionStampsActor({command,before:before.shops.find(row=>row.id===command.shopId),after:actor,nowSeconds:command.observedAtSeconds})||
        kept.length!==after.shops.length||kept.some((row,i)=>row.id!==after.shops[i]?.id||
-          row.id!==command.shopId&&!ownerActionKeepsPeer({command,before:row,after:after.shops[i]})))fail('multi-shop ordinary actor or source clock');
+          row.id!==command.shopId&&!ownerActionKeepsPeer({command,before:row,after:after.shops[i],profile:streetModule.profile??null})))fail('multi-shop ordinary actor or source clock');
     return before.nowSeconds;
   }
   if(command.kind!=='register-owner'||before.shops.length===0)return firstRegistrationClock({world:before,command});

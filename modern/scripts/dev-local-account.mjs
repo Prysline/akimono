@@ -14,6 +14,7 @@ import {createPeriodMemoryWorld,createSourceReviewedMemoryWorldAdapter,executeMe
 import {beginReviewedWorldHistory,verifyReviewedWorldHistory} from '../src/reviewed-world-time-history.mjs';
 import {createReviewedHistoryCheckpointStore,fingerprintReviewedCheckpointRuntime,CHECKPOINT_DIRECTORY} from '../src/reviewed-history-checkpoint-store.mjs';
 import {STANDARD_STREET_PROFILE,findStreetRuleProfile} from '../src/platform/street-rule-profiles.mjs';
+import {createWatlasStreetKit} from '../src/watlas-street-kit.mjs';
 import {createUronStreetKit} from '../src/uron-street-kit.mjs';
 import {isReviewedOrdinaryCommand} from '../src/reviewed-ordinary-command-policy.mjs';
 import {createLocalWorldSaveStore,AccountRecoveryRequiredError,AccountPublicationUncertainError} from '../src/local-world-save-store.mjs';
@@ -124,9 +125,14 @@ const sourcePaths={
 // A street other than the standard one replaces its own files. The standard
 // turn file stays beside them: the udon rules are reviewed against it.
 const streetSourcePaths={'uron-street':{itemDsl:'modern/streets/uron/custom/inc-item-data.cgi',rebelDsl:'modern/streets/uron/custom/inc-rebel-data.cgi',
- originalPalaceConfigSource:'modern/streets/uron/custom/inc-palace.cgi',originalTurnSource:'modern/streets/uron/custom/inc-turn.cgi',standardTurnSource:sourcePaths.originalTurnSource}};
+ originalPalaceConfigSource:'modern/streets/uron/custom/inc-palace.cgi',originalTurnSource:'modern/streets/uron/custom/inc-turn.cgi',standardTurnSource:sourcePaths.originalTurnSource},
+ 'watlas-street':{...Object.fromEntries(Object.entries({itemDsl:'inc-item-data',rebelDsl:'inc-rebel-data',originalPalaceConfigSource:'inc-palace',
+  dockSource:'dock',dockSubmitSource:'inc-dock',seaSource:'inc-sea',tradeHouseSource:'tradehouse'}).map(([k,f])=>[k,'modern/streets/watlas/custom/'+f+'.cgi'])),standardTurnSource:sourcePaths.originalTurnSource}};
 const streetKits={'uron-street':s=>createUronStreetKit({itemDsl:s.itemDsl,rebelDsl:s.rebelDsl,turnSource:s.originalTurnSource,standardTurnSource:s.standardTurnSource,
- compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,configSource:s.originalConfigSource})};
+ compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,configSource:s.originalConfigSource}),
+ 'watlas-street':s=>createWatlasStreetKit({itemDsl:s.itemDsl,rebelDsl:s.rebelDsl,turnSource:s.originalTurnSource,standardTurnSource:s.standardTurnSource,
+  compilerSource:s.originalCompilerSource,showcaseSource:s.originalShowcaseSource,configSource:s.originalConfigSource,
+  dockSource:s.dockSource,dockSubmitSource:s.dockSubmitSource,seaSource:s.seaSource,tradeHouseSource:s.tradeHouseSource})};
 const STANDARD_RULE=STANDARD_STREET_PROFILE.ruleModuleId;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const streetListSourceStrings=sources=>({product:sources.originalStreetProductSource,

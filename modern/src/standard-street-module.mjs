@@ -14,6 +14,7 @@ import {reviewTargetUses,needsTargetShop,OWNER_USE_KIND,UNKNOWN_USE,reviewOwnerU
 import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse,readChurchCouples} from './original-r4-owner-house.mjs';
+import {OWNER_DOCK_KIND,reviewOwnerDock,refuseOwnerDock,projectOwnerDock,readOwnerDock,readTradeHouse,fleetsAtSea} from './original-r4-owner-dock.mjs';
 import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
 import {OWNER_REBELLION_KIND,OWNER_LORD_KIND,reviewOriginalOwnerLord,readOwnerRebellion,refuseOwnerRebellion,projectOwnerRebellion,readOwnerLord,refuseOwnerLord,projectOwnerLord,committedTownTaxRate} from './original-r4-owner-lord.mjs';
 import {streetSaleTaxRate} from './original-r4-street-lord.mjs';
@@ -375,6 +376,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
   const ownerRequestReview=ownerRequestSources===null?null:reviewOriginalOwnerRequests({board:ownerRequestSources,readSource:originalDataReadSource,writeSource:originalDataWriteSource,
     customSource:originalCustomSource,detailSource:originalDetailSource,configSource:originalConfigSource});
   if((ownerArmySources!==null||ownerDwarfSources!==null||ownerHouseSources!==null)&&ownerRequestReview===null)bad('barracks, parcels and houses require the complete street files');
+  const ownerDockReview=streetKit?.dockSources?reviewOwnerDock(streetKit.dockSources,profile):null;
+  const streetItemNames=ownerDockReview?Array.from({length:profile.itemCount},(_,i)=>streetKit.model.items.find(x=>x.id===i+1).name):null;
   const ownerArmyReview=ownerArmySources===null?null:reviewOriginalOwnerArmy(ownerArmySources);
   // A rebellion or an elected lord needs the street-wide Turn afterwards.
   if(ownerLordSources!==null&&(ownerArmyReview===null||enableReviewedCrossPeriod!==true))bad('a lord requires the barracks and street time');
@@ -625,7 +628,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     ...(expHashReview?{resolveExperienceOrder:args=>resolveR4UseExpOrder({
       ...args,review:expHashReview,expectedInterpreter:expectedNativeInterpreter,
     })}:{}),
-    ...(streetKit?{runStreetCallback:streetKit.runUse}:{}),
+    ...(streetKit?{runStreetCallback:streetKit.runUse}:{}),...(streetKit?.prepareUse?{prepareStreetUse:streetKit.prepareUse}:{}),
     getRule(itemId,useId){
       if(streetKit)return declarativeUseIndex.get(itemId+':'+useId)??null;
       if(itemId===giftUseRule.itemId)
@@ -844,6 +847,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       ...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),
       ...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),
       ...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),
+      ...(ownerDockReview?[OWNER_DOCK_KIND]:[]),
       ...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),
       ...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),
       ...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),
@@ -901,12 +905,14 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
-    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerUseReview?[OWNER_USE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerDockReview?[OWNER_DOCK_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerUseReview?[OWNER_USE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
     ...(ownerLordReview?{readOwnerRebellion:input=>readOwnerRebellion({...input,reviewed:ownerLordReview}),refuseOwnerRebellion:input=>refuseOwnerRebellion({...input,reviewed:ownerLordReview}),
       readOwnerLord:input=>readOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)}),refuseOwnerLord:input=>refuseOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)})}:{}),
     ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
     ...(ownerGuildReview?{planOwnerGuild:input=>planOwnerGuild({...input,reviewed:ownerGuildReview})}:{}),
     ...(ownerHouseReview?{refuseOwnerHouse:input=>refuseOwnerHouse({...input,reviewed:ownerHouseReview}),readOwnerHouse:input=>readOwnerHouse({...input,reviewed:ownerHouseReview}),readChurchCouples:input=>readChurchCouples({...input,reviewed:ownerHouseReview})}:{}),
+    ...(ownerDockReview?{refuseOwnerDock,readOwnerDock:input=>readOwnerDock({...input,reviewed:ownerDockReview,itemNames:streetItemNames}),
+      readTradeHouse:input=>readTradeHouse({...input,reviewed:ownerDockReview,model}),fleetsAtSea}:{}),
     ...(ownerDwarfReview?{refuseOwnerDwarf:input=>refuseOwnerDwarf({...input,reviewed:ownerDwarfReview}),readOwnerDwarf:input=>readOwnerDwarf({...input,reviewed:ownerDwarfReview})}:{}),
     ...(ownerArmyReview?{refuseOwnerArmy:input=>refuseOwnerArmy({...input,reviewed:ownerArmyReview}),readOwnerArmy:input=>readOwnerArmy({...input,reviewed:ownerArmyReview})}:{}),
     ...(ownerRequestReview?{refuseOwnerRequest:input=>refuseOwnerRequest({...input,reviewed:ownerRequestReview}),readOwnerRequests:input=>readOwnerRequests({...input,reviewed:ownerRequestReview})}:{}),
@@ -991,6 +997,8 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         ...showcaseResizeUses,...declarativeUses,...gatheringUses,
         ...dairyInlineUses,...bookWorkUses,
         ...careerChangeUses,partyUse,selfAdvertiseUse,...(ownerTargetUses?.rules??[]),...(streetKit?.uses??[])].filter(Boolean)
+        // funcb: what this shop may do now, and with which supplies.
+        .map(rule=>rule.streetBefore?(shop&&streetKit.prepareUse({rule,world,shop})):rule).filter(Boolean)
         .filter(rule=>ownerUseReview?isOwnUseRule(rule)&&(shop?.item?.[rule.itemId-1]??0)>0:!registrationReview||(stableGiftUse&&rule.itemId===79&&(rule.useId===0||enableReviewedStableGiftVariants))||(stableShowcaseResize&&rule.itemId===63)||(stableBookWork&&rule.itemId===13)||(stableCareer&&rule.itemId===78))
         .map(rule=>{
           const owned=shop?.item?.[rule.itemId-1]??0;
@@ -1112,7 +1120,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
           return Object.freeze({
             itemId:rule.itemId,useId:rule.useId,
             itemName:sourceName,useName:rule.name,
-            ...(page&&(rule.streetCallback?.messageLimit)?{messageLimit:rule.streetCallback.messageLimit}:{}),...(page&&(streetKit?rule.streetCallback?.needsTarget:needsTargetShop(rule,profile))?{targets:world.shops.map(s=>({id:s.id,shopName:s.shopname}))}:{}),
+            ...(page&&(rule.streetCallback?.messageLimit)?{messageLimit:rule.streetCallback.messageLimit}:{}),...(page&&rule.selectOptions?{choices:rule.selectOptions}:{}),...(page&&(streetKit?rule.streetCallback?.needsTarget:needsTargetShop(rule,profile))?{targets:world.shops.map(s=>({id:s.id,shopName:s.shopname}))}:{}),
             ...(page?{info:page.info,scale:page.scale,action:page.action,consumption:materials.map((_,i)=>rule.uses.length?rule.uses[i].probabilityPermille:0)}:{}),
             owned,materials,materialRoutes,moneyPerUse:rule.money,
             timePerUseSeconds:actualTime,
@@ -1309,6 +1317,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       if(command.kind===OWNER_PEER_BUY_KIND&&ownerPeerReview)return projectOwnerPeerBuy({reviewed:ownerPeerReview,world,command});
       if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
       if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});
+      if(command.kind===OWNER_DOCK_KIND&&ownerDockReview)return projectOwnerDock({reviewed:ownerDockReview,world,command});
       if(command.kind===OWNER_DWARF_KIND&&ownerDwarfReview)return projectOwnerDwarf({reviewed:ownerDwarfReview,world,command});
       if(command.kind===OWNER_REBELLION_KIND&&ownerLordReview)return projectOwnerRebellion({reviewed:ownerLordReview,world,command});
       if(command.kind===OWNER_LORD_KIND&&ownerLordReview)return projectOwnerLord({reviewed:ownerLordReview,world,command,taxRate:playTaxRate(world)});

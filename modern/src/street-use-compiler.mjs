@@ -10,7 +10,7 @@
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 const fail=s=>{throw new RangeError('street USE: '+s);};
-const FIELDS=new Set(['time','exptime','exp','price','name','info','scale','action','okmsg','ngmsg','needexp','job','use','need','get','func','funcb','param','arg']);
+const FIELDS=new Set(['time','exptime','exp','price','name','info','scale','action','okmsg','ngmsg','needexp','needjob','needpoint','argmessage','job','use','need','get','func','funcb','param','arg']);
 const UNIT={'':1,m:60,h:3600,d:86400,k:1000,'%':10};
 const RATES={'1.5':Object.freeze({numerator:2,denominator:3}),'2':Object.freeze({numerator:1,denominator:2})};
 const DOUBLE_HARVEST=['return 0 if rand(1000)>50;','my $USE=$_[0];','foreach(@{$USE->{result}->{create}})','{','$_->{count}*=2;','}',
@@ -45,7 +45,7 @@ export function compileStreetUses({itemDsl,model,limits,profile}){
  };
  const jobRule=block=>{
   const rows=block.fields.job??[];if(!rows.length)return null;if(rows.length>1)fail('several jobs at '+block.startLine);
-  const m=/^(\S+)\s+times\/(job_[a-z]+_time_rate)$/.exec(rows[0].value.trim()),job=m&&jobs.get(m[1]),rate=m&&RATES[rates.get(m[2])];
+  const m=/^(\S+)\s+times\/(job_[a-z]+_time_rate|1\.5|2)$/.exec(rows[0].value.trim()),job=m&&jobs.get(m[1]),rate=m&&RATES[rates.get(m[2])??m[2]];
   if(!job||!profile.jobs.includes(job)||!rate)fail('job '+rows[0].value);
   return Object.freeze({job,...rate});
  };
@@ -55,7 +55,8 @@ export function compileStreetUses({itemDsl,model,limits,profile}){
   // ClearBuffer(use) carries these three on to the next use of the same item.
   let exp=0,scale=last(item,'scale')??last(define[0],'scale'),action='';
   for(const [useId,b] of uses.entries()){
-   for(const [key,rows] of Object.entries(b.fields))if(!FIELDS.has(key)||!['use','need','get'].includes(key)&&rows.length!==1)fail('field '+key+' of '+itemId+'/'+useId);
+   // A price or unit written twice: the later one counts, as in the original.
+   for(const [key,rows] of Object.entries(b.fields))if(!FIELDS.has(key)||!['use','need','get'].includes(key)&&rows.length!==1&&!['price','scale'].includes(key))fail('field '+key+' of '+itemId+'/'+useId);
    const opt=(key,fallback)=>last(b,key)===undefined?fallback:number(last(b,key),key);
    exp=opt('exp',exp);scale=last(b,'scale')??scale;action=last(b,'action')??action;
    const time=Math.trunc(opt('time',0)*0.5),trained=Math.trunc(opt('exptime',0)*0.5),exptime=trained||time;
@@ -64,12 +65,15 @@ export function compileStreetUses({itemDsl,model,limits,profile}){
    const params=(last(b,'param')??'').split(',').filter(Boolean),args=(last(b,'arg')??'').split('|').filter(Boolean),job=jobRule(b);
    const doubles=before!==null&&code(localBody(b,'funcb')??'')===DOUBLE_HARVEST,leaves=func==='lostman'&&params.length===1&&code(lostman??'')===LOSTMAN;
    const supported=(func===null||leaves)&&(before===null||doubles)&&time>0&&!args.includes('target');
+   const needJob=last(b,'needjob')===undefined?'':jobs.get(last(b,'needjob').trim());
+   if(needJob===undefined||needJob&&!profile.jobs.includes(needJob))fail('needed job at '+b.startLine);
    const uses=bare(consumed),creates=bare(created);
    output.push(Object.freeze({
     supported,itemId,useId,source:'original-street-use-dsl',sourceFile:'custom/inc-item-data.cgi',sourceLine:b.startLine,
     name:last(b,'name'),info:last(b,'info')??'',scale,action,args:Object.freeze(args),params:Object.freeze(params),
     uses,creates,useMessages:Object.freeze(consumed.map(r=>r.message)),createMessages:Object.freeze(created.map(r=>r.message)),
     time,exptime,money:opt('price',0),needExperience:opt('needexp',0),limits,resultOk:last(b,'okmsg')??null,resultNg:last(b,'ngmsg')??null,
+    ...(needJob?{needJob}:{}),...(last(b,'needpoint')?{needPoint:number(last(b,'needpoint'),'needpoint')}:{}),...(last(b,'argmessage')?{messageLabel:last(b,'argmessage')}:{}),
     requiresOwnedItem:true,ownedMaximum:limits[itemId-1].limit,marketCodec:'source-sparse',
     ...(job?{jobTimeModifier:job}:{}),...(useId>0&&firstJob&&firstJob.job!==job?.job?{fallbackJobTimeModifier:firstJob}:{}),
     ...(exp>0?{experienceCallback:Object.freeze({kind:'gain-fixed-exp',points:exp})}:{}),

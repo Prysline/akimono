@@ -1,9 +1,10 @@
 /** Read-only original custom/library.cgi: no Perl execution, world or save authority. */
 import {createHash} from 'node:crypto';
 // Each street has a guide of its own; the source name tells them apart.
-const books={'b2f6bd867fb87fd3bd7153b0fdb173de97726e76':'frozen-standard-library.v1','846aedcdd29d905eaee4bd51d3e0b78493605abc':'frozen-uron-library.v1'};
+const books={'b2f6bd867fb87fd3bd7153b0fdb173de97726e76':'frozen-standard-library.v1','846aedcdd29d905eaee4bd51d3e0b78493605abc':'frozen-uron-library.v1','4a6f87b41051dfab3e2ce9b247527e084ff93630':'frozen-watlas-library.v1'};
+const CHAPTERS={'frozen-watlas-library.v1':12},FILES={'uron-street':'modern/streets/uron/custom/library.cgi','watlas-street':'modern/streets/watlas/custom/library.cgi'};
 /** Path of a street's guide from the repository root. */
-export const libraryFileOf=ruleModuleId=>ruleModuleId==='uron-street'?'modern/streets/uron/custom/library.cgi':'custom/library.cgi';
+export const libraryFileOf=ruleModuleId=>FILES[ruleModuleId]??'custom/library.cgi';
 const reviews=new WeakSet();
 export function reviewOriginalLibrary(source){
   const name=typeof source==='string'?books[createHash('sha1').update('blob '+Buffer.byteLength(source)+'\0').update(source).digest('hex')]:undefined;
@@ -20,7 +21,7 @@ export function reviewOriginalLibrary(source){
     });
     return Object.freeze({id:i,title:m[2],parts:Object.freeze(parts)});
   });
-  if(chapters.length!==8)throw new RangeError('original library chapter count');
+  if(chapters.length!==(CHAPTERS[name]??8))throw new RangeError('original library chapter count');
   const reviewed=Object.freeze({source:name,chapters:Object.freeze(chapters)});reviews.add(reviewed);return reviewed;
 }
 export function describeOriginalLibrary(reviewed,id=null){

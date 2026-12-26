@@ -8,7 +8,8 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const udon=process.env.E_STREET_RULE==='uron-street';
-const stock=udon?[[18,500],[19,500],[31,500],[43,50],[55,50],[45,5000],[57,5000]]:[[57,600],[68,100],[31,2500],[41,500],[53,500],[47,500]];
+const sea=process.env.E_STREET_RULE==='watlas-street';
+const stock=sea?[[15,100],[16,100],[87,1],[18,1000],[19,500]]:udon?[[18,500],[19,500],[31,500],[43,50],[55,50],[45,5000],[57,5000]]:[[57,600],[68,100],[31,2500],[41,500],[53,500],[47,500]];
 let raised=0;
 registerHooks({load(url,context,next){
  const loaded=next(url,context);if(!url.endsWith('/src/standard-street-model.mjs'))return loaded;
@@ -38,7 +39,7 @@ test('two owners take turns with the task of the king',{timeout:300000},()=>{
    assert.equal(me.item[before.mission.item.itemId-1],before.mission.owned-before.mission.count);
    assert.deepEqual(now.shops.filter(s=>s.id!==me.id),was.shops.filter(s=>s.id!==me.id));
    // The frozen palace.cgi and palace-s.cgi, fed with the save before it.
-   if(process.platform!=='win32'&&!udon){
+   if(process.platform!=='win32'&&!udon&&!sea){
     const [sample]=sourceCommandDraws({world:was,kind:'complete-palace-mission',args:{shopId:me.id},count:1}),own=was.shops.find(s=>s.id===me.id);
     const o=JSON.parse(execFileSync('perl',[palaceProbe],{encoding:'utf8',input:JSON.stringify({shops:was.shops,town:before.mission.index?{evt:String(before.mission.index)}:{},actorId:me.id,sample,cachedPoint:own.point})}));
     assert.equal(o.drawCount,1);assert.equal(Number(o.town.evt),after.mission.index);compared++;
@@ -68,6 +69,6 @@ test('two owners take turns with the task of the king',{timeout:300000},()=>{
   // Handing in until the stock is gone ends with the original refusal.
   let refused;for(let n=0;n<60&&!refused;n++){assert.equal(await two.enter(),200);const r=await give(two);if(r.kind!=='ok')refused=r}
   assert.equal(refused?.code,'PALACE_STOCK');assert.equal((await two.pages.palace()).canComplete,false);
-  if(process.platform!=='win32'&&!udon)assert.ok(compared>=2);
+  if(process.platform!=='win32'&&!udon&&!sea)assert.ok(compared>=2);
  });
 });

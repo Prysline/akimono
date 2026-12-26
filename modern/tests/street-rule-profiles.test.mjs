@@ -31,7 +31,7 @@ test('street rule IDs are unique and only a matching pair is accepted',()=>{
 test('goods lists are checked by listed counts and saved shape marker stays readable',()=>{
  assert.equal(isGoodsCount(79),true);
  for(const n of [0,78,80,82,84,'79',undefined])assert.equal(isGoodsCount(n),false);
- assert.equal(MAX_GOODS_ID,83);assert.equal(isGoodsCount(83),true);
+ assert.equal(MAX_GOODS_ID,88);for(const n of [83,88])assert.equal(isGoodsCount(n),true);
  assert.equal(goodsLength(Array(79).fill(0)),79);assert.equal(goodsLength(null),MAX_GOODS_ID);
  assert.equal(wholeStoreShape(Array(79).fill(0)),'whole-store-79');
 });

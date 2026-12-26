@@ -8,6 +8,7 @@ import {isReviewedMultiMarketBuyCommand} from './market-buy-core.mjs';
 import {createHash} from 'node:crypto';
 import {REQUEST_PUBLICATION_KIND,isReviewedRequestPublicationCommand,reviewRequestPublication,projectReviewedRequestPublication} from './r4-reviewed-request-publication.mjs';
 import {reviewAccountWis,describeAccountWisForm} from './b-account-wis.mjs';
+import {readStreetFiles} from './street-local-files.mjs';
 import {isWisKind,projectReviewedWisCommand,validateWisSubdata} from './r4-reviewed-wis-subdata.mjs';
 import {isReviewedMultiDiscardCommand} from './original-r4-discard.mjs';
 import {firstRegistrationClock,registrationCommandClock} from './original-r4-account-registration-command.mjs';
@@ -266,14 +267,14 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
     const withGuild=Boolean(command.guild)||guildStreet(world),lord=lordOf(world);
     const candidate=projectR4StreetTurnCandidate({rules,world:independentCandidateWorld(world),exactSeconds:command.exactSeconds,street,reviewedR4:sorted,
       reviewedDataRead:data,reviewedHash:hash,reviewedEvents:events,reviewedPeriod,reviewedPrizes,reviewedArena,...(command.arena?{arena:command.arena}:{}),...(lord?{reviewedLord,lord}:{}),
-      ...(withGuild?{reviewedGuild,guildFiles:guildFilesOf(world),guild:command.guild??null}:{}),reviewedCloseHash,sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
+      ...(withGuild?{reviewedGuild,guildFiles:guildFilesOf(world),guild:command.guild??null}:{}),reviewedCloseHash,...(rules?.afterSettlement?{streetFiles:readStreetFiles(world)}:{}),sessionFileNames:Object.keys(world.period.disk?.subdata??{})});
     const {shops,market,period,nowSeconds,evidence,closures}=candidate;
     if(candidate.source!==R4_STREET_TURN_SOURCE||candidate.committable!==false||nowSeconds!==world.nowSeconds+duration.seconds||
        shops.length+closures.length!==world.shops.length)fail('complete street source candidate required');
     const sourceTrace={drawPolicy:evidence.drawPolicy,hashPolicy:evidence.hashPolicy,seed:evidence.seed,interpreter:evidence.interpreter,
       slices:evidence.slices.map(s=>({dateupdate:s.dateupdate,spanSeconds:s.spanSeconds,activeOrder:s.activeOrder,eventOrder:s.eventOrder,nowOrder:s.nowOrder,
         draws:s.draws,ranges:s.ranges,logs:s.eventLogs})),...(closures.length?{closedShopIds:closures.map(c=>c.shopId)}:{})};
-    return disk.finalize({before:world,command,streetTurn:true,closures,...(withGuild?{guildFiles:candidate.guild.files}:{}),...(lord?{lord:candidate.lord}:{}),logRows:disk.streetLogs(candidate),
+    return disk.finalize({before:world,command,streetTurn:true,closures,...(withGuild?{guildFiles:candidate.guild.files}:{}),...(lord?{lord:candidate.lord}:{}),...(candidate.streetFiles?{streetFiles:candidate.streetFiles}:{}),logRows:disk.streetLogs(candidate),
       applied:{shops,market,period,nowSeconds,receipt:{action:REVIEWED_WORLD_TIME_COMMAND,source:R4_STREET_TURN_SOURCE,exactSeconds:command.exactSeconds,
         elapsedSeconds:duration.seconds,naturalSaleCount:evidence.slices.reduce((n,s)=>n+s.naturalSaleCount,0),
         itemTurnAffectedSlices:evidence.slices.reduce((n,s)=>n+s.itemTurnAffectedShops,0),settlementReceipt:null,
