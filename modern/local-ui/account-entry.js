@@ -457,7 +457,7 @@ async function showStreetLists(byShop=false,filters={}){
   for(const c of v.typeChoices){
    const b=element('button');b.type='button';b.dataset.sourceType=String(c.id);
    b.setAttribute('aria-pressed',String(v.filters.tp===c.id));
-   if(c.id!==0){const icon=element('img');icon.src=streetArt('item-type'+c.id+'.png');icon.width=16;icon.height=16;icon.alt='';b.append(icon);}
+   if(c.id!==0){const icon=element('img');icon.src=streetArt('item-type'+c.id+'.png');icon.width=icon.height=typeArt;icon.alt='';b.append(icon);}
    b.append(element('span',c.name));
    b.addEventListener('click',()=>void showStreetLists(false,{...v.filters,tp:c.id,itn:0,productPage:0}));categories.append(b);
   }
@@ -551,7 +551,7 @@ async function showMarketSurvey(filters={}){
  if(v.pageNumbers.length)panel.append(nav());
  const price=n=>n===null?' ':moneyText(n);
  const rows=v.rows.map(r=>{
-  const item=element('span'),icon=element('img');icon.src=separate?streetArt('item-no-'+r.itemId+'.png'):streetArt('item-type'+r.typeId+'.png');icon.width=separate?32:16;icon.height=separate?32:16;icon.alt='';
+  const item=element('span'),icon=element('img');icon.src=separate?streetArt('item-no-'+r.itemId+'.png'):streetArt('item-type'+r.typeId+'.png');icon.width=icon.height=separate?32:typeArt;icon.alt='';
   if(separate)item.className='account-trade-item';
   item.append(icon);button(item,r.name,()=>void showStreetLists(false,{itn:r.itemId}));
   const graph=element('span');graph.setAttribute('aria-label',r.graphDisplay.text);
@@ -1880,7 +1880,7 @@ function renderWarehouseRows(commerce,wh,shelfRows,sourceNavigation=null){
     for(const t of [{id:0,name:'全'},...warehouse.types]){
      const button=element('button',warehouseType===t.id?'［'+t.name+'］':t.name);button.type='button';button.className='text-link';
      button.setAttribute('aria-pressed',String(warehouseType===t.id));button.dataset.stockType=String(t.id);
-     if(native&&t.id){const icon=element('img');icon.src=streetArt('item-type'+t.id+'.png');icon.alt='';icon.width=16;icon.height=16;button.prepend(icon);}
+     if(native&&t.id){const icon=element('img');icon.src=streetArt('item-type'+t.id+'.png');icon.alt='';icon.width=icon.height=typeArt;button.prepend(icon);}
      button.addEventListener('click',()=>{
       if(mode!=='owner'||pending||revision===null)return;
       warehouseType=t.id;renderWarehouseRows(commerce,wh,shelfRows);paint();

@@ -619,7 +619,6 @@ body[data-account-native="1"] #account-header-job:not([hidden]){grid-column:1;gr
 body[data-account-native="1"] #account-header-job img{display:block;width:32px;height:48px;image-rendering:pixelated;object-fit:contain}
 .own-street-art body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading{grid-template-columns:48px minmax(0,1fr)}
 .own-street-art body[data-account-native="1"] #account-header-job img{width:auto;height:auto}
-.own-street-art img[src*="/item-type"][width="16"]{image-rendering:auto}
 .account-result-art{display:block;margin:12px auto 0;image-rendering:pixelated}
 .account-lost-ship{filter:brightness(110%) contrast(90%) saturate(80%) sepia(40%)}
 body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-menu,

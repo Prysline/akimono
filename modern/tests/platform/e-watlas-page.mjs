@@ -26,9 +26,11 @@ test('an owner of a sea street opens every page and sends a fleet out',{timeout:
    const look=async name=>{
     const seen=await p.evaluate(()=>({text:document.body.innerText,wide:document.documentElement.scrollWidth>innerWidth,
      // The menu stands beside the job picture, and every goods row has its own picture.
+     // The street's category marks are never shrunk.
      layout:(()=>{const art=document.querySelector('#account-header-job'),box=e=>e?.checkVisibility()?e.getBoundingClientRect():null,a=box(art);
       const row=box(document.querySelector('#account-wis-menu')),menu=box(document.querySelector('#account-menu'));
-      return [menu&&!a&&'no job picture',menu&&a&&row&&(row.left<a.right||Math.abs(row.left-menu.left)>1)&&'header squeezed',
+      return [menu&&!a&&'no job picture',...[...document.querySelectorAll('img[src*="/item-type"]')].filter(i=>i.checkVisibility()&&i.naturalWidth&&(i.width!==i.naturalWidth||i.height!==i.naturalHeight)).map(i=>'mark '+i.width+' for '+i.naturalWidth),
+       menu&&a&&row&&(row.left<a.right||Math.abs(row.left-menu.left)>1)&&'header squeezed',
        ...[...document.querySelectorAll('#account-owner [data-account-item-id]')].filter(e=>e.checkVisibility()&&!e.querySelector('img')).map(e=>'no picture '+e.dataset.accountItemId)].filter(Boolean)})(),
      broken:[...document.images].filter(i=>i.src&&i.checkVisibility()&&i.complete&&!i.naturalWidth).map(i=>i.getAttribute('src'))}));
     const bad=/未能確認|無法確認|無法讀取|標準街|烏龍麵街|undefined|NaN|\bnull\b|\\\d/.exec(seen.text);
