@@ -620,7 +620,8 @@ body[data-account-native="1"] #account-header-job img{display:block;width:32px;h
 .own-street-art body[data-account-native="1"]:has(#account-owner:not([hidden])) .site-heading{grid-template-columns:48px minmax(0,1fr)}
 .own-street-art body[data-account-native="1"] #account-header-job img{width:auto;height:auto}
 .own-street-art img[src*="/item-type"][width="16"]{image-rendering:auto}
-.account-discovery-art{display:block;margin:12px auto 0;image-rendering:pixelated}
+.account-result-art{display:block;margin:12px auto 0;image-rendering:pixelated}
+.account-lost-ship{filter:grayscale(.8) opacity(.55)}
 body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-menu,
 body[data-account-native="1"]:has(#account-owner:not([hidden])) #account-submenu,
 body[data-account-native="1"] #account-owner-header{grid-column:2;justify-content:flex-start;padding:2px 0}

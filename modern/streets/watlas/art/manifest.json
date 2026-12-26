@@ -795,6 +795,26 @@
    "sha256": "bdec162e2a84858be0ee9ce1b9a39f4891c9f8701c3137ff1539aed9404f4777",
    "width": 60,
    "height": 80
+  },
+  "ship.png": {
+   "sha256": "e4eb0a50cf9e9e019b0ea12bca07b211d2e9dd02fcbf8342bfaf24ec53957773",
+   "width": 112,
+   "height": 150
+  },
+  "trade.png": {
+   "sha256": "bcce693330c267b2f23abebf10f1677badc2eb2706b3dd91ef478c7b1350c804",
+   "width": 255,
+   "height": 153
+  },
+  "harbor.png": {
+   "sha256": "02e92c3c315d567ba84d027cd069fb2f44fb8f438701e0d49ed0f6bfaba98001",
+   "width": 165,
+   "height": 41
+  },
+  "discover.png": {
+   "sha256": "5fee6ae00fba08174a53482d51de4a644d66c6ec304e2b3a60aba561629500ce",
+   "width": 150,
+   "height": 36
   }
  }
 }

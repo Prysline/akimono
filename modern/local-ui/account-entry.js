@@ -15,7 +15,12 @@ const streetName=ownStreet?.name??'標準街';
 // A street with its own art has larger job pictures and type marks.
 const jobArt=code=>ownStreet?.art&&code!==''?[48,64]:[32,48],typeArt=ownStreet?.art?32:16;
 if(ownStreet?.art)document.documentElement.classList.add('own-street-art');
-const streetArt=path=>/^(?:item-|disc\/|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+// The pictures of custom/inc-item-data.cgi beside the reports of a voyage: a
+// fleet leaving, home again or lost, and a new trade house.
+const voyagePicture=line=>/^向.+派遣了(?:冒險艦隊。|貿易艦隊。|海軍|海盜船)$/.test(line)||line.startsWith('提督：')?['ship.png',112,150,'']:
+ line==='已經是艦隊返回的時間了。'?['ship.png',112,150,'account-lost-ship']:line==='建立了商館。'?['trade.png',255,153,'']:null;
+const atHarbor=line=>line.startsWith('提督：')||line.startsWith('去了港口，')||line==='已經是艦隊返回的時間了。';
+const streetArt=path=>/^(?:item-|disc\/|(?:ship|trade|harbor|discover)\.png$|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
 const goodsCount=ownStreet?Object.keys(ownStreet.items).length:79;
 const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.
@@ -2220,7 +2225,12 @@ async function mutate(call,label){
     for(const part of parts){
      // A discovery is shown beside its name, as the original result page does.
      const found=ownStreet?.discoveries&&Object.hasOwn(ownStreet.discoveries,part)?ownStreet.discoveries[part]:null;
-     if(found){const art=element('img');art.src=streetArt('disc/'+found+'.png');art.width=60;art.height=80;art.alt='';art.className='account-discovery-art';panel.append(art);}
+     const picture=(name,width,height,className)=>{const art=element('img');art.src=streetArt(name);art.width=width;art.height=height;art.alt='';art.className='account-result-art '+className;panel.append(art);};
+     if(found){picture('discover.png',150,36,'');picture('disc/'+found+'.png',60,80,'account-discovery-art');}
+     if(ownStreet?.discoveries&&line.kind==='message'){
+      if(atHarbor(part))picture('harbor.png',165,41,'');
+      const scene=voyagePicture(part);if(scene)picture(...scene);
+     }
      panel.append(element('p',part));
     }
    }
