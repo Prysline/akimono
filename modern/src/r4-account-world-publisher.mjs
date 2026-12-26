@@ -373,6 +373,9 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     assertAvailable();
     const before=repository.read();
     if(!platform||worldId!==before.worldId||ruleModuleId!==streetModule.id||!Number.isSafeInteger(shopId)||shopId<100)fail();
+    // Asked for every shop after every Turn: one still in the committed world is
+    // open. Only a missing shop needs the full authenticated reload as evidence.
+    if(before.shops.some(s=>s.id===shopId))return false;
     const {world}=reloadCommittedAuthority(before);
     return !world.shops.some(s=>s.id===shopId)&&hasClosedShopArchive(world.period.disk)&&
       shopId<streetModule.readReviewedLifecycleHeader(world).nextid;
