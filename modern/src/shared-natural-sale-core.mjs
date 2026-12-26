@@ -149,8 +149,7 @@ export function projectSharedNaturalSale({
     showcasedWithStock.add(id);
     const status=market.get(id);
     const rankWeight=temprank<100?99:temprank;
-    const averageRank=streetDemand===null?temprank:streetDemand.averageRank;
-    if(averageRank===0)fail('unreviewed zero-rank source shop normalization');
+    const averageRank=streetDemand===null?temprank||1:streetDemand.averageRank;
     // Frozen inc-turn skips buypeople assignment when POP is zero.
     // The item still contributes to the display group and upkeep above.
     const popular=sourcePopular(r);
@@ -158,7 +157,7 @@ export function projectSharedNaturalSale({
       (population*saleSpeed/popular*spanSeconds/86400*weight/(status.buypeoplebase+1)):
       population*saleSpeed/popular*
       spanSeconds/86400 * weight/(status.buypeoplebase+1)*
-      (rankWeight/temprank);
+      (rankWeight/averageRank);
     let saleRank=ratio;
     if(saleRank<1)saleRank/=(listed-r.unitPrice)/10000;
     const buyerPool=visitors*(saleRank>1?1:saleRank);
@@ -263,6 +262,8 @@ export function projectStreetDemand({shops,saleRules,population=500000,saleSpeed
   if(Object.values(base).some(n=>!Number.isFinite(n)))fail('unsafe command-local source demand base');
   const market=new Map([...status].map(([id,row])=>[id,Object.freeze({buypeoplebase:base[id]??0,
     ...calculateSourceMarketStatus({stock:row.stock,weightedPrice:row.weightedPrice,popular:row.rule.popularSeconds,population,saleSpeed})})]));
-  const result=Object.freeze({market,averageRank:rankSum/shops.length,sourceDemandBase:Object.freeze(base)});
+  // The original divides by zero here and its time stops for good: a street
+  // without any popularity counts as one with a single point.
+  const result=Object.freeze({market,averageRank:(rankSum||1)/shops.length,sourceDemandBase:Object.freeze(base)});
   streetDemands.add(result);return result;
 }

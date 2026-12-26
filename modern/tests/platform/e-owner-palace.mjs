@@ -67,7 +67,8 @@ test('two owners take turns with the task of the king',{timeout:300000},()=>{
   assert.equal(await two.enter(),200);assert.equal((await two.pages.palace()).mission.index,index,'the replayed save keeps the task');
   await advance(400);await deliver(two,one);
   // Handing in until the stock is gone ends with the original refusal.
-  let refused;for(let n=0;n<60&&!refused;n++){assert.equal(await two.enter(),200);const r=await give(two);if(r.kind!=='ok')refused=r}
+  // One login for all of them: the platform allows only so many in a minute.
+  assert.equal(await two.enter(),200);let refused;for(let n=0;n<60&&!refused;n++){const r=await give(two);if(r.kind!=='ok')refused=r}
   assert.equal(refused?.code,'PALACE_STOCK');assert.equal((await two.pages.palace()).canComplete,false);
   if(process.platform!=='win32'&&!udon&&!sea)assert.ok(compared>=2);
  });

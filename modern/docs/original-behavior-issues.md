@@ -43,6 +43,8 @@
 
 | CORE-22 | [固定 Core `inc-admin-func.cgi::init`](https://github.com/katelynn620/akimono-core/blob/738d71a2985fd088f2ca90f25145706392ee2365/inc-admin-func.cgi)／[`inc-func.cgi::DataRead`](https://github.com/katelynn620/akimono-core/blob/738d71a2985fd088f2ca90f25145706392ee2365/inc-func.cgi)／[`plug/write.cgi::DataWrite`](https://github.com/katelynn620/akimono-core/blob/738d71a2985fd088f2ca90f25145706392ee2365/plug/write.cgi) 及 [`plug/whole.cgi::CheckWholeStore`](https://github.com/katelynn620/akimono-core/blob/738d71a2985fd088f2ca90f25145706392ee2365/plug/whole.cgi) | 原版管理員**首次**產生世界檔時，第三行批發庫存是**空字串**，不是79個 `0`；`DataRead` 對空行 `split` 產生**0長度的 Perl 稀疏批發陣列**。新店持有5張真實禮物卷後，用固定原版 `UseItem` 做「2張禮物卷→三張地圖」交換，`CheckWholeStore` 因禮物卷批發上限 `0` 寫入 `DTwholestore[78]=0`；**前78格仍為 `undef`**，原版 `DataWrite join` CSV 為78個逗號後接 `0`，不是79個字面0。地圖已滿時，原版因溢量會另寫入索引 `8、11、13` 的0，雖然全79格**數值**皆等於0，但**原始 CSV 的空格與字面0位置不同**。 | 不可將原版**初次初始化存檔**假定為79個字面0，或在來源忠實的寫入投影中把 Perl `undef` 全部改成0；這會破壞原始世界資料的稀疏形狀。更不可把此限定初始化理解為正式世界 I/O 或玩家可呼叫的管理操作。 | B-34 新增第19份原版 Core `inc-admin-func.cgi` Blob `2164b7e5abfea7a466235a8deba1543c2cc41515` 及 SHA 檢查；**真正原版 `print DATA time()...`** 只在 Perl 純量檔案把手執行，後續確實執行固定 `UseItem/CheckWholeStore` 及對應 Perl `join`／Node 79格數值與 CSV 稀疏定義位置跨語言核對；只記錄，不修復 |
 
+| CORE-23 | 固定原版 Core `inc-turn.cgi` 的店鋪別售出處理（`$rank / ($dtranksum/($#DT+1))`） | 全街人氣總和是 0（所有店人氣為 0，且沒有只陳列單一分類的店）而有庫存陳列時，原版除以零中止，時間不再前進。 | 玩家一次喝 30 瓶以上米諾牛乳等操作可把人氣扣到 0；中止後每次推進都會再中止。 | **刻意偏離原版**（2026-12-27 專案擁有者核准）：總和是 0 時當作 1 計算，其他情況不變。見 `src/shared-natural-sale-core.mjs`、`tests/uron-street-turn.test.mjs`、`tests/r4-street-turn.test.mjs`。 |
+
 ## 不屬於改規則的技術限制
 
 - 浮點運算的語意以來源 Perl 表達式為準；JS `Math.sin`、`Math.sqrt`、原版 `rand` 與 JS 隨機種子的**位元級一致性尚未獲得全面證明**。B-21 先驗證相同兩次隨機輸入對公式的結果。
