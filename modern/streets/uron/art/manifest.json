@@ -1,0 +1,515 @@
+{
+ "provenance": "Made from pictures the project owner generated with ChatGPT for this street on 2026-12-27, cut, reduced and partly recoloured or redrawn by Claude; the signs use the plate of the standard street's approved pictures; none is a picture of the original game",
+ "pictures": {
+  "item-no-1.png": {
+   "sha256": "5da93b0d343e0b6b34e06e8c48c3d6345b7d0f88f85b9401d9ae61b817f38948",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-2.png": {
+   "sha256": "09fe7fb15ce36fa74f1f30e18d1a016e2dcb18d4912f7371fcb818878b0b6070",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-3.png": {
+   "sha256": "d757711b4e1e6ecd1ed873ce485d88ded48ca77f7c0996ef9401436f6366fa67",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-4.png": {
+   "sha256": "e23527a9d36e3b10173277b9a91e68c0fbc70b977dc10e57aa21d00e64991917",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-5.png": {
+   "sha256": "0a685ba084d7e16200ea39d8e6b0ca6b90e103acb2bb0bb7f8c8523ce1b51a23",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-6.png": {
+   "sha256": "5a6899c9fae67ef4a8093463e134defc8c9b8c9deae5d02071c2ccb98e8a29eb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-7.png": {
+   "sha256": "05d7285373518aff0005e9f4d4ad4aec1308e10ce9d7a28ae3c47abc3fe3e7cb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-8.png": {
+   "sha256": "c8e28b839a56d608657a45c8688ca2a46c88ae5278cc8ffab997946113273b27",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-9.png": {
+   "sha256": "426dac2db1de0049b0cd5e848b589a9780663269b328c122b7efbd2d35840019",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-10.png": {
+   "sha256": "04e905bdb5709eaa0a74edc064290e40583aefe06a4ee63da77596782773d2c5",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-11.png": {
+   "sha256": "0eee19806944d1ef5b5ece2a7be4cb5df08ba7ee3d1669987465457433a77b05",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-12.png": {
+   "sha256": "377761c603ad96ade6d011d8ccf0f19cb45c3dfbe01e322ecc1b75aab0a89b2b",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-13.png": {
+   "sha256": "9a627714085a93e15ef5e665cf56076c02141f2fa6b8c2c80ba458705c2d00e4",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-14.png": {
+   "sha256": "789a205e99982d2a76e3cbf43315630f4a32b51d7d63e4f00e6e34ca04bb3852",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-15.png": {
+   "sha256": "fe17d0ff11c370b9902e8bd73520c6643384a6f0858ccafcaba1db45590e176d",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-16.png": {
+   "sha256": "2f2c77730af238a5571b84cce7f99fc93de3d4f33ec08b0e1e8199bd8523832f",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-17.png": {
+   "sha256": "fa4e270e0be6cb4b9dc7299079b4b9b0120ef907d29ee25b0b76d9dc2f4f14fb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-18.png": {
+   "sha256": "d7ecebf9679c597923444ea8cb69c7fded6f157cc005547c99376c7b28c70c64",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-19.png": {
+   "sha256": "c0cc0ef7bb8667d3d869278a8287259b46b1951f2f5604b7295f5f2fbd256ebb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-20.png": {
+   "sha256": "929572061911762a5df34ef69037cd3ec1abd90e2ef448a6349cd3d4b745862b",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-21.png": {
+   "sha256": "045faad861442b8f48a887dcbce97761da4026e308a5fb0066d14aeb2053a44e",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-22.png": {
+   "sha256": "a2fca28fe25cb98c77d7d8253332204721bf2c47c978fa500607875833c51218",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-23.png": {
+   "sha256": "b30b74fa940a75ecb46edf288eb91fd012cceb90d67156034ff8706e015d97fa",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-24.png": {
+   "sha256": "de236cf1e35375e690ccdcace7843aaa0839cfa37034e08d43138360501ea1d4",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-25.png": {
+   "sha256": "9f55abfb4a10c149a844351ee0d3419a08c9dfd06a22d0bdf2b5e98b9b8ad47c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-26.png": {
+   "sha256": "e34ec0c0eda3e2f8664aedf7add2627b9b5051eed18eefdd70d3ba7f8c7ccc45",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-27.png": {
+   "sha256": "34b814010006041aadcf08c4e0d6e72ad22bb8bddc92a611e3e7c7deb62d17c5",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-28.png": {
+   "sha256": "f535ab57ed1f2b4f75fc60d0c28a3dc5cfbcc60c029389fedbb1e553f840995d",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-29.png": {
+   "sha256": "2027e9cada389f94a104e33b48d41ca16158e7987b7a3fa82129f9cf29cd947e",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-30.png": {
+   "sha256": "517b6d80d7d2b6496c972f493b82b432a5cd5da48b12dbd43276ff5d3ccb1d2f",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-31.png": {
+   "sha256": "5490c9b53f5697e61e95ba98a927aecc671c2004180fa97e8736daf2d8512188",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-32.png": {
+   "sha256": "53aebcb742c9bf5cc82ca00879ddf1b520479560dce4d32a4b49be1ceb7d07c2",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-33.png": {
+   "sha256": "bf8f00a268d3721c11dee5da6f4ba6c4c3144c78d199c798da7dcd09b85d8606",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-34.png": {
+   "sha256": "66f15d3a279892965570e45259d65eee4192b37864e6b156b1bee55cfe608df5",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-35.png": {
+   "sha256": "d21a973bd7efdb900e9926e7103a7f0d5324eb23c3ee0da2f93c405006366964",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-36.png": {
+   "sha256": "49fe9700d0189a0028993e905088d419586802e1cf1b51096bc35a600c302404",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-37.png": {
+   "sha256": "776868d991567874e346a489a79c5f46b79bf253e4e67498d6898811e754527c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-38.png": {
+   "sha256": "5f29b2fe369f494c16c119d18ce5c53adcd0d615fb6be7db8a2c1102124c2f3e",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-39.png": {
+   "sha256": "8cda5475855409bfe7abf8b3ab3e9e86751a8aaf40384109f9f8fd16a205fcc9",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-40.png": {
+   "sha256": "038f2b4c4af46e3e206ff8b6ee4e74f16fc7654f4184718be935564d5bef732c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-41.png": {
+   "sha256": "7a7d06c6a7ce58752c025cb005065bb42b3fe2ad9396b8875b295945d328bdfb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-42.png": {
+   "sha256": "585feef935a621326a3e9b3d2e7365f4c77998b588c9279e3d2ebb9282d17271",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-43.png": {
+   "sha256": "d2ca06ff3fca092e1bedcdfa47106490eb0cc18e72a8f878d7f15ac52c06dae1",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-44.png": {
+   "sha256": "460d9776ec753f699b0b835f5a05d2c1be866d07df7ab2f829d3d64dd5ad2f42",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-45.png": {
+   "sha256": "b9cff5f02fc476188e126c10af1862a4c55fa76f8e87c61df9df51b31e419f1c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-46.png": {
+   "sha256": "f205b67d57c3f45951146751babd9ffe4b3ef5ad25951c5cae3ea5046820c21e",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-47.png": {
+   "sha256": "fdc6c2162c3d05b4c17a47ba0368860ca5be37b5273eba32e884e0cc82686beb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-48.png": {
+   "sha256": "cfba2cced8162ab9fdd4c49e7ea37ce9e45fe94401bec72379bfbc2c74680744",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-49.png": {
+   "sha256": "f21da01f7fb55ab89dae2609cf788461942a7ce53e5bfc95f5dbad5b83603242",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-50.png": {
+   "sha256": "8e4246477b4ee77d05d28d8a24cdad08d75e3acec920aa6fbe675c4bfdda1448",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-51.png": {
+   "sha256": "2a86bce5bd260da383eaa8cbd9dd8e663c94e39275d7d9602a763a8d58aa399b",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-52.png": {
+   "sha256": "17f914f1d59071d5fd4cd17da1f592dc03fe7d35a398503b8639a8bc8316967d",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-53.png": {
+   "sha256": "bd0b60eeeb98703143a5ae36e1b20ef3761af7ab957c43b2192937fb670c9030",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-54.png": {
+   "sha256": "3ad9b6bc41d169a77c6453ef228110e07bc12dbd0f8ae6c88ff61a3256e31871",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-55.png": {
+   "sha256": "5d149ac375b6f80107ea06fbf7ccf780251011eae996c22506aec59345da1dcb",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-56.png": {
+   "sha256": "6b377f2b492bda3426ec6ae35fcca53298506979a473d6d5372b39c31b0811a5",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-57.png": {
+   "sha256": "54aec6c4f22f67928b28e33360a4ca1f57c332362109725498ee56006cb34e5c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-58.png": {
+   "sha256": "2b0992f30cfae497ae874eacc89580cea5f83bb6ae37a80b05c73d7df8c011b9",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-59.png": {
+   "sha256": "1f106b432e1409419e3cb2090eabcfa4f8114b52f3891f943f2b78c4e568b8c1",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-60.png": {
+   "sha256": "2bfe3dbada2ad4e41582067263a96e5f0ebff1a4e59b8547f5f97d53662e0fea",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-61.png": {
+   "sha256": "b666afb5cc61a35c5df4d14cc1c6093ba84b15d6b54dc7e27a2aeccf4103ef30",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-62.png": {
+   "sha256": "9ab8c12d617a0e1cbb6e8c550e6c7f134b1e487b2d3f1f30ba2f197c207ae573",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-63.png": {
+   "sha256": "373bda2a960aa1354b4ef163f9c2576e443c33a8fdacafceafe2ef920737d9d6",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-64.png": {
+   "sha256": "8b76d24055140a1b2aaa88f5edca25ba9a80d89374dfe237f0bcc27e0dd3a630",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-65.png": {
+   "sha256": "8979326acdf1276ad6faca0838e1b9af7d324ee74eac7d1bbff8324623389c73",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-66.png": {
+   "sha256": "c8c990d7d9184cfde228c279c36f619b09294039438bb3bce94c90b87570c49d",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-67.png": {
+   "sha256": "54abc4be07d1de8c6ab70205f3c2befc05f010dfaa24afbcf1ec269bf3c3ec1e",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-68.png": {
+   "sha256": "ff226e74a6dba790d536f14215ab96538b39e36cdd1d591d748bd89e7e056e50",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-69.png": {
+   "sha256": "69eed0b7d1c601f28007e55bc5804bd6c6b89ba6ba32103bfa51a858626d9700",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-70.png": {
+   "sha256": "437abde19dcf748dfe45dfe451340d59427785e52a3e580fc7ba44b1ecd0d43d",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-71.png": {
+   "sha256": "b698315b354f7897260177bfb400c5e06c0e938b0712aedd58a1ac88367508ea",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-72.png": {
+   "sha256": "bf6bd5911132a2696c36a548f303c14e872db93fc38d5d247928749b43d1e07f",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-73.png": {
+   "sha256": "8f866aacb224c599aa93e6fcc89d7529acbbaac108600d252b6d3ec0324edd03",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-74.png": {
+   "sha256": "ec7acce60ef3d546a88d98483798b57d8b1e55fd0d5eab3e496d8b0b68722d26",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-75.png": {
+   "sha256": "ee5b34b8cd9698bc3ed896ed925be706a10bd2fea1ee60c43b2fd0a2499db0df",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-76.png": {
+   "sha256": "023f47f1b5c34902071dce55803f07fa09d94a1dc8e114c191b0c8a062a0940a",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-77.png": {
+   "sha256": "69bbb0d802061c7778f2cf82d72fbfb6a14d43766b4b9407a62d0982605eb68f",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-78.png": {
+   "sha256": "f6d0cb185e17808923c72d310fe0d3f04c2ca09831c7e2d54e13636e2929490c",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-79.png": {
+   "sha256": "0edce839f4c3644729c9dfbcf94c6d4080b89f5d531fb0d997d7dc3977c05413",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-80.png": {
+   "sha256": "2ecc7522fa9102daeda9ac3ed349e191e7754ad6f0637570ae197d5961eb7a16",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-81.png": {
+   "sha256": "80cb1152209d6a36140bb10e3185e811588a7522ef76dc5fb9c6d94b831198e4",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-82.png": {
+   "sha256": "6737e0225fb96e091ac3d48365a902405ac4f125915e4b9a411df9f26a8be7fe",
+   "width": 32,
+   "height": 32
+  },
+  "item-no-83.png": {
+   "sha256": "ae3f73f2cff2084f604a3f60f259cf7de641d8b910baaf774def08f8d80a66c0",
+   "width": 32,
+   "height": 32
+  },
+  "item-type1.png": {
+   "sha256": "7018e67becfa41ad2cfcd79f74898c3c3abdbe8aee6d8fdb9d7b869e991e7ca2",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign1.png": {
+   "sha256": "7f6c198f27fd5942d58d2541591e127a8af73dd41efab56a4178fb54ff2d0f5b",
+   "width": 32,
+   "height": 16
+  },
+  "item-type2.png": {
+   "sha256": "8e1a43ea6e6ba5ae4572958d899cccc775dd06565bc1323ab723359baa430012",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign2.png": {
+   "sha256": "0c77ff0f2949b4d0ddb0ab752ae4c26c4000f04f1e00e24de1e67a2313ddf17c",
+   "width": 32,
+   "height": 16
+  },
+  "item-type3.png": {
+   "sha256": "04ed75beba9830fca93e8cc37afde0cd04d7dce7b204bade138614f724a3de22",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign3.png": {
+   "sha256": "fcb54fd19cd89d6e58ed227f88e4efc9ad85e19633acfc6c0f1a2a639b239cc7",
+   "width": 32,
+   "height": 16
+  },
+  "item-type4.png": {
+   "sha256": "a3384f4472d8ce0f6ee394e6261caa9de9a6ad55647a448229a9e4dd31a29e9a",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign4.png": {
+   "sha256": "35feefada0d509e244feafc28eb93de1d2944ffed1f23dc7b0afa3852f3fb224",
+   "width": 32,
+   "height": 16
+  },
+  "item-type5.png": {
+   "sha256": "c23fee57273b4746374c92b691ef66a2986415aa27448f7b553eda6c214cf369",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign5.png": {
+   "sha256": "0d68304fed6bf66b81459c4e705b6a6f69a370e40e98b612efa58ffee44f615e",
+   "width": 32,
+   "height": 16
+  },
+  "item-type6.png": {
+   "sha256": "94322dfcb0612b07998806e320c1af1155acf8f6c30d4c013829edbed5ff0718",
+   "width": 16,
+   "height": 16
+  },
+  "item-typesign6.png": {
+   "sha256": "d810e4b869d79ec04855eb448b58160471e468b6c6a1dcd1e14815561b55a6dd",
+   "width": 32,
+   "height": 16
+  },
+  "job/jobagri.gif": {
+   "sha256": "572e9727ce695139962d21ec19d587657f7d7287b694bafdd4a5c6d0041ee443",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobfish.gif": {
+   "sha256": "bd32cd4fc18d6a542f54c4f4d4bd09cb94f77781a19170f65c81bd376cd1767b",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobtemp.gif": {
+   "sha256": "3097539532846786beb0fd923a39e0fc27074eeea5f09e1da8d52d34d3658784",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobudon.gif": {
+   "sha256": "52aa46eea39216d7d78d06aae5ec62e2e8f91c1800cee34b57ec67cd5edac81a",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobsoba.gif": {
+   "sha256": "7ef1b8f0eb2450ddbb1f6898ffd505e459cda1837582252dcf26319023059ecf",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobman.gif": {
+   "sha256": "a22d4e539f3ee1962491c397a196f7d3a902ed4a334ea0d7490bbbea20a0e644",
+   "width": 32,
+   "height": 48
+  },
+  "job/jobblack.gif": {
+   "sha256": "938fae22c8659a59a343c2523959c137c921eb6aac25a65d8e70d3f3c19bfe2a",
+   "width": 32,
+   "height": 48
+  }
+ }
+}

@@ -13,8 +13,8 @@ const api=platformStreet===null?createAccountEntryClient():createAccountEntryCli
 const ownStreet=JSON.parse(globalThis.document?.documentElement?.dataset?.street??'null');
 const streetName=ownStreet?.name??'標準街';
 // A street with its own art has larger job pictures and type marks.
-const jobArt=code=>ownStreet?.art&&code!==''?[48,64]:[32,48],typeArt=ownStreet?.art?32:16;
-if(ownStreet?.art)document.documentElement.classList.add('own-street-art');
+const jobArt=code=>ownStreet?.largeArt&&code!==''?[48,64]:[32,48],typeArt=ownStreet?.largeArt?32:16;
+if(ownStreet?.largeArt)document.documentElement.classList.add('large-street-art');
 // The pictures of custom/inc-item-data.cgi beside the reports of a voyage: a
 // fleet leaving, home again or lost, and a new trade house.
 const voyagePicture=line=>/^向.+派遣了(?:冒險艦隊。|貿易艦隊。|海軍|海盜船)$/.test(line)||line.startsWith('提督：')?['ship.png',112,150,'']:
