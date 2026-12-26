@@ -165,6 +165,14 @@ test('several shops share demand, market caps and one original EVENT loop like n
     assert.equal(slices.length,1);
   }));
 });
+test('time goes on in a street without any popularity, where native Perl divides by zero',async()=>{
+  const shops=[0,1].map(i=>shop(i,[[10,1,20],[40,1,30]],{rank:0,rankingyesterday:i+1})),w=world(shops);
+  await assert.rejects(compare(w,301),/Illegal division by zero/);
+  const result=projectR4StreetTurnCandidate({world:w,exactSeconds:301,...common});
+  assert.equal(result.nowSeconds,start+301);assert.ok(result.shops.some(s=>s.rank>0));
+  // The next turn is an ordinary one again.
+  await compare(world(result.shops.map((s,i)=>({...s,rankingyesterday:i+1}))),301);
+});
 test('a rumour about a trade costs its sellers popularity for its time like native Perl',async()=>{
   const {rules:points,endMessages}=reviewedDataRead.manual,sellers=()=>Object.values(points).map((rows,i)=>
     shop(i,rows.slice(0,3).map((r,n)=>[r.itemId,1,40+n*20]),{rank:3000+i*2000,rankingyesterday:i+1}));

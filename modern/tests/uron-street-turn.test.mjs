@@ -69,6 +69,30 @@ test('udon street sales and turn callbacks match its own inc-turn.cgi',()=>{
  });
  assert.ok(Object.values(seen).every(n=>n>0),JSON.stringify(seen));
 });
+test('a street without any popularity sells as if it had one point',()=>{
+ const types=id=>goods.saleRules[id].itemType,cases=Array.from({length:60},(_,k)=>{
+  const next=mixed(k*31+7),pick=n=>next()%n;
+  const shops=Array.from({length:k%3+1},(_,s)=>{
+   const first=sellable[pick(sellable.length)],others=sellable.filter(id=>types(id)!==types(first)),showcase=[first,others[pick(others.length)]];
+   return {id:100+s,status:1,rank:0,money:1000,trush:0,saletoday:0,taxtoday:0,costtoday:0,itemtoday:{},itemyesterday:{},taxmode:0,item:limits.map(l=>l.limit),showcasecount:2,showcase,price:showcase.map(id=>goods.saleRules[id].unitPrice)};
+  });
+  return {shops,population:500000,spans:[300],draws:Array.from({length:500},next),turnDraws:Array(40).fill(999999)};
+ });
+ // The original divides by zero without that point, so its last shop has it.
+ const originals=cases.map(q=>({...q,shops:q.shops.map((s,i)=>({...s,rank:i===q.shops.length-1?1:0}))}));
+ const run=list=>JSON.parse(execFileSync('perl',['original-uron-turn.pl'],{cwd:fileURLToPath(at(perlDir)),encoding:'utf8',maxBuffer:1<<27,stdio:['pipe','pipe','pipe'],input:JSON.stringify({goods:goods.items.map((g,i)=>({...g,limit:limits[i].limit})),runs:list})}));
+ assert.throws(()=>run(cases.slice(0,1)),/division by zero/);
+ const expected=run(originals);let sold=0;
+ cases.forEach((q,i)=>{
+  const demand=projectStreetDemand({shops:q.shops,saleRules:goods.saleRules,population:q.population,saleStyle});let used=0;
+  const items=q.shops.map(shop=>{
+   const r=projectSharedNaturalSale({shop,saleRules:goods.saleRules,upkeepCosts:goods.upkeepCosts,spanSeconds:300,randomDraws:q.draws.slice(used,used+121),population:q.population,reviewedSignedCash:true,streetDemand:demand,saleStyle});
+   used+=r.drawsUsed;sold+=Object.keys(r.soldByItem).length;assert.ok(r.shop.rank>=0);return r.shop.item;
+  });
+  assert.deepEqual(items,expected[i].saleItem,'run '+i);
+ });
+ assert.ok(sold>60,String(sold));
+});
 test('goods and styles of the udon street do not open standard street sales',()=>{
  const shop=runs[0].shops[0];
  assert.throws(()=>projectSharedNaturalSale({shop,saleRules:goods.saleRules,upkeepCosts:goods.upkeepCosts,spanSeconds:60,randomDraws:[]}));
