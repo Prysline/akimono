@@ -37,7 +37,7 @@ test('F114 all 79 static ITEM descriptions and units match pinned source without
 test('F45 source ten category controls filter sale rows only, retain storage and hide zero stock details',()=>{
  const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
  const render=new Function('document','$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint',
- 'let warehouseType=0,mode="owner",pending=false,revision=7;'+ui.slice(start,end)+';return renderWarehouseRows;')({createElement:node},()=>null,id=>'物品'+id,sourceItemDetails,
+ 'const typeArt=16;let warehouseType=0,mode="owner",pending=false,revision=7;'+ui.slice(start,end)+';return renderWarehouseRows;')({createElement:node},()=>null,id=>'物品'+id,sourceItemDetails,
  (host,header,rows)=>{for(const row of rows){const tr=node('tr');for(const c of row){if(typeof c==='string'){const n=node('td');n.textContent=c;tr.append(n);}else tr.append(c);}host.append(tr);}},
  String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{});
  const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10},zero={...row,itemId:10,count:0,typeId:1};
@@ -58,7 +58,7 @@ test('F132 native full detail passes exact owner row and preserves category and 
  const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
  const calls=[],table=(host,headers,rows)=>{for(const cells of rows){const tr=node('tr');for(const cell of cells)tr.append(typeof cell==='string'?Object.assign(node('td'),{textContent:cell}):cell);host.append(tr);}};
  const render=new Function('$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint','openAccountItemPage',
- 'let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
+ 'const typeArt=16;let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
  id=>id==='account-item-detail'?node('section'):null,String,sourceItemDetails,table,String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{},(...args)=>calls.push(args));
  const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10},zero={...row,itemId:10,count:0,typeId:1},denied={...row,itemId:11,itemLink:null};
  const detail=marketItems[8],stored={...marketItems[62],storage:true},commerce={warehouse:{blocked:false,types,rows:[row,storage,zero,denied],marketItems:[detail,stored,{...marketItems[9],count:0},marketItems[10]]}};
@@ -74,7 +74,7 @@ test('F172 original native stock renderer keeps real storage, category focus and
  const start=ui.indexOf('function renderWarehouseRows('),end=ui.indexOf('function renderWarehouseCommerce(',start);
  const table=(host,headers,rows)=>{const t=node('table');t.headers=headers;for(const cells of rows){const tr=node('tr');for(const cell of cells)tr.append(typeof cell==='string'?Object.assign(node('td'),{textContent:cell}):cell);t.append(tr);}host.append(t);};
  const render=new Function('streetArt','$','sourceItemName','sourceItemDetails','tableRows','moneyText','element','commerceForm','shelfForm','paint','openAccountItemPage',
- 'let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
+ 'const typeArt=16;let warehouseType=0,mode="owner",pending=false,revision=7,approvedScene=true;'+ui.slice(start,end)+';return renderWarehouseRows;')(
  String,id=>id==='account-warehouse-layout'?node('h3'):null,String,sourceItemDetails,table,String,(tag,value='')=>Object.assign(node(tag),{textContent:value}),()=>{},()=>{},()=>{},()=>{});
  const root=node('div'),storage={...row,itemId:63,storage:true,typeId:10};
  const commerce={warehouse:{blocked:false,types,rows:[row,storage],marketItems:[marketItems[8],{...marketItems[62],storage:true}]}};
