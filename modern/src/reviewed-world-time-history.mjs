@@ -1,3 +1,4 @@
+import {MAX_HISTORY_BYTES,MAX_WORLD_BYTES} from './world-size-limits.mjs';
 import {STANDARD_STREET_PROFILE,isEventCount} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SLICES,SOURCE_PERIOD_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
@@ -26,7 +27,7 @@ import {MAX_STREET_DRAWS_PER_SHOP,R4_STREET_DRAW_POLICY,R4_TIME_DRAW_POLICY,R4_C
 import {R4_MANUAL_COMMERCE_EVENT_CODES} from './original-r4-manual-commerce-events.mjs';
 import {LOTO_RANGE} from './original-b58-loto-startfunc.mjs';
 export const MAX_REVIEWED_HISTORY_COMMANDS=128;
-export const MAX_REVIEWED_HISTORY_WIRE_BYTES=500000;
+export const MAX_REVIEWED_HISTORY_WIRE_BYTES=MAX_HISTORY_BYTES;
 // A separate resource ceiling for exact multi-store retained replay. This
 // is not a source clock rule or permission to trust a signed multi-store
 // anchor alone. Publication remains gated until long-chain review closes.
@@ -119,7 +120,7 @@ export function replayReviewedTimeHistoryEntry({repository,streetModule,entry}){
 function withinBounds(proof){
   const checkpoint=proof?.anchorKind==='checkpoint';
   if(!exact(proof,checkpoint?'anchorKind,anchor,commands,checkpoint':'anchorKind,anchor,commands')||!['fresh','checkpoint'].includes(proof.anchorKind)||
-     typeof proof.anchor!=='string'||Buffer.byteLength(proof.anchor)>200000||
+     typeof proof.anchor!=='string'||Buffer.byteLength(proof.anchor)>MAX_WORLD_BYTES||
      !Array.isArray(proof.commands)||proof.commands.length>MAX_REVIEWED_HISTORY_COMMANDS||
      Buffer.byteLength(JSON.stringify(proof))>MAX_REVIEWED_HISTORY_WIRE_BYTES)fail('bounded source history exhausted or invalid');
 }
