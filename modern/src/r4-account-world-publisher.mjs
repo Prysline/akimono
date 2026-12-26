@@ -840,14 +840,15 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
   }
   const readOwnerDwarf=({request}={})=>readStreetFilePage(OWNER_DWARF_KIND,'readOwnerDwarf',request);
   // dock.cgi and tradehouse.cgi of the sea street.
-  function readSeaPage(name,request){
+  function readSeaPage(name,request,guest=false){
     assertAvailable();
     if(!streetModule.reviewedOwnerActions?.includes(OWNER_DOCK_KIND))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
-    const world=read(),actor=resolveWisActor(request,world);
-    if(!actor)return deny('OWNER_SESSION_DENIED');
-    return Object.freeze({ok:true,code:'SEA_PAGE',revision:world.revision,page:streetModule[name]({world,shopId:actor.shopId,nowSeconds:world.shops.length>1?registrationClock():world.nowSeconds})});
+    const world=read(),actor=guest?null:resolveWisActor(request,world);
+    if(guest?request?.token!==null:!actor)return deny('OWNER_SESSION_DENIED');
+    return Object.freeze({ok:true,code:'SEA_PAGE',revision:world.revision,page:streetModule[name]({world,shopId:actor?.shopId??null,
+      nowSeconds:guest?Math.max(world.nowSeconds,registrationClock?.()??0):world.shops.length>1?registrationClock():world.nowSeconds})});
   }
-  const readDock=({request}={})=>readSeaPage('readOwnerDock',request),readTradeHouse=({request}={})=>readSeaPage('readTradeHouse',request);
+  const readDock=({request}={})=>readSeaPage('readOwnerDock',request),readTradeHouse=({request,guest=false}={})=>readSeaPage('readTradeHouse',request,guest);
   function changeOwnerDock({request,body}={}){
     const {denied,world,actor,command}=beginOwnerAction({request,body,kind:OWNER_DOCK_KIND,fields:['expectedRevision','command'],valid:b=>isDockOrder(b.command)});
     if(denied)return denied;
@@ -1183,7 +1184,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       ...(ownerClock?{ownerClock:clock}:{}),
       // F's authenticated presentation projection: original GetTagImgKao/
       // GetTagImgJob keys from this same committed actor, never guessed.
-      ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&['','armor','book','cow','drug','material','peddle','tool','weapon'].includes(s.job)?
+      ...(Number.isSafeInteger(s.icon)&&s.icon>=1&&s.icon<=25&&(s.job===''||(streetModule.profile??STANDARD_STREET_PROFILE).jobs.includes(s.job))?
         {ownerArtwork:Object.freeze({shopId:s.id,icon:s.icon,job:s.job})}:{}),
       marketOffers:streetModule.reviewedStableMarketBuy===true?streetModule.listMarketOffers(world,scope):[],
       useOffers:(ownerUseEnabled||streetModule.reviewedStableGiftUse===true||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?streetModule.listUseOffers(world,scope):[],

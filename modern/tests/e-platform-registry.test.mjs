@@ -16,7 +16,7 @@ test('E1 platform unit: fixed source descriptor is immutable and only the fixed 
  assert.equal(v.initialResources,'delegated-to-source-game-core');
  assert.equal(v.settlement,'delegated-to-source-game-core');
  assert.equal(r.getSettingsVersion('unknown'),null);
- assert.deepEqual(r.listSettingsVersions(),[v,r.getSettingsVersion('uron-street-source-v1')]);
+ assert.deepEqual(r.listSettingsVersions(),[v,r.getSettingsVersion('uron-street-source-v1'),r.getSettingsVersion('watlas-street-source-v1')]);
  assert.throws(()=>{v.contentPins['custom/inc-item-data.cgi']='wrong'},TypeError);
  assert.throws(()=>{r.listSettingsVersions().push(v)},TypeError);
 });

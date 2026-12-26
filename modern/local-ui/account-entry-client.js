@@ -927,8 +927,8 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      const v=await response.json();return response.status===200?dockView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },
-   tradeHouse:async()=>{
-    try{const response=await fetcher('/api/account/tradehouse',{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
+   tradeHouse:async({guest=false}={})=>{
+    try{const response=await fetcher('/api/account/tradehouse'+(guest?'/public':''),{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error'});
      const v=await response.json();return response.status===200?tradeHouseView(v)??uncertain():uncertain();
     }catch{return uncertain();}
    },

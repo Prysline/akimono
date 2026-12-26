@@ -2,7 +2,14 @@
  * several owners, settlements and a restart. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {withStreet} from '../support/platform-street.mjs';
+import {registerHooks} from 'node:module';
+// The draw of a purchase can be fixed; without that it stays a real one.
+let drawn=0;
+registerHooks({load(url,context,next){
+ const loaded=next(url,context);if(!url.endsWith('/src/r4-account-world-publisher.mjs'))return loaded;
+ return {...loaded,source:String(loaded.source).replace('{draw:randomInt(1000000)}',()=>{drawn++;return '{draw:globalThis.seaDraw??randomInt(1000000)}'})};
+}});
+const {withStreet}=await import('../support/platform-street.mjs');
 
 test('two owners open, trade and settle on the sea street',{timeout:600000},()=>withStreet(async({advance,player,saves,restart})=>{
  const one=player(1),two=player(2),last=async()=>(await saves()).at(-1);
@@ -20,6 +27,17 @@ test('two owners open, trade and settle on the sea street',{timeout:600000},()=>
  const now=ok(await one.pages.commerce());
  const beyond=await one.game('showcase',{expectedRevision:now.revision,shelf:0,itemId:89,per:80,priceOverride:0});
  assert.notEqual(beyond.status,200);
+ // More than ten of one thing at once: a gift ticket for a winning draw only.
+ assert.equal(drawn,1);
+ // A shop opens with the ten it can hold, so one is thrown away first.
+ assert.equal((await last()).shops[0].item[23],10);
+ ok(await one.pages.discard({expectedRevision:(await one.game('commerce')).body.revision,itemId:24,count:1}));
+ for(const [draw,won] of [[990000,0],[999999,1],[999999,0]]){
+  const view=ok(await one.pages.commerce()),many=view.marketOffers.filter(o=>o.canBuy&&o.marketStock>10&&o.itemId!==24&&o.price*11<=view.shop.money).sort((a,b)=>a.price-b.price)[0];assert.ok(many,'something to buy eleven of');
+  const before=(await last()).shops[0].item[23];globalThis.seaDraw=draw;
+  const r=ok(await one.pages.buy({expectedRevision:view.revision,itemId:many.itemId,requestedCount:11,marketShelf:many.shelf,expectedPrice:many.price}));globalThis.seaDraw=undefined;
+  assert.equal(r.details.purchasedCount,11);assert.equal((await last()).shops[0].item[23]-before,won);
+ }
  await two.open();await advance(301);assert.equal(await two.enter(),200);ok(await two.pages.commerce());
  await advance(130000);
  for(const p of [one,two]){assert.equal(await p.enter(),200);ok(await p.pages.commerce())}

@@ -13,6 +13,7 @@ const api=platformStreet===null?createAccountEntryClient():createAccountEntryCli
 const ownStreet=JSON.parse(globalThis.document?.documentElement?.dataset?.street??'null');
 const streetName=ownStreet?.name??'標準街';
 const streetArt=path=>/^(?:item-|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+const goodsCount=ownStreet?Object.keys(ownStreet.items).length:79;
 const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.
 const sourceItemNames=Object.freeze({"1":"藥草","2":"野獸皮革","3":"樹枝","4":"木材","5":"鐵塊","6":"秘銀塊","7":"奧利哈鋼塊","8":"魔石","9":"到附近礦山的地圖","10":"書本寫作工具","11":"抽獎卷","12":"到附近山區的地圖","13":"資金賺取方法","14":"到劍市的地圖","15":"藥劑調和入門","16":"皮革加工入門","17":"木工加工入門","18":"鐵匠的技術","19":"魔法的知識","20":"劍的鍛造方法","21":"盾的製作方法","22":"鎧的製作方法","23":"杖的製作方法","24":"行家的精隨","25":"米諾陶洛斯♀","26":"米諾牛乳","27":"整隻烤火雞","28":"挑剔的朗姆酒","29":"時髦的靴子","30":"治療劑","31":"高級治療劑","32":"乙太","33":"高級乙太","34":"艾利草","35":"米諾優格","36":"米諾起司","37":"修行套組","38":"解體屋之魂","39":"拆解/打包工具","40":"木刀","41":"鐵劍","42":"鋼鐵劍","43":"秘銀劍","44":"奧利哈鋼劍","45":"皮盾","46":"木盾","47":"鐵盾","48":"鋼鐵盾","49":"秘銀盾","50":"奧利哈鋼盾","51":"皮胸甲","52":"木胸甲","53":"鐵鎧","54":"鋼鐵鎧","55":"秘銀鎧","56":"奧利哈鋼鎧","57":"木杖","58":"鐵杖","59":"鋼鐵杖","60":"秘銀杖","61":"奧利哈鋼杖","62":"廣告包","63":"展示架擴建拆卸工具","64":"看門機器人","65":"禁斷之書","66":"裝飾品加工入門","67":"鐵耳環","68":"秘銀戒指","69":"奧利哈鋼手鐲","70":"那由多的項鍊","71":"皮製裝備一套","72":"木製裝備一套","73":"鐵製裝備一套","74":"鋼鐵製裝備一套","75":"秘銀製裝備一套","76":"奧利哈鋼製裝備一套","77":"慶祝用套組","78":"轉職指南","79":"禮物卷"});
@@ -77,22 +78,23 @@ function paintGuestPage(){
  if(staffOpen)staffOpen.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
  if(staffBack)staffBack.disabled=pending||!approvedScene||mode==='unknown'||wisSent;
  if(home)home.hidden=native&&guestPage!=='home';if(newPage)newPage.hidden=approvedScene&&(!native||guestPage!=='register');
- for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord'],['account-guest-scenery-page','scenery'],['account-guest-church-page','church']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
+ for(const [id,page] of [['account-guest-news-page','news'],['account-guest-directory','directory'],['account-guest-street-page','streets'],['account-guest-lord-page','lord'],['account-guest-scenery-page','scenery'],['account-guest-church-page','church'],['account-guest-tradehouse-page','tradehouse']]){const pane=$(id);if(pane)pane.hidden=approvedScene&&(!native||guestPage!==page);}
  const streetMenu=$('account-guest-directory-open');if(streetMenu)streetMenu.disabled=!native||pending;
  const marketLink=$('account-guest-market-open');if(marketLink){marketLink.hidden=!native;marketLink.disabled=!native||pending||$('account-public-market-open').disabled;}
  for(const id of ['account-guest-top','account-register-open','account-register-back','account-new-library']){const button=$(id);if(button)button.disabled=pending||mode!=='guest';}
  for(const button of heading?.querySelectorAll('[data-guest-shortcut]')??[]){const target=$(button.dataset.guestShortcut);button.disabled=pending||mode!=='guest'||!target||target.disabled===true;}
 }
 function selectGuestPage(page){
- if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','scenery','church','market','staff'].includes(page))return;
+ if(!approvedScene||mode!=='guest'||pending||!['home','register','library','news','directory','streets','lord','scenery','church','tradehouse','market','staff'].includes(page))return;
  clearSecrets();if(page!=='register')closeAccountIconGallery();if(page!=='library')resetAccountLibrary();if(page!=='news')resetGuestNews();
  if(page!=='streets'){streetListsRequest++;const p=$('account-guest-street-lists-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='lord'){lordRequest++;const p=$('account-guest-lord-panel');p.hidden=true;p.replaceChildren();}
  if(page!=='scenery'){sceneryRequest++;const p=$('account-guest-scenery-panel');if(p){p.hidden=true;p.replaceChildren();}}
  if(page!=='church'){houseRequest++;const p=$('account-guest-church-panel');if(p){p.hidden=true;p.replaceChildren();}}
+ if(page!=='tradehouse'){seaRequest++;const p=$('account-guest-tradehouse-panel');if(p){p.hidden=true;p.replaceChildren();}}
  if(page!=='market'){publicMarketRequest++;const p=$('account-public-market-panel');p.hidden=true;p.replaceChildren();}
  guestPage=page;paintAccountNavigation();
- const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',scenery:'account-guest-scenery-page',church:'account-guest-church-page',market:'account-public-market-panel',staff:'account-staff-panel'})[page]);
+ const target=$(({home:'account-street-brand',register:'account-guest-register',news:'account-guest-news-page',library:'account-library-panel',directory:'account-guest-directory',streets:'account-guest-street-page',lord:'account-guest-lord-page',scenery:'account-guest-scenery-page',church:'account-guest-church-page',tradehouse:'account-guest-tradehouse-page',market:'account-public-market-panel',staff:'account-staff-panel'})[page]);
  if(target){target.scrollIntoView({block:'start'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
 }
 const accountNavTarget=button=>mode==='owner'?button.dataset.accountOwnerTarget:mode==='guest'?button.dataset.accountGuestTarget:undefined;
@@ -222,7 +224,7 @@ function mountAccountItemArt(){
  if(!approvedScene||mode!=='owner')return;
  for(const parent of $('account-owner').querySelectorAll('[data-account-item-id]')){
   const id=Number(parent.dataset.accountItemId);
-  if(!Number.isSafeInteger(id)||id<1||id>83||parent.querySelector('.account-item-art'))continue;
+  if(!Number.isSafeInteger(id)||id<1||id>goodsCount||parent.querySelector('.account-item-art'))continue;
   const icon=element('img');icon.className='account-item-art';icon.alt='';icon.width=32;icon.height=32;
   icon.src=streetArt('item-no-'+id+'.png');(parent.querySelector('button.account-full-item-link')??parent).prepend(icon);
  }
@@ -304,7 +306,7 @@ function renderAccountScene(commerce){
  // Same stock-positive source condition as the earlier C scene; no simulated customer.
  let unknownStock=false;
  for(const row of commerce.showcase?.rows??[]){
-  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>83)continue;
+  if(!Number.isSafeInteger(row.itemId)||row.itemId<1||row.itemId>goodsCount)continue;
   // The compact shelf DTO lacks stock. A filtered warehouse row can be absent
   // for a known zero-stock listing. Reuse the same-response owner projection,
   // never infer stock from absence or from a blocked warehouse.
@@ -343,7 +345,7 @@ function paint(){
  for(const input of $('account-item-detail')?.querySelectorAll('input,select,button')??[])input.disabled=pending||mode!=='owner';
  $('account-logout').disabled=pending||mode!=='owner';
  $('account-refresh').disabled=pending;$('account-refresh').hidden=approvedScene&&mode!=='unknown'&&!recoveryNeeded&&!unconfirmed;
- for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-guild','owner'],['account-arena','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-hall','owner'],['account-dock','owner'],['account-tradehouse','owner'],['account-guest-scenery','guest'],['account-guest-church','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
+ for(const [id,required] of [['account-street-lists','owner'],['account-guest-street-lists','guest'],['account-survey','owner'],['account-guest-survey','guest'],['account-palace','owner'],['account-requests','owner'],['account-dwarf','owner'],['account-mail','owner'],['account-board','owner'],['account-guild','owner'],['account-arena','owner'],['account-homes','owner'],['account-church','owner'],['account-owner-scenery','owner'],['account-hall','owner'],['account-dock','owner'],['account-tradehouse','owner'],['account-guest-scenery','guest'],['account-guest-church','guest'],['account-guest-tradehouse','guest'],['account-army','owner'],['account-guest-news','guest'],['account-guest-home-top','guest'],['account-owner-news','owner'],['account-owner-topic','owner'],['account-guest-lord','guest'],['account-owner-lord','owner']]){
   const open=$(id+'-open'),panel=$(id+'-panel');if(open)open.disabled=pending||mode!==required;
   if(panel)for(const control of panel.querySelectorAll('button,select,input'))control.disabled=pending||mode!==required;
  }
@@ -775,15 +777,15 @@ async function showNoodleHall(kind='udon',page=0){
  paint();
 }
 // Sea street custom/dock.cgi: fleets are made of the ships in stock.
-async function readSea(page,call){
- const panel=$('account-'+page+'-panel'),request=++seaRequest;
+async function readSea(page,call,guest=false){
+ const panel=$('account-'+(guest?'guest-':'')+page+'-panel'),request=++seaRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取'+accountPages[page][1]+'…'));
  const v=await call();
- if(request!==seaRequest||mode!=='owner')return {panel,v:null};
+ if(request!==seaRequest||mode!==(guest?'guest':'owner'))return {panel,v:null};
  if(v.kind!=='ok'||v.revision!==revision){panel.replaceChildren(element('p',accountPages[page][1]+'未能確認，請重新讀取。'));requestAccountRecovery();return {panel,v:null};}
  return {panel,v};
 }
-const goodsMark=(id,text)=>{const box=element('span'),img=element('img');img.src=streetArt('item-no-'+id+'.png');img.width=32;img.height=32;img.alt='';box.append(img,element('span',text));return box;};
+const goodsMark=(id,text)=>{const box=element('span');box.className='account-goods-mark';const img=element('img');img.src=streetArt('item-no-'+id+'.png');img.width=32;img.height=32;img.alt='';box.append(img,element('span',text));return box;};
 async function showDock(){
  if(pending||mode!=='owner')return;
  const {panel,v}=await readSea('dock',()=>api.dock());if(!v)return;
@@ -812,8 +814,9 @@ async function showDock(){
 }
 // Sea street custom/tradehouse.cgi: what is known of each sea.
 async function showTradeHouse(){
- if(pending||mode!=='owner')return;
- const {panel,v}=await readSea('tradehouse',()=>api.tradeHouse());if(!v)return;
+ if(pending||mode==='unknown')return;
+ const guest=mode==='guest';if(approvedScene&&guest&&guestPage!=='tradehouse')selectGuestPage('tradehouse');
+ const {panel,v}=await readSea('tradehouse',()=>api.tradeHouse({guest}),guest);if(!v)return;
  const draw=n=>{
   const s=v.seas[n];
   panel.replaceChildren(pageTabs(v.seas.map((x,i)=>[i,x.name,()=>draw(i)]),n),element('h4','●商館'));
@@ -2136,7 +2139,7 @@ function hideOwner(){
  for(const id of ['account-status-rank','account-status-point','account-status-rank-label','account-status-point-label'])if($(id))$(id).hidden=true;
  if($('account-scene-empty'))$('account-scene-empty').hidden=true;
  streetListsRequest++;palaceRequest++;boardRequest++;dwarfRequest++;houseRequest++;mailRequest++;talkRequest++;arenaRequest++;guildRequest++;sceneryRequest++;hallRequest++;seaRequest++;armyRequest++;newsRequest++;topicRequest++;lordRequest++;homeRankingRequest++;
- for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-guild-panel','account-arena-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-hall-panel','account-dock-panel','account-tradehouse-panel','account-guest-scenery-panel','account-guest-church-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
+ for(const id of ['account-street-lists-panel','account-guest-street-lists-panel','account-survey-panel','account-palace-panel','account-requests-panel','account-dwarf-panel','account-mail-panel','account-board-panel','account-guild-panel','account-arena-panel','account-shop-letters','account-homes-panel','account-church-panel','account-owner-scenery-panel','account-hall-panel','account-dock-panel','account-tradehouse-panel','account-guest-scenery-panel','account-guest-church-panel','account-guest-tradehouse-panel','account-army-panel','account-guest-news-panel','account-owner-news-panel','account-owner-topic-panel','account-guest-home-top-panel','account-guest-lord-panel','account-owner-lord-panel']){const panel=$(id);if(panel){panel.hidden=true;panel.replaceChildren();}}
  publicMarketRequest++;const publicPanel=$('account-public-market-panel');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
  const result=$('account-use-result');if(result){result.hidden=true;result.replaceChildren();}
  ownerId=null;warehouseType=0;accountUseSelection=null;accountMarketSelection=null;accountMarketReceipt=null;accountMarketDetails=new WeakMap();
@@ -2348,7 +2351,7 @@ for(const id of ['account-guest-news-open','account-owner-news-open'])$(id).addE
 $('account-owner-topic-open').addEventListener('click',()=>void showNews(true));
 for(const id of ['account-guest-lord-open','account-owner-lord-open'])$(id).addEventListener('click',()=>void showLord());
 const armyOpen=$('account-army-open');if(armyOpen)armyOpen.addEventListener('click',()=>void showArmy());
-const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());$('account-dock-open')?.addEventListener('click',()=>void showDock());$('account-tradehouse-open')?.addEventListener('click',()=>void showTradeHouse());$('account-hall-open')?.addEventListener('click',()=>void showNoodleHall());$('account-guest-church-open')?.addEventListener('click',()=>void showGuestChurch());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-guild-open')?.addEventListener('click',()=>void showGuild());$('account-arena-open')?.addEventListener('click',()=>void showArena());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
+const palaceOpen=$('account-palace-open');for(const id of ['account-guest-scenery-open','account-owner-scenery-open'])$(id)?.addEventListener('click',()=>void showScenery());$('account-dock-open')?.addEventListener('click',()=>void showDock());for(const id of ['account-tradehouse-open','account-guest-tradehouse-open'])$(id)?.addEventListener('click',()=>void showTradeHouse());$('account-hall-open')?.addEventListener('click',()=>void showNoodleHall());$('account-guest-church-open')?.addEventListener('click',()=>void showGuestChurch());for(const page of ['homes','church'])$('account-'+page+'-open')?.addEventListener('click',()=>void showHouses(page));$('account-board-open')?.addEventListener('click',()=>void showBoard());$('account-guild-open')?.addEventListener('click',()=>void showGuild());$('account-arena-open')?.addEventListener('click',()=>void showArena());$('account-mail-open')?.addEventListener('click',()=>void showMail());$('account-dwarf-open')?.addEventListener('click',()=>void showDwarf());$('account-requests-open')?.addEventListener('click',()=>void showRequests());if(palaceOpen)palaceOpen.addEventListener('click',()=>void showPalace());
 const publicMarketOpen=$('account-public-market-open');if(publicMarketOpen)publicMarketOpen.addEventListener('click',()=>void showPublicMarket());
 const libraryOpen=$('account-library-open');if(libraryOpen)libraryOpen.addEventListener('click',()=>void showAccountLibrary());
 for(let i=1;i<=25;i++){

@@ -44,6 +44,9 @@ const noodlePage=page=>[
 // custom/inc-menu.cgi of the sea street adds a trade house and a dock.
 const pane=(page,name)=>'<div data-account-page="'+page+'"><h3 class="section-title">● '+name+'</h3><button id="account-'+page+'-open" type="button" disabled>'+name+'</button>\n<section id="account-'+page+'-panel" hidden aria-live="polite"></section></div>\n';
 const seaPage=page=>[
+ ['data-guest-shortcut="account-guest-church-open">［教堂］</button>','data-guest-shortcut="account-guest-church-open">［教堂］</button><button type="button" class="text-link" data-guest-shortcut="account-guest-tradehouse-open">［商館］</button>'],
+ ['<button id="account-guest-church-open" type="button" disabled>教堂</button>','<button id="account-guest-church-open" type="button" disabled>教堂</button>\n<button id="account-guest-tradehouse-open" type="button" disabled>商館</button>'],
+ ['<div id="account-guest-lord-page" hidden>','<div id="account-guest-tradehouse-page" hidden><h3 class="section-title">● 商館</h3><section id="account-guest-tradehouse-panel" hidden aria-live="polite"></section></div>\n<div id="account-guest-lord-page" hidden>'],
  ['data-account-owner-target="account-palace-open">［皇宮］</button>','data-account-owner-target="account-palace-open">［皇宮］</button><button type="button" data-account-owner-target="account-tradehouse-open">［商館］</button>'],
  ['data-account-owner-target="account-army-open">［傭兵所］</button>','data-account-owner-target="account-army-open">［傭兵所］</button><button type="button" data-account-owner-target="account-dock-open">［碼頭］</button>'],
  ['<div data-account-page="homes">',pane('tradehouse','商館')+pane('dock','碼頭')+'<div data-account-page="homes">'],
