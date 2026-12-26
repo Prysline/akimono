@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
-// Ordinary goods of the street: the sea street stocks bread by the hundred.
-const GOODS=process.env.E_STREET_RULE==='watlas-street'?18:31;
+// Ordinary goods of the street: on the sea street salt,
+// which a settlement never gives as a prize.
+const GOODS=process.env.E_STREET_RULE==='watlas-street'?64:31;
 
 // New shops start with goods to trade: the market of a new street is random.
 const udon=process.env.E_STREET_RULE==='uron-street';

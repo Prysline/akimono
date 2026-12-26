@@ -1,14 +1,15 @@
 /** The owner page of a street other than the standard one: its name, goods and
  * pictures, made from the street's own item file. Goods are drawn as plain
- * placeholders unless the street has an art folder. The page
+ * placeholders unless the street has an art folder; largeArt says its category
+ * marks, signs and jobs are larger than the standard street's. The page
  * itself carries the standard street and reads these instead when present. */
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {normalizeLocalSourceText} from './local-source-text.mjs';
 import {URON_STREET_PROFILE,WATLAS_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
-const streets=[{profile:URON_STREET_PROFILE,itemFile:'../streets/uron/custom/inc-item-data.cgi',page:page=>noodlePage(page)},
- {profile:WATLAS_STREET_PROFILE,itemFile:'../streets/watlas/custom/inc-item-data.cgi',art:'../streets/watlas/art/',discoveries:true,page:page=>seaPage(page)}];
+const streets=[{profile:URON_STREET_PROFILE,itemFile:'../streets/uron/custom/inc-item-data.cgi',art:'../streets/uron/art/',page:page=>noodlePage(page)},
+ {profile:WATLAS_STREET_PROFILE,itemFile:'../streets/watlas/custom/inc-item-data.cgi',art:'../streets/watlas/art/',largeArt:true,discoveries:true,page:page=>seaPage(page)}];
 const escape=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const colours=['#8a5a44','#5b7f3a','#3a6f96','#a8762a','#6d5a86','#5f6670'];
 const picture=(width,height,colour,text)=>{
@@ -26,7 +27,7 @@ function readArt(folder){
  }
  return pictures;
 }
-function readStreet({profile,itemFile,art=null,discoveries=false}){
+function readStreet({profile,itemFile,art=null,largeArt=false,discoveries=false}){
  const text=normalizeLocalSourceText(readFileSync(new URL(itemFile,import.meta.url),'utf8'));
  const {blocks,issues}=parseDsl(text,'custom/inc-item-data.cgi');
  const define=blocks.find(b=>b.kind==='DEFINE').fields,value=(b,k)=>b.fields[k]?.[0]?.value;
@@ -47,7 +48,7 @@ function readStreet({profile,itemFile,art=null,discoveries=false}){
  }
  // The names a voyage may report, by sea, for the picture beside the report.
  const found=discoveries?reviewSeaDiscoveries(text):null;
- return {pictures,data:{rule:profile.ruleModuleId,name:profile.streetName,...(art?{art:true}:{}),...(found?{discoveries:found}:{}),jobs:jobs.map(j=>j[0]),items:Object.fromEntries(items.map(i=>[i.id,[i.name,i.scale,i.info]]))}};
+ return {pictures,data:{rule:profile.ruleModuleId,name:profile.streetName,...(largeArt?{largeArt:true}:{}),...(found?{discoveries:found}:{}),jobs:jobs.map(j=>j[0]),items:Object.fromEntries(items.map(i=>[i.id,[i.name,i.scale,i.info]]))}};
 }
 function reviewSeaDiscoveries(text){
  const from=text.indexOf('my @DISCOVER=('),to=text.indexOf('my @MYDIS=@{$DISCOVER',from),names={};
