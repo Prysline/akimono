@@ -4,6 +4,7 @@
  * compiled rules, explicit callbacks and a wholesale wire adapter.
  * Unknown source effects are never treated as no-ops.
  */
+import {MAX_STREET_SHOPS} from './platform/street-rule-profiles.mjs';
 import {isAbsentGuild,isGuildCode} from './original-r4-street-guild.mjs';
 import {projectOriginalUseTransaction} from './original-use-transaction-model.mjs';
 import {readCommonUseEffectPlan} from './shared-use-effect-plan.mjs';
@@ -86,7 +87,7 @@ export function projectSharedUseItem({world,command,useItem,sample=null}){
      !useItem.validateWorld({world,rule}))
     fail('unreviewed source EVENT/market/world overlay');
   if(!Array.isArray(world.shops)||!world.shops.length||
-     world.shops.length>12)fail('shop count');
+     world.shops.length>MAX_STREET_SHOPS)fail('shop count');
   const shopIndex=world.shops.findIndex(s=>s.id===command.shopId);
   if(shopIndex<0)fail('unknown shop');
   const shop=world.shops[shopIndex];

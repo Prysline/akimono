@@ -167,6 +167,8 @@ export const MAX_GOODS_ID=Math.max(...goodsCounts);
  * being built (sea street, 88 goods). Requests, saves and worlds must use
  * MAX_GOODS_ID: a listed street never accepts goods it does not have. */
 export const MAX_CALCULATED_GOODS=Math.max(MAX_GOODS_ID,88);
+/** MAX_USER of the original _config.cgi: how many shops one street holds. */
+export const MAX_STREET_SHOPS=50;
 /** Length of a well-formed goods list; otherwise a count no such list has. */
 export const goodsLength=list=>Array.isArray(list)&&isGoodsCount(list.length)?list.length:MAX_GOODS_ID;
 /** Saved marker: the market line holds every goods slot, not only used ones. */

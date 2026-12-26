@@ -1,5 +1,5 @@
 import {useRefusalCode} from './uron-street-use-callbacks.mjs';
-import {STANDARD_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
+import {STANDARD_STREET_PROFILE,MAX_STREET_SHOPS} from './platform/street-rule-profiles.mjs';
 import {isStreetRulePair} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SECONDS} from './r4-source-time-duration.mjs';
 import {isReviewedMultiGiftCommand} from './original-r4-stable-gift-use.mjs';
@@ -1229,7 +1229,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     const command={kind:'use-item',expectedRevision:world.revision,shopId:actor.shopId,itemId:body.itemId,useId:body.useId,requestedCount:body.requestedCount};
     if(allReviewed&&!isStableOwnerUseCommand(command,streetModule))return deny('BAD_REQUEST');
     if(world.shops.length>1){
-      if(!multiGiftEnabled||world.shops.length>12||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null)||command.itemId!==79||
+      if(!multiGiftEnabled||world.shops.length>MAX_STREET_SHOPS||!reviewedMultiLifecycle(world)||!isOrdinaryEventState(world.period?.eventState??null)||command.itemId!==79||
         (command.useId!==0&&(!variants||streetModule.reviewedStableGiftVariants!==true||command.useId>4)))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
       reloadCommittedAuthority(world);
       command.observedAtSeconds=registrationClock();
