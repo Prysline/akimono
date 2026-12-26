@@ -1,12 +1,14 @@
 /** The owner page of a street other than the standard one: its name, goods and
- * placeholder pictures, all made from the street's own item file. The page
+ * pictures, made from the street's own item file. Goods are drawn as plain
+ * placeholders unless the street has an art folder. The page
  * itself carries the standard street and reads these instead when present. */
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {parseDsl} from './parse-dsl.mjs';
 import {normalizeLocalSourceText} from './local-source-text.mjs';
 import {URON_STREET_PROFILE,WATLAS_STREET_PROFILE} from './platform/street-rule-profiles.mjs';
 const streets=[{profile:URON_STREET_PROFILE,itemFile:'../streets/uron/custom/inc-item-data.cgi',page:page=>noodlePage(page)},
- {profile:WATLAS_STREET_PROFILE,itemFile:'../streets/watlas/custom/inc-item-data.cgi',page:page=>seaPage(page)}];
+ {profile:WATLAS_STREET_PROFILE,itemFile:'../streets/watlas/custom/inc-item-data.cgi',art:'../streets/watlas/art/',discoveries:true,page:page=>seaPage(page)}];
 const escape=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const colours=['#8a5a44','#5b7f3a','#3a6f96','#a8762a','#6d5a86','#5f6670'];
 const picture=(width,height,colour,text)=>{
@@ -15,8 +17,18 @@ const picture=(width,height,colour,text)=>{
   '<rect x=".5" y=".5" width="'+(width-1)+'" height="'+(height-1)+'" rx="3" fill="'+colour+'" stroke="#3b2f25"/>'+
   '<text x="50%" y="50%" fill="#fff" font-family="sans-serif" font-size="'+size+'" text-anchor="middle" dominant-baseline="central">'+escape(text)+'</text></svg>')};
 };
-function readStreet({profile,itemFile}){
- const {blocks,issues}=parseDsl(normalizeLocalSourceText(readFileSync(new URL(itemFile,import.meta.url),'utf8')),'custom/inc-item-data.cgi');
+/** Every listed picture must be the recorded file. */
+function readArt(folder){
+ const at=name=>new URL(folder+name,import.meta.url),pictures=new Map();
+ for(const [name,{sha256}] of Object.entries(JSON.parse(readFileSync(at('manifest.json'),'utf8')).pictures)){
+  const bytes=readFileSync(at(name));if(createHash('sha256').update(bytes).digest('hex')!==sha256)throw Error('street picture changed: '+name);
+  pictures.set(name,{type:name.endsWith('.gif')?'image/gif':'image/png',bytes});
+ }
+ return pictures;
+}
+function readStreet({profile,itemFile,art=null,discoveries=false}){
+ const text=normalizeLocalSourceText(readFileSync(new URL(itemFile,import.meta.url),'utf8'));
+ const {blocks,issues}=parseDsl(text,'custom/inc-item-data.cgi');
  const define=blocks.find(b=>b.kind==='DEFINE').fields,value=(b,k)=>b.fields[k]?.[0]?.value;
  const types=Array.from({length:profile.typeCount},(_,i)=>define['type'+(i+1)][0].value),jobs=define.job.map(j=>j.value.trim().split(/\s+/));
  const items=blocks.filter(b=>b.kind==='ITEM').map(b=>({id:Number(value(b,'no')),name:value(b,'name'),scale:value(b,'scale')??define.scale[0].value,info:(value(b,'info')??'').replace(/<[^>]*>/g,''),type:types.indexOf(value(b,'type'))+1}));
@@ -28,7 +40,21 @@ function readStreet({profile,itemFile}){
   pictures.set(base+'item-typesign'+(i+1)+'.png',picture(32,16,colour(i+1),name.slice(0,2)));
  });
  for(const [code,name] of jobs)pictures.set(base+'job/job'+code+'.gif',picture(32,48,'#7a4b3a',name.slice(0,2)));
- return {pictures,data:{rule:profile.ruleModuleId,name:profile.streetName,jobs:jobs.map(j=>j[0]),items:Object.fromEntries(items.map(i=>[i.id,[i.name,i.scale,i.info]]))}};
+ if(art){
+  const made=readArt(art);
+  for(const route of pictures.keys())if(!made.has(route.slice(base.length)))throw Error('street picture missing: '+route);
+  for(const [name,file] of made)pictures.set(base+name,file);
+ }
+ // The names a voyage may report, by sea, for the picture beside the report.
+ const found=discoveries?reviewSeaDiscoveries(text):null;
+ return {pictures,data:{rule:profile.ruleModuleId,name:profile.streetName,...(art?{art:true}:{}),...(found?{discoveries:found}:{}),jobs:jobs.map(j=>j[0]),items:Object.fromEntries(items.map(i=>[i.id,[i.name,i.scale,i.info]]))}};
+}
+function reviewSeaDiscoveries(text){
+ const from=text.indexOf('my @DISCOVER=('),to=text.indexOf('my @MYDIS=@{$DISCOVER',from),names={};
+ const seas=from<0||to<0?[]:text.slice(from,to).split(/^\t{2}\[$/m).slice(1).map(part=>[...part.matchAll(/^\t{2}\['([^']+)','[^']+',\d+\],/gm)].map(m=>m[1]));
+ seas.forEach((row,i)=>row.forEach((name,k)=>{names[name]=(i+1)+'-'+(k+1)}));
+ if(seas.map(row=>row.length).join()!=='8,8,8,8,8,8'||Object.keys(names).length!==48)throw Error('sea discoveries');
+ return names;
 }
 /** html is the approved owner page. Returns one page per street rule and the
  * extra picture routes; a rule without its own page uses html unchanged. */

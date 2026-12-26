@@ -12,7 +12,10 @@ const api=platformStreet===null?createAccountEntryClient():createAccountEntryCli
 // Another street brings its own name, goods, jobs and pictures with the page.
 const ownStreet=JSON.parse(globalThis.document?.documentElement?.dataset?.street??'null');
 const streetName=ownStreet?.name??'標準街';
-const streetArt=path=>/^(?:item-|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
+// A street with its own art has larger job pictures and type marks.
+const jobArt=code=>ownStreet?.art&&code!==''?[48,64]:[32,48],typeArt=ownStreet?.art?32:16;
+if(ownStreet?.art)document.documentElement.classList.add('own-street-art');
+const streetArt=path=>/^(?:item-|disc\/|job\/job(?!guest|\.))/.test(path)&&ownStreet?'/assets/streets/'+ownStreet.rule+'/'+path:'/assets/image/'+path;
 const goodsCount=ownStreet?Object.keys(ownStreet.items).length:79;
 const knownJob=code=>code===''||(ownStreet?.jobs??['armor','book','cow','drug','material','peddle','tool','weapon']).includes(code);
 // Names only, from frozen ITEM declarations 7a18185e98b32aee82ca1ce30d6f3c395157dbcb.
@@ -268,7 +271,7 @@ function renderAccountIdentityArtwork(commerce){
   host.replaceChildren();host.hidden=!known;
   if(!known)continue;
   const portrait=element('img');portrait.src='/assets/image/kao/kao'+art.icon+'.png';portrait.width=48;portrait.height=48;portrait.alt='店主頭像';
-  const job=element('img');job.src=streetArt('job/job'+art.job+'.gif');job.width=32;job.height=48;job.alt=commerce.balance?.jobName??'職業圖像';
+  const job=element('img');job.src=streetArt('job/job'+art.job+'.gif');[job.width,job.height]=jobArt(art.job);job.alt=commerce.balance?.jobName??'職業圖像';
   host.append(portrait);if(id==='account-owner-art'&&header)header.append(job);else host.append(job);
  }
 }
@@ -406,7 +409,7 @@ async function showPublicMarket(page=0){
  if(v.pageNumbers.length)panel.append(nav());
  const rows=[];
  for(const r of v.rows){
-  const name=element('span'),img=element('img');img.src=streetArt('item-type'+r.typeId+'.png');img.width=16;img.height=16;img.alt='';name.append(img,element('span',r.name));
+  const name=element('span'),img=element('img');img.src=streetArt('item-type'+r.typeId+'.png');img.width=img.height=typeArt;img.alt='';name.append(img,element('span',r.name));
   const action=element('div'),o=v.offers.find(x=>x.itemId===r.itemId);
   if(!v.guest&&currentCommerce(commerce)&&allowsCommerceMutation(commerce,'buy')&&o?.canBuy&&!o.formInvalid&&o.form?.available!==false)commerceForm(action,'進貨',(expectedRevision,requestedCount)=>api.buy({expectedRevision,itemId:o.itemId,requestedCount,marketShelf:o.shelf,expectedPrice:o.price}),{options:o.form?.options??[],commerce,action:'buy'});
   rows.push([name,r.priceText,r.stockText,r.ownedText??'',action]);
@@ -1198,7 +1201,7 @@ function guildMemberCells({cells:[rank,owner,job,shopTitle,comment],member:m}){
  if(m.specialty)goods.append(img('item-typesign'+m.specialty+'.png','專門店'),' ');
  for(const g of m.goods)goods.append(img('item-type'+g.typeId+'.png',sourceItemName(g.itemId)));
  goods.append(element('br'),comment);
- const work=element('span');work.append(img('job/job'+m.job+'.gif',job,32,48),job);
+ const work=element('span');work.append(img('job/job'+m.job+'.gif',job,...jobArt(m.job)),job);
  return [lines(rank),img('kao/kao'+m.icon+'.png',owner,48,48),work,shop,goods];
 }
 async function showGuild(view='list',arg='0'){
@@ -1770,7 +1773,7 @@ function openAccountItemPage(commerce,row,detail,sourcePanel,renderActions,focus
  const itemName=row.name??sourceItemName(row.itemId);
  const heading=element('h3',itemName);heading.className='account-item-title';heading.setAttribute('tabindex','-1');heading.setAttribute('aria-label',itemName);
  const art=element('img');art.src=streetArt('item-no-'+row.itemId+'.png');art.width=32;art.height=32;art.alt='';art.className='account-item-art';
- const type=element('img');type.src=streetArt('item-type'+row.typeId+'.png');type.width=16;type.height=16;type.alt='';type.className='account-item-category';
+ const type=element('img');type.src=streetArt('item-type'+row.typeId+'.png');type.width=type.height=typeArt;type.alt='';type.className='account-item-category';
  heading.prepend(art);heading.append(type);
  const back=label=>{const button=element('button',label);button.type='button';button.className='text-link account-item-back';
   button.addEventListener('click',()=>{
@@ -2214,7 +2217,12 @@ async function mutate(call,label){
     // #78 callback uses literal source <br> separators; only split that
     // exact token, never parse HTML or execute any markup.
     const parts=(ownStreet||result.useResult.itemId===78)&&line.kind==='message'?line.text.split('<br>'):[line.text];
-    for(const part of parts)panel.append(element('p',part));
+    for(const part of parts){
+     // A discovery is shown beside its name, as the original result page does.
+     const found=ownStreet?.discoveries&&Object.hasOwn(ownStreet.discoveries,part)?ownStreet.discoveries[part]:null;
+     if(found){const art=element('img');art.src=streetArt('disc/'+found+'.png');art.width=60;art.height=80;art.alt='';art.className='account-discovery-art';panel.append(art);}
+     panel.append(element('p',part));
+    }
    }
    panel.hidden=false;selectOwnerPage('use');
   }else notice($('account-notice').textContent+' 本次交易已提交；原版結果未能呈現，請勿重送。');

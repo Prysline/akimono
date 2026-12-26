@@ -58,7 +58,11 @@ test('an owner of a sea street opens every page and sends a fleet out',{timeout:
    await go('facility','account-dock-open');await dock.getByRole('button',{name:'['+fleet+'艦隊]'}).click();await dock.getByText('40 %').waitFor();await look('dock-formed');
    await go('self','account-use');
    const offer=p.locator('.account-use-offer').filter({hasText:'派往歐洲貿易'}).first();await offer.getByRole('button',{name:'派往歐洲貿易'}).click();await offer.getByLabel('目的地').selectOption({label:'倫敦市'});await look('destination');
-   await offer.locator('button[type=submit]').click();await p.waitForLoadState('networkidle');await p.waitForTimeout(300);await look('departed');
+   // The report of a voyage shows its discovery; here the name is put into a real result.
+   await p.route('**/api/account/use',async route=>{const r=await route.fetch(),v=await r.json(),line=v.details?.useResult?.lines?.find(l=>l.kind==='message');if(line)line.text+='<br><br>米諾陶洛斯之斧<br><br>';await route.fulfill({response:r,json:v})});
+   await offer.locator('button[type=submit]').click();await p.waitForLoadState('networkidle');await p.waitForTimeout(300);await p.locator('#account-use-result .account-discovery-art').waitFor();assert.match(await p.locator('.account-discovery-art').getAttribute('src'),/\/watlas-street\/disc\/1-2\.png$/);await look('departed');
+   // The street's own art keeps its own size.
+   assert.deepEqual(await p.locator('#account-header-job img').evaluate(i=>[i.width,i.height,i.naturalWidth,i.naturalHeight]),[48,64,48,64]);
    await go('self','account-warehouse');await p.getByText(fleet+'貿易艦隊（出航中）').waitFor();await look('away');
    await go('facility','account-dock-open');await dock.getByRole('button',{name:'['+fleet+'艦隊]'}).click();await dock.getByText('無法修改出航中的船隊編制。').waitFor();
    await x.close();
