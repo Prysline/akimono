@@ -3,6 +3,7 @@
  * A process/account able to read the private key is outside this boundary.
  * No key, signature, anchor or checkpoint is accepted from a player request.
  */
+import {MAX_HISTORY_BYTES,MAX_WORLD_BYTES} from './world-size-limits.mjs';
 import fs,{constants as c} from 'node:fs';
 import path from 'node:path';
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
@@ -14,7 +15,7 @@ const authenticatedStores=new WeakSet();
 export function isReviewedHistoryCheckpointStore(store){return authenticatedStores.has(store);}
 export const CHECKPOINT_DIRECTORY='reviewed-history-v1';
 const FORMAT='akimono.reviewed-history-checkpoint.v1';
-const MAX_PROOF=500000;
+const MAX_PROOF=MAX_HISTORY_BYTES;
 const fail=s=>{throw new RangeError('R4 checkpoint: '+s)};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const digest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
@@ -103,7 +104,7 @@ export function createReviewedHistoryCheckpointStore({directory:saveDirectory,so
   }
   function metadata(proof){
     if(!exact(proof,'anchorKind,anchor,commands,checkpoint')||proof.anchorKind!=='checkpoint'||
-       typeof proof.anchor!=='string'||Buffer.byteLength(proof.anchor)>200000)fail('checkpoint proof shape');
+       typeof proof.anchor!=='string'||Buffer.byteLength(proof.anchor)>MAX_WORLD_BYTES)fail('checkpoint proof shape');
     const p=proof.checkpoint;
     if(!exact(p,'format,worldId,streetId,revision,generation,originSha256,prefixSha256,worldSha256,sourceFingerprint,interpreter,hashPolicy,drawPolicy,mac')||
        p.format!==FORMAT||typeof p.worldId!=='string'||typeof p.streetId!=='string'||!int(p.revision)||!int(p.generation)||
@@ -155,7 +156,7 @@ export function createReviewedHistoryCheckpointStore({directory:saveDirectory,so
   // Only the shared history replayer calls this AFTER source verification.
   // Archive exactly the validated predecessor wire, never a guessed state.
   function sealVerified({world,anchor,proof,generation}){
-    if(!int(generation)||!proof.commands.length||Buffer.byteLength(anchor)>200000)fail('checkpoint bounds');
+    if(!int(generation)||!proof.commands.length||Buffer.byteLength(anchor)>MAX_WORLD_BYTES)fail('checkpoint bounds');
     const wire=JSON.stringify(proof);
     if(Buffer.byteLength(wire)>MAX_PROOF)fail('prefix too large');
     const originSha256=proof.anchorKind==='checkpoint'?metadata(proof).originSha256:

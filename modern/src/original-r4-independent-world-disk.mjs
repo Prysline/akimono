@@ -1,3 +1,4 @@
+import {MAX_SOURCE_DISK_BYTES,MAX_SOURCE_FILE_BYTES} from './world-size-limits.mjs';
 import {STANDARD_STREET_PROFILE,streetSourcePins} from './platform/street-rule-profiles.mjs';
 import {MAX_SOURCE_TURN_SLICES} from './r4-source-time-duration.mjs';
 import {isReviewedMultiSweepCommand} from './original-r4-sweep.mjs';
@@ -52,10 +53,10 @@ function liveFileNames(live){
   return [...liveNames,...present];
 }
 // The archive has its own source bound (30000 bytes plus one command, twice).
-const ARCHIVE_CAPACITY=150000,DISK_CAPACITY=100000;
+const ARCHIVE_CAPACITY=150000;
 export function withinIndependentDiskCapacity(disk){
   const archive=archives.reduce((n,name)=>n+Buffer.byteLength(JSON.stringify(disk.live?.[name]??'')),0);
-  return archive<=ARCHIVE_CAPACITY&&Buffer.byteLength(JSON.stringify(disk))-archive<=DISK_CAPACITY;
+  return archive<=ARCHIVE_CAPACITY&&Buffer.byteLength(JSON.stringify(disk))-archive<=MAX_SOURCE_DISK_BYTES;
 }
 // Explicit, absence-only coverage for freshly created isolated source worlds.
 // A legacy disk without this record remains unknown, never inferred empty.
@@ -95,7 +96,7 @@ export function projectIndependentSourceFileWrite({old,play,observedAtSeconds,la
   const checkedFiles=(files,names)=>{
     if(!exact(files,names.join(',')))fail('source file write prior file set');
     for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||
-      !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('source file write prior file clock or bytes');
+      !safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>MAX_SOURCE_FILE_BYTES)fail('source file write prior file clock or bytes');
   };
   const localFiles=Object.hasOwn(old??{},'streetLocalFiles');
   if(localFiles&&latestStreetLocalFileTime(validateStreetLocalFileState(old.streetLocalFiles,'board'))>now)fail('local file clock regression');
@@ -204,7 +205,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
   const capture=live=>Object.fromEntries(backups.map(n=>[n,live[n]]));
   function validateFiles(files,names,now){
     if(!exact(files,names.join(',')))fail('exact independent file set');
-    for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||!safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>160000)fail('bounded source file');
+    for(const f of Object.values(files))if(!exact(f,'bytes,mtime')||typeof f.bytes!=='string'||!safe(f.mtime)||f.mtime>now||Buffer.byteLength(f.bytes)>MAX_SOURCE_FILE_BYTES)fail('bounded source file');
   }
   // A later registration projection is not an authenticated committed
   // snapshot. Only finalize may validate its newly derived file generation

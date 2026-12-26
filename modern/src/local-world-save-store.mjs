@@ -1,3 +1,4 @@
+import {MAX_SAVE_BYTES,MAX_WORLD_BYTES} from './world-size-limits.mjs';
 import {reviewedHistoryLineageCompatible,MAX_REVIEWED_HISTORY_WIRE_BYTES} from './reviewed-world-time-history.mjs';
 import {platformRegistrationLineageCompatible} from './r4-platform-registration-binding.mjs';
 import {validateCommittedOwnerCredentials} from './r4-owner-credential-record.mjs';
@@ -16,7 +17,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {validateMemoryWorld,encodeMemorySnapshot,decodeMemorySnapshot,
   } from './game-core-contract.mjs';
 export const LOCAL_SAVE_FORMAT='akimono.local-world-save.v2';
-const MAX_BYTES=2200000;
+const MAX_BYTES=MAX_SAVE_BYTES;
 const slotNames=['world-a.json','world-b.json'];
 const accountStores=new WeakSet();
 export const isAccountLocalWorldSaveStore=store=>accountStores.has(store);
@@ -94,7 +95,7 @@ function readSlot(dir,slot,historyReplay,verifiedSlots,reuseVerifiedReplay=false
        !Number.isSafeInteger(record.generation)||record.generation<1||
        (record.generation%2)!==slot||
        typeof record.sha256!=='string'||!/^[0-9a-f]{64}$/.test(record.sha256)||
-       typeof record.world!=='string'||record.world.length>2000000)
+       typeof record.world!=='string'||record.world.length>MAX_WORLD_BYTES)
       fail('invalid save record schema or generation');
     const proofText=hasProof?record.careerProof:null;
     if(hasProof&&(typeof proofText!=='string'||Buffer.byteLength(proofText,'utf8')>MAX_REVIEWED_HISTORY_WIRE_BYTES))
@@ -255,7 +256,7 @@ export function createLocalWorldSaveStore({directory,historyReplay,accountMode=f
       envelope.checkpointAuth=historyReplay.checkpointStore.recordAuth(envelope);
     }
     const record=JSON.stringify(envelope)+'\n';
-    if(encoded.length>2000000||Buffer.byteLength(record)>MAX_BYTES)fail('save too large');
+    if(encoded.length>MAX_WORLD_BYTES||Buffer.byteLength(record)>MAX_BYTES)fail('save too large');
     return {encoded,proofText,record,privateWire,records,directoryWire};
   }
   function preflight(world,{expectedGeneration,careerProof=null,ownerCredentials,ownerDirectory}){
