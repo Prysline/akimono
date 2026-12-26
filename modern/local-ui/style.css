@@ -782,7 +782,8 @@ body[data-account-native="1"] #account-market.account-market-focused>.section-ti
 .account-market-table{width:max-content;max-width:none;font-size:14px;border-spacing:2px;background:#b8ad9d;margin:auto}
 .account-market-table td{padding:2px 6px;white-space:nowrap;text-align:left;background:#F0E9DB}
 .account-market-table tr:nth-child(even) td{background:#ECE3D4}
-.account-market-table td:empty{background:#b8ad9d}
+/* The last cell says how many the shop holds: no column when it holds none. */
+.account-market-none-held td:nth-child(4){display:none}
 .account-market-item-link{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#4D5B42;min-height:32px}
 .account-market-item-link .account-item-art{flex:none;margin:0}
 .account-market-detail,.account-market-receipt{width:min(100%,560px);margin:4px auto;text-align:center}

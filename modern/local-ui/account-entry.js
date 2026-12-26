@@ -1579,6 +1579,7 @@ function renderMarketOffers(commerce){
  if(!offers.length)return;
  const wrap=element('div');wrap.className='account-market-list';
  const table=element('table');table.className='account-market-table';table.setAttribute('aria-label','市場商品');
+ if(!offers.some(o=>o.owned))table.classList.add('account-market-none-held');
  const details=[];
  for(const o of offers){
   const row=element('tr');row.setAttribute('data-market-item',String(o.itemId));row.setAttribute('data-market-shelf',o.shelf===null?'':String(o.shelf));
