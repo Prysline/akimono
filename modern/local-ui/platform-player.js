@@ -81,11 +81,12 @@ if(streets){
  function show(row,retry=false){
   if(!row||typeof row.operatingStreetId!=='string'||!['unbound','pending','committed','closed'].includes(row.registrationState))throw Error('invalid selection');
   selected=row.operatingStreetId;selection.hidden=false;
-  binding.textContent=streetLabel(row)+'：'+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
-  reconcile.hidden=row.registrationState!=='pending';
+  const paused=row.paused===true;
+  binding.textContent=streetLabel(row)+'：'+(paused?'維護中，暫時不能進入或開店。':'')+({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入），可以重新開店'}[row.registrationState]);
+  reconcile.hidden=paused||row.registrationState!=='pending';
   // E rechecks the binding on entry; this link grants nothing by itself.
-  if(row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}
-  registration.show(row,retry);
+  if(!paused&&row.registrationState==='committed'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(selected)){enter.href='/street/'+selected+'/';enter.hidden=false}else{enter.hidden=true;enter.removeAttribute('href')}
+  if(!paused)registration.show(row,retry);
  }
  async function selectObserved(id,expected,retry=false){
   await verifyIdentity(expected);
@@ -140,10 +141,11 @@ if(streets){
    if(!Array.isArray(rows)||!rows.every(row=>typeof row?.operatingStreetId==='string'))throw Error('invalid streets');
    for(const row of rows)verifyBinding(row,identity.accountId);
    identityLabel.textContent='主帳號已登入';
+   document.querySelector('#administration').hidden=identity.administrator!==true;
    streets.replaceChildren();
    if(!rows.length){streets.textContent='目前沒有可選擇的商店街。';return}
    for(const row of rows){
-    const button=document.createElement('button');button.type='button';button.textContent=streetLabel(row);
+    const button=document.createElement('button');button.type='button';button.textContent=streetLabel(row)+(row.paused===true?'：維護中':'');
     button.addEventListener('click',()=>select(row.operatingStreetId));streets.append(button);
    }
   }catch(error){invalidate();failure(error)}finally{lock(false)}

@@ -209,11 +209,16 @@ export function createFileMasterAccountStore({directory,mode}={}){
   const row=readCurrent().rows.find(r=>r.accountId===id);
   return row?publicAccount(row):null;
  }
+ function findAccount(loginName){
+  if(!login(loginName))return null;
+  const row=readCurrent().rows.find(r=>r.loginName===loginName);
+  return row?publicAccount(row):null;
+ }
  function close(){
   if(closed)return;
   if(pending)fail('MASTER_ACCOUNT_STORE_BUSY');
   if(publicationUncertain)fail('MASTER_ACCOUNT_RECOVERY_REQUIRED');
   release();closed=true;
  }
- return Object.freeze({register,authenticate,changePassword,readAccount,close});
+ return Object.freeze({register,authenticate,changePassword,readAccount,findAccount,close});
 }

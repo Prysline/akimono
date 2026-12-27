@@ -109,9 +109,18 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['GET /api/platform/admin/streets','intents'],['GET /api/platform/admin/runtime','runtime'],['POST /api/platform/admin/street/open','open'],
   ['POST /api/platform/admin/street/serve','serve'],['POST /api/platform/admin/street/activate','activate'],
   ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
-  ['POST /api/platform/admin/street/source-time','source-time']
+  ['POST /api/platform/admin/street/source-time','source-time'],
+  ['GET /api/platform/admin/overview','overview'],['GET /api/platform/admin/log','log'],
+  ['POST /api/platform/admin/street/pause','pause'],['POST /api/platform/admin/street/resume','resume']
  ]);
- const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time']);
+ const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time','account','overview','log','pause','resume']);
+ // With a record of administrator actions, HTTP offers only the recorded ones.
+ const unrecorded=new Set(['open','serve','activate','stop','source-time']),administration=platform.administration??null;
+ const pausedMark=row=>administration?.isPaused(row.operatingStreetId)?{...row,paused:true}:row;
+ async function confirmed(token,password){
+  authLimit();
+  if(await platform.confirmMasterPassword(token,password)!==true)fail(403,'ADMIN_PASSWORD_DENIED');
+ }
  async function dispatch(req,res){
   if(closing)fail(503,'PLATFORM_STOPPING');
   const ip=req.socket.remoteAddress;
@@ -137,8 +146,8 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }
   const identity=platform.readMaster(token);
   if(!identity)fail(401,'MASTER_SESSION_REQUIRED');
-  if(route==='identity')return [200,identity];
-  if(route==='streets')return [200,platform.listStreets(token)];
+  if(route==='identity')return [200,administration&&resolveAdministrator(identity.accountId)?{...identity,administrator:true}:identity];
+  if(route==='streets')return [200,platform.listStreets(token).map(pausedMark)];
   if(route==='password')authLimit();
   const body=req.method==='POST'?await readJson(req):null;
   // The body may take time to arrive. Recheck session before acting.
@@ -154,10 +163,11 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    setCookie(res,renewed.token);
    return [200,{accountId:renewed.accountId,expiresAt:renewed.expiresAt}];
   }
-  if(route==='select')return [200,platform.selectStreet(token,selection(body))];
+  if(route==='select')return [200,pausedMark(platform.selectStreet(token,selection(body)))];
   if(route==='reconcile')return [200,await platform.reconcileShop(token,selection(body))];
   // Existing registration preflight: authenticated observation only, never
   // a receipt, admission or a substitute for D's eventual CAS.
+  if(['registration-revision','shop'].includes(route)&&administration?.isPaused(body?.operatingStreetId))fail(503,'PLATFORM_STREET_PAUSED');
   if(route==='registration-revision')return [200,platform.readShopRegistrationRevision(token,selection(body))];
   if(route==='shop'){
    if(!exact(body,['operatingStreetId','registration']))fail(400,'INVALID_BODY');
@@ -171,14 +181,35 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   // trusted administrator context. Request fields cannot select a role.
   const context=resolveAdministrator(identity.accountId);
   if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
-  return administer(route,context,body);
+  if(administration&&unrecorded.has(route))fail(403,'PLATFORM_ADMIN_RECORD_REQUIRED');
+  return administer(route,context,body,{accountId:identity.accountId,confirm:password=>confirmed(token,password)});
  }
  // Shared by the HTTP admin routes and the trusted in-process operator, so
  // both use the same admission, handle ownership and shutdown drain.
- async function administer(route,context,body){
+ // actor is the signed-in administrator; the in-process operator has none.
+ async function administer(route,context,body,actor=null){
   if(route==='intents')return [200,platform.listOpeningIntents(context)];
   if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
-  if(route==='due')return [200,platform.planDueStreets(context)];
+  if(route==='due'){
+   const plan=platform.planDueStreets(context);
+   // A paused street has no running time to report as a fault.
+   return [200,administration?{...plan,blocked:plan.blocked.filter(row=>!administration.isPaused(row.operatingStreetId))}:plan];
+  }
+  if(['account','overview','log','pause','resume'].includes(route)){
+   if(!administration)fail(404,'PLATFORM_ADMINISTRATION_UNAVAILABLE');
+   if(route==='account')return [200,administration.findAccount(context,body)];
+   if(route==='log')return [200,administration.entries(context)];
+   if(route==='overview'){
+    const rules=new Map(platform.listOpeningIntents(context).map(row=>[row.operatingStreetId,row.settingsVersionId]));
+    return [200,platform.listStreetRuntimeStatus(context).map(({operatingStreetId,state,runtimeState})=>
+     ({operatingStreetId,settingsVersionId:rules.get(operatingStreetId),state,runtimeState,paused:administration.isPaused(operatingStreetId)}))];
+   }
+   if(!actor)fail(403,'PLATFORM_ADMIN_REQUIRED');
+   if(route==='pause'){
+    if(!exact(body,['operatingStreetId','password']))fail(400,'INVALID_BODY');
+    await actor.confirm(body.password);
+   }
+  }
   // Validate before taking a bounded per-street admission slot. Independent
   // streets must remain operable while another street is slow or failing.
   if(route==='open'){
@@ -186,7 +217,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }else if(route==='source-time'){
    if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
-  }else selection(body);
+  }else selection({operatingStreetId:body?.operatingStreetId,...(route==='pause'?{}:body)});
   const id=body.operatingStreetId;
   if(adminBusy.has(id))fail(409,'PLATFORM_ADMIN_BUSY');
   adminBusy.add(id);
@@ -209,6 +240,19 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     const result=await platform.activateStreet(context,selected);
     return [200,{operatingStreetId:id,state:result.state,lifecycleRevision:result.lifecycleRevision}];
    }
+   if(route==='pause'||route==='resume'){
+    const pause=route==='pause',handle=handles.get(id);
+    if(!platform.listOpeningIntents(context).some(row=>row.operatingStreetId===id&&row.state==='active'))fail(409,'STREET_NOT_ACTIVE');
+    if(pause&&!handle)fail(409,'PLATFORM_STREET_NOT_OWNED');
+    if(!pause&&handle)fail(409,'PLATFORM_STREET_ALREADY_SERVING');
+    await administration.record(context,{accountId:actor.accountId,action:'street-'+route,operatingStreetId:id},async()=>{
+     // Marked before it closes and until it serves again: a street that is
+     // stopped halfway stays closed to players after a restart too.
+     if(pause){administration.setPaused(context,id,true);await handle.close();handles.delete(id)}
+     else{handles.set(id,await platform.serveStreet(context,{operatingStreetId:id}));administration.setPaused(context,id,false)}
+    });
+    return [200,{operatingStreetId:id,paused:pause}];
+   }
    // Check trusted E authority again before closing any owned D handle.
    platform.listOpeningIntents(context);
    const handle=handles.get(id);
@@ -228,7 +272,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(req.headers.origin!==undefined&&req.headers.origin!==publicOrigin)fail(403,'ORIGIN_DENIED');
   const match=streetRoute.exec(req.url);
   if(!match||!sendOwnerPage)fail(404,'PLATFORM_ROUTE_NOT_FOUND');
-  const input={operatingStreetId:match[1]},url=match[2],token=readCookie(req);
+  const input={operatingStreetId:match[1]},url=match[2],token=readCookie(req),paused=administration?.isPaused(match[1])===true;
   if(url==='/'){
    if(!['GET','HEAD'].includes(req.method)||req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0)fail(405,'METHOD_NOT_ALLOWED');
    let location=null;
@@ -237,6 +281,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     if(!forbidden.has(error?.code))throw error;
     location='/platform/streets';
    }
+   if(paused)location??='/platform/streets';
    if(location===null){sendOwnerPage(req,res,platform.readStreetRule(input));return}
    res.writeHead(303,{Location:location,'Content-Length':0,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end();return;
   }
@@ -246,13 +291,14 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }
   try{
    if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
+   if(paused)fail(503,'PLATFORM_STREET_PAUSED');
    const userAgent=typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'';
    await platform.handleOwnerRequest(token,input,{req,res,url,publicOrigin,
     cookiePath:'/street/'+match[1]+'/api/account',client:{ip,userAgent,mobile:false}});
   }catch(error){
    const code=error?.publicCode??error?.code;
    if(!res.headersSent&&code==='MASTER_SESSION_REQUIRED')res.setHeader('X-Akimono-Platform-Entry','login');
-   else if(!res.headersSent&&forbidden.has(code))res.setHeader('X-Akimono-Platform-Entry','streets');
+   else if(!res.headersSent&&(forbidden.has(code)||code==='PLATFORM_STREET_PAUSED'))res.setHeader('X-Akimono-Platform-Entry','streets');
    throw error;
   }
  }
