@@ -373,6 +373,8 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(typeof live?.opened.readStreetMembers!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
   return live.opened.readStreetMembers();
  }
+ // Asked of the paired core: an older one knows no restrictions.
+ const isShopRestriction=value=>accountRuntime.isShopRestriction?.(value)===true;
  function restrictShop(context,request){
   registry.listStreets(context);
   if(!exact(request,['operatingStreetId','shopId','restriction']))fail('INVALID_STREET_SELECTION');
@@ -487,5 +489,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,resetOwnerPassword,restrictShop,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,resetOwnerPassword,restrictShop,isShopRestriction,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }

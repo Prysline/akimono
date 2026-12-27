@@ -1,4 +1,5 @@
 /** Explicit desktop loopback account entry. No legacy ID1 API or reset. */
+export {isShopRestriction} from '../src/original-r4-shop-restriction.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import {readFile} from 'node:fs/promises';

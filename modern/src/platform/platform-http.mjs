@@ -3,7 +3,6 @@
  * No D session issuance. Owner requests under /street/<id>/ are handed to the
  * street's own D handler in process; source time is delegated to D.
  */
-import {isShopRestriction} from '../original-r4-shop-restriction.mjs';
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
 import {isStreetSettingsVersion} from './street-rule-profiles.mjs';
@@ -229,7 +228,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     return [200,{loginName:target.loginName,temporaryPassword:await administration.record(context,{accountId:actor.accountId,action:'master-password-reset',target:target.loginName},
      ()=>administration.resetMasterPassword(context,target.accountId))}];
    }
-   if(route==='restrict'&&(!exact(body,['operatingStreetId','shopId','restriction'])||!Number.isSafeInteger(body.shopId)||!isShopRestriction(body.restriction)))fail(400,'INVALID_BODY');
+   if(route==='restrict'&&(!exact(body,['operatingStreetId','shopId','restriction'])||!Number.isSafeInteger(body.shopId)||!administration.isShopRestriction(body.restriction)))fail(400,'INVALID_BODY');
    if(route==='owner-password'){
     if(!exact(body,['operatingStreetId','shopId','password'])||!Number.isSafeInteger(body.shopId))fail(400,'INVALID_BODY');
     await actor.confirm(body.password);
