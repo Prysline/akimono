@@ -63,7 +63,8 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
       verifiedLoginTickets.add(ticket);
       let result;
       try{result=publishAuthenticatedLogin(ticket);}finally{verifiedLoginTickets.delete(ticket);}
-      if(!result?.ok)fail('login denied');
+      // The password was right; the owner may know why the shop stays shut.
+      if(!result?.ok)throw Object.assign(new RangeError('R4 owner session: login denied'),{refusal:{code:result?.code,...(result?.reason===undefined?{}:{reason:result.reason})}});
       published=result.world;
       if(published.revision!==current.revision+1||!active(published,b))fail('login publication invariant');
     }

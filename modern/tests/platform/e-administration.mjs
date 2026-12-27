@@ -52,7 +52,7 @@ test('an administrator pauses and resumes a street and every step is on record',
  // A fourth owner opens a shop at home and later signs in from the second
  // owner's address: with another browser that is allowed, but marked.
  const flatmate=player(4);await flatmate.open();
- assert.equal(await player(4,'street-a',{address:2,browser:2}).enter(),401);
+ assert.equal(await player(4,'street-a',{address:2,browser:2}).enter(),403);
  assert.equal(await player(4,'street-a',{address:2}).enter(),200);
  const {shops}=await members(),row=p=>shops.find(s=>s.ownerName===p.owner.ownerName);
  assert.deepEqual([owner,flatmate,keeper].map(p=>[row(p).sameBrowser,row(p).sameAddress]),[[[],[row(flatmate).shopId]],[[],[row(owner).shopId]],[[],[]]]);
@@ -167,4 +167,69 @@ test('a forgotten password is replaced by a temporary one that opens nothing els
    assert.deepEqual(errors,[]);
   }finally{await browser.close()}
  });
+},{administration:true}));
+
+test('a frozen or suspended owner stays out and learns why, and a shared address can be allowed',{timeout:240000},async t=>withStreet(async({origin,player,restart,appoint,advance,saves})=>{
+ const [keeper,owner,flatmate]=[1,2,4].map(n=>player(n)),street={operatingStreetId:'street-a'},password=keeper.master.password;
+ // One shop alone, then a street of three.
+ await owner.open();await appoint(owner);assert.equal(await owner.enter(),200);
+ const members=async who=>(await who.platform('admin/street/members',street)).body.shops,first=(await members(owner))[0].shopId;
+ const by=(who,shopId,restriction)=>who.platform('admin/street/restrict',{...street,shopId,restriction});
+ for(const [mode,kept] of [['stop',['stop','']],['release',['','']],['allow-sharing',['','1']],['check-sharing',['','']]]){
+  assert.deepEqual(await by(owner,first,{mode}),{status:200,body:{...street,shopId:first,mode}});
+  const saved=(await saves()).at(-1).shops[0];assert.deepEqual([saved.blocklogin,saved.nocheckip],kept);
+ }
+ await keeper.open();await flatmate.open();await appoint(keeper);await advance(600);
+ assert.deepEqual(await by(owner,first,{mode:'stop'}),{status:403,body:{code:'PLATFORM_ADMIN_REQUIRED'}});
+ const restrict=(p,restriction)=>members(keeper).then(rows=>by(keeper,rows.find(s=>s.ownerName===p.owner.ownerName).shopId,restriction)),row=async p=>(await members(keeper)).find(s=>s.ownerName===p.owner.ownerName);
+ for(const restriction of [{mode:'mark'},{mode:'freeze'},{mode:'freeze',reason:'a,b'},{mode:'stop',reason:'x'},null])assert.deepEqual(await restrict(owner,restriction),{status:400,body:{code:'INVALID_BODY'}});
+ assert.deepEqual(await by(keeper,999,{mode:'stop'}),{status:404,body:{code:'SHOP_MISSING'}});
+ const login=async p=>{await p.visit();return p.pages.login(p.owner)};
+ assert.equal(await owner.enter(),200);const others=(await saves()).at(-1).shops.filter(s=>s.id!==first);
+ assert.equal((await restrict(owner,{mode:'freeze',reason:'連續違規'})).status,200);
+ assert.deepEqual((await saves()).at(-1).shops.filter(s=>s.id!==first),others);
+ // Signed out at once; only the right password learns the reason.
+ assert.equal((await owner.game('commerce')).status,401);assert.deepEqual(await login(owner),{kind:'denied',code:'LOGIN_BLOCKED',reason:'連續違規'});
+ assert.deepEqual(await owner.pages.login({...owner.owner,password:'wrong'}),{kind:'denied',code:'OWNER_LOGIN_DENIED'});assert.equal((await row(owner)).block,'連續違規');
+ await restart();await keeper.visit();assert.equal((await login(owner)).code,'LOGIN_BLOCKED');
+ assert.equal((await restrict(owner,{mode:'release'})).status,200);assert.equal((await login(owner)).kind,'ok');
+ // The same address and browser as the owner's: refused until allowed.
+ const twin=player(4,'street-a',{address:2,browser:2});assert.equal((await login(twin)).code,'LOGIN_OVERLAP');
+ assert.equal((await restrict(twin,{mode:'allow-sharing'})).status,200);assert.equal((await login(twin)).kind,'ok');
+ assert.deepEqual([(await row(twin)).sharingAllowed,(await row(twin)).sameBrowser],[true,[first]]);
+ await restart();await keeper.visit();
+ assert.deepEqual((await keeper.platform('admin/log')).body.slice(0,3).map(e=>[e.action,e.target,e.outcome]),[['shop-allow-sharing','甲家小店','done'],['shop-release','第二小店','done'],['shop-freeze','第二小店（連續違規）','done']]);
+
+ await t.test('on the page',{skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},async()=>{
+  const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href),browser=await chromium.launch({headless:true});
+  try{
+   const errors=[],shot=async(view,name)=>{if(process.env.ADMINISTRATION_SHOTS)await view.screenshot({path:process.env.ADMINISTRATION_SHOTS+'/admin-'+name+'.png',fullPage:true})};
+   const [view,theirs]=await Promise.all([1100,390].map(async width=>{const page=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:800}})).newPage();page.on('pageerror',e=>errors.push(e.message));return page}));
+   const signIn=async(page,who)=>{
+    await page.goto(origin+'/platform/login');await page.locator('[name=loginName]').fill(who.master.loginName);await page.locator('[name=password]').fill(who.master.password);
+    await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+   };
+   const says=text=>view.locator('#notice').filter({hasText:text}).waitFor(),shop=view.locator('#admin-shops .admin-row').filter({hasText:'第二小店'}).first(),press=name=>shop.getByRole('button',{name,exact:true}).click();
+   await signIn(view,keeper);await view.goto(origin+'/platform/admin');await view.getByRole('button',{name:'查看店鋪'}).click();
+   await press('凍結');await view.locator('.admin-confirm [name=reason]').fill('張貼廣告');await shot(view,'freeze');await press('確認凍結 第二小店');await says('已凍結');
+   await shop.getByText('凍結中：張貼廣告').waitFor();
+   await signIn(theirs,owner);await theirs.goto(origin+'/street/street-a/');
+   const enter=async text=>{
+    await theirs.locator('#account-login [name=ownerName]').fill(owner.owner.ownerName);await theirs.locator('#account-login [name=password]').fill(owner.owner.password);await theirs.locator('#account-login button[type=submit]').click();
+    await theirs.locator('#account-notice').filter({hasText:text}).waitFor();
+   };
+   await enter('原因：張貼廣告');assert.ok(await theirs.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(theirs,'phone-frozen');
+   await press('解除限制');await says('已解除限制');await press('休業');await press('確認休業 第二小店');await says('已設為休業');await shop.getByText('休業中').waitFor();
+   await enter('休業中');await press('允許重複登錄');await press('確認允許 第二小店');await says('已允許重複登錄');await press('禁止重複登錄');await says('已禁止重複登錄');
+   await shot(view,'restricted');await view.setViewportSize({width:390,height:800});assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(view,'phone-restricted');
+   assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+ });
+ // Eight days without a login: the suspended shop stays, a frozen one closes.
+ await restart();await keeper.visit();
+ if((await row(owner)).block!=='stop')assert.equal((await restrict(owner,{mode:'stop'})).status,200);
+ assert.equal((await restrict(twin,{mode:'freeze',reason:'連續違規'})).status,200);
+ await advance(8*86400);assert.deepEqual((await saves()).at(-1).shops.map(s=>s.name),[owner.owner.ownerName]);
+ await restart();await keeper.visit();assert.equal((await restrict(owner,{mode:'release'})).status,200);assert.equal(await owner.enter(),200);
+ await advance(6*86400);assert.deepEqual((await saves()).at(-1).shops.map(s=>s.name),[owner.owner.ownerName]);
 },{administration:true}));

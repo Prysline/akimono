@@ -801,6 +801,8 @@ export function createAccountEntryClient(fetcher=globalThis.fetch){
      if(res.status===200&&v?.ok===true)return success(path,v,payload);
      if([400,401,403,404,409].includes(res.status)&&exact(v,'code,ok')&&v.ok===false&&
        typeof v.code==='string'&&/^[A-Z_]+$/.test(v.code))return {kind:'denied',code:v.code};
+     // Why this shop is shut to an owner who gave the right password.
+     if(path==='login'&&res.status===403&&exact(v,'code,ok,reason')&&v.ok===false&&v.code==='LOGIN_BLOCKED'&&typeof v.reason==='string'&&v.reason.length<=40)return {kind:'denied',code:v.code,reason:v.reason};
      return uncertain();
    }catch{return uncertain();}
  }

@@ -297,7 +297,9 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
      }
      let issued;
      try{issued=await sessions.issue({...request,credentials:payload});}
-     catch(error){if(error instanceof AccountPublicationUncertainError||error instanceof AccountRecoveryRequiredError)throw error;return deny(res,401,'OWNER_LOGIN_DENIED');}
+     catch(error){if(error instanceof AccountPublicationUncertainError||error instanceof AccountRecoveryRequiredError)throw error;
+       const {code,reason}=error?.refusal??{};
+       return ['LOGIN_BLOCKED','LOGIN_SUSPENDED','LOGIN_OVERLAP'].includes(code)?send(res,403,{ok:false,code,...(code==='LOGIN_BLOCKED'?{reason}:{})}):deny(res,401,'OWNER_LOGIN_DENIED');}
      if(!tokenPattern.test(issued?.token??''))throw new Error('invalid session authority output');
      return send(res,200,{ok:true,code:'OWNER_LOGIN',revision:publisher.status().revision},cookiePrefix+issued.token+cookieAttrs);
    }

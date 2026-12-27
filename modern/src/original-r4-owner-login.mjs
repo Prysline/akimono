@@ -53,7 +53,8 @@ export function planPrivateOwnerLogin({reviewed,world,ownerDirectory,actor,clien
  // path; do not silently admit it without that effect.
  const block=shop.blocklogin??'';
  if(block==='mark')return {ok:false,code:'LOGIN_MARK_AUDIT_UNAVAILABLE'};
- if(block!=='')return {ok:false,code:'LOGIN_BLOCKED'};
+ if(block==='stop')return {ok:false,code:'LOGIN_SUSPENDED'};
+ if(block!=='')return {ok:false,code:'LOGIN_BLOCKED',reason:block};
  const current=validateOwnerDirectory(ownerDirectory);
  const next=projectLifecycleDirectory({review:directory,kind:'login-directory',activeOwnerNames:world.shops.filter(s=>s.status===1).map(s=>s.name),
    records:current,actor:{ownerName:shop.name,shopName:shop.shopname,shopId:shop.id,userAgent:client.userAgent},

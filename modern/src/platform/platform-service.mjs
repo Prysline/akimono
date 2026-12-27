@@ -198,6 +198,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   resetMasterPassword:(context,accountId)=>run(async()=>{
    admin(context);const password=await accounts.resetPassword(accountId);sessions.endAccount(accountId);return password;
   }),
+  restrictShop:(context,input)=>run(()=>{admin(context);return initializer.restrictShop(context,input)}),
   resetOwnerPassword:(context,input)=>run(()=>{admin(context);return initializer.resetOwnerPassword(context,input)}),
   findAccount:(context,loginName)=>{admin(context);return accounts.findAccount(loginName)}
  });
