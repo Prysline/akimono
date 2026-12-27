@@ -177,6 +177,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
  return Object.freeze({
   registerMaster:credentials=>run(()=>accounts.register(credentials)),
   loginMaster:credentials=>run(()=>sessions.login(credentials)),
+  changeMasterPassword:(token,input)=>run(()=>sessions.changePassword(token,input)),
   logoutMaster:token=>{ready();return sessions.logout(token)},
   readMaster:token=>{ready();return sessions.resolve(token)},
   listStreets:token=>{

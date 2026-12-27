@@ -186,6 +186,24 @@ export function createFileMasterAccountStore({directory,mode}={}){
    return identity(row);
   }finally{derived.fill(0)}
  }
+ /** Replaces one verifier; the row count, and so the revision, stays.
+  * confirm() runs right before publication, after both slow derivations. */
+ async function changePassword(input,confirm=()=>true){
+  if(!exact(input,['accountId','currentPassword','newPassword'])||!account(input.accountId)||!password(input.newPassword))fail('INVALID_MASTER_PASSWORD_CHANGE');
+  const {accountId,currentPassword,newPassword}=input;
+  if(currentPassword===newPassword)fail('MASTER_PASSWORD_UNCHANGED');
+  const row=readCurrent().rows.find(r=>r.accountId===accountId);
+  if(!row)fail('MASTER_ACCOUNT_MISSING');
+  if(!await authenticate({loginName:row.loginName,password:currentPassword}))return false;
+  const salt=randomBytes(16).toString('hex'),verifier=await key(newPassword,salt);
+  try{
+   const snap=readCurrent(),currentRow=snap.rows.find(r=>r.accountId===accountId);
+   if(!currentRow||!rowKeys.every(k=>currentRow[k]===row[k])||!confirm())fail('MASTER_PASSWORD_CHANGE_CONFLICT');
+   const next={...row,salt,verifier:verifier.toString('hex')};
+   publish(validateSnapshot(snap.revision,snap.rows.map(r=>r===currentRow?next:r)));
+   return true;
+  }finally{verifier.fill(0)}
+ }
  function readAccount(id){
   if(!account(id))return null;
   const row=readCurrent().rows.find(r=>r.accountId===id);
@@ -197,5 +215,5 @@ export function createFileMasterAccountStore({directory,mode}={}){
   if(publicationUncertain)fail('MASTER_ACCOUNT_RECOVERY_REQUIRED');
   release();closed=true;
  }
- return Object.freeze({register,authenticate,readAccount,close});
+ return Object.freeze({register,authenticate,changePassword,readAccount,close});
 }

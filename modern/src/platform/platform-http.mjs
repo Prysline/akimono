@@ -19,9 +19,9 @@ function readCookie(req){
  return /^[a-f0-9]{64}$/.test(token)?token:null;
 }
 const setCookie=(res,token)=>res.setHeader('Set-Cookie',cookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(token?28800:0));
-const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
+const inputError=new Set(['INVALID_MASTER_CREDENTIALS','INVALID_MASTER_PASSWORD_CHANGE','MASTER_PASSWORD_UNCHANGED','INVALID_STREET_SELECTION','INVALID_PLATFORM_REGISTRATION_BODY','INVALID_STREET_OPEN_REQUEST','INVALID_STREET_SERVE_REQUEST','INVALID_STREET_ACTIVATION_REQUEST','INVALID_STREET_TIME_REQUEST']);
 const unavailable=new Set(['MASTER_AUTH_BUSY','MASTER_SESSION_CAPACITY','D_MANAGED_REGISTRATION_UNAVAILABLE','PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED','D_MANAGED_SERVER_PORTS_UNAVAILABLE','D_MANAGED_TIME_UNAVAILABLE','PLATFORM_OWNER_ENTRY_UNAVAILABLE','PLATFORM_LIVE_PORT_REVOKED']);
-const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE','PLATFORM_SHOP_ALREADY_BOUND','PLATFORM_REGISTRATION_SCOPE_CHANGED']);
+const conflict=new Set(['MASTER_LOGIN_UNAVAILABLE','MASTER_PASSWORD_CHANGE_CONFLICT','PLATFORM_REGISTRATION_INTENT_MISSING','PLATFORM_STREET_ALREADY_SERVING','STREET_INITIALIZATION_REQUIRED','STREET_NOT_ACTIVE','PLATFORM_SHOP_ALREADY_BOUND','PLATFORM_REGISTRATION_SCOPE_CHANGED']);
 const forbidden=new Set(['PLATFORM_ADMIN_REQUIRED','PLATFORM_REGISTRATION_SCOPE_DENIED','PLATFORM_COMMITTED_BINDING_REQUIRED']);
 const dRecovery=new Set(['ACCOUNT_PUBLICATION_UNCERTAIN','ACCOUNT_RECOVERY_REQUIRED']);
 function safeError(error){
@@ -102,7 +102,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
  }
  const routes=new Map([
   ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
-  ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],
+  ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],['POST /api/platform/master/password','password'],
   ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
   ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
   ['POST /api/platform/shop/registration-revision','registration-revision'],
@@ -139,12 +139,20 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(!identity)fail(401,'MASTER_SESSION_REQUIRED');
   if(route==='identity')return [200,identity];
   if(route==='streets')return [200,platform.listStreets(token)];
+  if(route==='password')authLimit();
   const body=req.method==='POST'?await readJson(req):null;
   // The body may take time to arrive. Recheck session before acting.
   if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
   if(route==='logout'){
    if(!exact(body,[]))fail(400,'INVALID_BODY');
    platform.logoutMaster(token);setCookie(res,'');return [200,{loggedOut:true}];
+  }
+  if(route==='password'){
+   if(!exact(body,['currentPassword','newPassword']))fail(400,'INVALID_MASTER_PASSWORD_CHANGE');
+   const renewed=await platform.changeMasterPassword(token,body);
+   if(!renewed)fail(403,'MASTER_PASSWORD_DENIED');
+   setCookie(res,renewed.token);
+   return [200,{accountId:renewed.accountId,expiresAt:renewed.expiresAt}];
   }
   if(route==='select')return [200,platform.selectStreet(token,selection(body))];
   if(route==='reconcile')return [200,await platform.reconcileShop(token,selection(body))];

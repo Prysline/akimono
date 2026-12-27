@@ -47,7 +47,7 @@ export async function withStreet(run,{streets=['street-a'],rule=process.env.E_ST
    });
    const game=(path,body)=>send('/street/'+operatingStreetId+'/api/account/'+path,body);
    const pages=createAccountEntryClient(async(path,{body:sent})=>{const {status,body}=await game(path.replace('/api/account/',''),sent&&JSON.parse(sent));return {status,json:async()=>body}});
-   return {game,pages,owner,master,
+   return {game,pages,owner,master,platform:(path,body)=>send('/api/platform/'+path,body),
     /** What the platform tells this account about the street. */
     async binding(){return (await send('/api/platform/streets')).body},
     async register(){
