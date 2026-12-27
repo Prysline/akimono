@@ -12,16 +12,16 @@ import {join} from 'node:path';
 
 const module=new URL('../../scripts/play-local.mjs',import.meta.url).href;
 const child=`const real=Date.now;Date.now=()=>real()+Number(process.argv[3]);import(${JSON.stringify(module)}).then(async({startLocalPlay})=>{
- const play=await startLocalPlay({root:process.argv[1],port:Number(process.argv[2]),log:m=>console.log('LOG '+m),onTime:row=>console.log('TIME '+JSON.stringify(row))});
- console.log('READY '+JSON.stringify({resumed:play.resumed,save:play.save}));
+ const play=await startLocalPlay({root:process.argv[1],port:Number(process.argv[2]),admin:process.argv[4]||null,log:m=>console.log('LOG '+m),onTime:row=>console.log('TIME '+JSON.stringify(row))});
+ console.log('READY '+JSON.stringify({resumed:play.resumed,save:play.save,...(play.administrator?{administrator:play.administrator}:{})}));
  process.stdin.once('data',()=>play.close().then(()=>process.exit(0)));
 }).catch(e=>{console.log('FAILED '+e.message);process.exit(3)})`;
-test('local trial starts, resumes the same shop, recovers after a kill and advances time by itself',{timeout:220000},async()=>{
+test('local trial starts, resumes the same shop, recovers after a kill and advances time by itself',{timeout:300000},async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'play-local-'))),running=new Set();
  try{
   const probe=createServer();await new Promise(done=>probe.listen(0,'127.0.0.1',done));const port=probe.address().port;await new Promise(done=>probe.close(done));
-  const start=(aheadMs=0)=>new Promise((done,no)=>{
-   const p=spawn(process.execPath,['-e',child,root,String(port),String(aheadMs)],{stdio:['pipe','pipe','inherit']});let out='';running.add(p);
+  const start=(aheadMs=0,admin='')=>new Promise((done,no)=>{
+   const p=spawn(process.execPath,['-e',child,root,String(port),String(aheadMs),admin],{stdio:['pipe','pipe','inherit']});let out='';running.add(p);
    p.once('exit',code=>{running.delete(p);p.ended=true;done({p,out,code})});p.once('error',no);
    p.stdout.on('data',x=>{out+=x;const line=/READY (.*)\n/.exec(out);if(line)done({p,out,ready:JSON.parse(line[1])})});
   });
@@ -56,6 +56,7 @@ test('local trial starts, resumes the same shop, recovers after a kill and advan
    const {shop}=(await send('/street/street-a/api/account/commerce')).body;
    assert.equal(shop.id,made.body.receipt.shopId);
   }
+  assert.equal((await send('/api/platform/admin/overview')).status,403);
   await stop(first.p,false);assert.equal(existsSync(join(root,'running.json')),false);
   const resumed=await start();assert.deepEqual(resumed.ready,{resumed:true,save:first.ready.save});assert.doesNotMatch(resumed.out,/LOG/);
   await reopen();
@@ -64,6 +65,12 @@ test('local trial starts, resumes the same shop, recovers after a kill and advan
   await reopen();
   const idle=(await send('/street/street-a/api/account/commerce')).body;
   await stop(recovered.p,false);
+  // The administrator is named at the start and must have an account already.
+  const nobody=await start(0,'nobodyhere');assert.match(nobody.out,/LOG 找不到主帳號「nobodyhere」/);assert.equal(nobody.ready.administrator,undefined);await stop(nobody.p,false);
+  const kept=await start(0,master.loginName);assert.equal(kept.ready?.administrator,master.loginName,kept.out);
+  await enter();assert.equal((await send('/api/platform/admin/street/pause',{operatingStreetId:'street-b',password:master.password})).status,200);await stop(kept.p,false);
+  const still=await start();assert.match(still.out,/LOG street-b 仍在維護中/);
+  await enter();assert.deepEqual((await send('/api/platform/streets')).body.filter(row=>row.paused).map(row=>row.operatingStreetId),['street-b']);await stop(still.p,false);
   // Left closed for 60 hours: time catches up by itself, across a settlement.
   const later=await start(60*3600*1000);assert.equal(later.ready?.resumed,true,later.out);
   await reopen();

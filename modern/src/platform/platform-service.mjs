@@ -10,6 +10,7 @@ import {createMasterSessions} from './master-sessions.mjs';
 import {createSourceStreetIdentityReader,readSourceStreetConfiguration} from './source-street-identity.mjs';
 import {createCommonNamespaceObservationReader} from './common-namespace-observation.mjs';
 import {createFileCommonStore} from './file-common-store.mjs';
+import {createAdminLedger} from './admin-ledger.mjs';
 import {createFileShopBindingStore} from './file-shop-binding-store.mjs';
 import {createReservedStreetInitializer} from './reserved-street-initializer.mjs';
 import {createPlatformOwnerBindingResolver} from './owner-binding-resolver.mjs';
@@ -34,13 +35,13 @@ function clientContext(client){
     typeof client.userAgent!=='string'||client.userAgent.length>512||typeof client.mobile!=='boolean')fail('PLATFORM_TRUSTED_CLIENT_REQUIRED');
  return Object.freeze({...client});
 }
-export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation,commonDirectory,commonMode}={}){
+export function createPlatformService({authorizeAdministrator,masterDirectory,masterMode,bindingDirectory,bindingMode,metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,sourceStreetBindings,sourceStreetOtherDirs,sourceStreetConfigurationFile,commonNamespaceObservation,adminDirectory,adminMode,commonDirectory,commonMode}={}){
  if(typeof authorizeAdministrator!=='function')throw new TypeError('trusted administrator authorizer required');
  if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&enableManagedTime!==true))
   fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
- validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot,...(commonDirectory===undefined?[]:[commonDirectory])]);
+ validateDirectories([masterDirectory,bindingDirectory,metadataDirectory,worldRoot,...[commonDirectory,adminDirectory].filter(dir=>dir!==undefined)]);
  const catalogReader=Object.freeze({}),requests=new WeakMap();
- let accounts,bindings,initializer,sessions,coordinator,resolver,common=null;
+ let accounts,bindings,initializer,sessions,coordinator,resolver,common=null,ledger=null;
  let sourceConfiguration={bindings:sourceStreetBindings===undefined?[]:sourceStreetBindings,otherDirs:sourceStreetOtherDirs===undefined?[]:sourceStreetOtherDirs};
  if(sourceStreetConfigurationFile!==undefined){
   if(sourceStreetBindings!==undefined||sourceStreetOtherDirs!==undefined)fail('SOURCE_STREET_CONFIGURATION_CONFLICT');
@@ -75,6 +76,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   accounts=createFileMasterAccountStore({directory:masterDirectory,mode:masterMode});
   sessions=createMasterSessions({accounts});
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
+  if(adminDirectory!==undefined)ledger=createAdminLedger({directory:adminDirectory,mode:adminMode});
   if(commonDirectory!==undefined)common=createFileCommonStore({directory:commonDirectory,mode:commonMode});
   initializer=createReservedStreetInitializer({commonStore:common,
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
@@ -96,7 +98,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
  }catch(error){
   // Never delete or reinitialize a partially created namespace. An uncertain
   // ledger may retain its lock for inspection under the existing protocol.
-  for(const part of [initializer,common,bindings,sessions,accounts])try{part?.close()}catch{}
+  for(const part of [initializer,common,ledger,bindings,sessions,accounts])try{part?.close()}catch{}
   throw error;
  }
  let closed=false,inflight=0,closeError;
@@ -168,16 +170,38 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   closed=true;sessions.close();
   // Attempt both releases even if one ledger requires operator recovery.
   let error;
-  for(const part of [common,bindings,accounts])try{part?.close()}catch(e){error??=e}
+  for(const part of [common,ledger,bindings,accounts])try{part?.close()}catch(e){error??=e}
   if(error){closeError=error;throw error}
  }
+ const admin=context=>{ready();if(authorizeAdministrator(context)!==true)fail('PLATFORM_ADMIN_REQUIRED')};
+ // Only a deployment that keeps the record of administrator actions has it.
+ const administration=ledger===null?null:Object.freeze({
+  isPaused:id=>{ready();return ledger.isPaused(id)},
+  setPaused:(context,id,paused)=>{admin(context);ledger.setPaused(id,paused)},
+  entries:context=>{admin(context);return ledger.entries()},
+  /** The administrator is named by the signed-in account, never by a request. */
+  record:(context,{accountId,...entry},action)=>run(()=>{
+   admin(context);
+   const account=accounts.readAccount(accountId);
+   if(!account)fail('MASTER_SESSION_REQUIRED');
+   return ledger.record({administrator:account.loginName,...entry},action);
+  }),
+  findAccount:(context,loginName)=>{admin(context);return accounts.findAccount(loginName)}
+ });
  // Trusted deployment code alone receives this service. A future HTTP adapter
  // must derive client context from transport and never dispatch arbitrary
  // method names or pass request bodies as administrator context.
  return Object.freeze({
+  administration,
   registerMaster:credentials=>run(()=>accounts.register(credentials)),
   loginMaster:credentials=>run(()=>sessions.login(credentials)),
   changeMasterPassword:(token,input)=>run(()=>sessions.changePassword(token,input)),
+  /** Whether this is the password of the account signed in right now. */
+  confirmMasterPassword:(token,password)=>run(async()=>{
+   const identity=sessions.resolve(token),account=identity&&accounts.readAccount(identity.accountId);
+   if(!account)fail('MASTER_SESSION_REQUIRED');
+   return (await accounts.authenticate({loginName:account.loginName,password}))?.accountId===account.accountId&&sessions.resolve(token)!==null;
+  }),
   logoutMaster:token=>{ready();return sessions.logout(token)},
   readMaster:token=>{ready();return sessions.resolve(token)},
   listStreets:token=>{

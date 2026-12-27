@@ -13,17 +13,19 @@ import {startFPlatformHttps} from '../../src/f-platform-https.mjs';
 const clientSource=await readFile(new URL('../../local-ui/account-entry-client.js',import.meta.url));
 const {createAccountEntryClient}=await import('data:text/javascript;base64,'+clientSource.toString('base64'));
 
-export async function withStreet(run,{streets=['street-a'],rule=process.env.E_STREET_RULE??'standard-street'}={}){
+export async function withStreet(run,{streets=['street-a'],rule=process.env.E_STREET_RULE??'standard-street',administration=false}={}){
  const root=await realpath(await mkdtemp(join(tmpdir(),'e-street-')));
  // Only this process sees the shifted clock; every other part is the real one.
  const real=Date.now.bind(Date);let offset=0,server;Date.now=()=>real()+offset;
  try{
-  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory]=['masters','bindings','streets','worlds','common'].map(n=>join(root,n));
-  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory])await mkdir(dir,{mode:0o700});
+  const [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory]=['masters','bindings','streets','worlds','common'].map(n=>join(root,n)),adminDirectory=join(root,'admin');
+  let administrator=null;
+  for(const dir of [masterDirectory,bindingDirectory,metadataDirectory,worldRoot,commonDirectory,adminDirectory])await mkdir(dir,{mode:0o700});
   const probe=reserve();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
   const {key,cert}=createLoopbackCertificate(real()),operator=Object.freeze({}),origin='https://127.0.0.1:'+port;
-  const boot=async mode=>startFPlatformHttps({publicOrigin:origin,key,cert,serviceOptions:{authorizeAdministrator:c=>c===operator,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,
-   runtimePin:await getAccountWorldRuntimePin(rule),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory,commonMode:mode}});
+  const boot=async mode=>startFPlatformHttps({publicOrigin:origin,key,cert,resolveAdministrator:id=>administrator!==null&&id===administrator?operator:null,serviceOptions:{authorizeAdministrator:c=>c===operator,masterDirectory,bindingDirectory,metadataDirectory,worldRoot,
+   runtimePin:await getAccountWorldRuntimePin(rule),enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory,commonMode:mode,
+   ...(administration?{adminDirectory,adminMode:mode}:{})}});
   server=await boot('create');
   for(const operatingStreetId of streets){
    await server.operate('open',operator,{operatingStreetId,settingsVersionId:rule+'-source-v1'});
@@ -65,8 +67,12 @@ export async function withStreet(run,{streets=['street-a'],rule=process.env.E_ST
   }
   /** The two signed generations, older first. */
   const saves=async(operatingStreetId=streets[0])=>(await Promise.all(['world-a.json','world-b.json'].map(async n=>JSON.parse(await readFile(join(worldRoot,operatingStreetId,n),'utf8'))))).sort((a,b)=>a.generation-b.generation).map(s=>JSON.parse(s.world));
-  const restart=async(between=()=>{})=>{await server.close();await between(commonDirectory);server=await boot('open');for(const operatingStreetId of streets)await server.operate('serve',operator,{operatingStreetId})};
-  await run({origin,advance,player,saves,restart,commonFile:join(commonDirectory,'common-files.json')});
+  const restart=async(between=()=>{})=>{await server.close();await between(commonDirectory);server=await boot('open');
+   const paused=administration?(await server.operate('overview',operator)).filter(row=>row.paused).map(row=>row.operatingStreetId):[];
+   for(const operatingStreetId of streets.filter(id=>!paused.includes(id)))await server.operate('serve',operator,{operatingStreetId})};
+  /** Makes this master account the administrator, as a deployment would. */
+  const appoint=async p=>{administrator=(await server.operate('account',operator,p.master.loginName)).accountId};
+  await run({origin,advance,player,saves,restart,appoint,commonFile:join(commonDirectory,'common-files.json')});
  }finally{
   try{await server?.close()}finally{Date.now=real;await rm(root,{recursive:true,force:true})}
  }

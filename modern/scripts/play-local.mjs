@@ -52,14 +52,14 @@ const alive=pid=>{try{process.kill(pid,0);return true}catch(error){return error.
  * those are removed, and only once their recorded process is gone. The stores
  * still verify every file when they open; nothing else is repaired. */
 function releaseStaleLocks(save){
- const owners=[join(save,'masters'),join(save,'bindings'),join(save,'streets'),join(save,'common'),
+ const owners=[join(save,'masters'),join(save,'bindings'),join(save,'streets'),join(save,'common'),join(save,'admin'),
   ...(existsSync(join(save,'worlds'))?readdirSync(join(save,'worlds')).map(name=>join(save,'worlds',name)):[])];
  let released=0;
  for(const owner of owners)if(existsSync(owner))for(const entry of readdirSync(owner,{withFileTypes:true}))
   if(entry.isDirectory()&&/^\..*lock$/.test(entry.name)){rmdirSync(join(owner,entry.name));released++}
  return released;
 }
-export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
+export async function startLocalPlay({root,port=4443,admin=null,log=()=>{},onTime=()=>{}}){
  if(!Number.isInteger(port)||port<1024||port>65535)throw problem('連接埠必須是 1024–65535 的整數。');
  try{execFileSync('perl',['-v'],{stdio:'ignore'})}catch{throw problem('找不到 Perl。遊戲的部分原版計算需要它，請先安裝並加入 PATH。')}
  mkdirSync(root,{recursive:true,mode:0o700});root=realpathSync(root);
@@ -88,17 +88,28 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   // directory never became a save, so no player data can be in there.
   if(existsSync(save)&&!existsSync(ready))rmSync(save,{recursive:true});
   const resumed=existsSync(ready),directory=name=>join(save,name);
-  for(const name of ['masters','bindings','streets','worlds','common'])mkdirSync(directory(name),{recursive:true,mode:0o700});
+  for(const name of ['masters','bindings','streets','worlds','common','admin'])mkdirSync(directory(name),{recursive:true,mode:0o700});
   // This process holds the only claim, so any lock found here is left over.
   if(releaseStaleLocks(save))log('上次沒有正常關閉，已解除殘留的鎖定。');
   const mode=resumed?'open':'create',operator=Object.freeze({}),{key,cert}=loadCertificate(root);
-  // The operator exists only in this process. No account or request gets it.
-  server=await startFPlatformHttps({publicOrigin:'https://127.0.0.1:'+port,key,cert,serviceOptions:{
+  // The operator exists only in this process. Only the account named at this
+  // start may act for it over HTTP, and only through the recorded routes.
+  let adminId=null;
+  server=await startFPlatformHttps({publicOrigin:'https://127.0.0.1:'+port,key,cert,resolveAdministrator:id=>adminId!==null&&id===adminId?operator:null,serviceOptions:{
    authorizeAdministrator:context=>context===operator,masterDirectory:directory('masters'),bindingDirectory:directory('bindings'),
    metadataDirectory:directory('streets'),worldRoot:directory('worlds'),runtimePin,enableManagedTime:true,enableManagedMultiOwnerLifecycle:true,
-   masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory:directory('common'),commonMode:mode}});
+   masterMode:mode,bindingMode:mode,metadataMode:mode,commonDirectory:directory('common'),commonMode:mode,
+   adminDirectory:directory('admin'),adminMode:readdirSync(directory('admin')).length?'open':'create'}});
   if(!resumed)writeFileSync(ready,JSON.stringify({runtimePin}),{mode:0o600});
+  if(admin!==null){
+   // The name must exist already, so nobody can claim it by registering first.
+   const account=await server.operate('account',operator,admin);
+   if(account)adminId=account.accountId;
+   else log('找不到主帳號「'+admin+'」，所以這次沒有管理者。請先登記這個主帳號，再重新啟動。');
+  }
+  const paused=new Set((await server.operate('overview',operator)).filter(row=>row.paused).map(row=>row.operatingStreetId));
   for(const operatingStreetId of LOCAL_STREETS){
+   if(paused.has(operatingStreetId)){log(operatingStreetId+' 仍在維護中，可在管理室恢復。');continue}
    const state=()=>server.operate('intents',operator).then(rows=>rows.find(row=>row.operatingStreetId===operatingStreetId)?.state);
    if(!['verified','active'].includes(await state()))await server.operate('open',operator,{operatingStreetId,settingsVersionId:ruleOf(operatingStreetId)+'-source-v1'});
    await server.operate('serve',operator,{operatingStreetId});
@@ -106,7 +117,7 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
   }
   time=createStreetTimeScheduler({operate:server.operate,operator,report:onTime});
   let closing;
-  return Object.freeze({origin:server.origin,save,resumed,olderSaves,
+  return Object.freeze({origin:server.origin,save,resumed,olderSaves,administrator:adminId===null?null:admin,
    close:()=>closing??=(async()=>{await time.close();await server.close();rmSync(claim)})()});
  }catch(error){
   // Without a clean close the claim stays, so the next start knows.
@@ -117,10 +128,15 @@ export async function startLocalPlay({root,port=4443,log=()=>{},onTime=()=>{}}){
  }
 }
 async function main(){
- const args=process.argv.slice(2);
- if(args.length&&(args.length!==2||args[0]!=='--port'||!/^\d+$/.test(args[1])))throw problem('用法：npm run play 或 npm run play -- --port 4444');
+ const args=process.argv.slice(2),options={};
+ for(let i=0;i<args.length;i+=2){
+  const name=args[i],value=args[i+1]??'';
+  if(Object.hasOwn(options,name)||!(name==='--port'&&/^\d+$/.test(value)||name==='--admin'&&/^[a-z][a-z0-9._-]{2,63}$/.test(value)))
+   throw problem('用法：npm run play，可加上 -- --port 4444 或 -- --admin 主帳號');
+  options[name]=value;
+ }
  console.log('正在準備試玩伺服器……');
- const play=await startLocalPlay({root:fileURLToPath(new URL('../.local-data/play',import.meta.url)),port:args.length?Number(args[1]):4443,log:console.log,
+ const play=await startLocalPlay({root:fileURLToPath(new URL('../.local-data/play',import.meta.url)),port:options['--port']?Number(options['--port']):4443,admin:options['--admin']??null,log:console.log,
   onTime:({operatingStreetId,ok,code})=>{if(!ok)console.log('遊戲時間沒有前進'+(operatingStreetId?'（'+operatingStreetId+'）':'')+'：'+
    code+'，稍後會自動重試。')}});
  let stopping=false;
@@ -133,6 +149,7 @@ async function main(){
  console.log('\n商人物語已啟動，只有這台電腦連得到：\n\n  '+play.origin+'\n\n'+
   '瀏覽器會警告憑證不受信任，因為憑證是在這台電腦上自製的。確認網址是 127.0.0.1 後選「繼續前往」。\n'+
   (play.resumed?'已接續上次的存檔：':'這是新的存檔：')+play.save+'\n'+
+  (play.administrator?'管理者：'+play.administrator+'，登入後按「管理室」。\n':'')+
   (!play.resumed&&play.olderSaves?'程式更新後不能載入舊存檔，所以重新開始；舊存檔仍保留在同一層資料夾。\n':'')+
   '\n要結束時按 Ctrl+C。');
 }
