@@ -14,6 +14,7 @@ import {reviewTargetUses,needsTargetShop,OWNER_USE_KIND,UNKNOWN_USE,reviewOwnerU
 import {OWNER_PEER_BUY_KIND,reviewOwnerPeerBuy,refuseOwnerPeerBuy,projectOwnerPeerBuy,readOwnerPeerOffer} from './original-r4-owner-peer-buy.mjs';
 import {OWNER_GUILD_KIND,reviewOwnerGuild,planOwnerGuild,projectOwnerGuild} from './original-r4-owner-guild.mjs';
 import {OWNER_HOUSE_KIND,reviewOriginalOwnerHouse,refuseOwnerHouse,projectOwnerHouse,readOwnerHouse,readChurchCouples} from './original-r4-owner-house.mjs';
+import {SHOP_RESTRICTION_KIND,projectShopRestriction} from './original-r4-shop-restriction.mjs';
 import {OWNER_DOCK_KIND,reviewOwnerDock,refuseOwnerDock,projectOwnerDock,readOwnerDock,readTradeHouse,fleetsAtSea} from './original-r4-owner-dock.mjs';
 import {OWNER_DWARF_KIND,reviewOriginalOwnerDwarf,refuseOwnerDwarf,projectOwnerDwarf,readOwnerDwarf} from './original-r4-owner-dwarf.mjs';
 import {OWNER_REBELLION_KIND,OWNER_LORD_KIND,reviewOriginalOwnerLord,readOwnerRebellion,refuseOwnerRebellion,projectOwnerRebellion,readOwnerLord,refuseOwnerLord,projectOwnerLord,committedTownTaxRate} from './original-r4-owner-lord.mjs';
@@ -842,7 +843,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
     capabilities:Object.freeze([...actions,
       ...(registrationReview?['register-owner']:[]),
       ...(sweepReview?['sweep-shop']:[]),
-      ...(profileReview?[OWNER_PROFILE_KIND]:[]),
+      ...(profileReview?[OWNER_PROFILE_KIND,SHOP_RESTRICTION_KIND]:[]),
       ...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),
       ...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),
       ...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),
@@ -905,7 +906,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
         reviewed:reviewedR4Transition,before,after,
       });
     },
-    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND]:[]),...(ownerDockReview?[OWNER_DOCK_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerUseReview?[OWNER_USE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
+    ...(profileReview||ownerPalaceReview||ownerRequestReview?{reviewedOwnerActions:Object.freeze([...(profileReview?[OWNER_PROFILE_KIND,SHOP_RESTRICTION_KIND]:[]),...(ownerDockReview?[OWNER_DOCK_KIND]:[]),...(ownerPalaceReview?[OWNER_PALACE_KIND]:[]),...(ownerUseReview?[OWNER_USE_KIND]:[]),...(ownerRequestReview?[OWNER_REQUEST_KIND]:[]),...(ownerArmyReview?[OWNER_ARMY_KIND]:[]),...(ownerDwarfReview?[OWNER_DWARF_KIND]:[]),...(ownerHouseReview?[OWNER_HOUSE_KIND]:[]),...(ownerGuildReview?[OWNER_GUILD_KIND]:[]),...(ownerPeerReview?[OWNER_PEER_BUY_KIND]:[]),...(ownerLordReview?[OWNER_REBELLION_KIND,OWNER_LORD_KIND]:[])])}:{}),
     ...(ownerLordReview?{readOwnerRebellion:input=>readOwnerRebellion({...input,reviewed:ownerLordReview}),refuseOwnerRebellion:input=>refuseOwnerRebellion({...input,reviewed:ownerLordReview}),
       readOwnerLord:input=>readOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)}),refuseOwnerLord:input=>refuseOwnerLord({...input,reviewed:ownerLordReview,taxRate:playTaxRate(input.world)})}:{}),
     ...(ownerPeerReview?{refuseOwnerPeerBuy:input=>refuseOwnerPeerBuy({...input,reviewed:ownerPeerReview}),readOwnerPeerOffer:input=>readOwnerPeerOffer({...input,reviewed:ownerPeerReview})}:{}),
@@ -1317,6 +1318,7 @@ export function createStandardStreetModule({itemDsl,rebelDsl,
       if(command.kind===OWNER_PEER_BUY_KIND&&ownerPeerReview)return projectOwnerPeerBuy({reviewed:ownerPeerReview,world,command});
       if(command.kind===OWNER_GUILD_KIND&&ownerGuildReview)return projectOwnerGuild({reviewed:ownerGuildReview,world,command});
       if(command.kind===OWNER_HOUSE_KIND&&ownerHouseReview)return projectOwnerHouse({reviewed:ownerHouseReview,world,command});
+      if(command.kind===SHOP_RESTRICTION_KIND&&profileReview)return projectShopRestriction({world,command});
       if(command.kind===OWNER_DOCK_KIND&&ownerDockReview)return projectOwnerDock({reviewed:ownerDockReview,world,command});
       if(command.kind===OWNER_DWARF_KIND&&ownerDwarfReview)return projectOwnerDwarf({reviewed:ownerDwarfReview,world,command});
       if(command.kind===OWNER_REBELLION_KIND&&ownerLordReview)return projectOwnerRebellion({reviewed:ownerLordReview,world,command});

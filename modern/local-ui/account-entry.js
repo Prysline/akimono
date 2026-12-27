@@ -2188,6 +2188,9 @@ function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
+const loginRefusals={LOGIN_SUSPENDED:()=>'這家店鋪休業中，由管理者設定，目前不能進入。休業期間不會因為沒有登入而閉店。',
+ LOGIN_BLOCKED:reason=>'這家店鋪已被管理者凍結，目前不能進入。原因：'+reason,
+ LOGIN_OVERLAP:()=>'剛才有另一家店的店主用相同的網路位址和瀏覽器登入，所以不能進入。如果是家人或室友共用網路，請聯絡管理者開放重複登錄。'};
 const profileRefusals={PASSWORD_UNCHANGED:'新密碼和臨時密碼相同，請換一個。',DOCK_JOB_REQUIRED:'需要從事相關的職業才能使用碼頭。',DOCK_FLEET_AT_SEA:'無法修改出航中的船隊編制。',DOCK_TOO_MANY_SHIPS:'最多可以選擇 5個。',DOCK_SHIPS_NOT_OWNED:'選擇的船超過持有數量。',PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
  GUILD_FIELDS:'有項目尚未填寫。（「#」之後的文字不會保存。）',GUILD_RATE:'折扣增加率與會費費率請輸入 10～500 的整數。',GUILD_CHARACTERS:'內容包含無法使用的文字。商會首頁須以 http:// 或 https:// 開頭。',GUILD_UNINVITED:'沒有加入許可，或許可已經過期。',
  GUILD_NONE:'沒有加入商會。',GUILD_LEADER:'商會會長是無法退出商會的。',GUILD_STAFF:'只有商會會長或軍師可以使用。',GUILD_GONE:'這家店鋪已不存在或已離開商會。',GUILD_INVITED:'已經允許了。',GUILD_EMPTY:'沒有輸入訊息內容。',GUILD_LENGTH:'字數太多。',
@@ -2207,6 +2210,7 @@ async function mutate(call,label){
    notice(unconfirmed+' 請先重新讀取帳號狀態。');return;
  }
  // A refused setting changed nothing: keep the page, as the original error did.
+ if(result.kind==='denied'&&Object.hasOwn(loginRefusals,result.code)){notice(loginRefusals[result.code](result.reason));return;}
  if(result.kind==='denied'&&profileRefusals[result.code]){notice(profileRefusals[result.code]);return;}
  if(result.kind==='denied'){
    mode='unknown';revision=null;hideOwner();

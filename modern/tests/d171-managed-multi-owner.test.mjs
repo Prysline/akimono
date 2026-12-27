@@ -65,8 +65,8 @@ test('D171 native V3 managed three-owner lifecycle and signed restart, V2 defaul
    const prior=schedule();
    const overlap=await call(i,'/login',{ownerName:'owner1',password:'pw_1'},
     {'user-agent':'D173 controlled native owner 0','x-forwarded-for':'192.0.2.11'});
-   assert.equal(overlap.status,401,JSON.stringify(overlap.json));
-   assert.equal(overlap.json.code,'OWNER_LOGIN_DENIED');assert.equal(cookies[i],'');
+   assert.equal(overlap.status,403,JSON.stringify(overlap.json));
+   assert.equal(overlap.json.code,'LOGIN_OVERLAP');assert.equal(cookies[i],'');
    assert.deepEqual(schedule(),prior);
    const badPassword=await call(i,'/login',{ownerName:'owner1',password:'wrong_pw'});
    assert.equal(badPassword.status,401);assert.equal(cookies[i],'');

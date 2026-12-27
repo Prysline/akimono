@@ -113,9 +113,10 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['GET /api/platform/admin/overview','overview'],['GET /api/platform/admin/log','log'],
   ['GET /api/platform/admin/faults','faults'],['POST /api/platform/admin/street/members','members'],
   ['POST /api/platform/admin/master-password','master-password'],['POST /api/platform/admin/street/owner-password','owner-password'],
+  ['POST /api/platform/admin/street/restrict','restrict'],
   ['POST /api/platform/admin/street/pause','pause'],['POST /api/platform/admin/street/resume','resume']
  ]);
- const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time','account','overview','log','faults','members','master-password','owner-password','pause','resume']);
+ const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time','account','overview','log','faults','members','master-password','owner-password','restrict','pause','resume']);
  // Refusals that are part of normal play, not faults of a street.
  const ordinary=new Set(['SOURCE_TURN_NOT_DUE','REVISION_CONFLICT','SOURCE_STREET_VACANT']);
  const pathStreet=url=>/^\/street\/(street-[a-z0-9-]{1,63})\//.exec(url)?.[1]??null;
@@ -205,7 +206,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    for(const row of blocked)administration.noteFault('time',row.operatingStreetId,{code:row.reason});
    return [200,{...plan,blocked}];
   }
-  if(['account','overview','log','faults','members','master-password','owner-password','pause','resume'].includes(route)){
+  if(['account','overview','log','faults','members','master-password','owner-password','restrict','pause','resume'].includes(route)){
    if(!administration)fail(404,'PLATFORM_ADMINISTRATION_UNAVAILABLE');
    if(route==='account')return [200,administration.findAccount(context,body)];
    if(route==='faults')return [200,administration.faults(context)];
@@ -227,6 +228,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     return [200,{loginName:target.loginName,temporaryPassword:await administration.record(context,{accountId:actor.accountId,action:'master-password-reset',target:target.loginName},
      ()=>administration.resetMasterPassword(context,target.accountId))}];
    }
+   if(route==='restrict'&&(!exact(body,['operatingStreetId','shopId','restriction'])||!Number.isSafeInteger(body.shopId)||!administration.isShopRestriction(body.restriction)))fail(400,'INVALID_BODY');
    if(route==='owner-password'){
     if(!exact(body,['operatingStreetId','shopId','password'])||!Number.isSafeInteger(body.shopId))fail(400,'INVALID_BODY');
     await actor.confirm(body.password);
@@ -243,7 +245,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }else if(route==='source-time'){
    if(!exact(body,['operatingStreetId','expectedRevision','expectedGeneration'])||!street(body.operatingStreetId)||
       !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Number.isSafeInteger(body.expectedGeneration)||body.expectedGeneration<1)fail(400,'INVALID_STREET_TIME_REQUEST');
-  }else selection({operatingStreetId:body?.operatingStreetId,...(['pause','owner-password'].includes(route)?{}:body)});
+  }else selection({operatingStreetId:body?.operatingStreetId,...(['pause','owner-password','restrict'].includes(route)?{}:body)});
   const id=body.operatingStreetId;
   if(adminBusy.has(id))fail(409,'PLATFORM_ADMIN_BUSY');
   adminBusy.add(id);
@@ -267,9 +269,16 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     const result=await platform.activateStreet(context,selected);
     return [200,{operatingStreetId:id,state:result.state,lifecycleRevision:result.lifecycleRevision}];
    }
-   if(route==='owner-password'){
-    const {shopId}=body,shop=administration.readMembers(context,{operatingStreetId:id}).shops.find(s=>s.shopId===shopId);
+   if(route==='owner-password'||route==='restrict'){
+    const {shopId,restriction}=body,shop=administration.readMembers(context,{operatingStreetId:id}).shops.find(s=>s.shopId===shopId);
     if(!shop)fail(404,'SHOP_MISSING');
+    if(route==='restrict'){
+     await administration.record(context,{accountId:actor.accountId,action:'shop-'+restriction.mode,operatingStreetId:id,target:shop.shopName+(restriction.mode==='freeze'?'（'+restriction.reason+'）':'')},async()=>{
+      const result=await administration.restrictShop(context,{operatingStreetId:id,shopId,restriction});
+      if(!result.ok)fail(409,result.code);
+     });
+     return [200,{operatingStreetId:id,shopId,mode:restriction.mode}];
+    }
     const temporaryPassword=await administration.record(context,{accountId:actor.accountId,action:'owner-password-reset',operatingStreetId:id,target:shop.shopName},async()=>{
      const result=await administration.resetOwnerPassword(context,{operatingStreetId:id,shopId});
      if(!result.ok)fail(409,result.code);

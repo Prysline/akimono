@@ -14,6 +14,7 @@ import {OWNER_REBELLION_KIND,OWNER_REBELLION_SOURCE,isOwnerRebellionCommand,proj
  OWNER_LORD_KIND,OWNER_LORD_SOURCE,isOwnerLordCommand,projectOwnerLordLogRows,keepsOwnerLordPeriod,keepsOwnerLordPeer} from './original-r4-owner-lord.mjs';
 import {OWNER_USE_KIND,OWNER_USE_SOURCE,isOwnerUseCommand,projectOwnerUseLogRows,keepsOwnerUsePeer,keepsOwnerUsePeriod} from './original-r4-owner-use.mjs';
 import {OWNER_DOCK_KIND,OWNER_DOCK_SOURCE,isOwnerDockCommand} from './original-r4-owner-dock.mjs';
+import {SHOP_RESTRICTION_KIND,SHOP_RESTRICTION_SOURCE,isShopRestrictionCommand,stampsRestrictedShop} from './original-r4-shop-restriction.mjs';
 const actions=new Map([
  [OWNER_PROFILE_KIND,{source:OWNER_PROFILE_SOURCE,accepts:isOwnerProfileCommand,logRows:projectOwnerProfileLogRows}],
  [OWNER_PALACE_KIND,{source:OWNER_PALACE_SOURCE,accepts:isOwnerPalaceCommand,logRows:projectOwnerPalaceLogRows,town:projectOwnerPalaceTown}],
@@ -28,6 +29,8 @@ const actions=new Map([
  [OWNER_USE_KIND,{source:OWNER_USE_SOURCE,accepts:isOwnerUseCommand,logRows:projectOwnerUseLogRows,changesMarket:true,keepsPeer:keepsOwnerUsePeer,keepsPeriod:keepsOwnerUsePeriod}],
  // inc-dock.cgi writes no announcement; its fleet file is in the receipt.
  [OWNER_DOCK_KIND,{source:OWNER_DOCK_SOURCE,accepts:isOwnerDockCommand,logRows:()=>[],renewsLog:false}],
+ // The administrator's change: only the restriction itself, no announcement.
+ [SHOP_RESTRICTION_KIND,{source:SHOP_RESTRICTION_SOURCE,accepts:isShopRestrictionCommand,logRows:()=>[],renewsLog:false,stampsActor:stampsRestrictedShop}],
  [OWNER_REBELLION_KIND,{source:OWNER_REBELLION_SOURCE,accepts:isOwnerRebellionCommand,logRows:projectOwnerRebellionLogRows,files:projectOwnerRebellionFiles,keepsPeriod:keepsOwnerRebellionPeriod}],
  [OWNER_LORD_KIND,{source:OWNER_LORD_SOURCE,accepts:isOwnerLordCommand,logRows:projectOwnerLordLogRows,keepsPeer:keepsOwnerLordPeer,keepsPeriod:keepsOwnerLordPeriod,setsTax:true}],
 ]);
@@ -45,7 +48,7 @@ export const projectOwnerActionTown=({command,town,...rest})=>actions.get(comman
 export const projectOwnerActionFiles=({command,...rest})=>actions.get(command.kind).files?.(rest)??null;
 /** A command that saves play.cgi stamps the owner's login; one that changes
  * only a street file leaves the owner's row exactly as it was. */
-export const ownerActionStampsActor=({command,before,after,nowSeconds})=>ownerActionCloses(command)?before!==undefined&&after===undefined:actions.get(command?.kind)?.savesShop?.(command)===false?
+export const ownerActionStampsActor=({command,before,after,nowSeconds})=>ownerActionCloses(command)?before!==undefined&&after===undefined:actions.get(command?.kind)?.stampsActor?actions.get(command.kind).stampsActor({command,before,after,nowSeconds}):actions.get(command?.kind)?.savesShop?.(command)===false?
  JSON.stringify(before)===JSON.stringify(after):after?.lastlogin===nowSeconds;
 /** Only closing the own shop removes a row, and only the owner's. */
 export const ownerActionCloses=command=>closesOwnerShop(command);

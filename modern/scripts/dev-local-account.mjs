@@ -1,4 +1,5 @@
 /** Explicit desktop loopback account entry. No legacy ID1 API or reset. */
+export {isShopRestriction} from '../src/original-r4-shop-restriction.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -421,6 +422,9 @@ try{
  function readStreetMembers(){
   requireServing();return publisher.readStreetMembers();
  }
+ function restrictShop(args){
+  requireServing();return publisher.restrictShop(args);
+ }
  async function resetOwnerPassword(args){
   requireServing();active++;
   try{return await publisher.resetOwnerPassword(args);}
@@ -442,7 +446,7 @@ try{
  // Schedule/managed receipt methods exist only on the trusted private handle.
  return Object.freeze({origin,receipt:opened.receipt,close,
   ...(worldId!==null?{readCommittedSchedule}:{}),
-  ...(platformRegistration!==null?{inspectPlatformRegistration,isPlatformShopClosed,readStreetMembers,resetOwnerPassword,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
+  ...(platformRegistration!==null?{inspectPlatformRegistration,isPlatformShopClosed,readStreetMembers,resetOwnerPassword,restrictShop,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
   ...(platformCommon!==null?{readShopNames(){requireServing();return publisher.readShopNames();}}:{}),
   ...(platformTime!==null?{submitPlatformSourceTime}:{})});
 }catch(error){

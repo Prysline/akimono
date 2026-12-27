@@ -4,11 +4,12 @@ const el=(tag,text='',className='')=>{const node=document.createElement(tag);nod
 const ruleName={'standard-street-source-v1':'標準街','uron-street-source-v1':'烏龍麵街','watlas-street-source-v1':'海商街'};
 const streetLabel=row=>row.operatingStreetId+(ruleName[row.settingsVersionId]?'（'+ruleName[row.settingsVersionId]+'）':'');
 const runtimeName={serving:'營運中',starting:'啟動中',closing:'停止中','not-attached':'沒有在執行'};
-const actionName={'street-pause':'停止街道','street-resume':'恢復街道','master-password-reset':'重設主帳號密碼','owner-password-reset':'重設店主密碼'};
+const actionName={'street-pause':'停止街道','street-resume':'恢復街道','master-password-reset':'重設主帳號密碼','owner-password-reset':'重設店主密碼',
+ 'shop-freeze':'凍結店鋪','shop-stop':'店鋪休業','shop-release':'解除限制','shop-allow-sharing':'允許重複登錄','shop-check-sharing':'禁止重複登錄'};
 const outcomeName={done:'完成',started:'進行中',unknown:'結果不明（伺服器中途關閉）'};
 const reasons={ADMIN_PASSWORD_DENIED:'管理者密碼不正確，沒有執行。',PLATFORM_AUTH_RATE_LIMIT:'嘗試次數過多，請一分鐘後再試。',MASTER_AUTH_BUSY:'目前登入人數較多，請稍後再試。',
  PLATFORM_ADMIN_BUSY:'街道正在推進遊戲時間，請過幾秒再試。',PLATFORM_STREET_NOT_OWNED:'街道已經停止。',PLATFORM_STREET_ALREADY_SERVING:'街道已經在營運。',
- MASTER_ACCOUNT_MISSING:'沒有這個主帳號。',ADMIN_OWN_ACCOUNT:'這是你自己的主帳號，請到「更改密碼」頁更改。',SHOP_MISSING:'這家店鋪已經不在街上。',REVISION_CONFLICT:'店鋪資料剛好有變動，沒有執行，請再試一次。'};
+ MASTER_ACCOUNT_MISSING:'沒有這個主帳號。',ADMIN_OWN_ACCOUNT:'這是你自己的主帳號，請到「更改密碼」頁更改。',SHOP_MISSING:'這家店鋪已經不在街上。',INVALID_BODY:'輸入的內容不符合規則，沒有執行。原因最多 40 字，不能使用半形的逗號、冒號、引號、& 或 < >。',REVISION_CONFLICT:'店鋪資料剛好有變動，沒有執行，請再試一次。'};
 async function wire(path,body){
  const response=await fetch('/api/platform/admin/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
@@ -53,6 +54,19 @@ function askPassword(warning,label,send){
  form.addEventListener('submit',event=>{event.preventDefault();const password=input.value;input.value='';send(password)});
  return form;
 }
+/** A form in the row of what it is about; only one is open at a time. */
+function askSure(box,warning,label,send,field=null){
+ document.querySelector('.admin-confirm')?.remove();
+ const form=el('form','','admin-confirm'),go=el('button',label,'primary');go.type='submit';
+ form.append(el('p',warning,'unavailable'),...(field?[field]:[]),go,button('取消','secondary',()=>form.remove()));
+ form.addEventListener('submit',event=>{event.preventDefault();send(form)});box.append(form);return form;
+}
+function askReason(box,name,send){
+ const field=el('label','原因（店主登入時會看到） '),input=el('input');
+ Object.assign(input,{name:'reason',required:true,maxLength:40,autocomplete:'off'});field.append(input);
+ askSure(box,'凍結後，店主會被登出，也不能再進入店鋪。店鋪照常販售與決算；超過 7 天沒登入仍會閉店，要避免閉店請改用休業。','確認凍結 '+name,()=>send(input.value.trim()),field);
+ input.focus();
+}
 function showStreets(rows){
  $('admin-streets').replaceChildren(...rows.map(row=>{
   const box=el('div','','admin-row'),id=row.operatingStreetId;
@@ -82,6 +96,12 @@ function showMembers({operatingStreetId,shops,closed}){
    el('small','開店 '+when(shop.foundedAt)+'　最後登入 '+when(shop.lastLoginAt)));
   if(shop.sameBrowser.length)box.append(el('small','和「'+shop.sameBrowser.map(nameOf).join('」「')+'」使用相同的網路位址與瀏覽器','admin-warning'));
   if(shop.sameAddress.length)box.append(el('small','和「'+shop.sameAddress.map(nameOf).join('」「')+'」使用相同的網路位址','admin-warning'));
+  const restrict=(restriction,done)=>act('street/restrict',{operatingStreetId,shopId:shop.shopId,restriction},'「'+shop.shopName+'」'+done);
+  if(shop.block==='')box.append(button('凍結','secondary',()=>askReason(box,shop.shopName,reason=>restrict({mode:'freeze',reason},'已凍結。'))),
+   button('休業','secondary',()=>askSure(box,'休業後店主不能進入店鋪，但不會因為 7 天沒登入而閉店。店鋪照常販售與決算。','確認休業 '+shop.shopName,()=>restrict({mode:'stop'},'已設為休業。'))));
+  else box.append(button('解除限制','primary',()=>restrict({mode:'release'},'已解除限制。')));
+  box.append(shop.sharingAllowed?button('禁止重複登錄','secondary',()=>restrict({mode:'check-sharing'},'已禁止重複登錄。')):
+   button('允許重複登錄','secondary',()=>askSure(box,'允許後，這家店的店主可以和其他店主使用相同的網路位址與瀏覽器登入，適合同住的玩家。','確認允許 '+shop.shopName,()=>restrict({mode:'allow-sharing'},'已允許重複登錄。'))));
   box.append(button('重設店主密碼','secondary',()=>askIn(box,'重設後，「'+shop.shopName+'」原本的店主密碼會失效，已登入的店主會被登出。請先確認對方就是本人。',
    '確認重設 '+shop.shopName,password=>act('street/owner-password',{operatingStreetId,shopId:shop.shopId,password},handOver('「'+shop.shopName+'」店主','進入店鋪')))));
   return box;
