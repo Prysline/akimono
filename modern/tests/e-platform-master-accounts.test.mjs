@@ -59,6 +59,39 @@ test('E3.7 master session has independent opaque tokens, expiry, logout and rest
  const fresh=createMasterSessions({accounts});assert.equal(fresh.resolve(s3.token),null);
  sessions.close();assert.equal(sessions.resolve(s3.token),null);fresh.close();
 });
+test('a master password change replaces one verifier, ends every session of the account and survives a restart',async t=>{
+ const d=directory();let accounts;
+ t.after(()=>{try{accounts?.close()}finally{fs.rmSync(d,{recursive:true,force:true})}});
+ accounts=createFileMasterAccountStore({directory:d,mode:'create'});
+ const file=join(d,'master-accounts.json'),read=()=>JSON.parse(fs.readFileSync(file,'utf8'));
+ const a=await accounts.register(credentials()),b=await accounts.register(credentials('second'));
+ const sessions=createMasterSessions({accounts}),currentPassword=credentials().password,newPassword='another test password 456';
+ const here=await sessions.login(credentials()),elsewhere=await sessions.login(credentials()),other=await sessions.login(credentials('second'));
+ const before=read();
+ assert.equal(await sessions.changePassword(here.token,{currentPassword:'wrong password 123',newPassword}),null);
+ await assert.rejects(sessions.changePassword(here.token,{currentPassword,newPassword:currentPassword}),{code:'MASTER_PASSWORD_UNCHANGED'});
+ for(const bad of ['short','x'.repeat(129),undefined])await assert.rejects(sessions.changePassword(here.token,{currentPassword,newPassword:bad}),{code:'INVALID_MASTER_PASSWORD_CHANGE'});
+ await assert.rejects(sessions.changePassword('0'.repeat(64),{currentPassword,newPassword}),{code:'MASTER_SESSION_REQUIRED'});
+ // Logging out while the slow derivations run cancels the change.
+ const leaving=await sessions.login(credentials()),cancelled=sessions.changePassword(leaving.token,{currentPassword,newPassword});
+ sessions.logout(leaving.token);await assert.rejects(cancelled,{code:'MASTER_PASSWORD_CHANGE_CONFLICT'});
+ assert.deepEqual(read(),before);assert.ok(sessions.resolve(elsewhere.token));
+ const renewed=await sessions.changePassword(here.token,{currentPassword,newPassword});
+ assert.deepEqual(sessions.resolve(renewed.token),{accountId:a.accountId});
+ assert.equal(sessions.resolve(here.token),null);assert.equal(sessions.resolve(elsewhere.token),null);
+ assert.deepEqual(sessions.resolve(other.token),{accountId:b.accountId});
+ const after=read();
+ assert.equal(after.revision,before.revision);assert.deepEqual(after.rows[1],before.rows[1]);
+ assert.equal(after.rows[0].accountId,a.accountId);assert.notEqual(after.rows[0].salt,before.rows[0].salt);assert.notEqual(after.rows[0].verifier,before.rows[0].verifier);
+ // Two changes at once: only one can win.
+ const third='a third test password 789',results=await Promise.allSettled([third,third+'0'].map(p=>accounts.changePassword({accountId:a.accountId,currentPassword:newPassword,newPassword:p})));
+ assert.deepEqual(results.map(r=>r.status).sort(),['fulfilled','rejected']);
+ const won=results[0].status==='fulfilled'?third:third+'0';
+ accounts.close();accounts=createFileMasterAccountStore({directory:d,mode:'open'});
+ assert.equal(await accounts.authenticate(credentials()),null);
+ assert.deepEqual(await accounts.authenticate({...credentials(),password:won}),{accountId:a.accountId});
+ assert.deepEqual(await accounts.authenticate(credentials('second')),{accountId:b.accountId});
+});
 test('E3.7 master ledger refuses dirty creation and fences modified bytes without rewriting',async t=>{
  const d=directory();let store;
  t.after(()=>{try{store?.close()}finally{fs.rmSync(d,{recursive:true,force:true})}});

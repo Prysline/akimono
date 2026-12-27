@@ -25,12 +25,13 @@ p{margin:7px 0;overflow-wrap:anywhere}a{color:var(--olive)}
 button:disabled{cursor:not-allowed;background:#E3DBCD;color:#665d50;opacity:.7}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
 .entry-panel{border:1px solid var(--line);background:var(--paper);min-width:0;padding:14px;overflow-wrap:anywhere}
-main[data-platform-view="/platform/login"] .entry-panel,main[data-platform-view="/platform/register"] .entry-panel{max-width:420px;margin:12px auto}
+main[data-platform-view="/platform/login"] .entry-panel,main[data-platform-view="/platform/register"] .entry-panel,main[data-platform-view="/platform/password"] .entry-panel{max-width:420px;margin:12px auto}
 .player-form{display:grid;gap:12px;margin:16px 0}
 .player-form label{display:grid;gap:4px;color:var(--ink)}
 .player-form input{font:inherit;background:#f0eadf;border:1px solid #93897b;border-radius:0;min-height:44px;padding:8px;width:100%;min-width:0}
 .entry-return{text-align:center;font-size:13px}
 .player-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.player-actions{display:flex;flex-wrap:wrap;gap:8px}
 .street-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .street-layout:has(#selection[hidden]){grid-template-columns:minmax(0,1fr)}
 #streets{display:grid;gap:6px;margin-top:12px}

@@ -14,7 +14,7 @@ async function wire(path,body){
  return data;
 }
 function failure(error){
- if(error.status===401&&location.pathname==='/platform/streets'){location.replace('/platform/login');return}
+ if(error.status===401&&['/platform/streets','/platform/password'].includes(location.pathname)){location.replace('/platform/login');return}
  say('操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。'));
 }
 const form=document.querySelector('#credentials');
@@ -34,6 +34,30 @@ if(form){
   }catch(error){failure(error)}finally{button.disabled=false}
  });
  form.querySelector('button').disabled=false;
+}
+const change=document.querySelector('#change-password');
+if(change){
+ const button=change.querySelector('button');
+ const reasons={MASTER_PASSWORD_DENIED:'目前密碼不正確，密碼沒有更改。',MASTER_PASSWORD_UNCHANGED:'新密碼和目前密碼相同，請換一個。',
+  MASTER_PASSWORD_CHANGE_CONFLICT:'帳號狀態剛剛有變動，密碼沒有更改，請重新登入後再試。',INVALID_MASTER_PASSWORD_CHANGE:'新密碼不符合規則，密碼沒有更改。',
+  PLATFORM_AUTH_RATE_LIMIT:'嘗試次數過多，請一分鐘後再試。',MASTER_AUTH_BUSY:'目前登入人數較多，請稍後再試。'};
+ change.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  const fields=new FormData(change),newPassword=fields.get('newPassword');
+  if(newPassword!==fields.get('confirmation')){say('兩次輸入的新密碼不同，密碼沒有更改。');return}
+  button.disabled=true;say('');change.reset();
+  try{
+   await wire('master/password',{currentPassword:fields.get('currentPassword'),newPassword});
+   say('密碼已更改，其他裝置上的主帳號已登出。');
+  }catch(error){
+   if(reasons[error.message])say(reasons[error.message]);
+   else if(error.status)failure(error);
+   else say('沒有收到結果，無法確認密碼是否已更改。請重新登入，先試新密碼，再試舊密碼。');
+  }finally{button.disabled=false}
+ });
+ // Only a signed-in account can use this page; others go to the login page.
+ wire('master').then(()=>{button.disabled=false},failure);
 }
 const streets=document.querySelector('#streets');
 if(streets){

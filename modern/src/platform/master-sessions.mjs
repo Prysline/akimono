@@ -16,6 +16,13 @@ export function createMasterSessions({accounts,clock=Date.now}={}){
   last=Math.max(last,n);return last;
  }
  function prune(at){for(const [key,row] of sessions)if(row.expiresAt<=at)sessions.delete(key)}
+ function issue(accountId,at){
+  const token=randomBytes(32).toString('hex'),key=digest(token);
+  if(sessions.has(key))fail('MASTER_SESSION_COLLISION');
+  const row=Object.freeze({accountId,expiresAt:at+ttl});
+  sessions.set(key,row);
+  return Object.freeze({...row,token});
+ }
  async function login(credentials){
   if(closed)fail('MASTER_SESSION_CLOSED');
   const identity=await accounts.authenticate(credentials);
@@ -24,11 +31,18 @@ export function createMasterSessions({accounts,clock=Date.now}={}){
   const at=now();prune(at);
   if(sessions.size>=maxSessions)fail('MASTER_SESSION_CAPACITY');
   if(!accounts.readAccount(identity.accountId))fail('MASTER_ACCOUNT_MISSING');
-  const token=randomBytes(32).toString('hex'),key=digest(token);
-  if(sessions.has(key))fail('MASTER_SESSION_COLLISION');
-  const row=Object.freeze({accountId:identity.accountId,expiresAt:at+ttl});
-  sessions.set(key,row);
-  return Object.freeze({...row,token});
+  return issue(identity.accountId,at);
+ }
+ /** Ends every session of the account, on all devices, and gives only the
+  * caller a new one. null means that the current password was wrong. */
+ async function changePassword(token,{currentPassword,newPassword}={}){
+  const identity=resolve(token);
+  if(!identity)fail('MASTER_SESSION_REQUIRED');
+  const {accountId}=identity;
+  if(!await accounts.changePassword({accountId,currentPassword,newPassword},()=>resolve(token)?.accountId===accountId))return null;
+  if(closed)fail('MASTER_SESSION_CLOSED');
+  for(const [key,row] of sessions)if(row.accountId===accountId)sessions.delete(key);
+  return issue(accountId,now());
  }
  function resolve(token){
   if(closed||!tokenFormat(token))return null;
@@ -39,5 +53,5 @@ export function createMasterSessions({accounts,clock=Date.now}={}){
  }
  function logout(token){return !closed&&tokenFormat(token)?sessions.delete(digest(token)):false}
  function close(){closed=true;sessions.clear()}
- return Object.freeze({login,resolve,logout,close});
+ return Object.freeze({login,changePassword,resolve,logout,close});
 }
