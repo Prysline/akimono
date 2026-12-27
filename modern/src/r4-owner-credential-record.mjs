@@ -28,26 +28,26 @@ const hex16=s=>typeof s==='string'&&s.length===32&&!/[^a-f0-9]/.test(s);
 const bindingText=b=>JSON.stringify(bindingKeys.map(k=>b[k]));
 const stableText=b=>JSON.stringify([b.worldId,b.streetId,b.shopId]);
 function validRecord(r){
-  const managed=Object.hasOwn(r??{},'platformBinding');
-  if(!exact(r,managed?['schema','binding','salt','hash','platformBinding']:['schema','binding','salt','hash'])||
+  const managed=Object.hasOwn(r??{},'platformBinding'),temporary=Object.hasOwn(r??{},'temporary');
+  if(!exact(r,['schema','binding','salt','hash',...(managed?['platformBinding']:[]),...(temporary?['temporary']:[])])||(temporary&&r.temporary!==true)||
      r.schema!==schema||!validBinding(r.binding)||!hex16(r.salt)||!hex32(r.hash))return false;
   if(managed){try{validatePlatformRegistrationBinding(r.platformBinding,r.binding);}catch{return false;}}
   return true;
 }
 const copyBinding=b=>Object.freeze(Object.fromEntries(bindingKeys.map(k=>[k,b[k]])));
 const copyRecord=r=>Object.freeze({schema,binding:copyBinding(r.binding),salt:r.salt,hash:r.hash,
-  ...(r.platformBinding?{platformBinding:validatePlatformRegistrationBinding(r.platformBinding,r.binding)}:{})});
+  ...(r.platformBinding?{platformBinding:validatePlatformRegistrationBinding(r.platformBinding,r.binding)}:{}),...(r.temporary?{temporary:true}:{})});
 function saltFor(b,salt){
   // Bind the verifier to the stable identity, not name or row index alone.
   return Buffer.concat([Buffer.from(schema+'\0'+stableText(b)+'\0','utf8'),Buffer.from(salt,'hex')]);
 }
 const sourcePin=s=>typeof s==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')==='9f0a590a6f1d4e93d2534056a0dc96c4d5c80ba7';
 const membershipPin=s=>typeof s==='string'&&createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex')==='8e817c535d4cd17e68d65f0e2f67846a344b5094';
-async function deriveRecord(binding,password,platformBinding=null){
+async function deriveRecord(binding,password,platformBinding=null,temporary=false){
   const copied=copyBinding(binding);
   const salt=randomBytes(16).toString('hex');
   const hash=(await derive(password,saltFor(copied,salt),32,options)).toString('hex');
-  return copyRecord({schema,binding:copied,salt,hash,...(platformBinding?{platformBinding}:{})});
+  return copyRecord({schema,binding:copied,salt,hash,...(platformBinding?{platformBinding}:{}),...(temporary?{temporary:true}:{})});
 }
 export async function createOwnerCredentialRecord({newSource,binding,password,platformBinding=null}={}){
   // Source password alphabet/length and distinct name are registration rules;
@@ -75,6 +75,13 @@ export async function changeOwnerCredentialPassword({membershipSource,record,bin
   if(!membershipPin(membershipSource)||!validRecord(record)||!validBinding(binding)||
     bindingText(record.binding)!==bindingText(binding)||!passwordShape(password)||password!==confirmation)fail();
   return deriveRecord(binding,password,record.platformBinding??null);
+}
+/** A random password from the administrator for an owner who forgot it. The
+ * record is marked until the owner replaces it. Same CAS and revocation rules. */
+export async function resetOwnerCredentialPassword({record}={}){
+  if(!validRecord(record))fail();
+  const password=randomBytes(6).toString('hex');
+  return {password,record:await deriveRecord(record.binding,password,record.platformBinding??null,true)};
 }
 export async function verifyOwnerCredential({record,binding,password}={}){
   if(!validBinding(binding)||!passwordShape(password)||!validRecord(record)||

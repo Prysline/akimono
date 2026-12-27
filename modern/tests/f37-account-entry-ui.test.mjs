@@ -62,7 +62,7 @@ test('F38 password uses D80 session and revision only, no owner identity or old 
  assert.match(html,/id="account-password" method="post"/);assert.match(html,/size="12" maxlength="12"/);
  assert.match(ui,/mode!=='owner'\|\|pending\|\|revision===null/);
  assert.match(ui,/if\(unconfirmed\)message=unconfirmed/);
- assert.match(ui,/\[login,registration,password\]/);
+ assert.match(ui,/\[login,registration,password,renewal\]/);
 });
 
 test('D85 owner entry renders source clock label, not stored epoch or local clock',()=>{

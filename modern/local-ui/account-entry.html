@@ -58,6 +58,14 @@
 <p class="muted account-staff-note">保留原版及核准原稿歷史著作權名錄；不代表歷史網站仍可使用。此移植版使用經確認的 GPT 生成替代圖片，不將原版第三方圖像直接重新散布。</p>
 <button id="account-staff-back" class="text-link" type="button">［返回街道／店內］</button>
 </section>
+<section id="account-renewal" hidden aria-labelledby="account-renewal-title"><h3 id="account-renewal-title" class="sub-title">● 更換臨時密碼</h3>
+<p>你用的是管理者給的臨時密碼。請先換成自己的密碼，才能繼續經營店鋪。</p>
+<form id="account-renewal-form" method="post" class="inline-form">
+<label>新密碼 <input name="password" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
+<label>再次輸入新密碼 <input name="confirmation" type="password" size="12" maxlength="12" autocomplete="new-password" required disabled></label>
+<button type="submit" disabled>變更密碼</button>
+</form>
+<p class="muted">最多 12 個英文字母、數字、- 或 _。變更成功後須重新登入。</p></section>
 <div id="account-guest" hidden>
 <div id="account-guest-home"><section class="account-guest-auth account-home-login" aria-labelledby="account-login-title"><h3 id="account-login-title" class="sub-title">● 進入店舖</h3>
 <form id="account-login" method="post" class="inline-form">

@@ -99,6 +99,8 @@ export function createAccountHttpHandler({publisher,sessions,origin,useResultPre
    // Explicit desktop loopback candidate. No forwarded IP, UA override,
    // client-controlled mobile bypass, session token in body or generic state.
    const request={token:token(req),client,...(platformEntry?{readPlatformShopId:platformEntry.readShopId}:{})};
+   if(!['/api/account/status','/api/account/login','/api/account/logout','/api/account/password'].includes(url)&&publisher.mustChangeOwnerPassword?.(request))
+     return deny(res,403,'OWNER_PASSWORD_CHANGE_REQUIRED');
    if(typeof url==='string'&&(url==='/api/account/market'||url.startsWith('/api/account/market?'))){
      if(typeof publisher.readWholesaleMarket!=='function')return deny(res,404,'NOT_FOUND');
      if(req.method!=='GET')return deny(res,405,'METHOD_NOT_ALLOWED');

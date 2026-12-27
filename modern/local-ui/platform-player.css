@@ -41,6 +41,7 @@ main[data-platform-view="/platform/login"] .entry-panel,main[data-platform-view=
 footer{text-align:center;border-top:1px solid var(--line);padding:9px 0;color:#665d50;font-size:11px;margin-top:12px}
 main[data-platform-view="/platform/admin"]>#notice{position:sticky;top:0;z-index:1;margin:0 0 10px;padding:8px;background:var(--soft);border:1px solid var(--line)}
 .admin-room{display:grid;gap:10px}
+#notice{white-space:pre-line}
 .admin-room h3{margin-top:18px}
 .admin-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;border-top:1px solid var(--line);padding:8px 0}
 .admin-row>strong{flex:1 1 180px}.admin-row>small{flex-basis:100%;color:#665d50}.admin-row>b,.admin-row>.admin-warning{color:#874438}

@@ -97,6 +97,8 @@ export function createStableOwnerSessions({configSource,readSource,loginSource,r
     if(!row||!permitted(request,row.binding.shopId))return false;
     remove(hash);return true;
   }
-  const authority=Object.freeze({issue,resolveAuthenticatedActor,reconcileCommittedWorld,revoke});
+  // The administrator replaced this owner's password.
+  function revokeShop(shopId){for(const [hash,row] of byHash)if(row.binding.shopId===shopId)remove(hash);return true;}
+  const authority=Object.freeze({issue,resolveAuthenticatedActor,reconcileCommittedWorld,revoke,revokeShop});
   sessionAuthorities.add(authority);return authority;
 }

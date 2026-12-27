@@ -4,10 +4,11 @@ const el=(tag,text='',className='')=>{const node=document.createElement(tag);nod
 const ruleName={'standard-street-source-v1':'標準街','uron-street-source-v1':'烏龍麵街','watlas-street-source-v1':'海商街'};
 const streetLabel=row=>row.operatingStreetId+(ruleName[row.settingsVersionId]?'（'+ruleName[row.settingsVersionId]+'）':'');
 const runtimeName={serving:'營運中',starting:'啟動中',closing:'停止中','not-attached':'沒有在執行'};
-const actionName={'street-pause':'停止街道','street-resume':'恢復街道'};
+const actionName={'street-pause':'停止街道','street-resume':'恢復街道','master-password-reset':'重設主帳號密碼','owner-password-reset':'重設店主密碼'};
 const outcomeName={done:'完成',started:'進行中',unknown:'結果不明（伺服器中途關閉）'};
 const reasons={ADMIN_PASSWORD_DENIED:'管理者密碼不正確，沒有執行。',PLATFORM_AUTH_RATE_LIMIT:'嘗試次數過多，請一分鐘後再試。',MASTER_AUTH_BUSY:'目前登入人數較多，請稍後再試。',
- PLATFORM_ADMIN_BUSY:'街道正在推進遊戲時間，請過幾秒再試。',PLATFORM_STREET_NOT_OWNED:'街道已經停止。',PLATFORM_STREET_ALREADY_SERVING:'街道已經在營運。'};
+ PLATFORM_ADMIN_BUSY:'街道正在推進遊戲時間，請過幾秒再試。',PLATFORM_STREET_NOT_OWNED:'街道已經停止。',PLATFORM_STREET_ALREADY_SERVING:'街道已經在營運。',
+ MASTER_ACCOUNT_MISSING:'沒有這個主帳號。',ADMIN_OWN_ACCOUNT:'這是你自己的主帳號，請到「更改密碼」頁更改。',SHOP_MISSING:'這家店鋪已經不在街上。',REVISION_CONFLICT:'店鋪資料剛好有變動，沒有執行，請再試一次。'};
 async function wire(path,body){
  const response=await fetch('/api/platform/admin/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
@@ -16,6 +17,7 @@ async function wire(path,body){
  return data;
 }
 function failure(error){
+ if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.message==='MASTER_SESSION_REQUIRED'){location.replace('/platform/login');return}
  if(error.message==='PLATFORM_ADMIN_REQUIRED'||error.message==='PLATFORM_ADMINISTRATION_UNAVAILABLE'){$('administration-room').hidden=true;say('這個主帳號不是管理者。');return}
  say(reasons[error.message]??(error.status?'操作未完成：'+error.message:'沒有收到結果，請重新整理頁面，從管理紀錄確認。'));
@@ -31,8 +33,15 @@ async function act(path,body,done){
  if(busy)return;busy=true;say('處理中…');
  for(const node of document.querySelectorAll('button'))node.disabled=true;
  let message=done;
- try{await wire(path,body)}catch(error){message=null;failure(error)}
- busy=false;await load();if(message)say(message);
+ let result=null;
+ try{result=await wire(path,body)}catch(error){message=null;failure(error)}
+ busy=false;await load();if(message)say(typeof message==='function'?message(result):message);
+}
+/** Shown once: neither the page nor the server keeps it. */
+const handOver=(who,login)=>({temporaryPassword})=>who+'的臨時密碼：'+temporaryPassword+'\n請現在抄下來交給本人，離開這一頁就看不到了。對方'+login+'後必須先換成自己的密碼。';
+function askIn(box,warning,label,send){
+ document.querySelector('.admin-confirm')?.remove();
+ const form=askPassword(warning,label,send);box.append(form);form.elements.password.focus();
 }
 /** Asks for the administrator's own password before something serious. */
 function askPassword(warning,label,send){
@@ -50,10 +59,8 @@ function showStreets(rows){
   box.append(el('strong',streetLabel(row)),el('span',row.paused?'維護中':runtimeName[row.runtimeState]??'異常：'+row.runtimeState));
   if(row.runtimeState==='serving')box.append(button('查看店鋪','secondary',()=>{chosen=id;void loadMembers()}));
   if(row.runtimeState==='serving'&&!row.paused)box.append(button('停止','secondary',()=>{
-   document.querySelector('.admin-confirm')?.remove();
-   const form=askPassword('停止後，玩家無法進入這條街。停止期間照樣計入遊戲時間：恢復時會一次補上，超過 7 天沒登入的店鋪會在決算時閉店。',
+   askIn(box,'停止後，玩家無法進入這條街。停止期間照樣計入遊戲時間：恢復時會一次補上，超過 7 天沒登入的店鋪會在決算時閉店。',
     '確認停止 '+id,password=>act('street/pause',{operatingStreetId:id,password},id+' 已停止。'));
-   box.append(form);form.elements.password.focus();
   }));
   else if(row.state==='active'&&row.runtimeState==='not-attached')box.append(button('恢復','primary',()=>act('street/resume',{operatingStreetId:id},id+' 已恢復營運。')));
   return box;
@@ -75,6 +82,8 @@ function showMembers({operatingStreetId,shops,closed}){
    el('small','開店 '+when(shop.foundedAt)+'　最後登入 '+when(shop.lastLoginAt)));
   if(shop.sameBrowser.length)box.append(el('small','和「'+shop.sameBrowser.map(nameOf).join('」「')+'」使用相同的網路位址與瀏覽器','admin-warning'));
   if(shop.sameAddress.length)box.append(el('small','和「'+shop.sameAddress.map(nameOf).join('」「')+'」使用相同的網路位址','admin-warning'));
+  box.append(button('重設店主密碼','secondary',()=>askIn(box,'重設後，「'+shop.shopName+'」原本的店主密碼會失效，已登入的店主會被登出。請先確認對方就是本人。',
+   '確認重設 '+shop.shopName,password=>act('street/owner-password',{operatingStreetId,shopId:shop.shopId,password},handOver('「'+shop.shopName+'」店主','進入店鋪')))));
   return box;
  }),'這條街目前沒有店鋪。');
  lines('admin-closed',closed.map(row=>{
@@ -107,6 +116,11 @@ function showLog(rows){
 async function load(){
  try{showStreets(await wire('overview'));await loadMembers();showFaults(await wire('faults'));showLog(await wire('log'))}catch(error){failure(error)}
 }
+$('admin-master').addEventListener('submit',event=>{
+ event.preventDefault();const loginName=event.target.elements.loginName.value.trim().toLowerCase();
+ askIn(event.target.parentElement,'重設後，'+loginName+' 原本的密碼會失效，並在所有裝置上登出。店主密碼不受影響。','確認重設 '+loginName,
+  password=>act('master-password',{loginName,password},handOver('主帳號 '+loginName+' ','登入')));
+});
 // A restored page must not show an earlier session's data.
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 void load();

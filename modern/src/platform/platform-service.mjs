@@ -194,6 +194,11 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    const holders=new Map(bindings.listIntents().filter(r=>r.operatingStreetId===operatingStreetId&&r.state==='committed').map(r=>[r.receipt.shopId,r.accountId]));
    return {operatingStreetId,...found,shops:found.shops.map(shop=>({...shop,loginName:accounts.readAccount(holders.get(shop.shopId))?.loginName??null}))};
   },
+  /** Both give a new temporary password, once, and end the sessions it replaces. */
+  resetMasterPassword:(context,accountId)=>run(async()=>{
+   admin(context);const password=await accounts.resetPassword(accountId);sessions.endAccount(accountId);return password;
+  }),
+  resetOwnerPassword:(context,input)=>run(()=>{admin(context);return initializer.resetOwnerPassword(context,input)}),
   findAccount:(context,loginName)=>{admin(context);return accounts.findAccount(loginName)}
  });
  // Trusted deployment code alone receives this service. A future HTTP adapter
@@ -212,6 +217,8 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   }),
   logoutMaster:token=>{ready();return sessions.logout(token)},
   readMaster:token=>{ready();return sessions.resolve(token)},
+  /** Signed in with a temporary password: nothing but replacing it is allowed. */
+  mustChangeMasterPassword:token=>{ready();return accounts.readAccount(sessions.resolve(token)?.accountId)?.temporary===true},
   listStreets:token=>{
    const handle=request(token);
    return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));

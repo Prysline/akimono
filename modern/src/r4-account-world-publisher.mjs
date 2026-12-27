@@ -23,7 +23,7 @@ import {isOperatingStreetId,validatePlatformRegistrationIntent,createPlatformReg
 import {reviewCommittedAccountSchedule,projectCommittedAccountSchedule} from './r4-committed-account-schedule.mjs';
 import {reviewOriginalR4RequestTurn,projectOriginalR4RequestTurn} from './original-r4-turn-trigger.mjs';
 import {isStableOwnerUseCommand} from './original-r4-stable-showcase-resize-use.mjs';
-import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,createOwnerCredentialRecord,rebindOwnerCredentialForRename} from './r4-owner-credential-record.mjs';
+import {validateCommittedOwnerCredentials,changeOwnerCredentialPassword,resetOwnerCredentialPassword,verifyOwnerCredential,createOwnerCredentialRecord,rebindOwnerCredentialForRename} from './r4-owner-credential-record.mjs';
 import {isStableOwnerSessionAuthority,isVerifiedOwnerLoginTicket} from './r4-stable-owner-sessions.mjs';
 import {canRenewLogin,reviewOriginalOwnerLogin,planPrivateOwnerLogin} from './original-r4-owner-login.mjs';
 import {validateOwnerDirectory} from './r4-owner-directory-record.mjs';
@@ -491,6 +491,7 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
       }catch{return deny('PASSWORD_CHANGE_REJECTED');}
     }
     const record=before.ownerCredentials.find(r=>r.binding.shopId===binding.shopId);
+    if(record?.temporary&&await verifyOwnerCredential({record,binding,password}))return deny('PASSWORD_UNCHANGED');
     let successor;
     try{successor=await changeOwnerCredentialPassword({membershipSource:passwordChange.membershipSource,record,binding,password,confirmation});}
     catch{return deny('PASSWORD_CHANGE_REJECTED');}
@@ -507,6 +508,34 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(multi)reloadCommittedAuthority(current.world);
     const records=current.ownerCredentials.map(r=>r.binding.shopId===binding.shopId?successor:r);
     return commitInternal(command,{records,revoke:()=>passwordChange.sessions.revoke(request)});
+  }
+  /** For the platform administrator only: the same committed command as the
+   * owner's own change, so the shop also counts as used at this moment. */
+  async function resetOwnerPassword({shopId}={}){
+    assertAvailable();
+    if(passwordChange===null)return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+    const before=readCommittedSnapshot(),record=before.ownerCredentials.find(r=>r.binding.shopId===shopId);
+    if(!record)return deny('SHOP_MISSING');
+    const command={kind:'change-owner-password',expectedRevision:before.world.revision,shopId};
+    if(before.world.shops.length>1){
+      if(!reviewedMultiLifecycle(before.world))return deny('ACCOUNT_TRANSITION_NOT_REVIEWED');
+      reloadCommittedAuthority(before.world);
+      try{command.observedAtSeconds=registrationClock();passwordChangeCommandClock({world:before.world,command});}
+      catch{return deny('PASSWORD_CHANGE_REJECTED');}
+    }
+    const next=await resetOwnerCredentialPassword({record}),current=readCommittedSnapshot();
+    if(encodeMemorySnapshot(current.world)!==encodeMemorySnapshot(before.world)||
+       JSON.stringify(current.ownerCredentials)!==JSON.stringify(before.ownerCredentials))return deny('REVISION_CONFLICT');
+    if(before.world.shops.length>1)reloadCommittedAuthority(current.world);
+    const result=commitInternal(command,{records:current.ownerCredentials.map(r=>r===current.ownerCredentials.find(x=>x.binding.shopId===shopId)?next.record:r),
+      revoke:()=>passwordChange.sessions.revokeShop(shopId)});
+    return result.ok?Object.freeze({ok:true,password:next.password}):deny(result.code);
+  }
+  /** Signed in with a temporary password: nothing but replacing it is allowed. */
+  function mustChangeOwnerPassword(request){
+    if(passwordChange===null||!ownerCredentials.some(r=>r.temporary))return false;
+    try{const {shopId}=passwordChange.sessions.resolveAuthenticatedActor({request,world:read()});return ownerCredentials.some(r=>r.temporary===true&&r.binding.shopId===shopId);}
+    catch{return false;}
   }
   // Narrow stable-ID gameplay entrance. No client identity, world, draws or
   // generic command forwarding. Replay uses the same source command, not a session token.
@@ -1371,5 +1400,5 @@ export function createAccountWorldPublisher({saveStore,streetModule,historyPolic
     if(managed||later)reloadCommittedAuthority(current.world);
     return commitInternal(command,{records:[...current.ownerCredentials,record]});
   }
-  return Object.freeze({goodsCount,read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,...(settlementReview?{readMenu}:{}),commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),...(platform?{readStreetMembers,isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(commonPort?{readMail,submitMail,readBoard,submitBoard,readArena,submitArena,readGuild,readGuildMarks,submitGuild,readShopNames}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_PEER_BUY_KIND)?{readPeerOffer,buyFromPeer}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,readChurchCouples,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_DOCK_KIND)?{readDock,readTradeHouse,changeOwnerDock}:{}),...(lordEnabled?{changeOwnerRebellion,submitOwnerLord,readLordOffice}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((ownerUseEnabled||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
+  return Object.freeze({goodsCount,read,readCommittedSnapshot,readCommittedOwnerDirectory,...(loginReview?{readCommittedPostalDirectoryScope}:{}),status,...(settlementReview?{readMenu}:{}),commit,...(requestEnabled?{mutateOwnerRequestBoard}:{}),...(wisEnabled?{readOwnerWisForm,sendOwnerWis,consumeOwnerWis}:{}),...(wholesaleReview?{readWholesaleMarket}:{}),mustChangeOwnerPassword,...(platform?{resetOwnerPassword,readStreetMembers,isPlatformShopClosed,inspectPlatformRegistration,registerPlatformOwner}:{}),...(scheduleReview?{readCommittedSchedule}:{}),...(localFileScopeEnabled?{readCommittedStreetFileScope}:{}),...(houseReview?{readSharedHouse}:{}),...(sourceTurnReview&&!authorizeTimeLease?{refreshMainSourceTime}:{}),...(authorizeTimeLease?{submitPlatformSourceTime}:{}),...(passwordChange?{changePassword}:{}),...(loginReview?{publishAuthenticatedLogin}:{}),...(streetLists?{readStreetLists}:{}),...(streetLists&&typeof streetModule.describeMarketSurvey==='function'?{readMarketSurvey}:{}),...(palaceReview?{readPalace}:{}),...(lordReview?{readLord}:{}),...(sceneryReview?{readScenery}:{}),...(armyReview?{readArmy}:{}),...(newsReview?{readStreetNews}:{}),...(awardReview?{readNewsAwards}:{}),...(rankingReview?{readNewsRanking}:{}),...(commonPort?{readMail,submitMail,readBoard,submitBoard,readArena,submitArena,readGuild,readGuildMarks,submitGuild,readShopNames}:{}),...(registrationReview?{registerOwner,readOwnerCommerce,...(streetModule.reviewedDiscard===true?{discardOwnerItem}:{}),...(streetModule.reviewedSweep===true?{sweepOwnerShop}:{}),...(streetModule.reviewedOwnerProfile===true?{editOwnerProfile}:{}),...(streetModule.reviewedOwnerActions?.includes(PALACE_COMMAND)?{completeOwnerPalace}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_PEER_BUY_KIND)?{readPeerOffer,buyFromPeer}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_REQUEST_KIND)?{submitOwnerHouse,readOwnerHouse,readChurchCouples,submitOwnerDwarf,readOwnerDwarf,changeOwnerArmy,submitOwnerRequest,readRequestBoard}:{}),...(streetModule.reviewedOwnerActions?.includes(OWNER_DOCK_KIND)?{readDock,readTradeHouse,changeOwnerDock}:{}),...(lordEnabled?{changeOwnerRebellion,submitOwnerLord,readLordOffice}:{}),...(streetModule.reviewedStableMarketBuy===true?{buyOwnerMarket}:{}),...(streetModule.reviewedStableShowcase===true?{editOwnerShowcase}:{}),...(streetModule.reviewedStableGiftUse===true?{useOwnerGiftMap}:{}),...(streetModule.reviewedStableGiftVariants===true?{exchangeOwnerGift}:{}),...((ownerUseEnabled||streetModule.reviewedStableShowcaseResize===true||streetModule.reviewedStableBookWork===true||streetModule.reviewedStableCareerChange===true)?{useOwnerItem}:{})}:{})});
 }

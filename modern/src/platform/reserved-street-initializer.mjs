@@ -373,6 +373,13 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(typeof live?.opened.readStreetMembers!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
   return live.opened.readStreetMembers();
  }
+ function resetOwnerPassword(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId','shopId']))fail('INVALID_STREET_SELECTION');
+  const row=verifiedRow(request.operatingStreetId),live=livePorts.get(row.operatingStreetId);
+  if(typeof live?.opened.resetOwnerPassword!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
+  return live.opened.resetOwnerPassword({shopId:request.shopId});
+ }
  // Explicit execution, never called by the read-only due planner. The
  // caller supplies the observed revision/generation, not a timestamp.
  async function submitStreetSourceTime(context,request){
@@ -473,5 +480,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,resetOwnerPassword,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }
