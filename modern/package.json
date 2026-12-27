@@ -48,6 +48,8 @@
     "demo:original-market-init": "node scripts/demo-original-sparse-market.mjs",
     "dev:local": "node scripts/dev-local.mjs",
     "dev:account": "node scripts/dev-local-account.mjs",
-    "play": "node scripts/play-local.mjs"
+    "play": "node scripts/play-local.mjs",
+    "play:backup": "node scripts/play-backup.mjs backup",
+    "play:restore": "node scripts/play-backup.mjs restore"
   }
 }
