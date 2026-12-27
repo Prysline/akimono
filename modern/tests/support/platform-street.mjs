@@ -36,12 +36,12 @@ export async function withStreet(run,{streets=['street-a'],rule=process.env.E_ST
    const {due}=await server.operate('due',operator);assert.ok(due.length);
    for(const row of due)assert.equal((await server.operate('source-time',operator,{operatingStreetId:row.operatingStreetId,expectedRevision:row.expectedWorldRevision,expectedGeneration:row.expectedGeneration})).code,'SOURCE_TURN_COMMITTED');
   };
-  function player(n,operatingStreetId=streets[0]){
+  function player(n,operatingStreetId=streets[0],{address=n,browser=n}={}){
    let cookies={};
    const name=['第一','第二','第三'][n-1]??'甲乙丙丁戊己庚辛壬癸'[n-4]+'家',master={loginName:['firstplayer','secondplayer','thirdplayer'][n-1]??'player'+n,password:'controlled player '+n+' password'},owner={ownerName:name+'店主',password:'shop_'+n};
    const send=(path,body)=>new Promise((resolve,reject)=>{
     const bytes=body===undefined?null:JSON.stringify(body);
-    const req=request({host:'127.0.0.1',localAddress:'127.0.0.'+n,port,path,ca:cert,agent:false,method:bytes===null?'GET':'POST',headers:{Origin:origin,'User-Agent':'street-time '+n,Cookie:Object.values(cookies).join('; '),
+    const req=request({host:'127.0.0.1',localAddress:'127.0.0.'+address,port,path,ca:cert,agent:false,method:bytes===null?'GET':'POST',headers:{Origin:origin,'User-Agent':'street-time '+browser,Cookie:Object.values(cookies).join('; '),
      ...(bytes===null?{}:{'Content-Type':'application/json','X-Akimono-Csrf':'1','Content-Length':Buffer.byteLength(bytes)})}},res=>{
      let text='';res.on('data',x=>text+=x);res.on('error',reject);
      res.on('end',()=>{for(const raw of res.headers['set-cookie']??[]){const pair=raw.split(';')[0];cookies[pair.split('=')[0]]=pair}resolve({status:res.statusCode,body:JSON.parse(text)})});

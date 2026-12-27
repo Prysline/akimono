@@ -111,9 +111,13 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   ['POST /api/platform/admin/street/stop','stop'],['GET /api/platform/admin/due','due'],
   ['POST /api/platform/admin/street/source-time','source-time'],
   ['GET /api/platform/admin/overview','overview'],['GET /api/platform/admin/log','log'],
+  ['GET /api/platform/admin/faults','faults'],['POST /api/platform/admin/street/members','members'],
   ['POST /api/platform/admin/street/pause','pause'],['POST /api/platform/admin/street/resume','resume']
  ]);
- const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time','account','overview','log','pause','resume']);
+ const adminRoutes=new Set(['intents','runtime','open','serve','activate','stop','due','source-time','account','overview','log','faults','members','pause','resume']);
+ // Refusals that are part of normal play, not faults of a street.
+ const ordinary=new Set(['SOURCE_TURN_NOT_DUE','REVISION_CONFLICT','SOURCE_STREET_VACANT']);
+ const pathStreet=url=>/^\/street\/(street-[a-z0-9-]{1,63})\//.exec(url)?.[1]??null;
  // With a record of administrator actions, HTTP offers only the recorded ones.
  const unrecorded=new Set(['open','serve','activate','stop','source-time']),administration=platform.administration??null;
  const pausedMark=row=>administration?.isPaused(row.operatingStreetId)?{...row,paused:true}:row;
@@ -192,12 +196,17 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(route==='runtime')return [200,platform.listStreetRuntimeStatus(context).map(row=>({...row,ownedByEndpoint:handles.has(row.operatingStreetId)}))];
   if(route==='due'){
    const plan=platform.planDueStreets(context);
+   if(!administration)return [200,plan];
    // A paused street has no running time to report as a fault.
-   return [200,administration?{...plan,blocked:plan.blocked.filter(row=>!administration.isPaused(row.operatingStreetId))}:plan];
+   const blocked=plan.blocked.filter(row=>!administration.isPaused(row.operatingStreetId));
+   for(const row of blocked)administration.noteFault('time',row.operatingStreetId,{code:row.reason});
+   return [200,{...plan,blocked}];
   }
-  if(['account','overview','log','pause','resume'].includes(route)){
+  if(['account','overview','log','faults','members','pause','resume'].includes(route)){
    if(!administration)fail(404,'PLATFORM_ADMINISTRATION_UNAVAILABLE');
    if(route==='account')return [200,administration.findAccount(context,body)];
+   if(route==='faults')return [200,administration.faults(context)];
+   if(route==='members')return [200,administration.readMembers(context,selection(body))];
    if(route==='log')return [200,administration.entries(context)];
    if(route==='overview'){
     const rules=new Map(platform.listOpeningIntents(context).map(row=>[row.operatingStreetId,row.settingsVersionId]));
@@ -228,6 +237,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    }
    if(route==='source-time'){
     const result=await platform.submitStreetSourceTime(context,body);
+    if(!result.ok&&!ordinary.has(result.code))administration?.noteFault('time',id,result);
     return [200,result];
    }
    const selected=body;
@@ -309,6 +319,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   try{await action()}
   catch(error){
    const [status,code]=safeError(error);
+   if(status===500||dRecovery.has(code))administration?.noteFault('request',pathStreet(req.url),error);
    if(!req.complete){res.setHeader('Connection','close');req.resume()}
    send(res,status,dRecovery.has(code)?{ok:false,code,retryable:false}:{code});
   }finally{inflight--;if(inflight===0&&drained){drained();drained=undefined}}

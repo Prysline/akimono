@@ -48,6 +48,7 @@ function showStreets(rows){
  $('admin-streets').replaceChildren(...rows.map(row=>{
   const box=el('div','','admin-row'),id=row.operatingStreetId;
   box.append(el('strong',streetLabel(row)),el('span',row.paused?'維護中':runtimeName[row.runtimeState]??'異常：'+row.runtimeState));
+  if(row.runtimeState==='serving')box.append(button('查看店鋪','secondary',()=>{chosen=id;void loadMembers()}));
   if(row.runtimeState==='serving'&&!row.paused)box.append(button('停止','secondary',()=>{
    document.querySelector('.admin-confirm')?.remove();
    const form=askPassword('停止後，玩家無法進入這條街。停止期間照樣計入遊戲時間：恢復時會一次補上，超過 7 天沒登入的店鋪會在決算時閉店。',
@@ -58,17 +59,53 @@ function showStreets(rows){
   return box;
  }));
 }
+const when=seconds=>new Date(seconds*1000).toLocaleString('zh-TW'),gold=n=>n.toLocaleString('zh-TW')+' G';
+const blockName=block=>block===''?'':block==='stop'?'休業中':'凍結中：'+block;
+const lines=(id,rows,empty)=>$(id).replaceChildren(...(rows.length?rows:[el('p',empty)]));
+let chosen=null;
+function showMembers({operatingStreetId,shops,closed}){
+ $('admin-members').hidden=false;$('admin-members').querySelector('h2').textContent='● '+operatingStreetId+' 的店鋪（'+shops.length+' 家）';
+ const nameOf=id=>shops.find(s=>s.shopId===id)?.shopName??id;
+ lines('admin-shops',shops.map(shop=>{
+  const box=el('div','','admin-row'),state=blockName(shop.block);
+  box.append(el('strong',shop.shopName),el('span','店主 '+shop.ownerName),el('span','主帳號 '+(shop.loginName??'不明')));
+  if(state)box.append(el('b',state));
+  if(shop.sharingAllowed)box.append(el('span','已允許重複登錄'));
+  box.append(el('small','資金 '+gold(shop.money)+'　人氣 '+Math.floor(shop.popularity/100)+'%　本日賣出 '+gold(shop.saleToday)+'　支出 '+gold(shop.payToday)+'　展示架 '+shop.shelves),
+   el('small','開店 '+when(shop.foundedAt)+'　最後登入 '+when(shop.lastLoginAt)));
+  if(shop.sameBrowser.length)box.append(el('small','和「'+shop.sameBrowser.map(nameOf).join('」「')+'」使用相同的網路位址與瀏覽器','admin-warning'));
+  if(shop.sameAddress.length)box.append(el('small','和「'+shop.sameAddress.map(nameOf).join('」「')+'」使用相同的網路位址','admin-warning'));
+  return box;
+ }),'這條街目前沒有店鋪。');
+ lines('admin-closed',closed.map(row=>{
+  const box=el('div','','admin-row');box.append(el('strong',row.shopName),el('span','店主 '+row.ownerName),el('span',row.reason),el('small',when(row.closedAt)));return box;
+ }),'沒有閉店紀錄。');
+}
+const faultName={SOURCE_SCHEDULE_UNAVAILABLE:'讀不到街道的時間',SOURCE_SCHEDULE_UNVERIFIED:'街道的時間資料不一致',ACCOUNT_PUBLICATION_UNCERTAIN:'存檔結果無法確認',ACCOUNT_RECOVERY_REQUIRED:'存檔需要人工處理'};
+const faultSource={request:'處理玩家操作時',street:'讀寫街道時',time:'推進遊戲時間時'};
+function showFaults(rows){
+ lines('admin-faults',rows.map(row=>{
+  const box=el('div','','admin-row');
+  box.append(el('strong',faultName[row.code]??row.code),el('span',faultSource[row.source]),el('span',row.operatingStreetId??''),
+   el('small','最後一次 '+when(row.lastAt)+'　第一次 '+when(row.firstAt)+(faultName[row.code]?'　'+row.code:'')));return box;
+ }),'沒有異常。');
+}
+async function loadMembers(){
+ if(chosen===null)return;
+ try{showMembers(await wire('street/members',{operatingStreetId:chosen}))}
+ catch(error){$('admin-members').hidden=true;if(error.message==='PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED')chosen=null;else failure(error)}
+}
 function showLog(rows){
  if(!rows.length){$('admin-log').textContent='還沒有紀錄。';return}
  $('admin-log').replaceChildren(...rows.map(row=>{
   const box=el('div','','admin-row');
   box.append(el('strong',actionName[row.action]??row.action),el('span',[row.operatingStreetId,row.target].filter(Boolean).join('／')),
-   el('span',outcomeName[row.outcome]??'失敗：'+(reasons[row.code]??row.code)),el('small',new Date(row.at*1000).toLocaleString('zh-TW')+'　'+row.administrator));
+   el('span',outcomeName[row.outcome]??'失敗：'+(reasons[row.code]??row.code)),el('small',when(row.at)+'　'+row.administrator));
   return box;
  }));
 }
 async function load(){
- try{const [streets,log]=[await wire('overview'),await wire('log')];showStreets(streets);showLog(log)}catch(error){failure(error)}
+ try{showStreets(await wire('overview'));await loadMembers();showFaults(await wire('faults'));showLog(await wire('log'))}catch(error){failure(error)}
 }
 // A restored page must not show an earlier session's data.
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
