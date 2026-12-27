@@ -13,7 +13,7 @@ test('an administrator pauses and resumes a street and every step is on record',
  assert.deepEqual(await keeper.platform('admin/overview'),{status:403,body:{code:'PLATFORM_ADMIN_REQUIRED'}});
  await appoint(keeper);
  assert.equal((await keeper.platform('master')).body.administrator,true);assert.equal((await owner.platform('master')).body.administrator,undefined);
- for(const [path,body] of [['admin/overview'],['admin/log'],['admin/street/pause',{...street,password}],['admin/street/resume',street]]){
+ for(const [path,body] of [['admin/overview'],['admin/log'],['admin/faults'],['admin/street/members',street],['admin/street/pause',{...street,password}],['admin/street/resume',street]]){
   assert.deepEqual(await owner.platform(path,body),{status:403,body:{code:'PLATFORM_ADMIN_REQUIRED'}},path);
   assert.equal((await player(3).platform(path,body)).status,401,path);
  }
@@ -38,6 +38,25 @@ test('an administrator pauses and resumes a street and every step is on record',
  assert.equal(await owner.enter(),200);await advance(600);assert.equal((await owner.game('commerce')).status,200);
  assert.deepEqual((await log()).map(e=>[e.administrator,e.action,e.operatingStreetId,e.outcome]),
   [[keeper.master.loginName,'street-resume','street-a','done'],[keeper.master.loginName,'street-pause','street-a','done']]);
+
+ // Members: the shops with their master accounts, and who shares a browser
+ // or an address, but never the address itself.
+ const members=async()=>(await keeper.platform('admin/street/members',street)).body;
+ assert.equal(await keeper.enter(),200);const listed=await members();
+ assert.deepEqual(listed.shops.map(s=>[s.ownerName,s.loginName,s.block,s.sharingAllowed,s.sameBrowser,s.sameAddress]).sort(),
+  [keeper,owner].map(p=>[p.owner.ownerName,p.master.loginName,'',false,[],[]]).sort());
+ assert.doesNotMatch(JSON.stringify(listed),/127\.0\.0|street-time|remoteaddr|"ip|pass/);assert.deepEqual(listed.closed,[]);
+ const third=player(3);await third.open();assert.equal(await third.enter(),200);
+ const {revision}=(await third.game('commerce')).body;assert.equal((await third.pages.profile({expectedRevision:revision,mode:'close',value:'closeshop'})).kind,'ok');
+ assert.deepEqual((await members()).closed.map(({shopName,ownerName,reason})=>[shopName,ownerName,reason]),[['第三小店',third.owner.ownerName,'自行關店']]);
+ // A fourth owner opens a shop at home and later signs in from the second
+ // owner's address: with another browser that is allowed, but marked.
+ const flatmate=player(4);await flatmate.open();
+ assert.equal(await player(4,'street-a',{address:2,browser:2}).enter(),401);
+ assert.equal(await player(4,'street-a',{address:2}).enter(),200);
+ const {shops}=await members(),row=p=>shops.find(s=>s.ownerName===p.owner.ownerName);
+ assert.deepEqual([owner,flatmate,keeper].map(p=>[row(p).sameBrowser,row(p).sameAddress]),[[[],[row(flatmate).shopId]],[[],[row(owner).shopId]],[[],[]]]);
+ assert.deepEqual((await keeper.platform('admin/faults')).body,[]);
 
  await t.test('on the page',{skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},async()=>{
   const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href),browser=await chromium.launch({headless:true});
@@ -68,7 +87,9 @@ test('an administrator pauses and resumes a street and every step is on record',
    await theirs.locator('#binding').filter({hasText:'維護中'}).waitFor();assert.equal(await theirs.locator('#enter-shop').isVisible(),false);await shot(theirs,'player');await fits(theirs,'player');
    await theirs.goto(origin+'/street/street-a/');await theirs.waitForURL('**/platform/streets');
    await view.getByRole('button',{name:'恢復',exact:true}).click();await says('street-a 已恢復營運');await view.locator('#admin-streets').getByText('營運中').waitFor();
-   assert.equal(await view.locator('#admin-log .admin-row').count(),4);await fits(view,'room');
+   assert.equal(await view.locator('#admin-log .admin-row').count(),4);await view.locator('#admin-faults').getByText('沒有異常').waitFor();
+   await view.getByRole('button',{name:'查看店鋪'}).click();await view.locator('#admin-shops .admin-row').nth(2).waitFor();assert.equal(await view.locator('#admin-shops .admin-warning').count(),2);
+   assert.equal(await view.locator('#admin-closed .admin-row').count(),1);await shot(view,'members');await fits(view,'room');
    assert.deepEqual(errors,[]);
   }finally{await browser.close()}
  });

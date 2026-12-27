@@ -42,7 +42,7 @@ function requireManagedFactory(){
 // All constructor arguments are trusted deployment configuration. In particular,
 // the pin is supplied from a reviewed fixed settings release, not auto-adopted
 // from the running code on every request or selected by the client.
-export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,commonStore=null}={}){
+export function createReservedStreetInitializer({authorizeAdministrator,metadataDirectory,metadataMode,worldRoot,runtimePin,managedRegistration=null,enableManagedTime=false,enableManagedMultiOwnerLifecycle=false,reportFault=()=>{},commonStore=null}={}){
  if(commonStore!==null&&!enableManagedMultiOwnerLifecycle)fail('PLATFORM_MANAGED_MULTI_OWNER_REQUIRED');
  if(typeof enableManagedTime!=='boolean'||(enableManagedTime&&managedRegistration===null))fail('PLATFORM_MANAGED_TIME_REQUIRED');
  if(typeof enableManagedMultiOwnerLifecycle!=='boolean'||(enableManagedMultiOwnerLifecycle&&!enableManagedTime))
@@ -131,6 +131,7 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
  // A typed D fence is an observation of the existing authority, not E's
  // own persistence or recovery decision. Keep it until this handle closes.
  function observeDLiveFault(id,live,error){
+  reportFault(id,error);
   if(livePorts.get(id)!==live)return;
   if(error?.code==='ACCOUNT_PUBLICATION_UNCERTAIN')observedFaults.set(id,'publication-uncertain');
   if(error?.code==='ACCOUNT_RECOVERY_REQUIRED'&&!observedFaults.has(id))observedFaults.set(id,'recovery-required');
@@ -364,6 +365,14 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   try{return live.opened.isPlatformShopClosed({worldId,ruleModuleId:row.ruleModuleId,shopId})===true}
   catch(error){observeDLiveFault(id,live,error);throw error}
  }
+ // Administrator observation of the shops of one street that is being served.
+ function readStreetMembers(context,request){
+  registry.listStreets(context);
+  if(!exact(request,['operatingStreetId']))fail('INVALID_STREET_SELECTION');
+  const row=verifiedRow(request.operatingStreetId),live=livePorts.get(row.operatingStreetId);
+  if(typeof live?.opened.readStreetMembers!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
+  return live.opened.readStreetMembers();
+ }
  // Explicit execution, never called by the read-only due planner. The
  // caller supplies the observed revision/generation, not a timestamp.
  async function submitStreetSourceTime(context,request){
@@ -464,5 +473,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }

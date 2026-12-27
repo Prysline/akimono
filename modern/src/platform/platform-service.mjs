@@ -78,7 +78,7 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   bindings=createFileShopBindingStore({directory:bindingDirectory,mode:bindingMode});
   if(adminDirectory!==undefined)ledger=createAdminLedger({directory:adminDirectory,mode:adminMode});
   if(commonDirectory!==undefined)common=createFileCommonStore({directory:commonDirectory,mode:commonMode});
-  initializer=createReservedStreetInitializer({commonStore:common,
+  initializer=createReservedStreetInitializer({commonStore:common,reportFault:(id,error)=>ledger?.noteFault('street',id,error),
    authorizeAdministrator:context=>context===catalogReader||authorizeAdministrator(context)===true,
    metadataDirectory,metadataMode,worldRoot,runtimePin,enableManagedTime,enableManagedMultiOwnerLifecycle,
    managedRegistration:{
@@ -186,6 +186,14 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    if(!account)fail('MASTER_SESSION_REQUIRED');
    return ledger.record({administrator:account.loginName,...entry},action);
   }),
+  noteFault:(source,id,error)=>ledger.noteFault(source,id,error),
+  faults:context=>{admin(context);return ledger.faults()},
+  /** The shops of one street with the master account behind each of them. */
+  readMembers:(context,input)=>{
+   admin(context);const {operatingStreetId}=selection(input),found=initializer.readStreetMembers(context,{operatingStreetId});
+   const holders=new Map(bindings.listIntents().filter(r=>r.operatingStreetId===operatingStreetId&&r.state==='committed').map(r=>[r.receipt.shopId,r.accountId]));
+   return {operatingStreetId,...found,shops:found.shops.map(shop=>({...shop,loginName:accounts.readAccount(holders.get(shop.shopId))?.loginName??null}))};
+  },
   findAccount:(context,loginName)=>{admin(context);return accounts.findAccount(loginName)}
  });
  // Trusted deployment code alone receives this service. A future HTTP adapter

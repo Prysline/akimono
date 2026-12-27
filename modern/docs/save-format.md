@@ -10,7 +10,7 @@
 | 開店綁定 | `bindings/shop-bindings.json` | `format` |
 | 街道登記 | `streets/street-intents.json` | `format` |
 | 跨街共用檔案（郵件、留言板、競技場等） | `common/common-files.json` | `format` |
-| 街道停止狀態與管理紀錄 | `admin/common-files.json` | `format` |
+| 街道停止狀態、管理紀錄與最近的異常 | `admin/common-files.json` | `format` |
 | 街道世界 | `worlds/<街道>/world-a.json`、`world-b.json` | 外層 `format`，內層 `world.schema` |
 | 店主密碼紀錄與名冊 | 包在街道世界裡 | 跟隨街道世界的 `format` |
 | 決算檔案、簽章金鑰 | `worlds/<街道>/` 底下的資料夾 | 跟隨街道世界 |

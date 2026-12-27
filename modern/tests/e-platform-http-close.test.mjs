@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {request} from 'node:http';
-import {startPlatformHttp} from '../src/platform/platform-http.mjs';
+import {createPlatformHttpEndpoint,startPlatformHttp} from '../src/platform/platform-http.mjs';
 test('platform HTTP close starts healthy street shutdown even while another is slow or failed',{timeout:10000},async()=>{
  const admin=Object.freeze({}),token='a'.repeat(64),publicOrigin='https://platform.example.test';
  const ids=['street-a','street-b','street-c'],calls=[];
@@ -82,4 +82,24 @@ test('slow street stop rejects same-street mutation but admits another street',{
   assert.deepEqual(await stopping,{status:200,body:{operatingStreetId:'street-a',serving:false}});
   assert.equal((await post('serve','street-a')).status,200);
  }finally{release();await stopping?.catch(()=>{});await transport.close()}
+});
+
+test('an unexpected failure and a refused Turn are noted once per street, ordinary refusals are not',{timeout:10000},async()=>{
+ const admin=Object.freeze({}),publicOrigin='https://platform.example.test',noted=[];
+ let answer;
+ const platform={administration:{isPaused:id=>id==='street-b',noteFault:(...row)=>noted.push(row)},
+  readMaster:()=>{throw Object.assign(Error('broken'),{code:'BROKEN_PART'})},submitStreetSourceTime:async()=>answer,
+  planDueStreets:()=>({due:[],blocked:[{operatingStreetId:'street-a',reason:'SOURCE_X'},{operatingStreetId:'street-b',reason:'SOURCE_X'}]})};
+ const endpoint=createPlatformHttpEndpoint({platform,publicOrigin,sendOwnerPage(){}});
+ const res={headers:{},setHeader(){},writeHead(status){this.status=status},end(body){this.body=JSON.parse(body)}};
+ await endpoint.handleStreet({url:'/street/street-a/',method:'GET',complete:true,headers:{host:'platform.example.test'},socket:{remoteAddress:'127.0.0.1'}},res);
+ assert.deepEqual([res.status,res.body],[500,{code:'PLATFORM_REQUEST_FAILED'}]);
+ assert.deepEqual(noted.splice(0).map(([source,id,error])=>[source,id,error.code]),[['request','street-a','BROKEN_PART']]);
+ const time={operatingStreetId:'street-a',expectedRevision:1,expectedGeneration:1};
+ for(const code of ['SOURCE_TURN_NOT_DUE','REVISION_CONFLICT','SOURCE_STREET_VACANT','SOURCE_TIME_SCOPE_UNREVIEWED']){answer={ok:false,code};await endpoint.operate('source-time',admin,time)}
+ assert.deepEqual(noted.splice(0).map(([source,id,error])=>[source,id,error.code]),[['time','street-a','SOURCE_TIME_SCOPE_UNREVIEWED']]);
+ // A paused street stands still on purpose.
+ assert.deepEqual((await endpoint.operate('due',admin)).blocked.map(row=>row.operatingStreetId),['street-a']);
+ assert.deepEqual(noted.map(([source,id])=>[source,id]),[['time','street-a']]);
+ await endpoint.close();
 });
