@@ -1,6 +1,6 @@
 /** E platform master credentials only; never a D owner/session or game save.
  * Private single-writer metadata publication follows the E3 binding ledger.
- * No public transport, privilege assignment, password reset or account deletion.
+ * No public transport, privilege assignment or account deletion.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,15 +21,18 @@ const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const derive=promisify(scrypt);
 const params=Object.freeze({N:32768,r:8,p:1,maxmem:64*1024*1024});
 const identity=row=>Object.freeze({accountId:row.accountId});
-const publicAccount=row=>Object.freeze({accountId:row.accountId,loginName:row.loginName});
+// A password an administrator handed out is marked until the player replaces it.
+const publicAccount=row=>Object.freeze({accountId:row.accountId,loginName:row.loginName,...(row.temporary?{temporary:true}:{})});
+const sameRow=(a,b)=>rowKeys.every(k=>a[k]===b[k])&&a.temporary===b.temporary;
+const shape=row=>row&&Object.hasOwn(row,'temporary')?[...rowKeys,'temporary']:rowKeys;
 function validateSnapshot(revision,rows){
  if(!Array.isArray(rows)||revision!==rows.length||!Number.isSafeInteger(revision)||revision<0)fail('INVALID_MASTER_ACCOUNT_STORE');
  const names=new Set(),ids=new Set();
  const clean=rows.map(row=>{
-  if(!exact(row,rowKeys)||!account(row.accountId)||!login(row.loginName)||!hex(row.salt,32)||!hex(row.verifier,64)||
+  if(!exact(row,shape(row))||(Object.hasOwn(row,'temporary')&&row.temporary!==true)||!account(row.accountId)||!login(row.loginName)||!hex(row.salt,32)||!hex(row.verifier,64)||
      names.has(row.loginName)||ids.has(row.accountId))fail('INVALID_MASTER_ACCOUNT_STORE');
   names.add(row.loginName);ids.add(row.accountId);
-  return Object.freeze(Object.fromEntries(rowKeys.map(k=>[k,row[k]])));
+  return Object.freeze(Object.fromEntries(shape(row).map(k=>[k,row[k]])));
  });
  return Object.freeze({revision,rows:Object.freeze(clean)});
 }
@@ -182,7 +185,7 @@ export function createFileMasterAccountStore({directory,mode}={}){
    const currentRow=readCurrent().rows.find(r=>r.loginName===loginName);
    const matched=timingSafeEqual(derived,row?Buffer.from(row.verifier,'hex'):Buffer.alloc(32));
    // Unrelated successful registration republishes immutable rows as new objects.
-   if(!row||!matched||!currentRow||!rowKeys.every(k=>currentRow[k]===row[k]))return null;
+   if(!row||!matched||!currentRow||!sameRow(currentRow,row))return null;
    return identity(row);
   }finally{derived.fill(0)}
  }
@@ -198,10 +201,20 @@ export function createFileMasterAccountStore({directory,mode}={}){
   const salt=randomBytes(16).toString('hex'),verifier=await key(newPassword,salt);
   try{
    const snap=readCurrent(),currentRow=snap.rows.find(r=>r.accountId===accountId);
-   if(!currentRow||!rowKeys.every(k=>currentRow[k]===row[k])||!confirm())fail('MASTER_PASSWORD_CHANGE_CONFLICT');
-   const next={...row,salt,verifier:verifier.toString('hex')};
+   if(!currentRow||!sameRow(currentRow,row)||!confirm())fail('MASTER_PASSWORD_CHANGE_CONFLICT');
+   const next={accountId,loginName:row.loginName,salt,verifier:verifier.toString('hex')};
    publish(validateSnapshot(snap.revision,snap.rows.map(r=>r===currentRow?next:r)));
    return true;
+  }finally{verifier.fill(0)}
+ }
+ /** Replaces a forgotten password by a random one and returns it, once. */
+ async function resetPassword(accountId){
+  if(!readAccount(accountId))fail('MASTER_ACCOUNT_MISSING');
+  const secret=randomBytes(12).toString('hex'),salt=randomBytes(16).toString('hex'),verifier=await key(secret,salt);
+  try{
+   const snap=readCurrent();
+   publish(validateSnapshot(snap.revision,snap.rows.map(r=>r.accountId===accountId?{accountId,loginName:r.loginName,salt,verifier:verifier.toString('hex'),temporary:true}:r)));
+   return secret;
   }finally{verifier.fill(0)}
  }
  function readAccount(id){
@@ -220,5 +233,5 @@ export function createFileMasterAccountStore({directory,mode}={}){
   if(publicationUncertain)fail('MASTER_ACCOUNT_RECOVERY_REQUIRED');
   release();closed=true;
  }
- return Object.freeze({register,authenticate,changePassword,readAccount,findAccount,close});
+ return Object.freeze({register,authenticate,changePassword,resetPassword,readAccount,findAccount,close});
 }

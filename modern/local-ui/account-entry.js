@@ -35,16 +35,16 @@ if(platformStreet!==null){
  $('account-register-open').hidden=true;
  $('account-logout').before(back(),' ');$('account-login').append(back());
 }
-const login=$('account-login'),registration=$('account-register'),password=$('account-password');
+const login=$('account-login'),registration=$('account-register'),password=$('account-password'),renewal=$('account-renewal-form');
 const sweep=$('account-sweep');
-let revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
+let mustRenew=false,revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 let recoveryNeeded=false;
 let sourceMenu=null,wisView=null,wisSent=false,wisMenuReceipt=null;
 // A confirmed rejection may use the original error report layout. Unknown outcomes stay distinct.
 const notice=(message,quiet=false,confirmedDenial=false)=>{const n=$('account-notice');n.textContent=message;n.dataset.quiet=quiet?'1':'0';const heading=$('account-error-heading');if(heading)heading.hidden=!confirmedDenial;};
 function requestAccountRecovery(){recoveryNeeded=true;const b=$('account-refresh');if(b)b.hidden=false;}
 function clearSecrets(){
- for(const f of [login,registration,password])for(const input of f.querySelectorAll('input[type=password]'))input.value='';
+ for(const f of [login,registration,password,renewal].filter(Boolean))for(const input of f.querySelectorAll('input[type=password]'))input.value='';
 }
 // Presentation only: reuse the authenticated renderer and existing actions.
 const accountGroupLabels=Object.freeze({self:'自店',trade:'交易',info:'情報',facility:'設施',social:'交流'});
@@ -342,6 +342,7 @@ function renderAccountScene(commerce){
 function paint(){
  $('account-guest').hidden=mode!=='guest';
  $('account-owner').hidden=mode!=='owner';
+ if(renewal){$('account-renewal').hidden=!mustRenew;for(const input of renewal.querySelectorAll('input,button'))input.disabled=pending||!mustRenew;}
  if($('account-owner-header'))$('account-owner-header').hidden=mode!=='owner'||wisSent;
  paintWis();
  for(const f of [login,registration])for(const input of f.querySelectorAll('input,select,button'))input.disabled=pending||mode!=='guest';
@@ -2159,13 +2160,17 @@ function hideOwner(){
 }
 async function refresh(message=''){
  const previousOwner=ownerId,previousPage=accountPage;
- recoveryNeeded=false;mode='unknown';revision=null;closeAccountIconGallery();hideOwner();resetAccountLibrary();paint();
+ recoveryNeeded=false;mustRenew=false;mode='unknown';revision=null;closeAccountIconGallery();hideOwner();resetAccountLibrary();paint();
  if(unconfirmed)message=unconfirmed+' '+message;
  const status=await api.status();
  if(status.kind!=='ok'){notice(message+'未能確認帳號服務，操作已停用。');return;}
  sourceMenu=status.menu??null;
  const commerce=await api.commerce();
  if(commerce.kind==='ok'){revision=commerce.revision;mode='owner';accountPage=previousOwner===commerce.shop.id&&['shop','stock','use','shelves','sweep','balance','procedures','market','wis'].includes(previousPage)?previousPage:'shop';accountGroup=previousOwner===commerce.shop.id&&accountGroup===null?null:accountPages[accountPage][0];ownerView(commerce.shop,commerce.sweep,commerce.ownerClock,commerce);renderCommerce(commerce);renderWarehouseCommerce(commerce);await readWisForm(commerce);await showUnreadLetters();}
+ else if(renewal&&commerce.kind==='denied'&&commerce.code==='OWNER_PASSWORD_CHANGE_REQUIRED'){
+  // Neither a guest nor an owner yet: only the temporary password is open.
+  revision=status.revision;mustRenew=true;notice('請先更換臨時密碼。');return;
+ }
  else if(commerce.kind==='denied'&&commerce.code==='OWNER_SESSION_DENIED'){
   // The native main/commerce entry can commit a source Turn before denying
   // a guest. Use a subsequent read-only status, never the pre-Turn revision.
@@ -2183,7 +2188,7 @@ function rejection(code){
  return code==='REVISION_CONFLICT'?'版本已變更，請重新讀取後再確認操作。':
    code==='OWNER_LOGIN_DENIED'?'登入遭伺服器拒絕。請先按「重新讀取帳號狀態」，確認訪客狀態後再輸入正確密碼。':'操作遭伺服器拒絕，請核對輸入及帳號狀態。';
 }
-const profileRefusals={DOCK_JOB_REQUIRED:'需要從事相關的職業才能使用碼頭。',DOCK_FLEET_AT_SEA:'無法修改出航中的船隊編制。',DOCK_TOO_MANY_SHIPS:'最多可以選擇 5個。',DOCK_SHIPS_NOT_OWNED:'選擇的船超過持有數量。',PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
+const profileRefusals={PASSWORD_UNCHANGED:'新密碼和臨時密碼相同，請換一個。',DOCK_JOB_REQUIRED:'需要從事相關的職業才能使用碼頭。',DOCK_FLEET_AT_SEA:'無法修改出航中的船隊編制。',DOCK_TOO_MANY_SHIPS:'最多可以選擇 5個。',DOCK_SHIPS_NOT_OWNED:'選擇的船超過持有數量。',PEER_GONE:'商店可能已經關門了。',PEER_STALE:'商品與價格好像都改變了，請重新讀取商店街。',PEER_SELF:'無法購買自己商店的商品。',PEER_FULL:'倉庫已滿。',PEER_FUNDS:'資金不足。',PEER_TIME:'所需時間不足。',PEER_CEILING:'對方店鋪的資金已達上限，現在無法購買。',GUILD_MEMBER:'已經加入商會。',GUILD_DIGNITY:'創立商會需要 16 點以上的爵位。',GUILD_CODE:'商會代碼只能使用半形英文小寫，最多 10 個字。',GUILD_TAKEN:'已存在相同的商會代碼。',GUILD_FULL:'商會數量已達上限。',
  GUILD_FIELDS:'有項目尚未填寫。（「#」之後的文字不會保存。）',GUILD_RATE:'折扣增加率與會費費率請輸入 10～500 的整數。',GUILD_CHARACTERS:'內容包含無法使用的文字。商會首頁須以 http:// 或 https:// 開頭。',GUILD_UNINVITED:'沒有加入許可，或許可已經過期。',
  GUILD_NONE:'沒有加入商會。',GUILD_LEADER:'商會會長是無法退出商會的。',GUILD_STAFF:'只有商會會長或軍師可以使用。',GUILD_GONE:'這家店鋪已不存在或已離開商會。',GUILD_INVITED:'已經允許了。',GUILD_EMPTY:'沒有輸入訊息內容。',GUILD_LENGTH:'字數太多。',
  GUILD_REPEAT:'剛才已經發表過相同的訊息。',GUILD_FUNDS:'資金不足。捐款後店裡至少要留下 ￥100,000。',GUILD_TITLE:'沒有頭銜，無法執行。',GUILD_TIME:'所需時間不足，需要 3 小時。',GUILD_STRONG:'沒有提高的必要性。',GUILD_TARGET:'你不能攻擊那個商會。',GUILD_FORMING:'商會尚在組建中，請稍候。',
@@ -2329,6 +2334,12 @@ password.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null)return;
  const data={expectedRevision:revision,password:password.elements.password.value,confirmation:password.elements.confirmation.value};
  void exclusive(()=>mutate(()=>api.changePassword(data),'變更密碼'));
+});
+renewal?.addEventListener('submit',e=>{
+ e.preventDefault();if(!mustRenew||pending||revision===null)return;
+ const [first,second]=['password','confirmation'].map(name=>renewal.elements[name].value);
+ if(first!==second||/[^-A-Za-z0-9_]/.test(first)){clearSecrets();notice(first!==second?'兩次輸入的新密碼不同，密碼沒有變更。':'密碼只能使用英文字母、數字、- 或 _，密碼沒有變更。');return;}
+ void exclusive(()=>mutate(()=>api.changePassword({expectedRevision:revision,password:first,confirmation:second}),'變更密碼'));
 });
 // user.cgi settings. The random choice is made for the form, as in the original.
 function paintOwnerProfile(commerce){

@@ -41,9 +41,11 @@ export function createMasterSessions({accounts,clock=Date.now}={}){
   const {accountId}=identity;
   if(!await accounts.changePassword({accountId,currentPassword,newPassword},()=>resolve(token)?.accountId===accountId))return null;
   if(closed)fail('MASTER_SESSION_CLOSED');
-  for(const [key,row] of sessions)if(row.accountId===accountId)sessions.delete(key);
+  endAccount(accountId);
   return issue(accountId,now());
  }
+ /** Signs the account out everywhere. */
+ function endAccount(accountId){for(const [key,row] of sessions)if(row.accountId===accountId)sessions.delete(key)}
  function resolve(token){
   if(closed||!tokenFormat(token))return null;
   const at=now();prune(at);
@@ -53,5 +55,5 @@ export function createMasterSessions({accounts,clock=Date.now}={}){
  }
  function logout(token){return !closed&&tokenFormat(token)?sessions.delete(digest(token)):false}
  function close(){closed=true;sessions.clear()}
- return Object.freeze({login,changePassword,resolve,logout,close});
+ return Object.freeze({login,changePassword,resolve,endAccount,logout,close});
 }

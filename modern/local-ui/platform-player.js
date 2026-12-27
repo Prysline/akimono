@@ -14,6 +14,7 @@ async function wire(path,body){
  return data;
 }
 function failure(error){
+ if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.status===401&&['/platform/streets','/platform/password'].includes(location.pathname)){location.replace('/platform/login');return}
  say('操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。'));
 }
@@ -57,7 +58,7 @@ if(change){
   }finally{button.disabled=false}
  });
  // Only a signed-in account can use this page; others go to the login page.
- wire('master').then(()=>{button.disabled=false},failure);
+ wire('master').then(me=>{button.disabled=false;if(me.passwordChangeRequired)say('你用的是管理者給的臨時密碼。請先換成自己的密碼，才能繼續使用。')},failure);
 }
 const streets=document.querySelector('#streets');
 if(streets){
