@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 /** Two standard streets, one udon street and one sea street. */
 export const LOCAL_STREETS=Object.freeze(['street-a','street-b','street-udon','street-sea']);
 const ruleOf=id=>({'street-udon':'uron-street','street-sea':'watlas-street'})[id]??'standard-street',day=86400000;
-const problem=message=>Object.assign(Error(message),{playMessage:true});
+export const problem=message=>Object.assign(Error(message),{playMessage:true});
 
 /** Self-signed P-256 certificate for exactly https://127.0.0.1. */
 export function createLoopbackCertificate(now=Date.now()){
@@ -48,6 +48,7 @@ const listening=port=>new Promise(done=>{
  socket.once('connect',()=>{socket.destroy();done(true)});socket.once('error',()=>done(false));
 });
 const alive=pid=>{try{process.kill(pid,0);return true}catch(error){return error.code==='EPERM'}};
+export const isOwnershipLock=entry=>entry.isDirectory()&&/^\..*lock$/.test(entry.name);
 /** A crash or a closed window leaves empty ownership directories behind. Only
  * those are removed, and only once their recorded process is gone. The stores
  * still verify every file when they open; nothing else is repaired. */
@@ -56,34 +57,46 @@ function releaseStaleLocks(save){
   ...(existsSync(join(save,'worlds'))?readdirSync(join(save,'worlds')).map(name=>join(save,'worlds',name)):[])];
  let released=0;
  for(const owner of owners)if(existsSync(owner))for(const entry of readdirSync(owner,{withFileTypes:true}))
-  if(entry.isDirectory()&&/^\..*lock$/.test(entry.name)){rmdirSync(join(owner,entry.name));released++}
+  if(isOwnershipLock(entry)){rmdirSync(join(owner,entry.name));released++}
  return released;
 }
-export async function startLocalPlay({root,port=4443,admin=null,log=()=>{},onTime=()=>{}}){
- if(!Number.isInteger(port)||port<1024||port>65535)throw problem('連接埠必須是 1024–65535 的整數。');
- try{execFileSync('perl',['-v'],{stdio:'ignore'})}catch{throw problem('找不到 Perl。遊戲的部分原版計算需要它，請先安裝並加入 PATH。')}
- mkdirSync(root,{recursive:true,mode:0o700});root=realpathSync(root);
+/** One process at a time may use the saves below root: the server, or a backup
+ * or restore (which has no port). Returns the function that gives it back. */
+export async function claimPlay(root,port){
  const claim=join(root,'running.json');
  if(existsSync(claim)){
   let previous=null;try{previous=JSON.parse(readFileSync(claim,'utf8'))}catch{/* interrupted while writing */}
   if(Number.isInteger(previous?.pid)&&alive(previous.pid)){
+   if(previous.port===null)throw problem('正在備份或還原存檔，請等它完成再試。');
    if(await listening(previous.port))throw problem('試玩伺服器已經在執行：https://127.0.0.1:'+previous.port);
    throw problem('上一次的試玩程式（程序 '+previous.pid+'）可能還沒結束，請稍候再試。\n若確定沒有其他試玩視窗，刪除這個檔案後重試：'+claim);
   }
   rmSync(claim);
  }
- if(await listening(port))throw problem('連接埠 '+port+' 已被其他程式使用。可改用：npm run play -- --port '+(port+1));
+ if(port!==null&&await listening(port))throw problem('連接埠 '+port+' 已被其他程式使用。可改用：npm run play -- --port '+(port+1));
  try{writeFileSync(claim,JSON.stringify({pid:process.pid,port}),{flag:'wx',mode:0o600})}
  catch(error){if(error.code==='EEXIST')throw problem('另一個試玩程式正在啟動。');throw error}
+ return ()=>rmSync(claim,{force:true});
+}
+/** The exact program version, which names the only save it can load. */
+export async function currentRuntime(){
+ const {getAccountWorldRuntimePin}=await import('./dev-local-account.mjs');
+ const runtimePin=[];for(const rule of new Set(LOCAL_STREETS.map(ruleOf)))runtimePin.push(await getAccountWorldRuntimePin(rule));
+ return {runtimePin,id:createHash('sha256').update(JSON.stringify(runtimePin.map(pin=>Object.entries(pin).sort()))).digest('hex').slice(0,12)};
+}
+export async function startLocalPlay({root,port=4443,admin=null,log=()=>{},onTime=()=>{}}){
+ if(!Number.isInteger(port)||port<1024||port>65535)throw problem('連接埠必須是 1024–65535 的整數。');
+ try{execFileSync('perl',['-v'],{stdio:'ignore'})}catch{throw problem('找不到 Perl。遊戲的部分原版計算需要它，請先安裝並加入 PATH。')}
+ mkdirSync(root,{recursive:true,mode:0o700});root=realpathSync(root);
+ const release=await claimPlay(root,port);
  let server,time;
  try{
-  const {getAccountWorldRuntimePin}=await import('./dev-local-account.mjs');
   const {startFPlatformHttps}=await import('../src/f-platform-https.mjs');
   const {createStreetTimeScheduler}=await import('../src/platform/street-time-scheduler.mjs');
-  const runtimePin=[];for(const rule of new Set(LOCAL_STREETS.map(ruleOf)))runtimePin.push(await getAccountWorldRuntimePin(rule));
-  const id=createHash('sha256').update(JSON.stringify(runtimePin.map(pin=>Object.entries(pin).sort()))).digest('hex').slice(0,12);
+  const {runtimePin,id}=await currentRuntime();
   const save=join(root,'save-'+id),ready=join(save,'ready.json');
   const olderSaves=readdirSync(root).filter(name=>name.startsWith('save-')&&name!=='save-'+id).length;
+  if(!existsSync(save)&&existsSync(join(root,'restoring-'+id)))throw problem('上次還原沒有完成。請重新執行同一行還原指令，原本的存檔仍保留在 backups 資料夾。');
   // ready.json is written after the three ledgers exist. Without it the
   // directory never became a save, so no player data can be in there.
   if(existsSync(save)&&!existsSync(ready))rmSync(save,{recursive:true});
@@ -118,12 +131,12 @@ export async function startLocalPlay({root,port=4443,admin=null,log=()=>{},onTim
   time=createStreetTimeScheduler({operate:server.operate,operator,report:onTime});
   let closing;
   return Object.freeze({origin:server.origin,save,resumed,olderSaves,administrator:adminId===null?null:admin,
-   close:()=>closing??=(async()=>{await time.close();await server.close();rmSync(claim)})()});
+   close:()=>closing??=(async()=>{await time.close();await server.close();release()})()});
  }catch(error){
   // Without a clean close the claim stays, so the next start knows.
   let closed=true;
   if(server)try{await time?.close();await server.close()}catch{closed=false}
-  if(closed)rmSync(claim,{force:true});
+  if(closed)release();
   throw error;
  }
 }

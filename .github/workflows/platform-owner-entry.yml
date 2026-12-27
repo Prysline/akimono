@@ -9,10 +9,12 @@ on:
       - 'modern/local-ui/**'
       - 'modern/scripts/dev-local-account.mjs'
       - 'modern/scripts/play-local.mjs'
+      - 'modern/scripts/play-backup.mjs'
       - 'modern/tests/platform/e-owner-entry.mjs'
       - 'modern/tests/platform/e-master-password.mjs'
       - 'modern/tests/platform/e-administration.mjs'
       - 'modern/tests/platform/play-local.mjs'
+      - 'modern/tests/platform/play-backup.mjs'
       - 'modern/tests/platform/e-page-frame.mjs'
       - 'modern/tests/platform/e-owner-use.mjs'
       - 'modern/tests/platform/e-owner-target-use.mjs'
@@ -74,6 +76,11 @@ jobs:
           set -euo pipefail
           node --test --test-reporter=tap modern/tests/platform/play-local.mjs | tee "$RUNNER_TEMP/play-local.log"
           for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/play-local.log"; done
+      - name: The local trial is backed up and restored as a whole
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap modern/tests/platform/play-backup.mjs | tee "$RUNNER_TEMP/play-backup.log"
+          for line in '# tests 1' '# pass 1' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/play-backup.log"; done
       - name: Two owners on one street share time, settlement and closure
         run: |
           set -euo pipefail
