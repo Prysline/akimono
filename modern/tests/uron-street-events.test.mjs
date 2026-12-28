@@ -40,18 +40,20 @@ test('every event of the udon street that runs code is covered',()=>{
  assert.deepEqual([...CODES].sort(),perl.codes);
 });
 test('events, prizes and the corrected lottery match the original blocks',()=>{
- const texts={};
+ const texts={};let raised=0;
  runs.forEach((q,i)=>{
   if(q.code==='loto-original')return;
   let at=0;const input=structuredClone(q.shops),draw=()=>q.draws[at++],e=perl.runs[i],label=q.code+' '+i;
   const r=q.code==='prizes'?projectUronPrizes({reviewed:prizes,shops:q.shops,draw}):
-   q.code==='happy'?{shops:projectUronHappy({shops:q.shops,draw}),logs:[]}:
+   q.code==='happy'?{shops:projectUronHappy({shops:q.shops,spanSeconds:q.span,draw}),logs:[]}:
    projectUronEventStart({code:q.code,shops:q.shops,draw,drawLottery:range=>{assert.equal(range,URON_LOTTERY_RANGE);return draw();}});
   assert.equal(at,e.drawn,label);assert.deepEqual(r.logs,e.log,label);
   assert.deepEqual(r.shops.map(s=>({id:s.id,rank:s.rank,money:s.money,time:s.time,stock:0,black:Number(s.user?.black??0),item:s.item})),e.shops,label);
   assert.deepEqual(q.shops,input,'input is left alone '+label);
+  if(q.code==='happy')r.shops.forEach((s,j)=>{if(s.rank>q.shops[j].rank)raised++;});
   for(const [,,text] of r.logs)(texts[q.code]??=new Set()).add(text.replace(/[0-9,]+/g,'#').replace(/麵店#/g,'店'));
  });
+ assert.ok(raised>50,'the sale raises popularity: '+raised);
  assert.deepEqual(Object.fromEntries(Object.entries(texts).map(([k,v])=>[k,v.size>=({loto:6,manbiki:4,goutou:3}[k]??1)])),Object.fromEntries(CODES.filter(c=>!['happy','loto-original'].includes(c)).map(c=>[c,true])));
 });
 test('the original lottery only knows the fifth prize and never pays it out',()=>{

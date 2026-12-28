@@ -59,6 +59,7 @@ function specialRuns(){
   const shelves=()=>{const n=pick(8)+1;return {showcasecount:n,showcase:Array.from({length:n},()=>pick(4)?pick(83)+1:0),price:Array.from({length:n},()=>pick(5000))};};
   const user=k%4?{udoncnt:String(pick(90)),sobacnt:String(pick(90)),udon:['','手打麵','唐努拉烏龍麵'][pick(3)],soba:['','山藥麵','滑頭鬼蕎麥麵'][pick(3)]}:{};
   const other={id:102,status:1,shopname:'隔壁店',item:stock(),money:900000,paytoday:3,time:now-50000,rank:pick(10001),...shelves()};other.item[80]=k%2;
+  if(rule.itemId===8&&rule.useId===3&&[2,3].includes(k%8))other.item[44]=other.item[56]=1990;
   const run={itemId:rule.itemId,useId:rule.useId,count:rule.singleUseOnly?1:[1,3,25,60][k%4],now,draws:Array.from({length:rule.itemId===59?400:130},()=>pick(3)?next():pick(8)?Math.trunc(next()/20):0),
    shop:{id:101,status:1,name:'店主',shopname:'麵店',item,job:['',...profile.jobs][pick(8)],exp:{[rule.itemId]:1000},money:5000000,paytoday:7,rank:pick(10001),time:now-[250000,90000][k%2],point:0,user,...shelves()},
    other,targetIndex:rule.streetCallback.needsTarget&&k%8!==7?1:0,wholesale:limits.map(l=>Math.trunc(l.wslimit/2))};
@@ -109,7 +110,7 @@ test('making goods gives exactly what the original UseItem gives',()=>{
 });
 test('the 37 uses with code of their own do exactly what the original does',()=>{
  assert.equal(special.length,37);assert.ok(opened.every(r=>r.supported));
- const itemNames=model.items.map(i=>i.name),byKey=new Map(special.map(r=>[r.itemId+':'+r.useId,r])),made=new Map(),refusals=new Set(),texts=new Set();
+ const itemNames=model.items.map(i=>i.name),byKey=new Map(special.map(r=>[r.itemId+':'+r.useId,r])),made=new Map(),refusals=new Set(),texts=new Set(),capped=new Set();
  own.forEach((q,i)=>{
   const key=q.itemId+':'+q.useId,rule=byKey.get(key),expected=perlOwn[i],label=JSON.stringify([key,i]);let pointer=0;
   const world={revision:0,nowSeconds:now,events:null,shops:[structuredClone(q.shop),structuredClone(q.other)],market:{wholesale:[...q.wholesale]}},before=structuredClone(world);
@@ -129,8 +130,11 @@ test('the 37 uses with code of their own do exactly what the original does',()=>
    useitem:expected.useitem,usemsg:none(expected.usemsg),additem:expected.additem,addmsg:none(expected.addmsg),drawn:expected.drawn},label);
   assert.deepEqual(world,before,'input is left alone '+label);
   made.set(key,(made.get(key)??0)+1);
+  if(key==='8:3'&&q.targetIndex)for(const id of [45,57])if(other.item[id-1]===2000&&q.other.item[id-1]!==2000)capped.add(id+(q.other.item[id-1]>2000?' over':' under'));
+  if(key==='60:1')assert.match(r.originalFunctionReturn,/^原創烏龍麵的名稱/);
   for(const x of [...expected.log.map(l=>l[2]),expected.returned,...none(expected.addmsg),...none(expected.usemsg)])if(x)texts.add(x.replace(/\d[\d,]*/g,'#'));
  });
+ assert.deepEqual([...capped].sort(),['45 over','45 under','57 over','57 under'],'swapped noodles are capped at 2000');
  assert.equal(made.size,37,[...byKey.keys()].filter(k=>!made.has(k)).join());
  // Every branch must have come up at least once.
  const unseen=['厭倦打工','金券行的大叔','雞的飼料不夠','升天了','豬欄的打掃','深山裡跑走','烏龍麵師傅默默離去','蕎麥麵師傅默默離去','把原創烏龍麵食譜燒了','把原創蕎麥麵食譜燒了',

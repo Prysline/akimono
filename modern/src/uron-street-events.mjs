@@ -94,8 +94,11 @@ export function projectUronEventStart({code,shops,draw,drawLottery}){
  return {shops:next,logs};
 }
 /** happy: this street's file reads $TIMESPAN inside package event, where the
- * turn never sets it (the standard street reads $main::TIMESPAN). The range is
- * therefore always rand(0): each shop uses a sample and gains no popularity. */
-export function projectUronHappy({shops,draw}){
- return shops.map(shop=>{draw();return shop;});
+ * turn never sets it, so its sale never raised popularity. Corrected on purpose
+ * (CORE-25, approved 2026-12-28) to $main::TIMESPAN, as the standard street has
+ * it: at most 10% for each turn. Perl's rand(0) is rand(1), which gives zero. */
+export function projectUronHappy({shops,spanSeconds,draw}){
+ if(!Number.isSafeInteger(spanSeconds)||spanSeconds<0)fail('time span');
+ const range=int(Math.min(36000,spanSeconds)/36)||1;
+ return shops.map(shop=>({...shop,rank:Math.min(MAX_RANK,shop.rank+int(draw()/1000000*range))}));
 }

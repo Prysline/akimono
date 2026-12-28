@@ -6,10 +6,10 @@
  * Runs after the shared USE core has taken time, money and materials and
  * before it adds experience. Works on copies; the core commits or drops them.
  *
- * Kept from the original on purpose:
- * - 8/3 means to cap the swapped noodles at 2000, but tests a variable that is
- *   never set, so it looks at the last goods (#83) and the cap never applies.
- * - 60/1 renames udon but its message says soba.
+ * Corrected on purpose, approved 2026-12-28 (CORE-25):
+ * - 8/3 caps the swapped noodles at 2000. The original tests a variable that is
+ *   never set, so it looks at the last goods (#83) and its cap never applies.
+ * - 60/1 renames udon; the original message says soba.
  */
 const fail=m=>{throw new RangeError('udon street use: '+m);};
 export class StreetUseRefusal extends Error{}
@@ -22,7 +22,7 @@ const refuse=message=>{throw new StreetUseRefusal(message);};
 const int=Math.trunc;
 /** GetMoneyString with this street's sign. */
 const money=n=>'￥'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
-const MAX_RANK=10000;
+const MAX_RANK=10000,MAX_SWAPPED=2000;
 const CHICKEN=20,PIG=22,CORN=17,SOY=16,EGG=9,TRUFFLE=18,GANG=8,DARK_UDON=45,DARK_SOBA=57,POWER=58,ALARM=81;
 const TITLES={man:'人力仲介',agri:'農業專門家',fish:'漁業專門家',temp:'天婦羅師傅',udon:'烏龍麵師傅',soba:'蕎麥麵師傅',black:'黑道'};
 
@@ -88,7 +88,7 @@ const nameNoodles=(kind,label)=>({shop,message,log})=>{
 const renameNoodles=(kind,label)=>({shop,message,log})=>{
  if(!shop.user[kind])refuse('請先開發原創'+label);
  if(!message)refuse('請輸入名稱');
- const ret='原創蕎麥麵的名稱變成【'+message+'】了';
+ const ret='原創'+label+'的名稱變成【'+message+'】了';
  log(3,0,shop.shopname+'改變原創'+label+'的名稱了');log(0,shop.id,ret);
  shop.user[kind]=message;return ret;
 };
@@ -107,7 +107,7 @@ function takeDownSign({shop,log}){
 }
 function swapGoods({shop,target,rand,log}){
  const count=int(rand(100))+1;let ret='因為替換作戰失敗的關係，店裡的人氣下降了';
- const swap=(itemId)=>{target.showcase[0]=itemId;target.price[0]=20;target.item[itemId-1]+=count;ret='替換作戰成功了';};
+ const swap=(itemId)=>{target.showcase[0]=itemId;target.price[0]=20;target.item[itemId-1]=Math.min(MAX_SWAPPED,target.item[itemId-1]+count);ret='替換作戰成功了';};
  if(rand(1000)<900){
   if(target.item[ALARM-1]){
    if(rand(1000)<200){
