@@ -33,7 +33,13 @@ test('two owners open, trade and settle on the sea street',{timeout:600000},()=>
  assert.equal((await last()).shops[0].item[23],10);
  ok(await one.pages.discard({expectedRevision:(await one.game('commerce')).body.revision,itemId:24,count:1}));
  for(const [draw,won] of [[990000,0],[999999,1],[999999,0]]){
-  const view=ok(await one.pages.commerce()),many=view.marketOffers.filter(o=>o.canBuy&&o.marketStock>10&&o.itemId!==24&&o.price*11<=view.shop.money).sort((a,b)=>a.price-b.price)[0];assert.ok(many,'something to buy eleven of');
+  // The market fills by chance: wait for the next deliveries when it is short.
+  let view,many;
+  for(let wait=0;wait<12&&!many;wait++){
+   if(wait){await advance(301);assert.equal(await one.enter(),200)}
+   view=ok(await one.pages.commerce());many=view.marketOffers.filter(o=>o.canBuy&&o.marketStock>10&&o.itemId!==24&&o.price*11<=view.shop.money).sort((a,b)=>a.price-b.price)[0];
+  }
+  assert.ok(many,'something to buy eleven of');
   const before=(await last()).shops[0].item[23];globalThis.seaDraw=draw;
   const r=ok(await one.pages.buy({expectedRevision:view.revision,itemId:many.itemId,requestedCount:11,marketShelf:many.shelf,expectedPrice:many.price}));globalThis.seaDraw=undefined;
   assert.equal(r.details.purchasedCount,11);assert.equal((await last()).shops[0].item[23]-before,won);
