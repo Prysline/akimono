@@ -13,7 +13,7 @@ async function wire(route,body){
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
  const data=await response.json();
  if(restoring)throw Error('PAGE_RESTORING');
- if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status,wait:Number(response.headers.get('Retry-After'))||0});
  return data;
 }
 function clearSelection(){$('street-selection').hidden=true;$('binding').textContent=''}
@@ -23,7 +23,10 @@ function showSession(value,accountId=null){
  signedIn=value;activeAccountId=value?accountId:null;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;
  if(!value){clearCards();status.textContent='登入主帳號後即可查閱商店街。'}
 }
-function failure(error){if(restoring)return;notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
+function failure(error){if(restoring)return;
+ if(error.message==='MASTER_PASSWORD_WAIT'){notice.textContent='這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。';return}
+ if(error.message==='INVALID_MASTER_LOGIN'){notice.textContent='主帳號或密碼不正確。';return}
+ notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
 // Cookies are shared across tabs. An observed account change invalidates this
 // page's presentation, not the other tab's session. Never auto-replay an action.
 function changedSession(){

@@ -82,7 +82,7 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');
   await page.goto(origin);await page.locator('#login-button:enabled').waitFor();
   await page.locator('#account').fill('playerone');await page.locator('#password').fill('incorrect password 456');await page.locator('#login-button').click();
-  await page.locator('#notice').getByText(/INVALID_MASTER_LOGIN/).waitFor();assert.equal(await page.locator('#password').inputValue(),'');
+  await page.locator('#notice').getByText('主帳號或密碼不正確。',{exact:true}).waitFor();assert.equal(await page.locator('#password').inputValue(),'');
   await page.locator('#password').fill('controlled player password 456');await page.locator('#login-button').click();
   await page.locator('#street-cards .street').last().waitFor();assert.equal(await page.locator('#street-cards .street').count(),3);
   assert.deepEqual(await page.locator('#street-cards h3').allTextContents(),ids);

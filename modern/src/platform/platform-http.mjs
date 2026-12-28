@@ -6,6 +6,7 @@
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
 import {isStreetSettingsVersion} from './street-rule-profiles.mjs';
+import {createPasswordAttempts} from './password-attempts.mjs';
 const cookie='__Host-akimono-master';
 const fail=(status,code)=>{throw Object.assign(new Error(code),{status,publicCode:code})};
 const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
@@ -100,6 +101,18 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(authTimes.length>=20)fail(429,'PLATFORM_AUTH_RATE_LIMIT');
   authTimes.push(now);
  }
+ // One account waits after several wrong passwords in a row. Signing in and
+ // proving the password again count apart, so a stranger who guesses at the
+ // login never stops an administrator who is already signed in.
+ const attempts=createPasswordAttempts();
+ async function checkPassword(res,key,check){
+  const attempt=attempts.begin(key);
+  if(attempt.waitSeconds){res.setHeader('Retry-After',String(attempt.waitSeconds));fail(429,'MASTER_PASSWORD_WAIT')}
+  let result;
+  try{authLimit();result=await check()}catch(error){attempt.dropped();throw error}
+  if(result)attempt.passed();
+  return result;
+ }
  const routes=new Map([
   ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
   ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],['POST /api/platform/master/password','password'],
@@ -123,9 +136,8 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
  // With a record of administrator actions, HTTP offers only the recorded ones.
  const unrecorded=new Set(['open','serve','activate','stop','source-time']),administration=platform.administration??null;
  const pausedMark=row=>administration?.isPaused(row.operatingStreetId)?{...row,paused:true}:row;
- async function confirmed(token,password){
-  authLimit();
-  if(await platform.confirmMasterPassword(token,password)!==true)fail(403,'ADMIN_PASSWORD_DENIED');
+ async function confirmed(res,token,accountId,password){
+  if(!await checkPassword(res,'confirm '+accountId,()=>platform.confirmMasterPassword(token,password)))fail(403,'ADMIN_PASSWORD_DENIED');
  }
  async function dispatch(req,res){
   if(closing)fail(503,'PLATFORM_STOPPING');
@@ -140,11 +152,13 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(req.method==='GET'&&(req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0))fail(400,'UNEXPECTED_BODY');
   const token=readCookie(req);
   if(route==='register'||route==='login'){
-   authLimit();
    const body=await readJson(req);
    if(!exact(body,['loginName','password']))fail(400,'INVALID_MASTER_CREDENTIALS');
-   if(route==='register')return [201,await platform.registerMaster(body)];
-   const login=await platform.loginMaster(body);
+   if(route==='register'){authLimit();return [201,await platform.registerMaster(body)]}
+   // Only a name that can exist is remembered.
+   const known=typeof body.loginName==='string'&&/^[a-z][a-z0-9._-]{2,63}$/.test(body.loginName);
+   if(!known){authLimit();fail(401,'INVALID_MASTER_LOGIN')}
+   const login=await checkPassword(res,'login '+body.loginName,()=>platform.loginMaster(body));
    if(!login)fail(401,'INVALID_MASTER_LOGIN');
    if(token)platform.logoutMaster(token);
    setCookie(res,login.token);
@@ -156,7 +170,6 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(route==='identity')return [200,{...identity,...(administration&&resolveAdministrator(identity.accountId)?{administrator:true}:{}),...(temporary?{passwordChangeRequired:true}:{})}];
   if(temporary&&route!=='password'&&route!=='logout')fail(403,'MASTER_PASSWORD_CHANGE_REQUIRED');
   if(route==='streets')return [200,platform.listStreets(token).map(pausedMark)];
-  if(route==='password')authLimit();
   const body=req.method==='POST'?await readJson(req):null;
   // The body may take time to arrive. Recheck session before acting.
   if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
@@ -166,7 +179,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   }
   if(route==='password'){
    if(!exact(body,['currentPassword','newPassword']))fail(400,'INVALID_MASTER_PASSWORD_CHANGE');
-   const renewed=await platform.changeMasterPassword(token,body);
+   const renewed=await checkPassword(res,'confirm '+identity.accountId,()=>platform.changeMasterPassword(token,body));
    if(!renewed)fail(403,'MASTER_PASSWORD_DENIED');
    setCookie(res,renewed.token);
    return [200,{accountId:renewed.accountId,expiresAt:renewed.expiresAt}];
@@ -190,7 +203,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   const context=resolveAdministrator(identity.accountId);
   if(!context)fail(403,'PLATFORM_ADMIN_REQUIRED');
   if(administration&&unrecorded.has(route))fail(403,'PLATFORM_ADMIN_RECORD_REQUIRED');
-  return administer(route,context,body,{accountId:identity.accountId,confirm:password=>confirmed(token,password)});
+  return administer(route,context,body,{accountId:identity.accountId,confirm:password=>confirmed(res,token,identity.accountId,password)});
  }
  // Shared by the HTTP admin routes and the trusted in-process operator, so
  // both use the same admission, handle ownership and shutdown drain.
@@ -225,8 +238,11 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
     if(!target)fail(404,'MASTER_ACCOUNT_MISSING');
     // The own password is changed on its own page, with the current one.
     if(target.accountId===actor.accountId)fail(409,'ADMIN_OWN_ACCOUNT');
-    return [200,{loginName:target.loginName,temporaryPassword:await administration.record(context,{accountId:actor.accountId,action:'master-password-reset',target:target.loginName},
-     ()=>administration.resetMasterPassword(context,target.accountId))}];
+    const temporaryPassword=await administration.record(context,{accountId:actor.accountId,action:'master-password-reset',target:target.loginName},
+     ()=>administration.resetMasterPassword(context,target.accountId));
+    // The new password must open the account now, whatever was tried before.
+    attempts.clear('login '+target.loginName);attempts.clear('confirm '+target.accountId);
+    return [200,{loginName:target.loginName,temporaryPassword}];
    }
    if(route==='restrict'&&(!exact(body,['operatingStreetId','shopId','restriction'])||!Number.isSafeInteger(body.shopId)||!administration.isShopRestriction(body.restriction)))fail(400,'INVALID_BODY');
    if(route==='owner-password'){

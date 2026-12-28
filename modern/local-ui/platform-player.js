@@ -10,12 +10,14 @@ async function wire(path,body){
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})
  });
  const data=await response.json();
- if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status,wait:Number(response.headers.get('Retry-After'))||0});
  return data;
 }
 function failure(error){
  if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.status===401&&['/platform/streets','/platform/password'].includes(location.pathname)){location.replace('/platform/login');return}
+ if(error.message==='MASTER_PASSWORD_WAIT'){say('這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。');return}
+ if(error.message==='INVALID_MASTER_LOGIN'){say('主帳號或密碼不正確。');return}
  say('操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。'));
 }
 const form=document.querySelector('#credentials');
@@ -41,7 +43,7 @@ if(change){
  const button=change.querySelector('button');
  const reasons={MASTER_PASSWORD_DENIED:'目前密碼不正確，密碼沒有更改。',MASTER_PASSWORD_UNCHANGED:'新密碼和目前密碼相同，請換一個。',
   MASTER_PASSWORD_CHANGE_CONFLICT:'帳號狀態剛剛有變動，密碼沒有更改，請重新登入後再試。',INVALID_MASTER_PASSWORD_CHANGE:'新密碼不符合規則，密碼沒有更改。',
-  PLATFORM_AUTH_RATE_LIMIT:'嘗試次數過多，請一分鐘後再試。',MASTER_AUTH_BUSY:'目前登入人數較多，請稍後再試。'};
+  PLATFORM_AUTH_RATE_LIMIT:'目前驗證密碼的人太多，請一分鐘後再試。',MASTER_AUTH_BUSY:'目前登入人數較多，請稍後再試。'};
  change.addEventListener('submit',async event=>{
   event.preventDefault();
   if(button.disabled)return;
