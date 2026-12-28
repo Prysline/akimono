@@ -15,6 +15,11 @@ use OriginalFullUseLostbookHarness;
 my $path=File::Spec->catfile($FindBin::Bin,'..','..','streets','uron','custom','inc-item-data.cgi');
 open my $fh,'<:encoding(UTF-8)',$path or die "rule file: $!";
 my $dsl=do {local $/;<$fh>};close $fh;
+# Approved corrections CORE-25: the cap of the swapped noodles looks at those
+# noodles, and renaming udon says udon.
+$dsl=~s/(\@\@ITEMNO"暗黑蕎麥麵"-1\]=2000 if \$DTS->\{item\}\[)\$itemno2-1/$1\@\@ITEMNO"暗黑蕎麥麵"-1/ or die 'soba cap';
+$dsl=~s/(\@\@ITEMNO"暗黑烏龍麵"-1\]=2000 if \$DTS->\{item\}\[)\$itemno-1/$1\@\@ITEMNO"暗黑烏龍麵"-1/ or die 'udon cap';
+$dsl=~s/(請先開發原創烏龍麵[\s\S]{0,400}?原創)蕎麥麵(的名稱變成)/$1烏龍麵$2/ or die 'udon name';
 OriginalGiftMapUseHarness::bootstrap();
 my ($define)=$dsl=~/^\@\@DEFINE\b[^\n]*\n([\s\S]*?)(?=^\@\@ITEM\b)/mi;
 for my $line(split /\n/,$define){

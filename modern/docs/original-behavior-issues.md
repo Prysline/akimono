@@ -45,6 +45,7 @@
 
 | CORE-23 | 固定原版 Core `inc-turn.cgi` 的店鋪別售出處理（`$rank / ($dtranksum/($#DT+1))`） | 全街人氣總和是 0（所有店人氣為 0，且沒有只陳列單一分類的店）而有庫存陳列時，原版除以零中止，時間不再前進。 | 玩家一次喝 30 瓶以上米諾牛乳等操作可把人氣扣到 0；中止後每次推進都會再中止。 | **刻意偏離原版**（2026-12-27 專案擁有者核准）：總和是 0 時當作 1 計算，其他情況不變。見 `src/shared-natural-sale-core.mjs`、`tests/uron-street-turn.test.mjs`、`tests/r4-street-turn.test.mjs`。 |
 | CORE-24 | 三條街的 `custom/library.cgi`（圖書館） | 寫著每人只能有一家店；烏龍麵街與海商街寫初始資金 10 萬；海商街寫到［港口］編組艦隊，並建議新手買小麥粉或蕎麥粉。 | 和新版實際情況不同：每條街可各開一家、這兩條街的資金是 20 萬、選單名稱是［碼頭］、海商街沒有這兩種商品。 | **刻意偏離原版**（2026-12-28 專案擁有者核准）：原版檔案不改，只在顯示時更正這幾句。見 `src/original-library-view.mjs`、`tests/r4-original-library-view.test.mjs`。 |
+| CORE-25 | 烏龍麵街 `custom/inc-item-data.cgi`（事件「大特賣」、黑道小弟「替換作戰」、原創烏龍麵改名） | 三處筆誤：大特賣讀了沒有設定的 `$TIMESPAN`（標準街是 `$main::TIMESPAN`）；替換作戰用沒有定義的 `$itemno`、`$itemno2` 判斷 2000 份上限；原創烏龍麵改名的訊息寫成「原創蕎麥麵」。 | 大特賣只有公告，人氣不會增加；換進對方店裡的暗黑麵沒有上限；店主看到錯誤的麵名。 | **刻意偏離原版**（2026-12-28 專案擁有者核准）：大特賣依經過時間增加人氣，每次最多 10%；替換後暗黑麵超過 2000 份就設為 2000 份；訊息改為「原創烏龍麵」。原版檔案不改。見 `src/uron-street-events.mjs`、`src/uron-street-use-callbacks.mjs`、`tests/uron-street-events.test.mjs`、`tests/uron-street-use.test.mjs`。 |
 
 ## 不屬於改規則的技術限制
 

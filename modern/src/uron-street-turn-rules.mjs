@@ -16,6 +16,6 @@ export const reviewUronStreetTurn=sources=>reviewStreetTurn(sources,profile,({it
   },
   prizes:({shops,draw})=>projectUronPrizes({reviewed:prizes,shops,draw}),
   start:({code,shops,draw,drawLottery})=>projectUronEventStart({code,shops,draw,drawLottery}),
-  happy:({shops,draw})=>projectUronHappy({shops,draw}),
+  happy:({shops,spanSeconds,draw})=>projectUronHappy({shops,spanSeconds,draw}),
  };
 });

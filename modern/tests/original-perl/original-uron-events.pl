@@ -14,6 +14,8 @@ use OriginalFullUseLostbookHarness;
 # corrections put into the original text; "loto-original" is untouched.
 my $path=File::Spec->catfile($FindBin::Bin,'..','..','streets','uron','custom','inc-item-data.cgi');
 open my $fh,'<:encoding(UTF-8)',$path or die $!;my $dsl=do {local $/;<$fh>};close $fh;$dsl=~s/\r\n/\n/g;
+# Approved correction CORE-25: the sale reads the time of the turn.
+$dsl=~s/my \$time=\$TIMESPAN;/my \$time=\$main::TIMESPAN;/ or die 'sale time';
 my %no;while($dsl=~/^\s*no\s+(\d+)[^\n]*\n(?:(?!^\@\@)[^\n]*\n)*?\s*name\s+(\S+)/mg){$no{$2}=$1;}
 my $section=\&OriginalFullUseLostbookHarness::section;my $source=\&OriginalGiftMapUseHarness::source;
 our (@LOG,@S,$U);our $MAX_MONEY=999999999;our @term=("\x{ffe5}",'');our (@DT,@ITEM);

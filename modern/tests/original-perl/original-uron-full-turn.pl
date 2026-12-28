@@ -52,6 +52,8 @@ for my $name(qw(inc-item-data.cgi inc-rebel-data.cgi)){
     my $row=sub {my ($head,$below,$n)=@_;return "$head (\$rnd<$below) {\$hit=$n;\$hit$n++;}\n"};
     my $new=join '',$row->('if',1,1),$row->('elsif',6,2),$row->('elsif',216,3),$row->('elsif',10000,4),$row->('elsif',152411,5);
     $t=~s/if \(\$rnd<152411\).*?\$hit1\+\+;\}/$new/s or die 'lottery order';
+    # Approved correction CORE-25: the sale reads the time of the turn.
+    $t=~s/my \$time=\$TIMESPAN;/my \$time=\$main::TIMESPAN;/ or die 'sale time';
   }
   open my $f,'>:encoding(UTF-8)',"$dir/custom/$name" or die $!;print $f $t;close $f;
 }
