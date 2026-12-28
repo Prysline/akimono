@@ -14,7 +14,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===
 const account=s=>typeof s==='string'&&/^account-[a-f0-9]{32}$/.test(s);
 const login=s=>typeof s==='string'&&/^[a-z][a-z0-9._-]{2,63}$/.test(s);
 const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[a-f0-9]+$/.test(s);
-const password=s=>typeof s==='string'&&s.isWellFormed()&&s.length>=12&&s.length<=128&&Buffer.byteLength(s)<=512;
+const password=s=>typeof s==='string'&&s.isWellFormed()&&s.length>=8&&s.length<=128&&Buffer.byteLength(s)<=512;
 const credentialKeys=['loginName','password'];
 const rowKeys=['accountId','loginName','salt','verifier'];
 const sha=text=>createHash('sha256').update(text,'utf8').digest('hex');

@@ -52,3 +52,39 @@ test('a master account changes its password and keeps its open shop',{timeout:18
   }finally{await browser.close()}
  });
 }));
+
+test('a master password needs eight characters and five wrong ones in a row make the account wait',{timeout:180000},async t=>withStreet(async({origin,player,restart,appoint})=>{
+ const owner=player(1),keeper=player(2),{loginName,password}=owner.master,eight='kaiten88',wrong='not the right password';
+ await owner.open();await keeper.open();await appoint(keeper);assert.equal((await keeper.platform('master')).status,200);
+ const login=(who,password)=>who.platform('master/login',{loginName:who.master.loginName,password}),change=(currentPassword,newPassword)=>owner.platform('master/password',{currentPassword,newPassword});
+ assert.deepEqual(await change(password,'seven77'),{status:400,body:{code:'INVALID_MASTER_PASSWORD_CHANGE'}});
+ assert.equal((await change(password,eight)).status,200);assert.equal((await login(owner,eight)).status,200);
+ // Proving the password on its own page is counted apart from signing in.
+ for(let i=0;i<5;i++)assert.equal((await change(wrong,'another one')).body.code,'MASTER_PASSWORD_DENIED');
+ assert.deepEqual(await change(eight,'another one'),{status:429,body:{code:'MASTER_PASSWORD_WAIT'}});assert.equal((await login(owner,eight)).status,200);
+ // A fresh platform also starts a fresh minute of password checks for everybody.
+ await restart();
+ for(let i=0;i<5;i++)assert.equal((await login(owner,wrong)).body.code,'INVALID_MASTER_LOGIN');
+ assert.deepEqual(await login(owner,eight),{status:429,body:{code:'MASTER_PASSWORD_WAIT'}});
+ assert.equal((await login(keeper,keeper.master.password)).status,200);
+ // A password handed out by an administrator opens the account at once.
+ const reset=await keeper.platform('admin/master-password',{loginName,password:keeper.master.password});assert.equal(reset.status,200);
+ assert.equal((await login(owner,reset.body.temporaryPassword)).status,200);assert.equal((await change(reset.body.temporaryPassword,eight)).status,200);
+
+ await t.test('on the page',{skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},async()=>{
+  await restart();
+  const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href),browser=await chromium.launch({headless:true});
+  try{
+   const view=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1100,height:800}})).newPage();
+   const says=text=>view.locator('#notice').filter({hasText:text}).waitFor();
+   const enter=async secret=>{await view.locator('[name=loginName]').fill(loginName);await view.locator('[name=password]').fill(secret);await view.getByRole('button',{name:'登入',exact:true}).click()};
+   for(const page of ['/','/platform/login']){
+    await view.goto(origin+page);assert.equal(await view.locator('[name=password]').getAttribute('minlength'),'8');
+    if(page==='/')for(let i=0;i<5;i++){await view.locator('button:enabled',{hasText:'登入'}).waitFor();await enter(wrong);await says('主帳號或密碼不正確');await view.evaluate(()=>{document.querySelector('#notice').textContent=''})}
+    await view.locator('button:enabled',{hasText:'登入'}).waitFor();await enter(eight);await says('請等 1 分鐘再試');
+    if(process.env.MASTER_PASSWORD_SHOTS)await view.screenshot({path:process.env.MASTER_PASSWORD_SHOTS+'/wait-'+(page==='/'?'home':'login')+'.png',fullPage:true});
+   }
+   await view.goto(origin+'/platform/register');await view.getByText('密碼至少 8 個字元').waitFor();
+  }finally{await browser.close()}
+ });
+},{administration:true}));

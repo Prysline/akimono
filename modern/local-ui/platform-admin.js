@@ -14,13 +14,14 @@ async function wire(path,body){
  const response=await fetch('/api/platform/admin/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
  const data=await response.json();
- if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status,wait:Number(response.headers.get('Retry-After'))||0});
  return data;
 }
 function failure(error){
  if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.message==='MASTER_SESSION_REQUIRED'){location.replace('/platform/login');return}
  if(error.message==='PLATFORM_ADMIN_REQUIRED'||error.message==='PLATFORM_ADMINISTRATION_UNAVAILABLE'){$('administration-room').hidden=true;say('這個主帳號不是管理者。');return}
+ if(error.message==='MASTER_PASSWORD_WAIT'){say('這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。');return}
  say(reasons[error.message]??(error.status?'操作未完成：'+error.message:'沒有收到結果，請重新整理頁面，從管理紀錄確認。'));
 }
 function button(text,className,action){
@@ -47,7 +48,7 @@ function askIn(box,warning,label,send){
 /** Asks for the administrator's own password before something serious. */
 function askPassword(warning,label,send){
  const form=el('form','','admin-confirm'),field=el('label','你的主帳號密碼 '),input=el('input');
- Object.assign(input,{name:'password',type:'password',required:true,minLength:12,maxLength:128,autocomplete:'current-password'});
+ Object.assign(input,{name:'password',type:'password',required:true,minLength:8,maxLength:128,autocomplete:'current-password'});
  field.append(input);
  const go=el('button',label,'primary');go.type='submit';
  form.append(el('p',warning,'unavailable'),field,go,button('取消','secondary',()=>form.remove()));
