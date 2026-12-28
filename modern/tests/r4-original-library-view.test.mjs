@@ -7,7 +7,15 @@ import {normalizeLocalSourceText} from '../src/local-source-text.mjs';
 import {genuinePlayer} from './support/p3-genuine-v2-player.mjs';
 
 const load=async(rule='standard-street')=>normalizeLocalSourceText(await readFile(new URL('../../'+libraryFileOf(rule),import.meta.url),'utf8'));
-for(const rule of ['standard-street','uron-street'])test('all original library titles, order and full bodies match executed frozen CGI: '+rule,async()=>{
+// What players read differs from the frozen guide only in these sentences.
+const oneShop=['任何人都不應該擁有一家以上的商店。','任何人在同一條街都不應該擁有一家以上的商店。\n不同的街可以各開一家。'];
+const money=['一開始會有10萬的初始金','一開始會有20萬的初始金'];
+const guides={
+  'standard-street':['frozen-standard-library.v1',8,[oneShop]],
+  'uron-street':['frozen-uron-library.v1',8,[oneShop,money]],
+  'watlas-street':['frozen-watlas-library.v1',12,[oneShop,money,['小麥粉或蕎麥粉','麵包或蘭姆酒'],['[港口]','[碼頭]']]],
+};
+for(const [rule,[name,count,corrections]] of Object.entries(guides))test('library titles, order and full bodies match executed frozen CGI apart from the corrections: '+rule,async()=>{
   const source=await load(rule),reviewed=reviewOriginalLibrary(source);
   const perl=[
     'use utf8;use JSON::PP;no strict;no warnings;',
@@ -17,18 +25,20 @@ for(const rule of ['standard-street','uron-street'])test('all original library t
     'print encode_json({titles=>[@TITLE],contents=>[@CONTENT],menu=>[@menu]});',
   ].join('\n');
   const expected=JSON.parse(execFileSync('perl',['-e',perl],{input:JSON.stringify(source),encoding:'utf8'}));
+  for(const [from] of corrections)assert.ok(expected.contents.some(text=>text.includes(from)),from);
+  const corrected=corrections.reduce((contents,[from,to])=>contents.map(text=>text.replaceAll(from,to)),expected.contents);
   const list=describeOriginalLibrary(reviewed);
   assert.deepEqual(list.chapters,expected.titles.map((title,id)=>({id,title})));
-  assert.equal(list.chapters.length,8);assert.equal(list.source,rule==='uron-street'?'frozen-uron-library.v1':'frozen-standard-library.v1');
+  assert.equal(list.chapters.length,count);assert.equal(list.source,name);
   assert.deepEqual(expected.menu,expected.titles.map((title,id)=>['library','●'+title,'t='+id]));
   for(const {id,title} of list.chapters){
     const {chapter}=describeOriginalLibrary(reviewed,id);
     assert.equal(chapter.title,title);
-    assert.equal(chapter.parts.map(p=>p.heading?'<SPAN>'+p.text+'</SPAN>':p.text).join(''),expected.contents[id]);
+    assert.equal(chapter.parts.map(p=>p.heading?'<SPAN>'+p.text+'</SPAN>':p.text).join(''),corrected[id]);
   }
   assert.throws(()=>reviewOriginalLibrary(source+'\n'),/source drift/);
   assert.throws(()=>describeOriginalLibrary({},0),/review required/);
-  for(const bad of [-1,8,1.5,'1'])assert.throws(()=>describeOriginalLibrary(reviewed,bad),/unavailable/);
+  for(const bad of [-1,count,1.5,'1'])assert.throws(()=>describeOriginalLibrary(reviewed,bad),/unavailable/);
 });
 
 test('original library HTTP is read-only across all chapters and save reload',async t=>{

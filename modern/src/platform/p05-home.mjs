@@ -3,6 +3,7 @@
 import {readFileSync} from 'node:fs';
 const files=Object.freeze([
  ['/','text/html; charset=utf-8','home.html'],
+ ['/platform/guide','text/html; charset=utf-8','guide.html'],
  ['/platform/p05/home.css','text/css; charset=utf-8','home.css'],
  ['/platform/p05/home.js','text/javascript; charset=utf-8','home.js'],
  // Replace only this reviewed asset descriptor when the final hero is selected.

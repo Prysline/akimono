@@ -68,6 +68,16 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   assert.equal(await page.locator('#street-cards .street').count(),0);
   assert.match(await page.locator('#street-status').textContent(),/登入主帳號/);
   await capture('guest');
+  // The guide needs no login, fits a phone and leads back to the notices.
+  await page.getByRole('link',{name:'遊戲介紹',exact:true}).click();await page.waitForURL('**/platform/guide');
+  for(const [label,size] of [['desktop',{width:1280,height:900}],['mobile',{width:390,height:844}]]){
+   await page.setViewportSize(size);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(process.env.E_P05_VISUAL_DIR)await page.screenshot({path:join(process.env.E_P05_VISUAL_DIR,'guide-'+label+'.png'),fullPage:true});
+  }
+  await page.setViewportSize({width:1280,height:900});
+  assert.equal(await page.getByRole('table').getByRole('row').count(),4);
+  await page.getByRole('link',{name:'公告資訊',exact:true}).click();await page.waitForURL('**/#news');
+  assert.equal(await page.locator('#news article').count(),3);await page.locator('#login-button:enabled').waitFor();
   await page.getByRole('link',{name:'註冊主帳號',exact:true}).click();await page.waitForURL('**/platform/register');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');
   await page.goto(origin);await page.locator('#login-button:enabled').waitFor();
