@@ -29,6 +29,7 @@ main[data-platform-view="/platform/login"] .entry-panel,main[data-platform-view=
 .player-form{display:grid;gap:12px;margin:16px 0}
 .player-form label{display:grid;gap:4px;color:var(--ink)}
 .player-form input{font:inherit;background:#f0eadf;border:1px solid #93897b;border-radius:0;min-height:44px;padding:8px;width:100%;min-width:0}
+.player-form small{color:#665d50;font-size:13px}
 .entry-return{text-align:center;font-size:13px}
 .player-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .player-actions{display:flex;flex-wrap:wrap;gap:8px}

@@ -100,7 +100,7 @@ test('a master password needs eight characters and five wrong ones in a row make
     await view.locator('button:enabled',{hasText:'登入'}).waitFor();await enter(eight);await says('請等 1 分鐘再試');
     if(process.env.MASTER_PASSWORD_SHOTS)await view.screenshot({path:process.env.MASTER_PASSWORD_SHOTS+'/wait-'+(page==='/'?'home':'login')+'.png',fullPage:true});
    }
-   await view.goto(origin+'/platform/register');await view.getByText('密碼至少 8 個字元').waitFor();
+   await view.goto(origin+'/platform/register');await view.getByText('至少 8 個字',{exact:true}).waitFor();
   }finally{await browser.close()}
  });
 },{administration:true}));
