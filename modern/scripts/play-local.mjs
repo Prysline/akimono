@@ -143,7 +143,7 @@ export async function startLocalPlay({root,port=4443,admin=null,log=()=>{},onTim
 async function main(){
  const args=process.argv.slice(2),options={};
  for(let i=0;i<args.length;i+=2){
-  const name=args[i],value=args[i+1]??'';
+  const name=args[i],value=name==='--admin'?(args[i+1]??'').toLowerCase():args[i+1]??'';
   if(Object.hasOwn(options,name)||!(name==='--port'&&/^\d+$/.test(value)||name==='--admin'&&/^[a-z][a-z0-9._-]{2,63}$/.test(value)))
    throw problem('用法：npm run play，可加上 -- --port 4444 或 -- --admin 主帳號');
   options[name]=value;

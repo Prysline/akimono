@@ -18,10 +18,20 @@ function failure(error){
  if(error.status===401&&['/platform/streets','/platform/password'].includes(location.pathname)){location.replace('/platform/login');return}
  if(error.message==='MASTER_PASSWORD_WAIT'){say('這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。');return}
  if(error.message==='INVALID_MASTER_LOGIN'){say('主帳號或密碼不正確。');return}
+ if(error.message==='MASTER_LOGIN_UNAVAILABLE'){say('這個帳號已經有人使用，請換一個。');return}
+ if(error.message==='INVALID_MASTER_CREDENTIALS'){say('帳號或密碼不符合規則，沒有登記。帳號為 3–64 個字元，以英文字母開頭，只能使用英文、數字和 . _ -；密碼至少 8 個字元。');return}
  say('操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。'));
+}
+// Account names are kept in small letters; the page says which characters fit.
+function guideLoginName(field){
+ const check=()=>{field.setCustomValidity('');if(field.value&&!field.validity.valid)field.setCustomValidity('帳號為 3–64 個字元，以英文字母開頭，只能使用英文、數字和 . _ -。')};
+ field.addEventListener('input',check);
+ field.addEventListener('change',()=>{field.value=field.value.toLowerCase();check()});
+ check();
 }
 const form=document.querySelector('#credentials');
 if(form){
+ guideLoginName(form.elements.loginName);
  form.addEventListener('submit',async event=>{
   event.preventDefault();
   const button=form.querySelector('button');if(button.disabled)return;

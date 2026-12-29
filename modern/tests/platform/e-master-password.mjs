@@ -21,6 +21,12 @@ test('a master account changes its password and keeps its open shop',{timeout:18
  await restart();
  assert.equal((await here.platform('master/login',{loginName,password})).status,401);
  assert.equal((await here.platform('master/login',{loginName,password:second})).status,200);
+ // Capitals mean the same account, when it is made and when it signs in.
+ const third=player(3),name=body=>third.platform('master/'+body[0],{loginName:body[1],password:second});
+ assert.equal((await name(['register','AAA'])).status,201);
+ assert.deepEqual(await name(['register','aaa']),{status:409,body:{code:'MASTER_LOGIN_UNAVAILABLE'}});
+ const [upper,lower]=[await name(['login','AaA']),await name(['login','aaa'])];assert.equal(upper.status,200);assert.equal(upper.body.accountId,lower.body.accountId);
+ assert.deepEqual(await name(['register','1AA']),{status:400,body:{code:'INVALID_MASTER_CREDENTIALS'}});
 
  await t.test('on the page',{skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},async()=>{
   const {chromium}=await import(pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href),browser=await chromium.launch({headless:true});
@@ -32,8 +38,18 @@ test('a master account changes its password and keeps its open shop',{timeout:18
     await view.getByRole('button',{name:'更改密碼',exact:true}).click();
    };
    const says=text=>view.locator('#notice').filter({hasText:text}).waitFor();
+   // The page says which characters fit, and shows the name in small letters.
+   const field=view.locator('[name=loginName]'),complaint=()=>field.evaluate(x=>x.validationMessage);
+   for(const path of ['/','/platform/login','/platform/register']){
+    await view.goto(origin+path);await view.locator('#credentials button:enabled').waitFor();
+    for(const bad of ['1AA','帳號一','A b','AA']){await field.fill(bad);assert.match(await complaint(),/^帳號為 3–64 個字元，以英文字母開頭，只能使用英文、數字和 \. _ -。$/,path+' '+bad)}
+    await field.fill('AAA');assert.equal(await complaint(),'');await field.blur();assert.equal(await field.inputValue(),'aaa');
+   }
+   await view.getByText('不分大小寫').waitFor();
+   await field.fill('AAA');await view.locator('[name=password]').fill(second);await view.getByRole('button',{name:'登記',exact:true}).click();
+   await says('這個帳號已經有人使用，請換一個。');await shot('register');
    await view.goto(origin+'/platform/password');await view.waitForURL('**/platform/login');
-   await view.locator('[name=loginName]').fill(loginName);await view.locator('[name=password]').fill(second);
+   await view.locator('[name=loginName]').fill(loginName.toUpperCase());await view.locator('[name=password]').fill(second);
    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');
    await view.getByText('主帳號已登入').waitFor();await shot('streets');
    await view.getByRole('link',{name:'更改密碼',exact:true}).click();await view.waitForURL('**/platform/password');
