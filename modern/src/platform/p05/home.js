@@ -16,11 +16,13 @@ async function wire(route,body){
 }
 function clearCards(){cards.replaceChildren()}
 function setBusy(value){busy=restoring||value;loginButton.disabled=busy||signedIn;logout.disabled=busy||!signedIn}
-function showSession(value,accountId=null){
+function showSession(value,accountId=null,administrator=false){
+ $('home').classList.toggle('member',value);$('administration').hidden=!(value&&administrator);
  signedIn=value;activeAccountId=value?accountId:null;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;$('nav-register').hidden=value;
  if(!value)clearCards();
 }
 function failure(error){if(restoring)return;
+ if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.message==='MASTER_PASSWORD_WAIT'){notice.textContent='這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。';return}
  if(error.message==='INVALID_MASTER_LOGIN'){notice.textContent='主帳號或密碼不正確。';return}
  notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
@@ -58,7 +60,7 @@ async function loadSession(expected){
   status.textContent='暫時無法確認登入狀態或查閱街道。';throw error;
  }
  if(!validAccount(identity?.accountId)||(expected!==undefined&&identity.accountId!==expected))changedSession();
- showSession(true,identity.accountId);
+ showSession(true,identity.accountId,identity.administrator===true);
  try{
   const rows=await wire('streets');
   await verifyIdentity(identity.accountId);
@@ -85,6 +87,8 @@ form.addEventListener('submit',async event=>{
   const login=await wire('master/login',credentials);form.elements.loginName.value='';
   if(!validAccount(login?.accountId))changedSession();
   await loadSession(login.accountId);
+  // On a phone the streets moved above the form that was just used.
+  if($('streets').getBoundingClientRect().top<0)$('streets').scrollIntoView();
  }catch(error){failure(error)}finally{setBusy(false)}
 });
 logout.addEventListener('click',async()=>{
@@ -99,7 +103,7 @@ logout.addEventListener('click',async()=>{
   failure(error);
  }finally{setBusy(false)}
 });
-void loadSession().catch(failure).finally(()=>setBusy(false));
+void loadSession().then(()=>{if(location.hash==='#streets')$('streets').scrollIntoView()}).catch(failure).finally(()=>setBusy(false));
 // A restored browser page must not retain a previously authenticated directory.
 window.addEventListener('pageshow',event=>{
  if(!event.persisted||restoring)return;

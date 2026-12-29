@@ -50,7 +50,7 @@ test('a master account changes its password and keeps its open shop',{timeout:18
    await says('這個帳號已經有人使用，請換一個。');await shot('register');
    await view.goto(origin+'/platform/password');await view.waitForURL('**/platform/login');
    await view.locator('[name=loginName]').fill(loginName.toUpperCase());await view.locator('[name=password]').fill(second);
-   await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');
+   await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL(/\/#streets$/);
    await view.getByText('主帳號已登入').waitFor();await shot('streets');
    await view.getByRole('link',{name:'更改密碼',exact:true}).click();await view.waitForURL('**/platform/password');
    const third='controlled third password';
@@ -59,7 +59,7 @@ test('a master account changes its password and keeps its open shop',{timeout:18
    await change(second,third,third);await says('密碼已更改');
    assert.deepEqual(await view.locator('form input').evaluateAll(x=>x.map(i=>i.value)),['','','']);
    for(const [width,path] of [[390,'password'],[390,'streets']]){
-    await view.setViewportSize({width,height:800});await view.goto(origin+'/platform/'+path);
+    await view.setViewportSize({width,height:800});await view.goto(origin+(path==='streets'?'/':'/platform/'+path));
     await view.locator(path==='streets'?'#streets .street-card':'#change-password button:enabled').first().waitFor();
     assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' is wider than the phone');
     await shot('phone-'+path);

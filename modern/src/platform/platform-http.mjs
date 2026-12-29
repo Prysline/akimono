@@ -350,8 +350,8 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    if(!['GET','HEAD'].includes(req.method)||req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0)fail(405,'METHOD_NOT_ALLOWED');
    let location=null;
    if(temporary)location='/platform/password';
-   else if(!platform.listPublicStreets().some(row=>row.operatingStreetId===match[1]))location='/platform/streets';
-   if(paused)location??='/platform/streets';
+   else if(!platform.listPublicStreets().some(row=>row.operatingStreetId===match[1]))location='/#streets';
+   if(paused)location??='/#streets';
    if(location===null){sendOwnerPage(req,res,platform.readStreetRule(input));return}
    res.writeHead(303,{Location:location,'Content-Length':0,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end();return;
   }

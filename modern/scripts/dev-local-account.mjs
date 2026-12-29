@@ -422,6 +422,9 @@ try{
  function readStreetMembers(){
   requireServing();return publisher.readStreetMembers();
  }
+ function readShopGlance(args){
+  requireServing();return publisher.readShopGlance(args);
+ }
  function restrictShop(args){
   requireServing();return publisher.restrictShop(args);
  }
@@ -446,7 +449,7 @@ try{
  // Schedule/managed receipt methods exist only on the trusted private handle.
  return Object.freeze({origin,receipt:opened.receipt,close,
   ...(worldId!==null?{readCommittedSchedule}:{}),
-  ...(platformRegistration!==null?{inspectPlatformRegistration,isPlatformShopClosed,readStreetMembers,resetOwnerPassword,restrictShop,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
+  ...(platformRegistration!==null?{inspectPlatformRegistration,isPlatformShopClosed,readStreetMembers,readShopGlance,resetOwnerPassword,restrictShop,registerPlatformOwner,handlePlatformOwnerRequest}:{}),
   ...(platformCommon!==null?{readShopNames(){requireServing();return publisher.readShopNames();}}:{}),
   ...(platformTime!==null?{submitPlatformSourceTime}:{})});
 }catch(error){

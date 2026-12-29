@@ -31,6 +31,31 @@ test('a visitor reads a street and nothing else',{timeout:120000},()=>withStreet
  assert.equal((await one.game('news/public')).status,200);assert.equal((await one.game('commerce')).status,401);
 },{streets:['street-a','street-b']}));
 
+test('an account sees its own shops at a glance and nobody else\'s',{timeout:120000},()=>withStreet(async({player,advance,restart})=>{
+ const one=player(1),two=player(2),rows=async who=>(await who.platform('streets')).body,here=async who=>(await rows(who)).find(row=>row.operatingStreetId==='street-a');
+ await one.open();
+ const fresh=(await here(one)).shop;
+ assert.deepEqual(Object.keys(fresh).sort(),['emptyShelves','money','shelves','shopName','soldOutShelves','time']);
+ await two.open();await player(4,'street-b').open();await advance(301);
+ // The same facts as in the shop itself, without entering it.
+ const before=await here(one);assert.equal(await one.enter(),200);const room=(await one.game('commerce')).body;
+ assert.deepEqual(before.shop,{shopName:room.shop.shopName,money:room.shop.money,time:room.ownerClock.label,shelves:1,emptyShelves:1,soldOutShelves:0});
+ assert.equal((await here(two)).shop.shopName,'第二小店');
+ const away=(await rows(one)).find(row=>row.operatingStreetId==='street-b');assert.equal(away.registrationState,'unbound');assert.equal('shop' in away,false);
+ assert.equal((await player(3).platform('streets/public')).body.some(row=>'shop' in row),false);
+ // Looking changes nothing.
+ assert.equal((await one.game('commerce')).body.revision,room.revision);
+ // Goods on the shelf, then none left of them.
+ const offer=room.marketOffers.filter(o=>o.canBuy&&o.price<=1000&&o.itemId!==11).sort((a,b)=>b.price-a.price)[0],revision=async()=>(await one.game('commerce')).body.revision;
+ const done=async(path,body)=>{const r=await one.game(path,{expectedRevision:await revision(),...body});assert.equal(r.status,200,path+' '+r.body.code)};
+ await done('buy',{itemId:offer.itemId,requestedCount:1,marketShelf:offer.shelf,expectedPrice:offer.price});
+ await done('showcase',{shelf:0,itemId:offer.itemId,per:80,priceOverride:0});
+ const state=async()=>{const {shelves,emptyShelves,soldOutShelves}=(await here(one)).shop;return [shelves,emptyShelves,soldOutShelves]};
+ assert.deepEqual(await state(),[1,0,0]);
+ await done('discard',{itemId:offer.itemId,count:1});assert.deepEqual(await state(),[1,0,1]);
+ await restart();
+},{streets:['street-a','street-b']}));
+
 test('a visitor opens a shop in the street and stands in it',{timeout:180000,skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},()=>withStreet(async({origin,player})=>{
  const {chromium}=await import(process.env.F129_PLAYWRIGHT_MODULE.startsWith('file:')?process.env.F129_PLAYWRIGHT_MODULE:pathToFileURL(process.env.F129_PLAYWRIGHT_MODULE).href);
  const neighbour=player(3);await neighbour.open();
@@ -46,13 +71,12 @@ test('a visitor opens a shop in the street and stands in it',{timeout:180000,ski
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' phone');
    await save('phone');await page.setViewportSize({width:1000,height:800});
   };
-  const card=name=>page.locator('.street-card').filter({has:page.getByRole('heading',{name,exact:true})}),nav=page.locator('.player-nav');
+  const card=name=>page.locator('.street-card').filter({has:page.getByRole('heading',{name,exact:true})}),panel=page.locator('.login');
   // Without an account: every street, no state, and the way to sign in.
-  await page.goto(origin+'/platform/streets');await card('標準街 A').waitFor();
+  await page.goto(origin);await card('標準街 A').waitFor();
   assert.equal(await page.locator('.street-card').count(),2);assert.equal(await page.locator('.street-state').count(),0);
-  assert.equal(await page.locator('.street-card img').evaluateAll(all=>all.every(i=>i.complete&&i.naturalWidth===32)),true);
-  assert.deepEqual(await nav.locator('a:visible').allTextContents(),['首頁','商店街','登入','登記']);
-  assert.equal(await page.locator('#logout').isVisible(),false);await shot('streets-visitor');
+  assert.equal(await page.locator('.street-card img').evaluateAll(all=>all.every(i=>i.complete&&i.naturalWidth>0)),true);
+  assert.equal(await page.locator('#login-button').isVisible(),true);assert.equal(await panel.getByRole('link',{name:/更改密碼|管理室/}).filter({visible:true}).count(),0);await shot('home-visitor');
   await card('標準街 A').getByRole('link').click();await page.waitForURL('**/street/street-a/');
   await page.locator('#account-visitor-open:enabled').waitFor();
   assert.equal(await page.locator('#account-login').isVisible(),false);
@@ -90,15 +114,22 @@ test('a visitor opens a shop in the street and stands in it',{timeout:180000,ski
   // No second login: the new owner stands in the shop.
   await page.locator('#account-shop-scene').waitFor();await page.locator('#account-owner').getByText('新來的店').filter({visible:true}).first().waitFor();
   await page.locator('#account-notice').getByText(/開店完成/).waitFor();assert.equal(await form.locator('[name=password]').inputValue(),'');await shot('shop');
-  await page.getByRole('link',{name:'［選擇商店街］'}).click();await page.waitForURL('**/platform/streets');
+  await page.getByRole('link',{name:'［選擇商店街］'}).click();await page.waitForURL(/\/#streets$/);
   await card('標準街 A').getByText('已開店',{exact:true}).waitFor();await card('標準街 B').getByText('尚未開店',{exact:true}).waitFor();
-  assert.deepEqual(await nav.locator('a:visible').allTextContents(),['首頁','商店街']);await shot('streets-member');
+  assert.equal(await page.locator('#login-button').isVisible(),false);assert.equal(await page.locator('a[href="/platform/register"]').filter({visible:true}).count(),0);
+  assert.deepEqual(await panel.locator('a:visible,button:visible').allTextContents(),['更改密碼','登出主帳號']);assert.match(await card('標準街 A').locator('.street-facts').textContent(),/可用時間12小時資金¥100,000展示架1 個，1 個空著/);await shot('home-member');
+  // On a phone a member sees the streets before the map and the ledger.
+  await page.setViewportSize({width:390,height:800});await page.goto(origin);await card('標準街 A').getByText('已開店',{exact:true}).waitFor();
+  assert.ok(await card('標準街 A').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+  // One picture serves both layouts: shown whole, in its own proportions.
+  const whole=()=>page.locator('.street-banner').evaluateAll(all=>all.every(i=>i.naturalWidth>0&&Math.abs(i.clientWidth/i.clientHeight-3.5)<.05));
+  assert.equal(await whole(),true);await page.setViewportSize({width:1000,height:800});assert.equal(await whole(),true);await page.setViewportSize({width:1000,height:800});
   // With a shop here the page offers its login again; elsewhere it is a visit.
   await card('標準街 A').getByRole('link',{name:'進入店鋪：標準街 A'}).click();await page.waitForURL('**/street/street-a/');await page.locator('#account-shop-scene').waitFor();
   await page.goto(origin+'/street/street-b/');await page.locator('#account-visitor-open:enabled').click();await form.waitFor();
   assert.equal(await page.locator('#account-visitor-login').isVisible(),false);
-  // The homepage shows the same streets, and hides nothing after signing out.
-  await page.goto(origin);await card('標準街 A').getByText('已開店',{exact:true}).waitFor();await shot('home-member');
+  // Signing out hides nobody's street, only whose shop is where.
+  await page.goto(origin);await card('標準街 A').getByText('已開店',{exact:true}).waitFor();
   await page.locator('#logout:enabled').click();await page.locator('#login-button:enabled').waitFor();await card('標準街 A').getByRole('link',{name:'前往街道：標準街 A'}).waitFor();
   assert.equal(await page.locator('.street-state').count(),0);
   assert.deepEqual(errors,[]);

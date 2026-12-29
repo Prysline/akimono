@@ -71,7 +71,9 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
   const stranger=client('127.0.0.9'),anonymous=await stranger.send('/street/street-a/',{requestOrigin:null});
   assert.equal(anonymous.status,200);assert.equal((await stranger.game('street-a','commerce')).body.code,'OWNER_SESSION_DENIED');
   const unbound=await one.send('/street/street-a/',{requestOrigin:null});
-  assert.equal(unbound.status,200);assert.equal((await one.send('/street/street-none/',{requestOrigin:null})).headers.location,'/platform/streets');
+  assert.equal(unbound.status,200);assert.equal((await one.send('/street/street-none/',{requestOrigin:null})).headers.location,'/#streets');
+  // The earlier address of the street page leads to the homepage.
+  assert.equal((await one.send('/platform/streets',{requestOrigin:null})).headers.location,'/#streets');
   const denied=await one.game('street-a','mail');
   assert.equal(denied.status,403);assert.equal(denied.body.code,'PLATFORM_COMMITTED_BINDING_REQUIRED');assert.equal(denied.headers['x-akimono-platform-entry'],'streets');
 
@@ -131,7 +133,7 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
    const view=await (await browser.newContext({ignoreHTTPSErrors:true})).newPage(),errors=[];view.on('pageerror',e=>errors.push(e.message));
    await view.goto(origin+'/platform/login');
    await view.locator('[name=loginName]').fill(one.credentials.loginName);await view.locator('[name=password]').fill(one.credentials.password);
-   await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');
+   await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL(/\/#streets$/);
    await view.getByRole('link',{name:'進入店鋪：標準街 A',exact:true}).click();await view.waitForURL('**/street/street-a/');
    await view.locator('#account-login').getByRole('link',{name:'［選擇商店街］'}).waitFor();
    await view.locator('#account-login [name=ownerName]').fill('店主甲');await view.locator('#account-login input[type=password]').fill('pw_one');
@@ -144,7 +146,7 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
    assert.equal(await view.locator('#account-register-open').isVisible(),false);
    assert.deepEqual(await view.locator('img:visible').evaluateAll(x=>x.filter(i=>i.complete&&!i.naturalWidth).map(i=>i.src)),[]);
    if(process.env.OWNER_ENTRY_SCREENSHOT)await view.screenshot({path:process.env.OWNER_ENTRY_SCREENSHOT,fullPage:true});
-   await view.getByRole('link',{name:'［選擇商店街］'}).click();await view.waitForURL('**/platform/streets');
+   await view.getByRole('link',{name:'［選擇商店街］'}).click();await view.waitForURL(/\/#streets$/);
    assert.deepEqual(errors,[]);
   });
 

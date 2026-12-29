@@ -223,7 +223,11 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
   mustChangeMasterPassword:token=>{ready();return accounts.readAccount(sessions.resolve(token)?.accountId)?.temporary===true},
   listStreets:token=>{
    const handle=request(token);
-   return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
+   return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>{
+    // The account's own shop at a glance: chosen by its committed binding.
+    const street=describe(handle,{operatingStreetId:row.operatingStreetId}),shop=street.binding&&initializer.readShopGlance({operatingStreetId:row.operatingStreetId,shopId:street.binding.shopId});
+    return shop?Object.freeze({...street,shop}):street;
+   }));
   },
   selectStreet:(token,input)=>describe(request(token),input),
   /** What anyone may know: which streets are open and which rules they run. */

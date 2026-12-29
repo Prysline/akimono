@@ -22,7 +22,7 @@
    <a id="nav-register" href="/platform/register">註冊</a>
   </nav>
  </header>
- <main class="wrap">
+ <main class="wrap" id="home">
   <div class="hero">
    <section class="frame" aria-label="商旅主視覺">
     <div class="visual">
@@ -41,7 +41,8 @@
     </form>
     <div id="signed-in" hidden>
      <p id="identity" class="hint">主帳號已登入</p>
-     <a class="primary" href="/platform/streets">選擇商店街</a>
+     <a id="administration" class="secondary" href="/platform/admin" hidden>管理室</a>
+     <a class="secondary" href="/platform/password">更改密碼</a>
      <button id="logout" type="button" class="secondary" disabled>登出主帳號</button>
     </div>
     <small id="register-link">初次來訪？ <a href="/platform/register">註冊主帳號</a></small>

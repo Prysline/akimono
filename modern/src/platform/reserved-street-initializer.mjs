@@ -373,6 +373,13 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(typeof live?.opened.readStreetMembers!=='function')fail('PLATFORM_LIVE_SCHEDULE_PORT_REQUIRED');
   return live.opened.readStreetMembers();
  }
+ // For the account's own list of streets: a street that cannot answer right
+ // now, or an older core, simply shows no state.
+ function readShopGlance({operatingStreetId,shopId}){
+  const live=livePorts.get(operatingStreetId);
+  if(typeof live?.opened.readShopGlance!=='function')return null;
+  try{return live.opened.readShopGlance({shopId})}catch(error){observeDLiveFault(operatingStreetId,live,error);return null}
+ }
  // Asked of the paired core: an older one knows no restrictions.
  const isShopRestriction=value=>accountRuntime.isShopRestriction?.(value)===true;
  function restrictShop(context,request){
@@ -489,5 +496,5 @@ export function createReservedStreetInitializer({authorizeAdministrator,metadata
   if(serving.size)fail('PLATFORM_STREETS_SERVING');
   intentStore.close();
  }
- return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,resetOwnerPassword,restrictShop,isShopRestriction,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
+ return Object.freeze({prepare:coordinator.prepare,openStreet,listOpeningIntents,serveVerifiedStreet,activateStreet,isStreetShopClosed,readActiveStreet,listActiveStreets,listStreetRuntimeStatus,readStreetMembers,readShopGlance,resetOwnerPassword,restrictShop,isShopRestriction,planDueStreets,readVerifiedStoppedSchedule,readVerifiedLiveSchedule,readManagedRegistrationPort,readOwnerEntryPort,submitStreetSourceTime,close});
 }

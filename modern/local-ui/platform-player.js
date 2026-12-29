@@ -1,4 +1,3 @@
-import {describeStreets,streetCard} from './street-cards.js';
 // Presentation only. E owns identity, selection, binding and reconciliation.
 const notice=document.querySelector('#notice');
 const say=message=>{notice.textContent=message};
@@ -13,7 +12,7 @@ async function wire(path,body){
 }
 function failure(error){
  if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
- if(error.status===401&&['/platform/streets','/platform/password'].includes(location.pathname)){location.replace('/platform/login');return}
+ if(error.status===401&&location.pathname==='/platform/password'){location.replace('/platform/login');return}
  if(error.message==='MASTER_PASSWORD_WAIT'){say('這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。');return}
  if(error.message==='INVALID_MASTER_LOGIN'){say('主帳號或密碼不正確。');return}
  if(error.message==='MASTER_LOGIN_UNAVAILABLE'){say('這個帳號已經有人使用，請換一個。');return}
@@ -44,7 +43,7 @@ if(form){
    if(location.pathname==='/platform/register'){
     await wire('master/register',credentials);location.assign('/platform/login'+(origin?location.hash:''));
    }else{
-    await wire('master/login',credentials);location.assign(origin?'/street/'+origin+'/'+(purpose==='open'?'#open':''):'/platform/streets');
+    await wire('master/login',credentials);location.assign(origin?'/street/'+origin+'/'+(purpose==='open'?'#open':''):'/#streets');
    }
   }catch(error){failure(error)}finally{button.disabled=false}
  });
@@ -73,49 +72,4 @@ if(change){
  });
  // Only a signed-in account can use this page; others go to the login page.
  wire('master').then(me=>{button.disabled=false;if(me.passwordChangeRequired)say('你用的是管理者給的臨時密碼。請先換成自己的密碼，才能繼續使用。')},failure);
-}
-const streets=document.querySelector('#streets');
-if(streets){
- const logout=document.querySelector('#logout'),identityLabel=document.querySelector('#identity');
- const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
- let activeAccountId=null,restoring=false;
- function invalidate(){activeAccountId=null;streets.replaceChildren();identityLabel.textContent='';logout.disabled=true}
- const changed=()=>{invalidate();return Object.assign(Error('MASTER_SESSION_CHANGED'),{status:409})};
- function present(signed,administrator=false){
-  for(const part of document.querySelectorAll('[data-signed-in]'))part.hidden=!signed;
-  for(const part of document.querySelectorAll('[data-signed-out]'))part.hidden=signed;
-  document.querySelector('#administration').hidden=!administrator;
-  identityLabel.textContent=signed?'主帳號已登入':'可以先參觀街道。要開店時，再登入或登記主帳號。';
-  logout.disabled=!signed;
- }
- async function load(){
-  invalidate();
-  try{
-   let identity=null;
-   try{identity=await wire('master')}catch(error){if(error.status!==401)throw error}
-   if(identity&&!validAccount(identity.accountId))throw changed();
-   const rows=await wire(identity?'streets':'streets/public');
-   if(restoring)return;
-   // Another tab may have signed in as somebody else in the meantime.
-   if(identity&&rows.some?.(row=>row?.binding&&row.binding.accountId!==identity.accountId))throw changed();
-   const cards=describeStreets(rows).map(streetCard);
-   activeAccountId=identity?.accountId??null;present(identity!==null,identity?.administrator===true);
-   streets.replaceChildren(...cards);
-   if(!cards.length)streets.textContent='目前沒有開放的商店街。';
-  }catch(error){invalidate();failure(error)}
- }
- logout.addEventListener('click',async()=>{
-  if(logout.disabled||activeAccountId===null)return;
-  const expected=activeAccountId;invalidate();say('');
-  try{
-   if((await wire('master')).accountId!==expected)throw changed();
-   await wire('master/logout',{});location.replace('/platform/login');
-  }catch(error){failure(error)}
- });
- // A restored page must never show the streets of an earlier session.
- window.addEventListener('pageshow',event=>{
-  if(!event.persisted)return;
-  restoring=true;invalidate();say('正在重新確認登入狀態…');location.reload();
- });
- void load();
 }

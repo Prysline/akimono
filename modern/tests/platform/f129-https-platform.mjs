@@ -74,7 +74,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   async function capture(label){
-   if(label==='home'){
+   if(new URL(page.url()).pathname==='/'){
     assert.equal(await page.locator('main.wrap').count(),1);
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(219, 194, 155)');
    }else{
@@ -101,7 +101,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await page.getByRole('button',{name:'登記',exact:true}).click();await page.waitForURL('**/platform/login');
   await capture('login');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
-  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL(/\/#streets$/);
   await page.locator('#streets').getByText('尚未開店',{exact:true}).waitFor();
   await capture('streets-unbound');
   const session=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(session?.secure&&session.httpOnly);assert.equal(session.sameSite,'Strict');
@@ -137,15 +137,15 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   // Trigger the persisted pageshow branch deterministically (not a claim of
   // native BFCache eligibility); the reload and expired session are real HTTPS.
   const stale=await context.newPage(),staleErrors=[];stale.on('pageerror',e=>staleErrors.push(e.message));
-  await stale.goto(origin+'/platform/streets');
+  await stale.goto(origin);
   await stale.locator('#streets').getByText('已開店',{exact:true}).waitFor();
   const restorePosts=[];stale.on('request',req=>{if(req.method()==='POST')restorePosts.push(req.url())});
-  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.locator('#login-button:enabled').waitFor();
   const recheck=stale.waitForResponse(res=>res.url()===origin+'/api/platform/master'&&res.request().method()==='GET');
   await stale.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   assert.equal((await recheck).status(),401);
   // The restored page is a visitor's: the streets without anybody's shop.
-  await stale.locator('#identity').getByText(/可以先參觀街道/).waitFor();
+  await stale.locator('#street-status').getByText(/不用登入就能參觀/).waitFor();
   assert.equal(await stale.locator('.street-card').count(),1);assert.equal(await stale.locator('.street-state').count(),0);
   assert.deepEqual(restorePosts,[]);assert.deepEqual(staleErrors,[]);
   await stale.close();
@@ -164,18 +164,18 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   const secondRegistration=await wire('/api/platform/master/register',{body:secondCredentials});assert.equal(secondRegistration.status,201);
   assert.notEqual(secondRegistration.body.accountId,adminId);
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
-  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+  await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL(/\/#streets$/);
   const firstIdentity=await (await page.request.get(origin+'/api/platform/master')).json();
   assert.notEqual(firstIdentity.accountId,secondRegistration.body.accountId);
   const oldSelect=await context.newPage(),oldLogout=await context.newPage();
   const stalePosts=[],crossErrors=[];
   for(const tab of [oldSelect,oldLogout]){
    tab.on('pageerror',e=>crossErrors.push(e.message));
-   await tab.goto(origin+'/platform/streets');
+   await tab.goto(origin);
    await tab.locator('#streets').getByText('已開店',{exact:true}).waitFor();
    tab.on('request',req=>{if(req.method()==='POST')stalePosts.push(req.url())});
   }
-  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.locator('#login-button:enabled').waitFor();
   await page.locator('[name=loginName]').fill(secondCredentials.loginName);await page.locator('[name=password]').fill(secondCredentials.password);
   // Preserve the failing sequence, capture actual account/route responses without
   // logging credentials, cookie values or account identifiers.
@@ -191,7 +191,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   };
   page.on('response',observe);
   try{
-   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL(/\/#streets$/);
    await page.locator('#streets .street-card').waitFor();
   }catch(error){
    const snapshot=await page.evaluate(()=>({path:location.pathname,notice:document.querySelector('#notice')?.textContent,identity:document.querySelector('#identity')?.textContent,streets:document.querySelector('#streets')?.textContent,logoutDisabled:document.querySelector('#logout')?.disabled}));
@@ -206,7 +206,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await oldLogout.getByRole('button',{name:'登出主帳號'}).click();
   await oldLogout.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
   for(const tab of [oldLogout]){
-   assert.equal(await tab.locator('#identity').textContent(),'');
+   assert.equal(await tab.locator('#signed-in').isVisible(),false);
    assert.equal(await tab.locator('#streets .street-card').count(),0);
    assert.equal(await tab.locator('#logout').isDisabled(),true);
   }
@@ -214,7 +214,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   const secondIdentity=await page.request.get(origin+'/api/platform/master');assert.equal(secondIdentity.status(),200);
   assert.equal((await secondIdentity.json()).accountId,secondRegistration.body.accountId);
   await page.reload();await page.locator('#streets').getByText('尚未開店',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
+  await page.getByRole('button',{name:'登出主帳號'}).click();await page.locator('#login-button:enabled').waitFor();
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);
   await oldSelect.close();await oldLogout.close();assert.deepEqual(errors,[]);
   console.log('F209_STREET_ACCOUNT_FENCE: '+JSON.stringify({differentMasters:true,firstCommittedSecondUnbound:true,stalePosts:0,oldViewsCleared:true,secondSessionPreserved:true,freshSelectAndLogout:true,formalPlayerAcceptance:false}));
