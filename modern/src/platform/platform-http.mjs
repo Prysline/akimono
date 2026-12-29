@@ -152,8 +152,10 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(req.method==='GET'&&(req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0))fail(400,'UNEXPECTED_BODY');
   const token=readCookie(req);
   if(route==='register'||route==='login'){
-   const body=await readJson(req);
+   let body=await readJson(req);
    if(!exact(body,['loginName','password']))fail(400,'INVALID_MASTER_CREDENTIALS');
+   // Names are kept in small letters; capitals mean the same account.
+   if(typeof body.loginName==='string')body={...body,loginName:body.loginName.replace(/[A-Z]/g,c=>c.toLowerCase())};
    if(route==='register'){authLimit();return [201,await platform.registerMaster(body)]}
    // Only a name that can exist is remembered.
    const known=typeof body.loginName==='string'&&/^[a-z][a-z0-9._-]{2,63}$/.test(body.loginName);

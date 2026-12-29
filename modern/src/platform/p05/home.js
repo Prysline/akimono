@@ -90,6 +90,14 @@ async function select(id){
   $('binding').textContent=id+'：'+states[row.registrationState];$('street-selection').hidden=false;
  }catch(error){if(error.status===401)showSession(false);failure(error)}finally{setBusy(false)}
 }
+// Account names are kept in small letters; the page says which characters fit.
+function guideLoginName(field){
+ const check=()=>{field.setCustomValidity('');if(field.value&&!field.validity.valid)field.setCustomValidity('帳號為 3–64 個字元，以英文字母開頭，只能使用英文、數字和 . _ -。')};
+ field.addEventListener('input',check);
+ field.addEventListener('change',()=>{field.value=field.value.toLowerCase();check()});
+ check();
+}
+guideLoginName(form.elements.loginName);
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||signedIn)return;setBusy(true);notice.textContent='';
  const fields=new FormData(form),credentials={loginName:fields.get('loginName'),password:fields.get('password')};form.elements.password.value='';
