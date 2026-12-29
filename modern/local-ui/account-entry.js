@@ -31,12 +31,60 @@ const sourceItemDetails=ownStreet?Object.fromEntries(Object.entries(ownStreet.it
 const $=id=>document.getElementById(id);
 const back=()=>{const a=document.createElement('a');a.className='text-link';a.href='/platform/streets';a.textContent='［選擇商店街］';return a;};
 if(platformStreet!==null){
- // Shops behind the platform are opened from the street page, not in here.
- $('account-register-open').hidden=true;
  $('account-logout').before(back(),' ');$('account-login').append(back());
 }
 const login=$('account-login'),registration=$('account-register'),password=$('account-password'),renewal=$('account-renewal-form');
 const sweep=$('account-sweep');
+// Behind the platform a shop belongs to a master account. Whoever has none on
+// this street is a visitor: no owner login, but a way to open a shop here.
+let entry=null,openRequested=platformStreet!==null&&globalThis.location.hash==='#open';
+const visitor=element('div');visitor.id='account-visitor';visitor.hidden=true;
+if(platformStreet!==null){
+ const open=element('button','在這條街開店'),sign=element('a','［登入主帳號］');
+ open.type='button';open.id='account-visitor-open';open.addEventListener('click',()=>openRegistration());
+ sign.className='text-link';sign.id='account-visitor-login';sign.href='/platform/login#street='+platformStreet;
+ visitor.append(open,' ',sign,' ',back());login.after(visitor);
+ // The portraits are always in view here, so nothing has to open or close them.
+ for(const id of ['account-icons','account-icon-title','account-icon-close'])$(id).hidden=true;
+}
+async function platformWire(path,body){
+ const response=await fetch('/api/platform/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
+  ...(body===undefined?{}:{headers:{'Content-Type':'application/json','X-Akimono-Csrf':'1'},body:JSON.stringify(body)})});
+ const data=await response.json();
+ if(!response.ok)throw Object.assign(Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status});
+ return data;
+}
+/** null while unknown: then the owner login stays, as it grants nothing. */
+async function readEntry(){
+ if(platformStreet===null)return;
+ const street={operatingStreetId:platformStreet};
+ try{
+  const {accountId}=await platformWire('master');
+  let row=await platformWire('street/select',street);
+  // An opening whose answer was lost is looked up, never sent again.
+  if(row.registrationState==='pending'){await platformWire('shop/reconcile',street);row=await platformWire('street/select',street);}
+  entry={signedIn:true,owned:row.registrationState==='committed',accountId};
+ }catch(error){entry=error.status===401?{signedIn:false,owned:false}:null;}
+}
+function paintEntry(){
+ if(platformStreet===null)return;
+ const visiting=entry!==null&&!entry.owned;
+ login.hidden=visiting;visitor.hidden=!visiting;
+ $('account-login-title').textContent=visiting?'● 參觀街道':'● 進入店舖';
+ $('account-register-open').hidden=!visiting;
+ $('account-visitor-login').hidden=entry?.signedIn!==false;$('account-visitor-open').disabled=pending||mode!=='guest';
+}
+function openRegistration(){
+ if(platformStreet!==null&&entry?.signedIn===false){globalThis.location.assign('/platform/login#open='+platformStreet);return;}
+ if(platformStreet!==null&&entry?.owned!==false)return;
+ selectGuestPage('register');
+ if(platformStreet!==null)showIconGallery();
+}
+// Back from signing in: go on where the visitor pressed the button.
+function resumeRegistration(){
+ if(!openRequested||!approvedScene||mode!=='guest'||pending||!entry?.signedIn)return;
+ openRequested=false;history.replaceState(null,'',globalThis.location.pathname);openRegistration();
+}
 let mustRenew=false,revision=null,mode='unknown',pending=false,unconfirmed='',sweepOffer=null,ownerId=null,warehouseType=0;
 let recoveryNeeded=false;
 let sourceMenu=null,wisView=null,wisSent=false,wisMenuReceipt=null;
@@ -198,7 +246,7 @@ $('account-staff-back')?.addEventListener('click',()=>{
 });
 $('account-guest-directory-open')?.addEventListener('click',()=>selectGuestPage('directory'));
 $('account-guest-market-open')?.addEventListener('click',()=>goAccountTarget('account-public-market-open'));
-$('account-register-open')?.addEventListener('click',()=>selectGuestPage('register'));
+$('account-register-open')?.addEventListener('click',()=>openRegistration());
 $('account-register-back')?.addEventListener('click',()=>selectGuestPage('home'));
 $('account-new-library')?.addEventListener('click',()=>{selectGuestPage('home');goAccountTarget('account-library-open');});
 $('account-guest-heading')?.addEventListener('click',event=>{const button=event.target.closest('[data-guest-shortcut]');if(!button||button.disabled)return;goAccountTarget(button.dataset.guestShortcut);});
@@ -224,7 +272,7 @@ if($('account-shop-art'))void fetch(platformStreet===null?'/':'/street/'+platfor
  const wisHelp=$('account-wis-content')?.querySelector('[data-wis-help]');if(wisHelp)wisHelp.src='/assets/image/kao/kaohelp.png';
  $('account-shop-art').hidden=false;
  if(mode==='owner'&&sceneCommerce){ownerView(sceneCommerce.shop,sceneCommerce.sweep,sceneCommerce.ownerClock,sceneCommerce);renderAccountScene(sceneCommerce);renderUseOffers(sceneCommerce);renderMarketOffers(sceneCommerce);renderWarehouseRows(sceneCommerce,$('account-warehouse-rows'),sceneCommerce.showcase?.rows??[]);const shelves=$('account-shelves-rows');if(shelves&&sceneCommerce.showcase){shelves.replaceChildren();renderAccountShelves(shelves,sceneCommerce,true);}const balance=$('account-balance-rows');if(balance&&sceneCommerce.balance){balance.replaceChildren();renderNativeAccountBalance(balance,sceneCommerce);}}
- paint();
+ paint();resumeRegistration();
 }).catch(()=>{});
 let sceneCommerce=null;
 const currentCommerce=view=>mode==='owner'&&revision!==null&&sceneCommerce===view&&view?.revision===revision&&view.shop.id===ownerId;
@@ -340,6 +388,7 @@ function renderAccountScene(commerce){
  for(let i=0;i<(bags??0);i++){const img=element('img');img.src='/assets/preview-assets/shop-c/props/garbage.png';img.alt='';img.className='shop-c-bag-image';garbage.append(img);}
 }
 function paint(){
+ paintEntry();
  $('account-guest').hidden=mode!=='guest';
  $('account-owner').hidden=mode!=='owner';
  if(renewal){$('account-renewal').hidden=!mustRenew;for(const input of renewal.querySelectorAll('input,button'))input.disabled=pending||!mustRenew;}
@@ -2327,12 +2376,61 @@ login.addEventListener('submit',e=>{
  const data={ownerName:login.elements.ownerName.value,password:login.elements.password.value};
  void exclusive(()=>mutate(()=>api.login(data),'登入')).then(()=>{if(approvedScene)void readWisMenu(true);});
 });
+// The rules of new.cgi, told beside the field they concern. The server checks
+// them again and knows the words the original does not allow.
+function registrationProblem(d){
+ const length=text=>[...text].length,characters=/[,:;\t\r\n<>&]/;
+ if(!d.ownerName.trim()||d.ownerName==='0')return ['ownerName','請輸入名稱。'];
+ if(length(d.ownerName)>12)return ['ownerName','名稱最多 12 個字。'];
+ if(characters.test(d.ownerName))return ['ownerName','名稱不能使用 , : ; < > &'];
+ if(length(d.shopName)<4)return ['shopName','店名至少要 4 個字。'];
+ if(length(d.shopName)>20)return ['shopName','店名最多 20 個字。'];
+ if(characters.test(d.shopName))return ['shopName','店名不能使用 , : ; < > &'];
+ if(!Number.isSafeInteger(d.icon)||d.icon<1||d.icon>25)return ['icon','請選一個頭像。'];
+ if(!/^[-A-Za-z0-9_]{1,12}$/.test(d.password)||d.password==='0')return ['password','密碼最多 12 個字，只能用英文、數字、- 和 _'];
+ if(d.password===d.ownerName)return ['password','密碼不能和名稱相同。'];
+ if(d.password!==d.confirmation)return ['confirmation','兩次輸入的密碼不同。'];
+ return null;
+}
+const registrationRefusals={OWNER_NAME_EXISTS:['ownerName','這條街已經有人使用這個名稱，請換一個。'],SHOP_NAME_EXISTS:['shopName','這條街已經有相同的店名，請換一個。'],
+ REGISTRATION_REJECTED:['ownerName','沒有開店成功。名稱或店名可能含有遊戲不允許的字詞，請換一個再試。'],
+ REGISTRATION_IP_DENIED:[null,'這個網路位址在這條街已經有營業中的店舖，不能再開一家。'],REGISTRATION_CAPACITY_FULL:[null,'這條街已經客滿，請等有空位再來，或到其他街道開店。'],
+ REVISION_CONFLICT:[null,'街道剛才有變動，還沒有開店。請再按一次「登記」。']};
+function showRegistrationProblem(problem){
+ for(const old of registration.querySelectorAll('.account-field-error'))old.remove();
+ for(const field of registration.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
+ if(!problem)return;
+ const [name,text]=problem,field=name===null?null:registration.elements[name],line=element('small',text);
+ line.className='account-field-error';line.setAttribute('role','alert');
+ if(field){field.setAttribute('aria-invalid','true');field.closest('label').append(line);}else registration.querySelector('button[type=submit]').before(line);
+ line.scrollIntoView({block:'center'});
+}
+async function openPlatformShop({expectedRevision:_seen,...input}){
+ const street={operatingStreetId:platformStreet};let result;
+ try{
+  // Another tab may have signed in as somebody else: the shop would be theirs.
+  if((await platformWire('master')).accountId!==entry?.accountId){clearSecrets();showRegistrationProblem([null,'主帳號已經在其他分頁變更，還沒有開店。請重新整理頁面再試。']);return;}
+  const {expectedRevision}=await platformWire('shop/registration-revision',street);
+  result=await platformWire('shop/register',{...street,registration:{expectedRevision,...input}});
+ }catch(error){
+  if(error.status===401){globalThis.location.assign('/platform/login#open='+platformStreet);return;}
+  if(error.message==='PLATFORM_STREET_PAUSED'){showRegistrationProblem([null,'這條街正在維護，還沒有開店。請稍後再試。']);return;}
+  clearSecrets();showRegistrationProblem([null,'沒有收到結果，無法確認是否已經開店。請重新整理頁面查看，不要連續按「登記」。']);return;
+ }
+ if(result?.state==='denied'){showRegistrationProblem(registrationRefusals[result.code]??[null,'沒有開店成功（'+result.code+'）。']);return;}
+ if(result?.state!=='committed'){clearSecrets();showRegistrationProblem([null,'沒有收到結果，無法確認是否已經開店。請重新整理頁面查看。']);return;}
+ // The shop is there. Its owner just chose the password: go straight in.
+ entry={...entry,owned:true};registration.reset();markChosenIcon();guestPage='home';closeAccountIconGallery();
+ await mutate(()=>api.login({ownerName:input.ownerName,password:input.password}),'登入');
+ if(mode==='owner')notice('開店完成，歡迎光臨！下次進入店舖時，請輸入剛才設定的名稱和密碼。');
+}
+registration.noValidate=true;
 registration.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='guest'||pending||revision===null)return;
- const icon=Number(registration.elements.icon.value);if(!Number.isSafeInteger(icon)||icon<1||icon>25)return;
- const data={expectedRevision:revision,ownerName:registration.elements.ownerName.value,shopName:registration.elements.shopName.value,icon,
+ const data={expectedRevision:revision,ownerName:registration.elements.ownerName.value,shopName:registration.elements.shopName.value,icon:Number(registration.elements.icon.value),
    password:registration.elements.password.value,confirmation:registration.elements.confirmation.value};
- void exclusive(()=>mutate(()=>api.register(data),'登記'));
+ const problem=registrationProblem(data);showRegistrationProblem(problem);if(problem)return;
+ void exclusive(()=>platformStreet===null?mutate(()=>api.register(data),'登記'):openPlatformShop(data));
 });
 password.addEventListener('submit',e=>{
  e.preventDefault();if(mode!=='owner'||pending||revision===null)return;
@@ -2392,8 +2490,8 @@ for(let i=1;i<=25;i++){
  const option=document.createElement('option');option.value=String(i);option.textContent='頭像'+i;
  registration.elements.icon.append(option);
 }
-// icon.html: source order 1..25, five columns, 48px portraits. The
-// gallery is informational; the original select remains the only input.
+// icon.html: source order 1..25, five columns, 48px portraits. A portrait
+// chooses itself in the form it belongs to; the original select stays too.
 function closeAccountIconGallery(restoreFocus=false){
  const panel=$('account-icon-list'),trigger=$('account-icons');
  if(!panel||!trigger)return;
@@ -2402,18 +2500,28 @@ function closeAccountIconGallery(restoreFocus=false){
 }
 function fillIconGallery(grid){
  if(!grid.children.length)for(let i=1;i<=25;i++){
-   const cell=element('div');cell.className='account-icon-cell';cell.setAttribute('role','listitem');cell.dataset.iconId=String(i);
+   const cell=element('button');cell.type='button';cell.className='account-icon-cell';cell.dataset.iconId=String(i);cell.setAttribute('aria-label','頭像 '+i);
    const label=element('span',String(i));const image=element('img');
    image.alt='';image.width=48;image.height=48;
    image.src='/assets/image/kao/kao'+i+'.png';cell.append(label,image);grid.append(cell);
  }
+ markChosenIcon();
+}
+const iconFields=()=>[['account-icon-grid',registration.elements.icon],['account-profile-icon-grid',document.querySelector('[data-profile-mode="icon"]')?.elements.value]];
+function markChosenIcon(){
+ for(const [id,field] of iconFields())for(const cell of $(id)?.children??[])cell.setAttribute('aria-pressed',String(field?.value===cell.dataset.iconId));
+}
+for(const [id,field] of iconFields()){
+ $(id)?.addEventListener('click',event=>{const cell=event.target.closest('.account-icon-cell');if(!cell||!field||field.disabled)return;field.value=cell.dataset.iconId;markChosenIcon();});
+ field?.addEventListener('change',markChosenIcon);
+}
+function showIconGallery(){
+ fillIconGallery($('account-icon-grid'));$('account-icon-list').hidden=false;$('account-icons').setAttribute('aria-expanded','true');
 }
 $('account-icons').addEventListener('click',()=>{
  if(mode!=='guest'||pending)return;
- const panel=$('account-icon-list'),grid=$('account-icon-grid'),trigger=$('account-icons');
- if(!panel.hidden){closeAccountIconGallery(true);return;}
- fillIconGallery(grid);
- panel.hidden=false;trigger.setAttribute('aria-expanded','true');
+ if(!$('account-icon-list').hidden){closeAccountIconGallery(true);return;}
+ showIconGallery();
  $('account-icon-title').focus({preventScroll:true});
 });
 $('account-profile-icons')?.addEventListener('click',()=>{
@@ -2421,4 +2529,4 @@ $('account-profile-icons')?.addEventListener('click',()=>{
 });
 $('account-icon-close')?.addEventListener('click',()=>{if(!pending&&mode==='guest')closeAccountIconGallery(true);});
 $('account-icon-list')?.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pending&&mode==='guest'){e.preventDefault();closeAccountIconGallery(true);}});
-void exclusive(()=>refresh());
+void readEntry().then(()=>exclusive(()=>refresh())).then(resumeRegistration);

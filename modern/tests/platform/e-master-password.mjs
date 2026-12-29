@@ -60,7 +60,7 @@ test('a master account changes its password and keeps its open shop',{timeout:18
    assert.deepEqual(await view.locator('form input').evaluateAll(x=>x.map(i=>i.value)),['','','']);
    for(const [width,path] of [[390,'password'],[390,'streets']]){
     await view.setViewportSize({width,height:800});await view.goto(origin+'/platform/'+path);
-    await view.locator(path==='streets'?'#streets button':'#change-password button:enabled').first().waitFor();
+    await view.locator(path==='streets'?'#streets .street-card':'#change-password button:enabled').first().waitFor();
     assert.ok(await view.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' is wider than the phone');
     await shot('phone-'+path);
    }

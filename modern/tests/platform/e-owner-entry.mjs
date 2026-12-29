@@ -67,12 +67,12 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
   }
   const one=await player('playerone','127.0.0.2'),two=await player('playertwo','127.0.0.3');
 
-  // No session and no binding are redirected; neither receives the game page.
+  // Anybody may look at an open street; the shops stay closed to a visitor.
   const stranger=client('127.0.0.9'),anonymous=await stranger.send('/street/street-a/',{requestOrigin:null});
-  assert.equal(anonymous.status,303);assert.equal(anonymous.headers.location,'/platform/login');
+  assert.equal(anonymous.status,200);assert.equal((await stranger.game('street-a','commerce')).body.code,'OWNER_SESSION_DENIED');
   const unbound=await one.send('/street/street-a/',{requestOrigin:null});
-  assert.equal(unbound.status,303);assert.equal(unbound.headers.location,'/platform/streets');
-  const denied=await one.game('street-a','commerce');
+  assert.equal(unbound.status,200);assert.equal((await one.send('/street/street-none/',{requestOrigin:null})).headers.location,'/platform/streets');
+  const denied=await one.game('street-a','mail');
   assert.equal(denied.status,403);assert.equal(denied.body.code,'PLATFORM_COMMITTED_BINDING_REQUIRED');assert.equal(denied.headers['x-akimono-platform-entry'],'streets');
 
   const shopOneA=await openShop(one,'street-a','店主甲','甲之店鋪','pw_one'),shopOneB=await openShop(one,'street-b','店主甲','甲乙街店','pw_two');
@@ -122,7 +122,7 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
 
   // Ending the master session also closes the open owner session.
   assert.equal((await one.platform('master/logout',{})).status,200);
-  const closed=await one.game('street-a','commerce');
+  const closed=await one.game('street-a','mail');
   assert.equal(closed.status,401);assert.equal(closed.headers['x-akimono-platform-entry'],'login');
 
   await t.test('browser walks from login to the shop',{skip:process.env.F129_PLAYWRIGHT_MODULE?false:'browser module not supplied'},async()=>{
@@ -132,9 +132,7 @@ test('master account enters only its own committed shop through HTTPS',{timeout:
    await view.goto(origin+'/platform/login');
    await view.locator('[name=loginName]').fill(one.credentials.loginName);await view.locator('[name=password]').fill(one.credentials.password);
    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');
-   assert.equal(await view.locator('#enter-shop').isVisible(),false);
-   await view.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-   await view.getByRole('link',{name:'進入店鋪',exact:true}).click();await view.waitForURL('**/street/street-a/');
+   await view.getByRole('link',{name:'進入店鋪：標準街 A',exact:true}).click();await view.waitForURL('**/street/street-a/');
    await view.locator('#account-login').getByRole('link',{name:'［選擇商店街］'}).waitFor();
    await view.locator('#account-login [name=ownerName]').fill('店主甲');await view.locator('#account-login input[type=password]').fill('pw_one');
    await view.locator('#account-login button[type=submit]').click();

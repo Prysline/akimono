@@ -226,6 +226,12 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    return Object.freeze(initializer.listActiveStreets(catalogReader).map(row=>describe(handle,{operatingStreetId:row.operatingStreetId})));
   },
   selectStreet:(token,input)=>describe(request(token),input),
+  /** What anyone may know: which streets are open and which rules they run. */
+  listPublicStreets:()=>{
+   ready();
+   return Object.freeze(initializer.listActiveStreets(catalogReader).map(({operatingStreetId})=>
+    Object.freeze({operatingStreetId,settingsVersionId:initializer.readActiveStreet(operatingStreetId).settingsVersionId})));
+  },
   readShopRegistrationRevision,
   // Trusted server composition only, never an HTTP route or a D actor grant.
   // The result is an observation; D must independently authorize any later
@@ -256,6 +262,15 @@ export function createPlatformService({authorizeAdministrator,masterDirectory,ma
    // for at the next Turn and whenever the street is served again.
    if(req.method==='POST'&&/\/api\/account\/profile$/.test(new URL(req.url,publicOrigin).pathname))await releaseClosedShops(selected.operatingStreetId);
    return result;
+  }),
+  // A visitor reads what the original showed to anyone. No cookie reaches D,
+  // so a session left in the browser never turns a visit into an owner read.
+  handleVisitorRequest:(input,{req,res,url,publicOrigin,cookiePath,client}={})=>run(async()=>{
+   const selected=selection(input),trusted=clientContext(client);
+   const port=initializer.readOwnerEntryPort(selected.operatingStreetId);
+   delete req.headers.cookie;
+   return port({req,res,entry:{url,publicOrigin,cookiePath,client:trusted,
+    readShopId:()=>fail('PLATFORM_COMMITTED_BINDING_REQUIRED')}});
   }),
   registerShop:(token,input,body,trustedClient)=>run(()=>{
    const handle=request(token,clientContext(trustedClient));

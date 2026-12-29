@@ -64,7 +64,7 @@ test('an administrator pauses and resumes a street and every step is on record',
    const errors=[],open=async who=>{
     const view=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1100,height:800}})).newPage();view.on('pageerror',e=>errors.push(e.message));
     await view.goto(origin+'/platform/login');await view.locator('[name=loginName]').fill(who.master.loginName);await view.locator('[name=password]').fill(who.master.password);
-    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');await view.locator('#streets button').first().waitFor();return view;
+    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');await view.locator('#streets .street-card').first().waitFor();return view;
    };
    const shot=async(view,name)=>{if(process.env.ADMINISTRATION_SHOTS)await view.screenshot({path:process.env.ADMINISTRATION_SHOTS+'/admin-'+name+'.png',fullPage:true})};
    const fits=async(view,name)=>{
@@ -83,8 +83,7 @@ test('an administrator pauses and resumes a street and every step is on record',
    };
    await confirm('not the right password');await says('管理者密碼不正確');
    await confirm(password);await says('street-a 已停止');await view.locator('#admin-streets').getByText('維護中').waitFor();await shot(view,'paused');
-   await theirs.goto(origin+'/platform/streets');const paused=theirs.getByRole('button',{name:'維護中'});await paused.click();
-   await theirs.locator('#binding').filter({hasText:'維護中'}).waitFor();assert.equal(await theirs.locator('#enter-shop').isVisible(),false);await shot(theirs,'player');await fits(theirs,'player');
+   await theirs.goto(origin+'/platform/streets');await theirs.locator('#streets .street-card').getByText('維護中',{exact:true}).waitFor();assert.equal(await theirs.locator('#streets a').count(),0);await shot(theirs,'player');await fits(theirs,'player');
    await theirs.goto(origin+'/street/street-a/');await theirs.waitForURL('**/platform/streets');
    await view.getByRole('button',{name:'恢復',exact:true}).click();await says('street-a 已恢復營運');await view.locator('#admin-streets').getByText('營運中').waitFor();
    assert.equal(await view.locator('#admin-log .admin-row').count(),4);await view.locator('#admin-faults').getByText('沒有異常').waitFor();

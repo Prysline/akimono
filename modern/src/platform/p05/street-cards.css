@@ -1,0 +1,16 @@
+/* Cards of the open streets on the homepage and the street page. */
+.street-cards{display:grid;gap:10px}
+.street-card{display:grid;grid-template-columns:148px minmax(0,1fr);border:1px solid #a99d8e;background:#F0E9DB;color:#302D28;text-align:left}
+.street-goods{display:grid;grid-template-columns:repeat(2,48px);gap:8px;place-content:center;border-right:1px solid #a99d8e;padding:12px}
+.street-goods-standard{background:#dfe3cf}.street-goods-udon{background:#eed9c0}.street-goods-sea{background:#cfdde0}
+.street-goods img{width:48px;height:48px;image-rendering:pixelated}
+.street-body{padding:12px 14px;min-width:0;display:grid;gap:6px;align-content:start;justify-items:start}
+.street-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;width:100%}
+.street-title h3{font-size:18px;margin:0;color:#302D28;overflow-wrap:anywhere}
+.street-state{font-size:13px;padding:2px 8px;border:1px solid #a99d8e;color:#665d50;background:#ECE3D4}
+.street-state-own{background:#4D5B42;border-color:#4D5B42;color:#f2eadd}
+.street-body p{margin:0;font-size:15px}.street-body .street-funds{font-size:13px;color:#665d50}
+.street-go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:120px;padding:8px 15px;margin-top:4px;font-weight:700;text-decoration:none;border:1px solid #93897b;background:#ECE3D4;color:#4D5B42}
+.street-go-own,.street-go:hover{background:#4D5B42;border-color:#3D4835;color:#f2eadd}
+.street-go:focus-visible{outline:2px solid #4D5B42;outline-offset:2px}
+@media(max-width:480px){.street-card{grid-template-columns:minmax(0,1fr)}.street-goods{grid-template-columns:repeat(4,40px);gap:10px;border-right:0;border-bottom:1px solid #a99d8e;padding:8px}.street-goods img{width:40px;height:40px}.street-go{width:100%}}

@@ -88,7 +88,7 @@ test('an unexpected failure and a refused Turn are noted once per street, ordina
  const admin=Object.freeze({}),publicOrigin='https://platform.example.test',noted=[];
  let answer;
  const platform={administration:{isPaused:id=>id==='street-b',noteFault:(...row)=>noted.push(row)},
-  readMaster:()=>{throw Object.assign(Error('broken'),{code:'BROKEN_PART'})},submitStreetSourceTime:async()=>answer,
+  listPublicStreets:()=>{throw Object.assign(Error('broken'),{code:'BROKEN_PART'})},submitStreetSourceTime:async()=>answer,
   planDueStreets:()=>({due:[],blocked:[{operatingStreetId:'street-a',reason:'SOURCE_X'},{operatingStreetId:'street-b',reason:'SOURCE_X'}]})};
  const endpoint=createPlatformHttpEndpoint({platform,publicOrigin,sendOwnerPage(){}});
  const res={headers:{},setHeader(){},writeHead(status){this.status=status},end(body){this.body=JSON.parse(body)}};

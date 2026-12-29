@@ -93,7 +93,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   }
   await page.goto(origin);
   assert.equal(await page.locator('.hero-art').evaluate(async img=>{await img.decode();return img.naturalWidth>0}),true);
-  await page.locator('#login-button:enabled').waitFor();assert.equal(await page.locator('#street-cards .street').count(),0);
+  await page.locator('#login-button:enabled').waitFor();await page.locator('#street-cards .street-card').waitFor();assert.equal(await page.locator('.street-state').count(),0);
   await capture('home');
   await page.getByRole('link',{name:'註冊主帳號',exact:true}).click();
   await capture('register');
@@ -102,8 +102,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   await capture('login');
   await page.locator('[name=loginName]').fill('playerone');await page.locator('[name=password]').fill('controlled player password 456');
   await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
-  await page.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-  await page.getByText('street-a（標準街）：尚無店鋪歸屬',{exact:true}).waitFor();
+  await page.locator('#streets').getByText('尚未開店',{exact:true}).waitFor();
   await capture('streets-unbound');
   const session=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(session?.secure&&session.httpOnly);assert.equal(session.sameSite,'Strict');
   assert.ok(!(await page.evaluate(()=>document.cookie)).includes('__Host-akimono-master'));
@@ -131,7 +130,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   assert.equal(registeredShop.receipt.revision,preflight.expectedRevision+1);
   assert.equal(registeredShop.receipt.generation,2);
   assert.ok(Number.isSafeInteger(registeredShop.receipt.shopId)&&registeredShop.receipt.shopId>=100);
-  await page.reload();await page.getByRole('button',{name:'street-a（標準街）',exact:true}).click();await page.getByText('street-a（標準街）：已確認店鋪歸屬',{exact:true}).waitFor();
+  await page.reload();await page.locator('#streets').getByText('已開店',{exact:true}).waitFor();
   assert.equal((await wire('/api/platform/street/select',{cookie,body:street})).body.registrationState,'unbound');
   if(process.env.F129_VISUAL_DIR){await mkdir(process.env.F129_VISUAL_DIR,{recursive:true});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-mobile.png'),fullPage:true});await page.setViewportSize({width:1280,height:900});await page.screenshot({path:join(process.env.F129_VISUAL_DIR,'platform-desktop.png'),fullPage:true})}
   // A second real authenticated page holds the previous street/binding view.
@@ -139,19 +138,18 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   // native BFCache eligibility); the reload and expired session are real HTTPS.
   const stale=await context.newPage(),staleErrors=[];stale.on('pageerror',e=>staleErrors.push(e.message));
   await stale.goto(origin+'/platform/streets');
-  await stale.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-  await stale.getByText('street-a（標準街）：已確認店鋪歸屬',{exact:true}).waitFor();
+  await stale.locator('#streets').getByText('已開店',{exact:true}).waitFor();
   const restorePosts=[];stale.on('request',req=>{if(req.method()==='POST')restorePosts.push(req.url())});
   await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
   const recheck=stale.waitForResponse(res=>res.url()===origin+'/api/platform/master'&&res.request().method()==='GET');
   await stale.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   assert.equal((await recheck).status(),401);
-  await stale.waitForURL('**/platform/login');
-  assert.equal(await stale.locator('#streets').count(),0);
-  assert.equal(await stale.locator('#binding').count(),0);
+  // The restored page is a visitor's: the streets without anybody's shop.
+  await stale.locator('#identity').getByText(/可以先參觀街道/).waitFor();
+  assert.equal(await stale.locator('.street-card').count(),1);assert.equal(await stale.locator('.street-state').count(),0);
   assert.deepEqual(restorePosts,[]);assert.deepEqual(staleErrors,[]);
   await stale.close();
-  console.log('F207_RESTORED_STREET_SESSION: '+JSON.stringify({persistedEvent:'controlled',actualHttpsMaster:401,loginRedirect:true,oldBindingAbsent:true,posts:0,formalPlayerAcceptance:false}));
+  console.log('F207_RESTORED_STREET_SESSION: '+JSON.stringify({persistedEvent:'controlled',actualHttpsMaster:401,visitorView:true,oldBindingAbsent:true,posts:0,formalPlayerAcceptance:false}));
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);assert.deepEqual(errors,[]);
   // Keep the registration/restore scenario and the cross-account scenario
   // in separate real rate-limit windows on the same live server/world.
@@ -174,8 +172,7 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   for(const tab of [oldSelect,oldLogout]){
    tab.on('pageerror',e=>crossErrors.push(e.message));
    await tab.goto(origin+'/platform/streets');
-   await tab.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-   await tab.getByText('street-a（標準街）：已確認店鋪歸屬',{exact:true}).waitFor();
+   await tab.locator('#streets').getByText('已開店',{exact:true}).waitFor();
    tab.on('request',req=>{if(req.method()==='POST')stalePosts.push(req.url())});
   }
   await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
@@ -195,29 +192,28 @@ test('F129 actual HTTPS ingress, E master browser and active street binding boun
   page.on('response',observe);
   try{
    await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
-   await page.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
+   await page.locator('#streets .street-card').waitFor();
   }catch(error){
    const snapshot=await page.evaluate(()=>({path:location.pathname,notice:document.querySelector('#notice')?.textContent,identity:document.querySelector('#identity')?.textContent,streets:document.querySelector('#streets')?.textContent,logoutDisabled:document.querySelector('#logout')?.disabled}));
    console.log('F209_1_SECOND_ACCOUNT_DIAGNOSTIC: '+JSON.stringify({observations,snapshot}));throw error;
   }finally{page.off('response',observe)}
   console.log('F209_1_SECOND_ACCOUNT_DIAGNOSTIC: '+JSON.stringify({observations,streetButtonReached:true}));
-  await page.getByText('street-a（標準街）：尚無店鋪歸屬',{exact:true}).waitFor();
-  await oldSelect.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-  await oldSelect.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
+  await page.locator('#streets').getByText('尚未開店',{exact:true}).waitFor();
+  // The card is a plain link: the street itself tells whose visit it is.
+  await oldSelect.getByRole('link',{name:'進入店鋪：標準街'}).click();await oldSelect.waitForURL('**/street/street-a/');
+  await oldSelect.locator('#account-visitor-open:enabled').waitFor();assert.equal(await oldSelect.locator('#account-login').isVisible(),false);
+  assert.deepEqual(stalePosts.splice(0).map(url=>new URL(url).pathname),['/api/platform/street/select']);
   await oldLogout.getByRole('button',{name:'登出主帳號'}).click();
   await oldLogout.getByText('操作未完成：MASTER_SESSION_CHANGED',{exact:true}).waitFor();
-  for(const tab of [oldSelect,oldLogout]){
+  for(const tab of [oldLogout]){
    assert.equal(await tab.locator('#identity').textContent(),'');
-   assert.equal(await tab.locator('#streets button').count(),0);
-   assert.equal(await tab.locator('#binding').textContent(),'');
-   assert.equal(await tab.locator('#selection').isHidden(),true);
+   assert.equal(await tab.locator('#streets .street-card').count(),0);
    assert.equal(await tab.locator('#logout').isDisabled(),true);
   }
   assert.deepEqual(stalePosts,[]);assert.deepEqual(crossErrors,[]);
   const secondIdentity=await page.request.get(origin+'/api/platform/master');assert.equal(secondIdentity.status(),200);
   assert.equal((await secondIdentity.json()).accountId,secondRegistration.body.accountId);
-  await page.getByRole('button',{name:'street-a（標準街）',exact:true}).click();
-  await page.getByText('street-a（標準街）：尚無店鋪歸屬',{exact:true}).waitFor();
+  await page.reload();await page.locator('#streets').getByText('尚未開店',{exact:true}).waitFor();
   await page.getByRole('button',{name:'登出主帳號'}).click();await page.waitForURL('**/platform/login');
   assert.equal((await page.request.get(origin+'/api/platform/master')).status(),401);
   await oldSelect.close();await oldLogout.close();assert.deepEqual(errors,[]);
