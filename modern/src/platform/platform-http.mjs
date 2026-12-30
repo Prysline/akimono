@@ -116,7 +116,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
  const routes=new Map([
   ['POST /api/platform/master/register','register'],['POST /api/platform/master/login','login'],
   ['GET /api/platform/master','identity'],['POST /api/platform/master/logout','logout'],['POST /api/platform/master/password','password'],
-  ['GET /api/platform/streets','streets'],['POST /api/platform/street/select','select'],
+  ['GET /api/platform/streets','streets'],['GET /api/platform/streets/public','public-streets'],['POST /api/platform/street/select','select'],
   ['POST /api/platform/shop/register','shop'],['POST /api/platform/shop/reconcile','reconcile'],
   ['POST /api/platform/shop/registration-revision','registration-revision'],
   ['GET /api/platform/admin/streets','intents'],['GET /api/platform/admin/runtime','runtime'],['POST /api/platform/admin/street/open','open'],
@@ -166,6 +166,7 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    setCookie(res,login.token);
    return [200,{accountId:login.accountId,expiresAt:login.expiresAt}];
   }
+  if(route==='public-streets')return [200,platform.listPublicStreets().map(pausedMark)];
   const identity=platform.readMaster(token);
   if(!identity)fail(401,'MASTER_SESSION_REQUIRED');
   const temporary=platform.mustChangeMasterPassword?.(token)===true;
@@ -325,8 +326,15 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    return [200,{operatingStreetId:id,serving:false}];
   }finally{adminBusy.delete(id)}
  }
- // Every owner request needs the current master session and its committed
- // binding. The page redirects; the API reports which entry is missing.
+ // Whoever has no shop on the street is a visitor there: the page opens and
+ // only these reads answer. The rest needs the current master session and its
+ // committed binding; the API reports which of the two is missing.
+ const visitorRead=/^\/api\/account\/(?:status|library(?:\?t=[0-7])?|market(?:\?pg=\d+)?|guild\/emblems|(?:street-lists|market-survey|news|news-awards|news-(?:ranking|dignity|top)|lord|scenery|house|tradehouse)\/public(?:\?[^#]*)?)$/;
+ function visits(token,input){
+  if(!platform.readMaster(token))return true;
+  try{platform.readOwnerEntryBinding(token,input);return false}
+  catch(error){if(error?.code==='PLATFORM_COMMITTED_BINDING_REQUIRED')return true;throw error}
+ }
  async function dispatchStreet(req,res){
   if(closing)fail(503,'PLATFORM_STOPPING');
   const ip=req.socket.remoteAddress;
@@ -341,13 +349,9 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
   if(url==='/'){
    if(!['GET','HEAD'].includes(req.method)||req.headers['transfer-encoding']||Number(req.headers['content-length']??0)!==0)fail(405,'METHOD_NOT_ALLOWED');
    let location=null;
-   if(!platform.readMaster(token))location='/platform/login';
-   else if(temporary)location='/platform/password';
-   else try{platform.readOwnerEntryBinding(token,input)}catch(error){
-    if(!forbidden.has(error?.code))throw error;
-    location='/platform/streets';
-   }
-   if(paused)location??='/platform/streets';
+   if(temporary)location='/platform/password';
+   else if(!platform.listPublicStreets().some(row=>row.operatingStreetId===match[1]))location='/#streets';
+   if(paused)location??='/#streets';
    if(location===null){sendOwnerPage(req,res,platform.readStreetRule(input));return}
    res.writeHead(303,{Location:location,'Content-Length':0,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});res.end();return;
   }
@@ -356,12 +360,18 @@ export function createPlatformHttpEndpoint({platform,publicOrigin,resolveAdminis
    if(url==='/api/account/login'||url==='/api/account/password')authLimit();
   }
   try{
-   if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
    if(temporary)fail(403,'MASTER_PASSWORD_CHANGE_REQUIRED');
-   if(paused)fail(503,'PLATFORM_STREET_PAUSED');
    const userAgent=typeof req.headers['user-agent']==='string'?req.headers['user-agent'].slice(0,512):'';
-   await platform.handleOwnerRequest(token,input,{req,res,url,publicOrigin,
-    cookiePath:'/street/'+match[1]+'/api/account',client:{ip,userAgent,mobile:false}});
+   const entry={req,res,url,publicOrigin,cookiePath:'/street/'+match[1]+'/api/account',client:{ip,userAgent,mobile:false}};
+   if(req.method==='GET'&&(url==='/api/account/commerce'||visitorRead.test(url))&&visits(token,input)){
+    if(paused)fail(503,'PLATFORM_STREET_PAUSED');
+    // The page asks for a shop first and shows the street when there is none.
+    if(url==='/api/account/commerce'){send(res,401,{ok:false,code:'OWNER_SESSION_DENIED'});return}
+    await platform.handleVisitorRequest(input,entry);return;
+   }
+   if(!platform.readMaster(token))fail(401,'MASTER_SESSION_REQUIRED');
+   if(paused)fail(503,'PLATFORM_STREET_PAUSED');
+   await platform.handleOwnerRequest(token,input,entry);
   }catch(error){
    const code=error?.publicCode??error?.code;
    if(!res.headersSent&&code==='MASTER_SESSION_REQUIRED')res.setHeader('X-Akimono-Platform-Entry','login');

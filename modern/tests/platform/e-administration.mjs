@@ -64,7 +64,7 @@ test('an administrator pauses and resumes a street and every step is on record',
    const errors=[],open=async who=>{
     const view=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1100,height:800}})).newPage();view.on('pageerror',e=>errors.push(e.message));
     await view.goto(origin+'/platform/login');await view.locator('[name=loginName]').fill(who.master.loginName);await view.locator('[name=password]').fill(who.master.password);
-    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL('**/platform/streets');await view.locator('#streets button').first().waitFor();return view;
+    await view.getByRole('button',{name:'登入',exact:true}).click();await view.waitForURL(/\/#streets$/);await view.locator('#streets .street-card').first().waitFor();return view;
    };
    const shot=async(view,name)=>{if(process.env.ADMINISTRATION_SHOTS)await view.screenshot({path:process.env.ADMINISTRATION_SHOTS+'/admin-'+name+'.png',fullPage:true})};
    const fits=async(view,name)=>{
@@ -83,9 +83,8 @@ test('an administrator pauses and resumes a street and every step is on record',
    };
    await confirm('not the right password');await says('管理者密碼不正確');
    await confirm(password);await says('street-a 已停止');await view.locator('#admin-streets').getByText('維護中').waitFor();await shot(view,'paused');
-   await theirs.goto(origin+'/platform/streets');const paused=theirs.getByRole('button',{name:'維護中'});await paused.click();
-   await theirs.locator('#binding').filter({hasText:'維護中'}).waitFor();assert.equal(await theirs.locator('#enter-shop').isVisible(),false);await shot(theirs,'player');await fits(theirs,'player');
-   await theirs.goto(origin+'/street/street-a/');await theirs.waitForURL('**/platform/streets');
+   await theirs.goto(origin);await theirs.locator('#streets .street-card').getByText('維護中',{exact:true}).waitFor();assert.equal(await theirs.locator('#streets a').count(),0);await shot(theirs,'player');await fits(theirs,'player');
+   await theirs.goto(origin+'/street/street-a/');await theirs.waitForURL(/\/#streets$/);
    await view.getByRole('button',{name:'恢復',exact:true}).click();await says('street-a 已恢復營運');await view.locator('#admin-streets').getByText('營運中').waitFor();
    assert.equal(await view.locator('#admin-log .admin-row').count(),4);await view.locator('#admin-faults').getByText('沒有異常').waitFor();
    await view.getByRole('button',{name:'查看店鋪'}).click();await view.locator('#admin-shops .admin-row').nth(2).waitFor();assert.equal(await view.locator('#admin-shops .admin-warning').count(),2);
@@ -142,7 +141,7 @@ test('a forgotten password is replaced by a temporary one that opens nothing els
    };
    const [view,theirs]=await Promise.all([1100,390].map(async width=>{const page=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:800}})).newPage();page.on('pageerror',e=>errors.push(e.message));return page}));
    const says=(page,text)=>page.locator('#notice').filter({hasText:text}).waitFor(),handed=async()=>/的臨時密碼：([a-f0-9]+)/.exec(await view.locator('#notice').textContent())[1];
-   await signIn(view,keeper.master.loginName,password);await view.waitForURL('**/platform/streets');await view.goto(origin+'/platform/admin');
+   await signIn(view,keeper.master.loginName,password);await view.waitForURL(/\/#streets$/);await view.goto(origin+'/platform/admin');
    await view.locator('#admin-master [name=loginName]').fill(owner.master.loginName);await view.getByRole('button',{name:'重設密碼',exact:true}).click();
    await view.locator('.admin-confirm [name=password]').fill(password);await shot(view,'reset');await view.getByRole('button',{name:'確認重設 '+owner.master.loginName}).click();
    await says(view,'的臨時密碼');const first=await handed();
@@ -207,7 +206,7 @@ test('a frozen or suspended owner stays out and learns why, and a shared address
    const [view,theirs]=await Promise.all([1100,390].map(async width=>{const page=await (await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:800}})).newPage();page.on('pageerror',e=>errors.push(e.message));return page}));
    const signIn=async(page,who)=>{
     await page.goto(origin+'/platform/login');await page.locator('[name=loginName]').fill(who.master.loginName);await page.locator('[name=password]').fill(who.master.password);
-    await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL('**/platform/streets');
+    await page.getByRole('button',{name:'登入',exact:true}).click();await page.waitForURL(/\/#streets$/);
    };
    const says=text=>view.locator('#notice').filter({hasText:text}).waitFor(),shop=view.locator('#admin-shops .admin-row').filter({hasText:'第二小店'}).first(),press=name=>shop.getByRole('button',{name,exact:true}).click();
    await signIn(view,keeper);await view.goto(origin+'/platform/admin');await view.getByRole('button',{name:'查看店鋪'}).click();

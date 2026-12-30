@@ -65,8 +65,9 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   }
   await page.goto(origin);
   await page.locator('#login-button:enabled').waitFor();
-  assert.equal(await page.locator('#street-cards .street').count(),0);
-  assert.match(await page.locator('#street-status').textContent(),/登入主帳號/);
+  // The streets are shown to everybody, a shop's state only to its account.
+  await page.locator('#street-cards .street-card').last().waitFor();assert.equal(await page.locator('#street-cards .street-card').count(),3);
+  assert.equal(await page.locator('.street-state').count(),0);assert.match(await page.locator('#street-status').textContent(),/不用登入就能參觀/);
   await capture('guest');
   // The guide needs no login, fits a phone and leads back to the notices.
   await page.getByRole('link',{name:'遊戲介紹',exact:true}).click();await page.waitForURL('**/platform/guide');
@@ -84,21 +85,19 @@ test('P05 actual F ingress overlay and E master/real durable catalog browser',{t
   await page.locator('#account').fill('playerone');await page.locator('#password').fill('incorrect password 456');await page.locator('#login-button').click();
   await page.locator('#notice').getByText('主帳號或密碼不正確。',{exact:true}).waitFor();assert.equal(await page.locator('#password').inputValue(),'');
   await page.locator('#password').fill('controlled player password 456');await page.locator('#login-button').click();
-  await page.locator('#street-cards .street').last().waitFor();assert.equal(await page.locator('#street-cards .street').count(),3);
-  assert.deepEqual(await page.locator('#street-cards h3').allTextContents(),ids);
+  await page.locator('.street-state').last().waitFor();assert.deepEqual(await page.locator('.street-state').allTextContents(),['尚未開店','尚未開店','尚未開店']);
+  assert.deepEqual(await page.locator('#street-cards h3').allTextContents(),['標準街 A','標準街 B','標準街 C']);
+  assert.deepEqual(await page.locator('#street-cards a').evaluateAll(all=>all.map(a=>a.getAttribute('href'))),ids.map(id=>'/street/'+id+'/'));
   assert.equal(await page.locator('#password').inputValue(),'');
   const masterCookie=(await context.cookies()).find(c=>c.name==='__Host-akimono-master');assert.ok(masterCookie?.httpOnly&&masterCookie.secure&&masterCookie.sameSite==='Strict');
   assert.equal(await page.evaluate(()=>document.cookie.includes('__Host-akimono-master')),false);
-  await page.getByRole('button',{name:/street-b/}).click();
-  await page.getByText('street-b：尚無店鋪歸屬',{exact:true}).waitFor();
-  assert.equal(await page.locator('.streets').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);
+  assert.equal(await page.locator('.street-cards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
   await capture('authenticated');
-  await page.getByRole('link',{name:'前往既有商店街頁面'}).click();await page.waitForURL('**/platform/streets');await page.getByRole('button',{name:/^street-b(?:（標準街）)?$/}).waitFor();
   await page.goto(origin);await page.locator('#logout:enabled').waitFor();await page.locator('#logout').click();await page.locator('#login-button:enabled').waitFor();
-  assert.equal(await page.locator('#street-cards .street').count(),0);
+  await page.locator('#street-cards .street-card').last().waitFor();assert.equal(await page.locator('.street-state').count(),0);
   assert.equal((await context.cookies()).some(c=>c.name==='__Host-akimono-master'),false);
   assert.deepEqual(errors,[]);
-  console.log('E_P05_BROWSER: real registration/login/three active catalog rows/select/logout; desktop/mobile; no preview or public catalog bypass');
+  console.log('E_P05_BROWSER: real registration/login/three active catalog rows/logout; desktop/mobile; visitors see streets, no shop state');
   await context.close();
  }finally{try{await browser?.close()}finally{try{await server?.close()}finally{await rm(root,{recursive:true,force:true})}}}
 });
@@ -236,9 +235,7 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   const a=await context.newPage(),b=await context.newPage(),c=await context.newPage(),errors=[];
   for(const page of [a,b,c]){
    page.on('pageerror',error=>errors.push(error.message));
-   await page.goto(origin);await page.getByRole('button',{name:/street-a/}).waitFor();
-   await page.getByRole('button',{name:/street-a/}).click();
-   await page.getByText('street-a：已確認店鋪歸屬',{exact:true}).waitFor();
+   await page.goto(origin);await page.locator('#street-cards').getByText('已開店',{exact:true}).waitFor();
   }
   const observed=[];
   for(const page of [a,b,c])page.on('request',req=>{
@@ -254,14 +251,13 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   assert.equal(switched.status,200);assert.equal(switched.body.accountId,secondId);
   assert.equal((await api('master')).accountId,secondId);
   assert.equal((await api('street/select',street)).registrationState,'unbound');
-  await a.getByRole('button',{name:/street-a/}).click();
+  // A card is only a link now: signing out is the one action left to fence.
+  await a.locator('#logout:enabled').click();
   await a.locator('#notice').getByText(/MASTER_SESSION_CHANGED/).waitFor();
   await b.locator('#logout:enabled').click();
   await b.locator('#notice').getByText(/MASTER_SESSION_CHANGED/).waitFor();
   for(const page of [a,b]){
-   assert.equal(await page.locator('#street-cards .street').count(),0);
-   assert.equal(await page.locator('#street-selection').isHidden(),true);
-   assert.equal(await page.locator('#binding').textContent(),'');
+   assert.equal(await page.locator('#street-cards .street-card').count(),0);
    assert.match(await page.locator('#street-status').textContent(),/重新整理/);
   }
   assert.deepEqual(observed,[]);
@@ -275,18 +271,16 @@ test('E3.7.58 P05 stale tabs cannot act on an observed different master account'
   try{
    cleared=await c.evaluate(()=>{
     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
-    return {cards:document.querySelectorAll('#street-cards .street').length,binding:document.getElementById('binding').textContent,hidden:document.getElementById('street-selection').hidden,loginDisabled:document.getElementById('login-button').disabled,logoutDisabled:document.getElementById('logout').disabled};
+    return {cards:document.querySelectorAll('#street-cards .street-card').length,loginDisabled:document.getElementById('login-button').disabled,logoutDisabled:document.getElementById('logout').disabled};
    });
-   assert.deepEqual(cleared,{cards:0,binding:'',hidden:true,loginDisabled:true,logoutDisabled:true});
+   assert.deepEqual(cleared,{cards:0,loginDisabled:true,logoutDisabled:true});
   }finally{releaseReload()}
   await navigation;
-  await c.getByRole('button',{name:/street-a/}).waitFor();
-  assert.match(await c.locator('#street-cards').textContent(),/尚無店鋪歸屬/);
+  await c.locator('#street-cards').getByText('尚未開店',{exact:true}).waitFor();
   assert.deepEqual(observed,[]);
   assert.equal((await api('master')).accountId,secondId);
   t.diagnostic('E60_RESTORE: '+JSON.stringify({synchronousClear:true,actionsDisabled:true,restoredDirectoryFresh:true,stalePosts:0}));
-  await a.reload();await a.getByRole('button',{name:/street-a/}).click();
-  await a.getByText('street-a：尚無店鋪歸屬',{exact:true}).waitFor();
+  await a.reload();await a.locator('#street-cards').getByText('尚未開店',{exact:true}).waitFor();
   await a.locator('#logout:enabled').click();await a.locator('#login-button:enabled').waitFor();
   assert.equal((await context.cookies()).some(c=>c.name==='__Host-akimono-master'),false);
   await api('master',undefined,401);assert.deepEqual(errors,[]);

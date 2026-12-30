@@ -96,18 +96,18 @@
 <h3 class="account-shop-section-title">● 介紹</h3>
 <div class="account-new-guide"><img alt="嚮導" width="48" height="48" data-account-guide-raster><div>本遊戲為使用瀏覽器遊玩的經營模擬RPG。<br>註冊前請先閱讀圖書館裡面的規則以及遊玩方法。<button type="button" class="text-link" id="account-new-library">［圖書館］</button></div></div>
 <hr class="account-source-rule"><section class="account-guest-auth account-new-form" aria-labelledby="account-register-title"><h3 id="account-register-title" class="sub-title">● 開新店舖</h3>
-<p>參加前請閱讀遊戲規則。每人僅限一間店舖。</p>
+<p>參加前請閱讀遊戲規則。每條街限開一間店舖。</p>
 <form id="account-register" method="post" class="postal-field">
-<label>名稱 <input name="ownerName" required disabled></label>
-<label>店名 <input name="shopName" required disabled></label>
+<label>名稱 <input name="ownerName" required disabled><small>最多 12 個字，進入店舖時要輸入</small></label>
+<label>店名 <input name="shopName" required disabled><small>4 到 20 個字</small></label>
 <label>頭像 <select name="icon" required disabled><option value="">請選擇頭像</option></select></label>
 <button type="button" id="account-icons" aria-controls="account-icon-list" aria-expanded="false" disabled>頭像一覽</button>
 <section id="account-icon-list" role="region" aria-labelledby="account-icon-title" hidden>
 <h4 id="account-icon-title" tabindex="-1">●頭像一覽</h4>
-<div id="account-icon-grid" role="list" aria-label="原版25個頭像"></div>
+<div id="account-icon-grid" role="group" aria-label="原版25個頭像"></div>
 <button type="button" id="account-icon-close" class="text-link">［關閉頭像一覽］</button>
 </section>
-<label>密碼 <input name="password" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
+<label>密碼 <input name="password" type="password" maxlength="12" autocomplete="new-password" required disabled><small>最多 12 個字，可用英文、數字、- 和 _</small></label>
 <label>再次輸入密碼 <input name="confirmation" type="password" maxlength="12" autocomplete="new-password" required disabled></label>
 <button type="submit" disabled>登記</button>
 </form>
@@ -192,7 +192,7 @@
 <div id="account-profile" class="account-procedure-native" hidden>
 <form data-profile-mode="comment" method="post" class="inline-form"><label>評論 <input name="value" type="text" size="36" disabled></label><button type="submit" disabled>修改</button></form>
 <form data-profile-mode="icon" method="post" class="inline-form"><span>店長頭像修改：</span><button type="button" id="account-profile-icons" aria-controls="account-profile-icon-grid" aria-expanded="false">頭像一覽</button><select name="value" aria-label="店長頭像" disabled></select><img id="account-profile-icon" width="48" height="48" alt="" hidden><button type="submit" disabled>修改</button></form>
-<div id="account-profile-icon-grid" class="account-icon-grid" role="list" aria-label="原版25個頭像" hidden></div>
+<div id="account-profile-icon-grid" class="account-icon-grid" role="group" aria-label="原版25個頭像" hidden></div>
 <form data-profile-mode="shopname" method="post" class="inline-form"><label>店鋪名稱修改（改名費用￥50,000） <input name="value" type="text" size="30" required disabled></label><button type="submit" disabled>修改名稱</button></form>
 <form data-profile-mode="owname" method="post" class="inline-form"><label>店長名稱修改（改名費用￥50,000） <input name="value" type="text" size="20" autocomplete="off" required disabled></label><button type="submit" disabled>修改名稱</button></form>
 <form data-profile-mode="restart" method="post" class="inline-form"><p class="muted">重新開店：店鋪資料全部重設，資金回到 ￥100,000，無法復原。<br>創業滿 3 小時才能使用，請輸入 restart。</p><label>重新開店 <input name="value" type="text" size="10" autocomplete="off" required disabled></label><button type="submit" disabled>重新開店</button></form>

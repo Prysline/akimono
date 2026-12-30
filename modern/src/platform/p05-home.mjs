@@ -6,6 +6,8 @@ const files=Object.freeze([
  ['/platform/guide','text/html; charset=utf-8','guide.html'],
  ['/platform/p05/home.css','text/css; charset=utf-8','home.css'],
  ['/platform/p05/home.js','text/javascript; charset=utf-8','home.js'],
+ ['/platform/street-cards.js','text/javascript; charset=utf-8','street-cards.js'],
+ ['/platform/street-cards.css','text/css; charset=utf-8','street-cards.css'],
  // Replace only this reviewed asset descriptor when the final hero is selected.
  ['/platform/p05/hero','image/svg+xml','assets/hero-map.svg'],
  ['/platform/p05/street-0.svg','image/svg+xml','assets/street-0.svg'],

@@ -6,6 +6,7 @@
  <meta name="color-scheme" content="light">
  <title>商人物語・商旅之扉</title>
  <link rel="stylesheet" href="/platform/p05/home.css">
+ <link rel="stylesheet" href="/platform/street-cards.css">
  <script type="module" src="/platform/p05/home.js"></script>
 </head>
 <body>
@@ -18,10 +19,10 @@
    <a href="/platform/guide">遊戲介紹</a>
    <a href="#streets">商店街</a>
    <a href="#news">公告資訊</a>
-   <a href="/platform/register">註冊</a>
+   <a id="nav-register" href="/platform/register">註冊</a>
   </nav>
  </header>
- <main class="wrap">
+ <main class="wrap" id="home">
   <div class="hero">
    <section class="frame" aria-label="商旅主視覺">
     <div class="visual">
@@ -40,7 +41,8 @@
     </form>
     <div id="signed-in" hidden>
      <p id="identity" class="hint">主帳號已登入</p>
-     <a class="primary" href="/platform/streets">選擇商店街</a>
+     <a id="administration" class="secondary" href="/platform/admin" hidden>管理室</a>
+     <a class="secondary" href="/platform/password">更改密碼</a>
      <button id="logout" type="button" class="secondary" disabled>登出主帳號</button>
     </div>
     <small id="register-link">初次來訪？ <a href="/platform/register">註冊主帳號</a></small>
@@ -51,13 +53,8 @@
   </div>
   <section id="streets" aria-labelledby="street-title">
    <div class="section-title"><h2 id="street-title">探索商店街</h2><span>街道圖鑑</span></div>
-   <p id="street-status" role="status" aria-live="polite">登入主帳號後即可查閱商店街。</p>
-   <div id="street-cards" class="streets" aria-label="可選擇的商店街"></div>
-   <section id="street-selection" class="street-selection" aria-labelledby="selection-title" hidden>
-    <h3 id="selection-title">店鋪歸屬</h3>
-    <p id="binding" aria-live="polite"></p>
-    <a href="/platform/streets">前往既有商店街頁面</a>
-   </section>
+   <p id="street-status" role="status" aria-live="polite">正在查閱商店街…</p>
+   <div id="street-cards" class="street-cards" aria-label="可選擇的商店街"></div>
   </section>
   <section id="news" class="announcement" aria-labelledby="news-title">
    <h2 id="news-title">平台告示</h2>

@@ -11,6 +11,7 @@ on:
       - 'modern/scripts/play-local.mjs'
       - 'modern/scripts/play-backup.mjs'
       - 'modern/tests/platform/e-owner-entry.mjs'
+      - 'modern/tests/platform/e-street-opening.mjs'
       - 'modern/tests/platform/e-master-password.mjs'
       - 'modern/tests/platform/e-administration.mjs'
       - 'modern/tests/platform/play-local.mjs'
@@ -56,6 +57,11 @@ jobs:
           "$RUNNER_TEMP/entry-pw/node_modules/.bin/playwright" install --with-deps chromium
           F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/entry-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-owner-entry.mjs | tee "$RUNNER_TEMP/owner-entry.log"
           for line in '# tests 2' '# pass 2' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/owner-entry.log"; done
+      - name: A visitor looks around, opens a shop in the street and stands in it
+        run: |
+          set -euo pipefail
+          F129_PLAYWRIGHT_MODULE="$RUNNER_TEMP/entry-pw/node_modules/playwright/index.mjs" node --test --test-reporter=tap modern/tests/platform/e-street-opening.mjs | tee "$RUNNER_TEMP/street-opening.log"
+          for line in '# tests 3' '# pass 3' '# fail 0' '# skipped 0' '# cancelled 0' '# todo 0'; do grep -Fx "$line" "$RUNNER_TEMP/street-opening.log"; done
       - name: Master account changes its password
         run: |
           set -euo pipefail

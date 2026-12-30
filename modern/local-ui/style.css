@@ -1045,3 +1045,9 @@ body[data-account-native="1"] :is(.account-form-table,.account-request-form) inp
 @media(min-width:641px){.account-item-use-links button{min-height:0;padding:0}}
 @media(max-width:640px){.account-form-table table,.account-form-table tbody,.account-form-table tr,.account-form-table th,.account-form-table td{display:block;width:auto}.account-form-table table{width:100%;box-sizing:border-box}}
 body[data-account-native="1"] :is(#account-owner-lord-panel,#account-owner-street-lists-panel,#account-street-lists-panel) .inline-form label{display:inline-flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:inherit}
+/* A visitor of a street, and the rules beside the fields of a new shop. */
+#account-visitor{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin:8px 0}#account-visitor[hidden]{display:none}
+body .account-icon-grid button.account-icon-cell,body #account-icon-grid button.account-icon-cell{font:inherit;color:#302D28;background:#F0E9DB;border:1px solid #b8ad9d;cursor:pointer;min-height:0;min-width:0}body #account-icon-grid button.account-icon-cell:hover,body .account-icon-grid button.account-icon-cell:hover{background:#dfe3cf}
+body #account-icon-grid button.account-icon-cell[aria-pressed="true"],body .account-icon-grid button.account-icon-cell[aria-pressed="true"]{background:#cfd8c0;outline:3px solid #4D5B42;outline-offset:-2px;font-weight:700}#account-guest-register:focus{outline:none}
+body[data-account-native="1"] .account-new-form label small{grid-column:2;color:#665d50;font-size:12px}
+#account-register .account-field-error,body[data-account-native="1"] .account-new-form label .account-field-error{color:#874438;font-weight:700}#account-register [aria-invalid="true"]{border:2px solid #874438}

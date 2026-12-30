@@ -1,10 +1,8 @@
 // P05 presentation only; E's existing authenticated API remains authoritative.
+import {describeStreets,streetCard} from '/platform/street-cards.js';
 const $=id=>document.getElementById(id);
 const form=$('credentials'),loginButton=$('login-button'),logout=$('logout');
 const cards=$('street-cards'),notice=$('notice'),status=$('street-status');
-const states=Object.freeze({unbound:'尚無店鋪歸屬',pending:'開店紀錄待確認',committed:'已確認店鋪歸屬',closed:'店鋪已閉店（自行關店，或超過 7 天未登入）'});
-const validStreet=id=>typeof id==='string'&&/^street-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
-const validRow=row=>row&&validStreet(row.operatingStreetId)&&Object.hasOwn(states,row.registrationState);
 const validAccount=id=>typeof id==='string'&&/^account-[a-z0-9][a-z0-9-]{0,62}$/.test(id);
 let busy=true,signedIn=false,activeAccountId=null,restoring=false;
 async function wire(route,body){
@@ -16,14 +14,15 @@ async function wire(route,body){
  if(!response.ok)throw Object.assign(new Error(typeof data?.code==='string'?data.code:'PLATFORM_REQUEST_FAILED'),{status:response.status,wait:Number(response.headers.get('Retry-After'))||0});
  return data;
 }
-function clearSelection(){$('street-selection').hidden=true;$('binding').textContent=''}
-function clearCards(){cards.replaceChildren();clearSelection()}
-function setBusy(value){busy=restoring||value;loginButton.disabled=busy||signedIn;logout.disabled=busy||!signedIn;for(const button of cards.querySelectorAll('button'))button.disabled=busy}
-function showSession(value,accountId=null){
- signedIn=value;activeAccountId=value?accountId:null;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;
- if(!value){clearCards();status.textContent='登入主帳號後即可查閱商店街。'}
+function clearCards(){cards.replaceChildren()}
+function setBusy(value){busy=restoring||value;loginButton.disabled=busy||signedIn;logout.disabled=busy||!signedIn}
+function showSession(value,accountId=null,administrator=false){
+ $('home').classList.toggle('member',value);$('administration').hidden=!(value&&administrator);
+ signedIn=value;activeAccountId=value?accountId:null;form.hidden=value;$('signed-in').hidden=!value;$('register-link').hidden=value;$('nav-register').hidden=value;
+ if(!value)clearCards();
 }
 function failure(error){if(restoring)return;
+ if(error.message==='MASTER_PASSWORD_CHANGE_REQUIRED'){location.replace('/platform/password');return}
  if(error.message==='MASTER_PASSWORD_WAIT'){notice.textContent='這個帳號連續輸入錯誤的密碼，請等 '+Math.ceil((error.wait||60)/60)+' 分鐘再試。';return}
  if(error.message==='INVALID_MASTER_LOGIN'){notice.textContent='主帳號或密碼不正確。';return}
  notice.textContent='操作未完成：'+(error.status?error.message:'連線或回應異常。請先查核狀態，勿自動重送。')}
@@ -44,28 +43,24 @@ async function verifyIdentity(expected){
  if(!validAccount(identity?.accountId)||identity.accountId!==expected)changedSession();
 }
 function renderRows(rows){
- if(!Array.isArray(rows)||!rows.every(validRow)||new Set(rows.map(r=>r.operatingStreetId)).size!==rows.length)throw Error('invalid street directory');
+ const described=describeStreets(rows);
  clearCards();
- status.textContent=rows.length?'街道縮圖為暫用插圖，並非正式地理或街道風格設定。':'目前沒有可選擇的商店街。';
- rows.forEach((row,i)=>{
-  const id=row.operatingStreetId,button=document.createElement('button');button.type='button';button.className='street';button.disabled=busy;
-  const art=document.createElement('span');art.className='art art-'+(i%3);
-  const img=document.createElement('img');img.src='/platform/p05/street-'+(i%3)+'.svg';img.alt='';art.append(img);
-  const title=document.createElement('h3');title.textContent=id;
-  const label=document.createElement('p');label.textContent=states[row.registrationState]+'｜查看街道資訊 ›';
-  button.append(art,title,label);button.addEventListener('click',()=>select(id));cards.append(button);
- });
+ status.textContent=!described.length?'目前沒有開放的商店街。':signedIn?'':'不用登入就能參觀街道。要開店時，再登入主帳號。';
+ cards.append(...described.map(streetCard));
+}
+async function showPublicStreets(){
+ try{renderRows(await wire('streets/public'))}catch(error){clearCards();status.textContent='街道目錄暫時無法讀取。';throw error}
 }
 async function loadSession(expected){
  clearCards();status.textContent='正在查閱商店街…';
  let identity;
  try{identity=await wire('master')}catch(error){
   showSession(false);
-  if(error.status===401)return;
+  if(error.status===401)return showPublicStreets();
   status.textContent='暫時無法確認登入狀態或查閱街道。';throw error;
  }
  if(!validAccount(identity?.accountId)||(expected!==undefined&&identity.accountId!==expected))changedSession();
- showSession(true,identity.accountId);
+ showSession(true,identity.accountId,identity.administrator===true);
  try{
   const rows=await wire('streets');
   await verifyIdentity(identity.accountId);
@@ -76,19 +71,6 @@ async function loadSession(expected){
   if(error.status===401)showSession(false);else if(signedIn)status.textContent='街道目錄暫時無法讀取。';
   throw error;
  }
-}
-async function select(id){
- if(busy||!signedIn)return;
- const expected=activeAccountId;
- setBusy(true);clearSelection();notice.textContent='';
- try{
-  await verifyIdentity(expected);
-  const row=await wire('street/select',{operatingStreetId:id});
-  await verifyIdentity(expected);
-  if(!validRow(row)||row.operatingStreetId!==id)throw Error('selection scope mismatch');
-  if(row.binding&&row.binding.accountId!==expected)changedSession();
-  $('binding').textContent=id+'：'+states[row.registrationState];$('street-selection').hidden=false;
- }catch(error){if(error.status===401)showSession(false);failure(error)}finally{setBusy(false)}
 }
 // Account names are kept in small letters; the page says which characters fit.
 function guideLoginName(field){
@@ -105,6 +87,8 @@ form.addEventListener('submit',async event=>{
   const login=await wire('master/login',credentials);form.elements.loginName.value='';
   if(!validAccount(login?.accountId))changedSession();
   await loadSession(login.accountId);
+  // On a phone the streets moved above the form that was just used.
+  if($('streets').getBoundingClientRect().top<0)$('streets').scrollIntoView();
  }catch(error){failure(error)}finally{setBusy(false)}
 });
 logout.addEventListener('click',async()=>{
@@ -113,13 +97,13 @@ logout.addEventListener('click',async()=>{
  setBusy(true);clearCards();notice.textContent='';
  try{
   await verifyIdentity(expected);
-  submitted=true;await wire('master/logout',{});showSession(false);
+  submitted=true;await wire('master/logout',{});showSession(false);await showPublicStreets();
  }catch(error){
   if(error.status===401)showSession(false);else if(submitted)status.textContent='登出結果尚未確認，請重新整理查核登入狀態。';
   failure(error);
  }finally{setBusy(false)}
 });
-void loadSession().catch(failure).finally(()=>setBusy(false));
+void loadSession().then(()=>{if(location.hash==='#streets')$('streets').scrollIntoView()}).catch(failure).finally(()=>setBusy(false));
 // A restored browser page must not retain a previously authenticated directory.
 window.addEventListener('pageshow',event=>{
  if(!event.persisted||restoring)return;
