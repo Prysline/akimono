@@ -6,12 +6,17 @@
  * original words with <br> as the only markup; pictures and faces are named
  * in `scene`, for the page to draw. Works on copies; the core commits them.
  */
+import {requireGoods} from './platform/street-goods.mjs';
+import {WATLAS_STREET_PROFILE as profile} from './watlas-street-profile.mjs';
 import {StreetUseRefusal,readUseMessage} from './uron-street-use-callbacks.mjs';
 import {SEA_NAMES,seaFile,fleetFile,voyageFile,readSea,writeSea,readFleet} from './watlas-street-sea.mjs';
 const fail=m=>{throw new RangeError('sea street use: '+m);};
 const refuse=message=>{throw new StreetUseRefusal(message);};
 const int=Math.trunc,MAX_RANK=10000,FINE=500000;
-const BREAD=18,RUM=19,SEAMAN=20,COIN=51,ADVERTISING=3,DOG=87;
+/** The goods these effects take, give or look at. Reports and town maps are
+ * numbered by sea, from the one of the first sea. */
+const {BREAD,RUM,SEAMAN,COIN,ADVERTISING,DOG,REPORT,TOWN_MAP}=requireGoods(profile.settingsVersionId,{
+ BREAD:'sea:bread',RUM:'sea:lamb',SEAMAN:'sea:seaman',COIN:'sea:coin',ADVERTISING:'sea:cm',DOG:'sea:defence-manbiki',REPORT:'sea:discover-a',TOWN_MAP:'sea:town-a'});
 const money=n=>'￥'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const TITLES=Object.freeze({shipb:'造船屋',explore:'冒險家',trader:'貿易商',pirate:'海盜',pros:'海軍司令'});
 const raise=(shop,up)=>{shop.rank=Math.min(MAX_RANK,shop.rank+up);};
@@ -99,9 +104,9 @@ const meetExplorers=meet({wait:'讓我們再等一會兒吧。',sunkAt:2,sunkEnd
  greeting:'哦，我們剛剛抵達。<br>不只遇到颱風還遭到海盜的襲擊，<br>',survivors:70,ending:'報告到此結束。直到開始下一次航海前讓我們休息一會兒吧。',
  report({voyage,add}){
   const n=Number(voyage[1]);let ret='';
-  if(Number(voyage[3]||0)){ret+='在這次航行中，我們發現了一些罕見的事物。<br>已經寫成報告書了，請閱讀。<br>';add(38+n,1);}
+  if(Number(voyage[3]||0)){ret+='在這次航行中，我們發現了一些罕見的事物。<br>已經寫成報告書了，請閱讀。<br>';add(REPORT+n-1,1);}
   else ret+='在這次航行中，沒有發現任何罕見的事物。<br>';
-  if(Number(voyage[4]||0)){ret+='重要的是，我們發現了新的陸地。可以建造新的貿易城市了！<br>';add(44+n,1);}
+  if(Number(voyage[4]||0)){ret+='重要的是，我們發現了新的陸地。可以建造新的貿易城市了！<br>';add(TOWN_MAP+n-1,1);}
   else ret+='在這次航行中，並沒有找到任何新的陸地。<br>';
   return ret;
  }});

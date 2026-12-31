@@ -11,6 +11,8 @@
  *   never set, so it looks at the last goods (#83) and its cap never applies.
  * - 60/1 renames udon; the original message says soba.
  */
+import {requireGoods} from './platform/street-goods.mjs';
+import {URON_STREET_PROFILE as profile} from './uron-street-profile.mjs';
 const fail=m=>{throw new RangeError('udon street use: '+m);};
 export class StreetUseRefusal extends Error{}
 /** The page knows a refusal by its code; the words stay those of the original. */
@@ -23,7 +25,12 @@ const int=Math.trunc;
 /** GetMoneyString with this street's sign. */
 const money=n=>'￥'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const MAX_RANK=10000,MAX_SWAPPED=2000;
-const CHICKEN=20,PIG=22,CORN=17,SOY=16,EGG=9,TRUFFLE=18,GANG=8,DARK_UDON=45,DARK_SOBA=57,POWER=58,ALARM=81;
+/** The goods these effects take, give or look at. */
+const {TEMP,UDON_COOK,SOBA_COOK,GANG,EGG,PEPPER,SOY,CORN,TRUFFLE,CHICKEN,GOOSE,PIG,DARK_UDON,DARK_SOBA,POWER,UDON_RECIPE,SOBA_RECIPE,CLEAN,TOKEN,GUIDE,BICYCLE,WASHER,ALARM,CAR,CAT}=requireGoods(profile.settingsVersionId,{
+ TEMP:'udon:man-free',UDON_COOK:'udon:man-udon',SOBA_COOK:'udon:man-soba',GANG:'udon:man-black',EGG:'udon:riku-tamagoa',PEPPER:'udon:riku-tougarasi',SOY:'udon:riku-daizu',
+ CORN:'udon:riku-toukibi',TRUFFLE:'udon:riku-toryuhu',CHICKEN:'udon:riku-niwatori',GOOSE:'udon:riku-gatyou',PIG:'udon:riku-buta',DARK_UDON:'udon:udon-yami',DARK_SOBA:'udon:soba-yami',
+ POWER:'udon:tool-tikara',UDON_RECIPE:'udon:tool-udon',SOBA_RECIPE:'udon:tool-soba',CLEAN:'udon:tool-kirei',TOKEN:'udon:tool-syou',GUIDE:'udon:tool-hint',
+ BICYCLE:'udon:tool-ziten',WASHER:'udon:tool-syokki',ALARM:'udon:tool-keihou',CAR:'udon:tool-kuruma',CAT:'udon:tool-neko'});
 const TITLES={man:'人力仲介',agri:'農業專門家',fish:'漁業專門家',temp:'天婦羅師傅',udon:'烏龍麵師傅',soba:'蕎麥麵師傅',black:'黑道'};
 
 const career=job=>({shop,log})=>{
@@ -32,7 +39,7 @@ const career=job=>({shop,log})=>{
 };
 const work=({shop,param,count,rand,use,name,log})=>{
  shop.money+=param[0]*count;const ret='賺到'+money(param[0]*count)+'了';
- if(rand(1000)<200)use(1,1,name(1)+'厭倦打工而離開商店了');
+ if(rand(1000)<200)use(TEMP,1,name(TEMP)+'厭倦打工而離開商店了');
  log(0,shop.id,'去打工了，'+ret);log(3,0,shop.shopname+'的臨時工開始打工了');return ret;
 };
 const exchange=label=>({shop,param,count,rand,log})=>{
@@ -174,13 +181,13 @@ function turnBackTime({shop,rand,add,log}){
  return '時間操作成功了　（＋'+hours+'時間）';
 }
 /** Prize, goods, chance (each draw happens only when the ones above missed). */
-const PRIZES=[[1,83,'天啊！抽中了','次特獎的招財貓'],[3,82,'天啊！抽中了','次頭獎的汽車'],[10,80,'抽中了','次二獎的洗碗機'],
- [50,79,'抽中了','次三獎的腳踏車'],[100,67,'抽中了','次四獎的攻略本'],[200,66,'抽中了','次五獎的商品券']];
+const PRIZES=[[1,CAT,'天啊！抽中了','次特獎的招財貓'],[3,CAR,'天啊！抽中了','次頭獎的汽車'],[10,WASHER,'抽中了','次二獎的洗碗機'],
+ [50,BICYCLE,'抽中了','次三獎的腳踏車'],[100,GUIDE,'抽中了','次四獎的攻略本'],[200,TOKEN,'抽中了','次五獎的商品券']];
 function drawLots({shop,count,rand,add,log}){
  const hits=PRIZES.map(()=>0);let missed=0;
  for(let i=0;i<count;i++){const prize=PRIZES.findIndex(([chance])=>rand(1000)<chance);if(prize<0)missed++;else hits[prize]++;}
  PRIZES.forEach(([,itemId,before,after],i)=>{if(hits[i])add(itemId,hits[i],before+hits[i]+after);});
- if(missed)add(64,missed,'抽到'+missed+'次安慰獎乾淨的碗');
+ if(missed)add(CLEAN,missed,'抽到'+missed+'次安慰獎乾淨的碗');
  const ret=missed<count?'抽到獎品了':'抽獎什麼都沒中';log(0,shop.id,ret);return ret;
 }
 function bathe({shop,rand,add,log}){
@@ -193,11 +200,11 @@ function bathe({shop,rand,add,log}){
   log(0,shop.id,'原創'+label+'名稱修改完成了');log(3,0,shop.shopname+'的店長沐浴在店力之下，原創'+label+'的名稱變更了');
  };
  const U=['唐努拉烏龍麵','超級厲害ＵＤＯＮ'],S=['愛的脫離貧窮蕎麥麵','滑頭鬼蕎麥麵'];
- if(rand(1000)<20&&!own(60))got(60,1,paper('烏龍麵'),'原創烏龍麵食譜');
- else if(rand(1000)<20&&!own(61))got(61,1,paper('蕎麥麵'),'原創蕎麥麵食譜');
+ if(rand(1000)<20&&!own(UDON_RECIPE))got(UDON_RECIPE,1,paper('烏龍麵'),'原創烏龍麵食譜');
+ else if(rand(1000)<20&&!own(SOBA_RECIPE))got(SOBA_RECIPE,1,paper('蕎麥麵'),'原創蕎麥麵食譜');
  else if(rand(1000)<100&&own(PIG)<=10)got(PIG,10,'一群野生的豬衝進了店裡','豬');
- else if(rand(1000)<100&&own(21)<=10)got(21,10,'一群野生的鵝衝進了店裡','鵝');
- else if(rand(1000)<100&&own(15)<=500)got(15,500,'遠房親戚寄了一小包唐辛子。','唐辛子');
+ else if(rand(1000)<100&&own(GOOSE)<=10)got(GOOSE,10,'一群野生的鵝衝進了店裡','鵝');
+ else if(rand(1000)<100&&own(PEPPER)<=500)got(PEPPER,500,'遠房親戚寄了一小包唐辛子。','唐辛子');
  else if(rand(1000)<100&&own(CHICKEN)&&own(EGG)<=2700)got(EGG,own(CHICKEN)*10,'飼っている雞が一斉に雞蛋を10個ずつ産みました','雞蛋');
  else if(rand(1000)<100&&own(PIG)&&own(TRUFFLE)<=50)got(TRUFFLE,own(PIG)*5,'飼養的豬隻竟然，嘴巴裡都含著5個松露','松露');
  else if(rand(1000)<100&&own(GANG)<2)got(GANG,1,'黑道小弟偷偷的溜進店裡後說，請雇用他吧','黑道小弟');
@@ -222,8 +229,8 @@ function worshipCat({shop,count,rand,log}){
 }
 const EFFECTS=new Map(Object.entries({
  '1:6':work,'1:7':work,'1:8':career('man'),'2:7':feedChicken,'2:10':feedPig,'2:11':career('agri'),'3:4':career('fish'),'4:4':career('temp'),
- '5:10':ownNoodles('udon',5,60,'烏龍麵'),'5:11':nameNoodles('udon','烏龍麵'),'5:12':career('udon'),
- '6:10':ownNoodles('soba',6,61,'蕎麥麵'),'6:11':nameNoodles('soba','蕎麥麵'),'6:12':career('soba'),
+ '5:10':ownNoodles('udon',UDON_COOK,UDON_RECIPE,'烏龍麵'),'5:11':nameNoodles('udon','烏龍麵'),'5:12':career('udon'),
+ '6:10':ownNoodles('soba',SOBA_COOK,SOBA_RECIPE,'蕎麥麵'),'6:11':nameNoodles('soba','蕎麥麵'),'6:12':career('soba'),
  ...Object.fromEntries(Array.from({length:8},(_,i)=>['7:'+i,resize])),'7:10':advertise,'7:11':takeDownSign,
  '8:3':swapGoods,'8:4':steal,'8:5':rumour,'8:6':releasePower,'8:7':turnBackTime,'8:8':career('black'),
  '58:0':bathe,'59:0':drawLots,'60:1':renameNoodles('udon','烏龍麵'),'61:1':renameNoodles('soba','蕎麥麵'),

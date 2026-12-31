@@ -1,22 +1,32 @@
 import {createHash} from 'node:crypto';
+import {listStreetGoods,requireGoods} from './street-goods.mjs';
 /** The one list of street rules this build can run.
  * A street is created with a rule ID and a settings version. Platform and core
  * code asks this table instead of naming the standard street, so adding a
  * street with other rules means adding a reviewed row here. A pair that is not
  * listed is always refused. The rule ID and settings version are part of saved
  * data: never rename or reuse a released one.
+ * Goods are named by code (street-goods.mjs) and stored here as the numbers of
+ * the street.
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),openingGoods:Object.freeze(o.openingGoods.map(x=>Object.freeze([...x]))),
  sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
  rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.choiceUses?{choiceUses:Object.freeze([...o.choiceUses])}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.freeGoods?{freeGoods:Object.freeze({...o.freeGoods})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
+const STANDARD='standard-street-source-v1',URON='uron-street-source-v1',WATLAS='watlas-street-source-v1';
+const standard=requireGoods(STANDARD,{shelfTool:'standard:edit-showcase',voucher:'standard:gift',forbiddenBook:'standard:badgossip',appraising:'standard:skill-mekiki'});
+const udon=requireGoods(URON,{guide:'udon:tool-hint',lots:'udon:tool-huku',ownUdon:'udon:udon-origi',ownSoba:'udon:soba-origi',dirtyBowl:'udon:tool-yogore',token:'udon:tool-syou',
+ bicycle:'udon:tool-ziten',car:'udon:tool-kuruma',udonCook:'udon:man-udon',sobaCook:'udon:man-soba',handyman:'udon:man-benri',gang:'udon:man-black',udonRecipe:'udon:tool-udon',sobaRecipe:'udon:tool-soba'});
+const sea=requireGoods(WATLAS,{shelfTool:'sea:edit-showcase',helpBook:'sea:book-help',voucher:'sea:gift',jobSecrets:'sea:jobchange',berry:'sea:badgossip',advertising:'sea:cm',
+ townA:'sea:town-a',townB:'sea:town-b',townC:'sea:town-c',townD:'sea:town-d',townE:'sea:town-e',townF:'sea:town-f',
+ tradeA:'sea:convoy-ba',tradeB:'sea:convoy-bb',tradeC:'sea:convoy-bc',tradeD:'sea:convoy-bd'});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',streetName:'標準街',
- settingsVersionId:'standard-street-source-v1',
- itemCount:79,palaceTaskCount:6,
+ settingsVersionId:STANDARD,
+ itemCount:listStreetGoods(STANDARD).length,palaceTaskCount:6,
  // @@FUNCNEW: the time a new shop starts with, and the news of its opening.
- openingMoney:100000,openingGoods:[[63,1],[79,5]],openingSeconds:43200,openingNews:'開設新商店了。',
+ openingMoney:100000,openingGoods:[[standard.shelfTool,1],[standard.voucher,5]],openingSeconds:43200,openingNews:'開設新商店了。',
  typeCount:10,
  sourceCounts:{items:79,uses:116,events:25,functions:7},
  // Events the original compiler keeps, those without a chance of their own,
@@ -32,13 +42,13 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  // Goods with a price that players may buy from each other's shelves.
  peerGoods:67,
  jobs:['drug','tool','weapon','armor','material','book','peddle','cow'],
- // #65 can be displayed but the original natural sale gives it no buyers.
- zeroPopularityGoods:[65],
+ // The forbidden book can be displayed but the original natural sale gives it no buyers.
+ zeroPopularityGoods:[standard.forbiddenBook],
  // @@FUNCBUY: one voucher per minTotal spent in a market purchase.
- wholesaleVoucher:{key:'standard-street-global-wholesale-voucher',itemId:79,itemName:'禮物卷',limit:10,
+ wholesaleVoucher:{key:'standard-street-global-wholesale-voucher',itemId:standard.voucher,itemName:'禮物卷',limit:10,
   minTotal:500000,sourceLine:3369,logBefore:'收到了市場贈送的禮物卷',logAfter:'枚'},
  // @@FUNCINIT: who needs less time to send goods.
- transport:{kind:'appraiser-and-peddler',appraiserIndex:23,job:'peddle'},
+ transport:{kind:'appraiser-and-peddler',appraiserIndex:standard.appraising-1,job:'peddle'},
  sourceBaseline:'08fdd3b31ff130e66d0337360430fda3d73fdc8d',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{
@@ -48,9 +58,9 @@ export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
 });
 export const URON_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'uron-street',streetName:'烏龍麵街',
- settingsVersionId:'uron-street-source-v1',
- itemCount:83,palaceTaskCount:7,
- peerGoods:61,openingMoney:200000,openingGoods:[[67,1]],openingSeconds:86400,openingNews:'拉著一輛拖車，出現在城鎮上了。',
+ settingsVersionId:URON,
+ itemCount:listStreetGoods(URON).length,palaceTaskCount:7,
+ peerGoods:61,openingMoney:200000,openingGoods:[[udon.guide,1]],openingSeconds:86400,openingNews:'拉著一輛拖車，出現在城鎮上了。',
  typeCount:6,
  sourceCounts:{items:83,uses:154,events:19,functions:8},
  turnCounts:{events:19,chancelessEvents:2,goodsEvents:4,refilledGoods:41},
@@ -58,19 +68,19 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
  currencyPrefix:'￥',
  rumourEvents:[],
  // Uses that name another shop, and uses that take a text of so many characters.
- targetUses:['8:3','8:4','8:5'],messageUses:{'5:11':30,'6:11':30,'7:10':100,'60:1':30,'61:1':30},
+ targetUses:[3,4,5].map(n=>udon.gang+':'+n),messageUses:{[udon.udonCook+':11']:30,[udon.sobaCook+':11']:30,[udon.handyman+':10']:100,[udon.udonRecipe+':1']:30,[udon.sobaRecipe+':1']:30},
  // Events that last for a while and change goods or popularity meanwhile.
  timedEvents:['udon-boom','soba-boom','plusup-katuo','plusup-tyouzame','happy'],
  // Names of the shop's own noodles, how often they were made, and time tricks.
  ownerTexts:['_so_e','udon','soba'],ownerCounters:['black','udoncnt','sobacnt'],
  // The noodles a shop can name, and the entry that holds the name.
- noodles:{44:'udon',56:'soba'},
+ noodles:{[udon.ownUdon]:'udon',[udon.ownSoba]:'soba'},
  jobs:['agri','fish','temp','udon','soba','man','black'],
  // These can be displayed, but the original gives them no buyers.
- zeroPopularityGoods:[63,66],
- wholesaleVoucher:{key:'uron-street-global-wholesale-voucher',itemId:59,itemName:'抽獎卷',limit:1000,
+ zeroPopularityGoods:[udon.dirtyBowl,udon.token],
+ wholesaleVoucher:{key:'uron-street-global-wholesale-voucher',itemId:udon.lots,itemName:'抽獎卷',limit:1000,
   minTotal:500000,sourceLine:4116,logBefore:'收到來自市場的抽獎卷',logAfter:'枚了'},
- transport:{kind:'bicycle-and-car',bicycleIndex:78,carIndex:81},
+ transport:{kind:'bicycle-and-car',bicycleIndex:udon.bicycle-1,carIndex:udon.car-1},
  sourceBaseline:'14c64c80',
  originalCoreCommit:'738d71a2985fd088f2ca90f25145706392ee2365',
  contentPins:{
@@ -83,11 +93,11 @@ export const URON_STREET_PROFILE=defineStreetRuleProfile({
 /** Sea trade street, item set 05-01-20(WA). */
 export const WATLAS_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'watlas-street',streetName:'海商街',
- settingsVersionId:'watlas-street-source-v1',
- itemCount:88,palaceTaskCount:5,
+ settingsVersionId:WATLAS,
+ itemCount:listStreetGoods(WATLAS).length,palaceTaskCount:5,
  // Free goods the market refills: anyone may take them for nothing.
- freeGoods:{4:{code:'edit-showcase',plus:'1d',flag:'noshowcase|norequest'},22:{code:'book-help',plus:'4h',flag:'noshowcase'}},
- peerGoods:58,openingMoney:200000,openingGoods:[[4,1],[24,10]],openingSeconds:50400,openingNews:'開設新商店了。',
+ freeGoods:{[sea.shelfTool]:{code:'edit-showcase',plus:'1d',flag:'noshowcase|norequest'},[sea.helpBook]:{code:'book-help',plus:'4h',flag:'noshowcase'}},
+ peerGoods:58,openingMoney:200000,openingGoods:[[sea.shelfTool,1],[sea.voucher,10]],openingSeconds:50400,openingNews:'開設新商店了。',
  typeCount:9,
  sourceCounts:{items:88,uses:136,events:4,functions:7},
  // The rumours start at 150%: more than once a day on average.
@@ -99,15 +109,15 @@ export const WATLAS_STREET_PROFILE=defineStreetRuleProfile({
  rumourEvents:[],
  timedEvents:['happy'],
  ownerTexts:['_so_e'],ownerCounters:[],
- targetUses:['3:1','88:0','88:1'],messageUses:Object.fromEntries([45,46,47,48,49,50].map(id=>[id+':0',18])),
+ targetUses:[sea.advertising+':1',sea.berry+':0',sea.berry+':1'],messageUses:Object.fromEntries([sea.townA,sea.townB,sea.townC,sea.townD,sea.townE,sea.townF].map(id=>[id+':0',18])),
  // A trading fleet is sent to one of the towns of its sea.
- choiceUses:[30,31,32,33].flatMap(id=>[0,1,2,3,4,5].map(n=>id+':'+n)),
+ choiceUses:[sea.tradeA,sea.tradeB,sea.tradeC,sea.tradeD].flatMap(id=>[0,1,2,3,4,5].map(n=>id+':'+n)),
  jobs:['shipb','pirate','pros','explore','trader'],
  // These can be displayed, but the original gives them no buyers.
- zeroPopularityGoods:[2,88],
+ zeroPopularityGoods:[sea.jobSecrets,sea.berry],
  // @@FUNCBUY of this street is a draw, not a reward for the amount paid:
  // more than 10 goods in one market purchase win a gift voucher once in 100.
- wholesaleVoucher:{key:'watlas-street-global-wholesale-voucher',itemId:24,itemName:'禮物卷',limit:10,
+ wholesaleVoucher:{key:'watlas-street-global-wholesale-voucher',itemId:sea.voucher,itemName:'禮物卷',limit:10,
   minTotal:0,moreThan:10,drawAbove:990000,sourceLine:3787,logBefore:'在市場的抽獎中得到禮物卷',logAfter:'枚。'},
  transport:{kind:'explorer',job:'explore'},
  sourceBaseline:'14c64c80',
