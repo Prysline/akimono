@@ -162,7 +162,7 @@ export function attachR4ReviewedTimeController({street,sources,reviewedDataRead=
       if(world.period.disk&&Object.hasOwn(world.period.disk,'streetLocalFiles')!==(localFileSources!==null))fail('fresh local file coverage mismatch');
       if(world.period.disk&&Object.hasOwn(world.period.disk,'subdata')){
         if(!wisReview)fail('unreviewed WIS disk');
-        validateWisSubdata(world.period.disk,world.shops);
+        validateWisSubdata(world.period.disk,world.shops,world.streetId);
       }
     }
     validateR4PreEventPeriod({reviewed:data,period,activeOrder:Object.keys(period.eventState??{}),candidateSettled:Boolean(disk)});

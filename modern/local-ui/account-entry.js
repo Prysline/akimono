@@ -834,7 +834,7 @@ async function showNoodleHall(kind='udon',page=0){
  if(a.pageNumbers.length){const nav=element('div');for(const n of a.pageNumbers)nav.append(n===a.page?element('span','['+(n+1)+']'):actionButton(String(n+1),()=>void showNoodleHall(kind,n)));panel.append(nav);}
  paint();
 }
-// Sea street custom/dock.cgi: fleets are made of the ships in stock.
+// custom/dock.cgi of a street that sails: fleets are made of the ships in stock.
 async function readSea(page,call,guest=false){
  const panel=$('account-'+(guest?'guest-':'')+page+'-panel'),request=++seaRequest;
  panel.hidden=false;panel.replaceChildren(element('p','讀取'+accountPages[page][1]+'…'));
@@ -862,7 +862,7 @@ async function showDock(){
   const send=element('button','組織艦隊');send.type='submit';form.append(element('p','最多可以選擇 5個。如果沒有選擇的話，船隊將會被解散。'),send);
   form.addEventListener('submit',event=>{
    event.preventDefault();if(pending||mode!=='owner'||v.revision!==revision)return;
-   const chosen=Array(7).fill(0);for(const [c,s] of picks)chosen[c.itemId-5]=Number(s.value);
+   const chosen=Array(7).fill(0);for(const [c,s] of picks)chosen[c.ship]=Number(s.value);
    if(chosen.reduce((a,b)=>a+b,0)>5){notice('最多可以選擇 5個。');return;}
    void exclusive(()=>mutate(()=>api.changeDock({expectedRevision:revision,command:{slot,picks:chosen}}),'碼頭'));
   });

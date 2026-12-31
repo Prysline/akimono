@@ -11,16 +11,33 @@ import {listStreetGoods,requireGoods} from './street-goods.mjs';
  */
 export const defineStreetRuleProfile=o=>Object.freeze({...o,contentPins:Object.freeze({...o.contentPins}),openingGoods:Object.freeze(o.openingGoods.map(x=>Object.freeze([...x]))),
  sourceCounts:Object.freeze({...o.sourceCounts}),turnCounts:Object.freeze({...o.turnCounts}),shelfCosts:Object.freeze([...o.shelfCosts]),
- rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.choiceUses?{choiceUses:Object.freeze([...o.choiceUses])}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.freeGoods?{freeGoods:Object.freeze({...o.freeGoods})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
+ rumourEvents:Object.freeze([...o.rumourEvents]),...(o.targetUses?{targetUses:Object.freeze([...o.targetUses]),messageUses:Object.freeze({...o.messageUses})}:{}),...(o.choiceUses?{choiceUses:Object.freeze([...o.choiceUses])}:{}),...(o.sailing?{sailing:Object.freeze({...o.sailing})}:{}),...(o.noodles?{noodles:Object.freeze({...o.noodles})}:{}),...(o.freeGoods?{freeGoods:Object.freeze({...o.freeGoods})}:{}),...(o.timedEvents?{timedEvents:Object.freeze([...o.timedEvents])}:{}),ownerTexts:Object.freeze([...o.ownerTexts]),ownerCounters:Object.freeze([...o.ownerCounters]),jobs:Object.freeze([...o.jobs]),
  zeroPopularityGoods:Object.freeze([...o.zeroPopularityGoods]),
  wholesaleVoucher:Object.freeze({...o.wholesaleVoucher}),transport:Object.freeze({...o.transport})});
 const STANDARD='standard-street-source-v1',URON='uron-street-source-v1',WATLAS='watlas-street-source-v1';
+/** What a street needs before its shops can go to sea: goods by code and the
+ * four jobs. Returns the numbers of this street, or refuses with everything
+ * the street lacks. street-sailing.mjs runs on the result. */
+export function defineSailing(settingsVersionId,{goods,jobs}){
+ for(const [role,n] of Object.entries({ships:7,exploreFleets:4,tradeFleets:4,armedFleets:4,reports:6,townMaps:6}))
+  if(goods[role]?.length!==n)throw new RangeError('sailing needs '+n+' '+role);
+ const roles=['bread','rum','seaman','coin','firstTownGoods'],ids=requireGoods(settingsVersionId,Object.fromEntries([...roles.map(r=>[r,goods[r]]),
+  ...Object.entries(goods).filter(([,v])=>Array.isArray(v)).flatMap(([role,codes])=>codes.map((code,i)=>[role+'.'+(i+1),code]))]));
+ return Object.freeze({jobs:Object.freeze({explorer:jobs.explorer,trader:jobs.trader,pirate:jobs.pirate,navy:jobs.navy}),
+  goods:Object.freeze(Object.fromEntries(Object.entries(goods).map(([role,v])=>[role,Array.isArray(v)?Object.freeze(v.map((_,i)=>ids[role+'.'+(i+1)])):ids[role]])))});
+}
 const standard=requireGoods(STANDARD,{shelfTool:'standard:edit-showcase',voucher:'standard:gift',forbiddenBook:'standard:badgossip',appraising:'standard:skill-mekiki'});
 const udon=requireGoods(URON,{guide:'udon:tool-hint',lots:'udon:tool-huku',ownUdon:'udon:udon-origi',ownSoba:'udon:soba-origi',dirtyBowl:'udon:tool-yogore',token:'udon:tool-syou',
  bicycle:'udon:tool-ziten',car:'udon:tool-kuruma',udonCook:'udon:man-udon',sobaCook:'udon:man-soba',handyman:'udon:man-benri',gang:'udon:man-black',udonRecipe:'udon:tool-udon',sobaRecipe:'udon:tool-soba'});
-const sea=requireGoods(WATLAS,{shelfTool:'sea:edit-showcase',helpBook:'sea:book-help',voucher:'sea:gift',jobSecrets:'sea:jobchange',berry:'sea:badgossip',advertising:'sea:cm',
- townA:'sea:town-a',townB:'sea:town-b',townC:'sea:town-c',townD:'sea:town-d',townE:'sea:town-e',townF:'sea:town-f',
- tradeA:'sea:convoy-ba',tradeB:'sea:convoy-bb',tradeC:'sea:convoy-bc',tradeD:'sea:convoy-bd'});
+const sea=requireGoods(WATLAS,{shelfTool:'sea:edit-showcase',helpBook:'sea:book-help',voucher:'sea:gift',jobSecrets:'sea:jobchange',berry:'sea:badgossip',advertising:'sea:cm'});
+const each=(head,tails)=>tails.split(' ').map(t=>head+t);
+const seaSailing=defineSailing(WATLAS,{jobs:{explorer:'explore',trader:'trader',pirate:'pirate',navy:'pros'},goods:{
+ // Ships from the weakest to the strongest; reports and maps by sea.
+ ships:each('sea:ship-','a c b d e f g'),bread:'sea:bread',rum:'sea:lamb',seaman:'sea:seaman',coin:'sea:coin',
+ exploreFleets:each('sea:convoy-','aa ab ac ad'),tradeFleets:each('sea:convoy-','ba bb bc bd'),armedFleets:each('sea:convoy-','ca cb cc cd'),
+ reports:each('sea:discover-','a b c d e f'),townMaps:each('sea:town-','a b c d e f'),
+ // What the one town of a new street sells.
+ firstTownGoods:'sea:woolen'}});
 export const STANDARD_STREET_PROFILE=defineStreetRuleProfile({
  ruleModuleId:'standard-street',streetName:'標準街',
  settingsVersionId:STANDARD,
@@ -109,10 +126,11 @@ export const WATLAS_STREET_PROFILE=defineStreetRuleProfile({
  rumourEvents:[],
  timedEvents:['happy'],
  ownerTexts:['_so_e'],ownerCounters:[],
- targetUses:[sea.advertising+':1',sea.berry+':0',sea.berry+':1'],messageUses:Object.fromEntries([sea.townA,sea.townB,sea.townC,sea.townD,sea.townE,sea.townF].map(id=>[id+':0',18])),
+ targetUses:[sea.advertising+':1',sea.berry+':0',sea.berry+':1'],messageUses:Object.fromEntries(seaSailing.goods.townMaps.map(id=>[id+':0',18])),
  // A trading fleet is sent to one of the towns of its sea.
- choiceUses:[sea.tradeA,sea.tradeB,sea.tradeC,sea.tradeD].flatMap(id=>[0,1,2,3,4,5].map(n=>id+':'+n)),
+ choiceUses:seaSailing.goods.tradeFleets.flatMap(id=>[0,1,2,3,4,5].map(n=>id+':'+n)),
  jobs:['shipb','pirate','pros','explore','trader'],
+ sailing:seaSailing,
  // These can be displayed, but the original gives them no buyers.
  zeroPopularityGoods:[sea.jobSecrets,sea.berry],
  // @@FUNCBUY of this street is a draw, not a reward for the amount paid:

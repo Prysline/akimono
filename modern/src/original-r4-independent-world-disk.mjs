@@ -223,7 +223,7 @@ export function createIndependentDiskProjection({sources,sort,street,verifyCommi
     if(!exact(d,'source,live,backup,generations'+(enableReviewedWisSubdata&&Object.hasOwn(d??{},'subdata')?',subdata':'')+(localFiles?',streetLocalFiles':''))||d.source!==R4_INDEPENDENT_DISK||!Array.isArray(d.generations)||d.generations.length!==3)fail('independent disk envelope required');
     if(localFiles&&latestStreetLocalFileTime(validateLocalFiles(d.streetLocalFiles))>fileClock)fail('request file clock');
     validateFiles(d.live,liveFileNames(d.live),fileClock);
-    if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops);
+    if(enableReviewedWisSubdata)validateWisSubdata(d,world.shops,world.streetId);
     if(!keepsStreetFiles(world.streetId)&&(Object.keys(d.streetLocalFiles??{}).some(isStreetFileName)||Object.keys(d.subdata??{}).some(isShopFileName)))fail('files of another street');
     if(d.live['play.cgi'].bytes!==wire(world)||d.live['lasttime.cgi'].mtime!==world.nowSeconds||d.live['lasttime.cgi'].bytes!=='')fail('live source bytes differ from world');
     if(stableAccount){
