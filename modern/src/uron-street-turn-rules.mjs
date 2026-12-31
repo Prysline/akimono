@@ -1,9 +1,10 @@
 /** The udon street's part of one original turn, see street-turn-rules.mjs. */
+import {requireGoods} from './platform/street-goods.mjs';
 import {URON_STREET_PROFILE as profile} from './uron-street-profile.mjs';
 import {reviewStreetTurn} from './street-turn-rules.mjs';
 import {URON_SALE_STYLE,projectUronItemTurn,reviewUronPrizes,projectUronPrizes} from './uron-street-turn.mjs';
 import {URON_START_EVENTS,projectUronEventStart,projectUronHappy} from './uron-street-events.mjs';
-const LOTS=65;
+const {LOTS}=requireGoods(profile.settingsVersionId,{LOTS:'udon:tool-takara'});
 /** sources: see reviewStreetTurn; this street sells by an inc-turn.cgi of its own. */
 export const reviewUronStreetTurn=sources=>reviewStreetTurn(sources,profile,({itemDsl,model,limits})=>{
  const prizes=reviewUronPrizes({itemDsl,model,limits});

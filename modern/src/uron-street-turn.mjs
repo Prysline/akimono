@@ -4,22 +4,27 @@
  * FUNCTURN blocks of its rule file (goods 10 and 77) are repeated here in the
  * original order: goods by number, then shops in @DT order.
  */
+import {requireGoods} from './platform/street-goods.mjs';
+import {URON_STREET_PROFILE as profile} from './uron-street-profile.mjs';
 import {reviewStreetPrizes,isStreetPrizes} from './street-prizes.mjs';
 import {registerStreetSaleStyle} from './shared-natural-sale-core.mjs';
 const fail=m=>{throw new RangeError('udon street turn: '+m);};
-const HATCHING=10,CHICKEN=20,GOOSE=21,GROWING=77,RIPE=78,DAY=86400;
+const DAY=86400;
+const {HATCHING,CHICKEN,GOOSE,GROWING,RIPE,DARK_UDON,DARK_SOBA,FIRST_NOODLES,LAST_NOODLES,DIRTY,LOTTERY_TICKET}=requireGoods(profile.settingsVersionId,{
+ HATCHING:'udon:riku-tamagob',CHICKEN:'udon:riku-niwatori',GOOSE:'udon:riku-gatyou',GROWING:'udon:tool-hatakeb',RIPE:'udon:tool-hatakec',DARK_UDON:'udon:udon-yami',
+ DARK_SOBA:'udon:soba-yami',FIRST_NOODLES:'udon:udon-su',LAST_NOODLES:'udon:soba-origi',DIRTY:'udon:tool-yogore',LOTTERY_TICKET:'udon:tool-takara'});
 export const URON_SALE_STYLE=registerStreetSaleStyle({
  // inc-turn.cgi of this street adds up demand over all shelves in a loop of
  // its own; the standard street stops at the first shelf of another type.
  everyShelfCounts:true,
  // Dark noodles are bought, but each sale costs popularity.
- negativePointGoods:[45,57],
- zeroPopularityGoods:[63,66],
+ negativePointGoods:[DARK_UDON,DARK_SOBA],
+ zeroPopularityGoods:profile.zeroPopularityGoods,
  // Sold noodles leave as many dirty bowls in the store.
- residue:{itemId:63,limit:10000,from:34,to:56,except:45},
+ residue:{itemId:DIRTY,limit:10000,from:FIRST_NOODLES,to:LAST_NOODLES,except:DARK_UDON},
 });
 export function projectUronItemTurn({shops,spanSeconds,draw,limits}){
- if(!Array.isArray(shops)||!Number.isSafeInteger(spanSeconds)||spanSeconds<1||typeof draw!=='function'||limits?.length!==83)fail('inputs');
+ if(!Array.isArray(shops)||!Number.isSafeInteger(spanSeconds)||spanSeconds<1||typeof draw!=='function'||limits?.length!==profile.itemCount)fail('inputs');
  const logs=[],next=shops.map(s=>({...s,item:[...s.item]}));
  const happens=perDay=>draw()/1000000*(DAY/perDay)<spanSeconds;
  const move=(shop,from,to)=>{
@@ -66,7 +71,7 @@ export const uronMoney=n=>'￥'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 export function projectUronLottery({shops,draw,maxMoney=999999999}){
  const logs=[[2,0,'彩卷的開獎開始了。']];
  return {shops:shops.map(shop=>{
-  const count=shop.item[64],item=[...shop.item];item[64]=0;
+  const count=shop.item[LOTTERY_TICKET-1],item=[...shop.item];item[LOTTERY_TICKET-1]=0;
   const next={...shop,item},hits=LOTTERY.map(()=>0);if(!count)return next;
   for(let i=0;i<count;i++){
    const n=draw(URON_LOTTERY_RANGE),prize=LOTTERY.findIndex(([below])=>n<below);if(prize<0)continue;

@@ -5,10 +5,12 @@
  *
  * draw() gives millionths. Works on copies, reads no state of its own.
  */
+import {requireGoods} from './platform/street-goods.mjs';
+import {URON_STREET_PROFILE as profile} from './uron-street-profile.mjs';
 import {projectUronLottery,uronMoney as money} from './uron-street-turn.mjs';
 const fail=m=>{throw new RangeError('udon street event: '+m);};
 const int=Math.trunc,MAX_RANK=10000,MAX_MONEY=999999999;
-const CAT=83,DIRTY=63,WASHER=80,CAR=82,ALARM=81;
+const {CAT,DIRTY,WASHER,CAR,ALARM}=requireGoods(profile.settingsVersionId,{CAT:'udon:tool-neko',DIRTY:'udon:tool-yogore',WASHER:'udon:tool-syokki',CAR:'udon:tool-kuruma',ALARM:'udon:tool-keihou'});
 const raise=(shop,up)=>{shop.rank=Math.min(MAX_RANK,shop.rank+up);};
 /** next if rand(1000)>hit */
 const hit=(draw,chance)=>draw()/1000<=chance;
