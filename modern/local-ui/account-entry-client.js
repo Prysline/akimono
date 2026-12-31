@@ -771,7 +771,7 @@ function dockView(v){
   each(p.seas,label)&&p.seas.length===6&&(p.fleets.length===0||p.fleets.length===4)&&
   each(p.fleets,(f,i)=>exact(f,'ability,atSea,bread,choices,itemId,name,rum,seamen,ships,slot')&&f.slot===i&&itemId(f.itemId)&&label(f.name)&&typeof f.atSea==='boolean'&&
    each(f.ability,integer)&&f.ability.length===6&&[f.bread,f.rum,f.seamen].every(integer)&&each(f.ships,s=>exact(s,'itemId,name')&&itemId(s.itemId)&&label(s.name))&&f.ships.length<=5&&
-   each(f.choices,c=>exact(c,'itemId,maximum,name')&&c.itemId>=5&&c.itemId<=11&&label(c.name)&&integer(c.maximum)&&c.maximum>=1&&c.maximum<=5))?{kind:'ok',revision:v.revision,...p}:null;
+   each(f.choices,c=>exact(c,'itemId,maximum,name,ship')&&integer(c.ship)&&c.ship<=6&&itemId(c.itemId)&&label(c.name)&&integer(c.maximum)&&c.maximum>=1&&c.maximum<=5))?{kind:'ok',revision:v.revision,...p}:null;
 }
 function tradeHouseView(v){
  const p=v?.page;

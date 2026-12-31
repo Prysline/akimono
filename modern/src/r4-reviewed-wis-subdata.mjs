@@ -16,7 +16,7 @@ export function isReviewedWisCommand(c){
 }
 // Omission is the canonical empty namespace in a verified local world,
 // never a fallback for missing/unknown physical evidence.
-export function validateWisSubdata(disk,shops){
+export function validateWisSubdata(disk,shops,streetId){
  if(!plain(disk)||!Array.isArray(shops))fail();
  if(!Object.hasOwn(disk,'subdata'))return {};
  const files=disk.subdata;
@@ -25,14 +25,14 @@ export function validateWisSubdata(disk,shops){
  const ofShop=n=>isShopFileName(n)&&owners.includes(n.split('-')[0]);
  if(!names.length||names.filter(n=>allowed.has(n)).length>50||names.length>50+8*owners.length||names.some((n,i)=>n!==sorted[i]||!allowed.has(n)&&!ofShop(n)))fail();
  for(const [n,f] of Object.entries(files))
-   if(ofShop(n)&&(!plain(f)||!isShopFile(n,f))||!exact(f,['bytes','mtime'])||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>2048||!nat(f.mtime))fail();
+   if(ofShop(n)&&(!plain(f)||!isShopFile(n,f,streetId))||!exact(f,['bytes','mtime'])||typeof f.bytes!=='string'||Buffer.byteLength(f.bytes)>2048||!nat(f.mtime))fail();
  return files;
 }
 export function projectReviewedWisCommand({review,world,command}){
  if(!isReviewedWisCommand(command)||command.expectedRevision!==world.revision||command.observedAtSeconds<world.nowSeconds)fail();
  const actorShop=world.shops.find(s=>s.id===command.shopId&&s.status===1);
  if(!actorShop)fail();
- const disk=world.period.disk,files=validateWisSubdata(disk,world.shops);
+ const disk=world.period.disk,files=validateWisSubdata(disk,world.shops,world.streetId);
  const target=command.kind==='send-wis'?command.recipientId:command.shopId;
  const name=target+'-wis.cgi',prior=files[name],observedAtSeconds=command.observedAtSeconds;
  const mailbox={worldId:world.worldId,streetId:world.streetId,revision:world.revision,observedAtSeconds,shopId:target,subdataName:name,
@@ -52,6 +52,6 @@ export function projectReviewedWisCommand({review,world,command}){
  }
  const {subdata:unused,...base}=disk;
  const successor={...base,...(Object.keys(next).length?{subdata:Object.fromEntries(Object.entries(next).sort(([a],[b])=>a<b?-1:a>b?1:0))}:{})};
- validateWisSubdata(successor,world.shops);
+ validateWisSubdata(successor,world.shops,world.streetId);
  return {changed:true,applied:{shops:world.shops,period:{...world.period,disk:successor},receipt}};
 }

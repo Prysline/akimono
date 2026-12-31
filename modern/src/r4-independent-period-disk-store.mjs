@@ -42,7 +42,7 @@ function layout(world){
   if((archive&&world.shops?.some(s=>s.id<100))||(oldArchive&&!archive))fail('closed archive layout');
   collect('',d.live,[...baseNames,'guild.cgi','lasttime.cgi',...(Object.hasOwn(d.live??{},'army.cgi')?['army.cgi']:[]),...(archive?['log/delete.cgi']:[]),...(oldArchive?['log/delete-old.cgi']:[])]);
   if(Object.hasOwn(d,'subdata')){
-    const files=validateWisSubdata(d,world.shops);
+    const files=validateWisSubdata(d,world.shops,world.streetId);
     for(const [n,f] of Object.entries(files))out['subdata/'+n]=f;
   }
   collect('backup/',d.backup,baseNames);

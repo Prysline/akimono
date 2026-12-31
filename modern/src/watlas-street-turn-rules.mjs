@@ -6,7 +6,7 @@ import {WATLAS_STREET_PROFILE as profile} from './watlas-street-profile.mjs';
 import {reviewStreetTurn} from './street-turn-rules.mjs';
 import {registerStreetSaleStyle} from './shared-natural-sale-core.mjs';
 import {reviewStreetPrizes} from './street-prizes.mjs';
-import {settleSeas} from './watlas-street-sea.mjs';
+import {settleSeas} from './street-sailing.mjs';
 const fail=m=>{throw new RangeError('sea street turn: '+m);};
 const int=Math.trunc,MAX_RANK=10000;
 const SALE_STYLE=registerStreetSaleStyle({everyShelfCounts:false,negativePointGoods:[],zeroPopularityGoods:profile.zeroPopularityGoods,residue:null});
